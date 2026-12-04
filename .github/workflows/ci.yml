@@ -55,6 +55,7 @@ jobs:
           python3 -m unittest discover -s tests/deployment -p 'test_ci_handoff.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_backend_layout.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_image_versions.py' -v
+          python3 -m unittest discover -s tests/deployment -p 'test_quality_gates.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_local_env.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_download_activation.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_mobile_downloads.py' -v
@@ -94,7 +95,10 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { version: "0.12.x" }
       - run: uv sync --frozen
-      - run: uv run ruff check . --select E9,F821,F822,F823
+      # Every rule the project selects (pyproject.toml: E, F, I, B, S) must pass,
+      # except the kinds that existing code still breaks. That list may only get
+      # shorter: remove a code once its findings are fixed (audit OPS-12, CODE-01).
+      - run: uv run ruff check . --ignore E501,I001,F401,E702,E402,F403,F841,S110,B904,F811,F405
       - run: uv run python manage.py spectacular --settings=config.settings_test --validate --fail-on-warn --file /tmp/schema.yaml
       - name: Tests
         run: uv run pytest -q
