@@ -1,13 +1,15 @@
-"""The production edge sends a Content-Security-Policy and never logs a link token.
+"""The production edge: security headers, link tokens kept out of logs, compression and caching.
 
 Runs the shipped Nginx files (frontend/ilbi/nginx.main.conf and nginx.prod.conf)
 with a local nginx binary on loopback ports, in front of a throwaway web root
 and a throwaway upstream. Nothing of the application is started.
 
 Run: python -m unittest discover -s tests/deployment -p 'test_edge_policy.py' -v
-Requires nginx and openssl on PATH (audit SEC-05, SEC-10).
+Requires nginx and openssl on PATH (audit SEC-05, SEC-10, OPS-04, OPS-05, OPS-06, OPS-07).
 """
+import collections
 import getpass
+import gzip
 import http.client
 import json
 import os
@@ -44,12 +46,37 @@ def free_port():
         return probe.getsockname()[1]
 
 
+PICTURE = b"\x89PNG\r\n\x1a\n" + os.urandom(4096)
+
+
 class Upstream(BaseHTTPRequestHandler):
+    """Stands in for the application: JSON for the API, a picture for /media/."""
+
+    protocol_version = "HTTP/1.1"
+    served = collections.Counter()
+
     def do_GET(self):
-        payload = json.dumps({"path": self.path, "referer": self.headers.get("Referer")}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        path = self.path.split("?")[0]
+        type(self).served[self.path] += 1
+        status, content_type, cache = 200, "application/json", None
+        if path.startswith("/media/"):
+            payload, content_type, cache = PICTURE, "image/png", "public, max-age=3600"
+            if path.endswith("missing.png"):
+                status, payload, content_type, cache = 404, b"Not found", "text/plain", None
+        elif path == "/api/v1/catalog/variants/":
+            payload = json.dumps({"results": [{"id": index, "name": f"Mahsulot {index}"} for index in range(400)]}).encode()
+        else:
+            payload = json.dumps({"path": self.path, "referer": self.headers.get("Referer")}).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
+        if cache:
+            self.send_header("Cache-Control", cache)
+        # What Django's own middleware adds to every response.
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Strict-Transport-Security", "max-age=1")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -67,10 +94,15 @@ class EdgePolicyTests(unittest.TestCase):
         cls.addClassCleanup(scratch.cleanup)
         cls.folder = folder = Path(scratch.name)
         os.chmod(folder, 0o755)
-        for name in ("conf.d", "tls", "logs", "temp", "web/assets", "downloads", "static"):
+        for name in ("conf.d", "tls", "logs", "temp", "cache", "web/assets", "downloads", "static"):
             (folder / name).mkdir(parents=True)
         (folder / "web/index.html").write_text("<!doctype html><title>fixture</title>", encoding="utf-8")
         (folder / "web/assets/app.js").write_text("// fixture", encoding="utf-8")
+        cls.script = "".join(f"export const value{index} = {index};\n" for index in range(2000))
+        (folder / "web/assets/index-4f2a.js").write_text(cls.script, encoding="utf-8")
+        (folder / "web/assets/index-4f2a.css").write_text(".rule { color: red }\n" * 400, encoding="utf-8")
+        (folder / "web/assets/photo-91bc.png").write_bytes(PICTURE)
+        (folder / "downloads/setup.exe").write_bytes(b"MZ" + bytes(4096))
         (folder / "downloads/releases.json").write_text('{"schema": 1}', encoding="utf-8")
         subprocess.run(  # noqa: S603 - fixed arguments, generated paths
             [
@@ -101,6 +133,7 @@ class EdgePolicyTests(unittest.TestCase):
             ("http://ilbi:8000", f"http://127.0.0.1:{upstream.server_address[1]}"),
             ("/var/www/downloads/", f"{folder}/downloads/"),
             ("/var/www/static/", f"{folder}/static/"),
+            ("/var/cache/nginx/ilbi_media", f"{folder}/cache/media"),
         ):
             assert old in site, old
             site = site.replace(old, new)
@@ -139,15 +172,36 @@ class EdgePolicyTests(unittest.TestCase):
         raise AssertionError("The edge did not start: " + (folder / "logs/error.log").read_text(encoding="utf-8"))
 
     @classmethod
-    def get(cls, path, headers=None, method="GET"):
+    def connect(cls, source="127.0.0.1"):
         connection = http.client.HTTPSConnection(HOST, context=cls.context, timeout=5)
         connection.sock = cls.context.wrap_socket(
-            socket.create_connection(("127.0.0.1", cls.https_port), timeout=5), server_hostname=HOST,
+            socket.create_connection(("127.0.0.1", cls.https_port), timeout=5, source_address=(source, 0)),
+            server_hostname=HOST,
         )
+        return connection
+
+    @classmethod
+    def get(cls, path, headers=None, method="GET"):
+        connection = cls.connect()
         try:
             connection.request(method, path, headers={"Host": HOST, **(headers or {})})
             response = connection.getresponse()
             return response.status, {name.lower(): value for name, value in response.getheaders()}, response.read()
+        finally:
+            connection.close()
+
+    @classmethod
+    def header_values(cls, path):
+        """Every value of every header, so that a header sent twice is seen twice."""
+        connection = cls.connect()
+        try:
+            connection.request("GET", path, headers={"Host": HOST})
+            response = connection.getresponse()
+            response.read()
+            values = collections.defaultdict(list)
+            for name, value in response.getheaders():
+                values[name.lower()].append(value)
+            return values
         finally:
             connection.close()
 
@@ -159,12 +213,14 @@ class EdgePolicyTests(unittest.TestCase):
         for path, expected in (
             ("/", 200), ("/login", 200), ("/catalog?search=sut", 200), (f"/setup-account?token={TOKEN}", 200),
             ("/assets/app.js", 200), ("/assets/missing.js", 404), ("/downloads/releases.json", 200),
-            ("/api/v1/auth/profile/", 200), ("/.env", 404),
+            ("/api/v1/auth/profile/", 200), ("/.env", 404), ("/media/products/policy.png", 200),
+            ("/media/products/missing.png", 404), ("/downloads/setup.exe", 200),
         ):
             with self.subTest(path=path):
                 status, headers, _ = self.get(path)
                 self.assertEqual(status, expected)
                 self.assertIn("content-security-policy", headers)
+                self.assertIn("camera=(self)", headers["permissions-policy"])
                 self.assertEqual(headers["x-content-type-options"], "nosniff")
                 self.assertEqual(headers["x-frame-options"], "DENY")
                 self.assertIn("max-age=3600", headers["strict-transport-security"])
@@ -234,6 +290,141 @@ class EdgePolicyTests(unittest.TestCase):
         """Masking is for the log only; the application must get the token it was sent."""
         _, _, body = self.get(f"/api/v1/auth/password-reset/verify/?token={TOKEN}")
         self.assertEqual(json.loads(body)["path"], f"/api/v1/auth/password-reset/verify/?token={TOKEN}")
+
+    def test_the_browser_gets_one_copy_of_each_security_header(self):
+        """The application adds its own; two copies that disagree leave the choice to the browser."""
+        for path in ("/api/v1/auth/profile/", "/media/products/headers.png", "/", "/assets/app.js"):
+            with self.subTest(path=path):
+                values = self.header_values(path)
+                self.assertEqual(values["x-content-type-options"], ["nosniff"])
+                self.assertEqual(values["x-frame-options"], ["DENY"])
+                self.assertEqual(values["referrer-policy"], ["strict-origin-when-cross-origin"])
+                self.assertEqual(values["strict-transport-security"], ["max-age=3600"])
+                self.assertEqual(len(values["content-security-policy"]), 1)
+                self.assertEqual(len(values["permissions-policy"]), 1)
+
+    def test_only_the_camera_and_the_microphone_are_left_to_the_pages(self):
+        policy = dict(part.strip().split("=", 1) for part in self.get("/")[1]["permissions-policy"].split(","))
+        self.assertEqual({name for name, allowed in policy.items() if allowed != "()"}, {"camera", "microphone"})
+        self.assertEqual({policy["camera"], policy["microphone"]}, {"(self)"})
+        for feature in ("geolocation", "payment", "usb", "display-capture"):
+            self.assertEqual(policy[feature], "()", feature)
+        # The scanner and the voice recorder exist; a feature they need must not be switched off.
+        self.assertTrue((FRONTEND / "src/components/common/CameraBarcodeScanner.jsx").is_file())
+        self.assertTrue((FRONTEND / "src/components/support/VoiceRecorder.jsx").is_file())
+
+    def test_text_is_sent_compressed_and_binary_files_are_not(self):
+        accept = {"Accept-Encoding": "gzip"}
+        for path, original in (
+            ("/assets/index-4f2a.js", self.script.encode()),
+            ("/assets/index-4f2a.css", (".rule { color: red }\n" * 400).encode()),
+            ("/api/v1/catalog/variants/", None),
+        ):
+            with self.subTest(path=path):
+                status, headers, body = self.get(path, accept)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers.get("content-encoding"), "gzip")
+                self.assertIn("Accept-Encoding", headers["vary"])
+                plain = gzip.decompress(body)
+                self.assertLess(len(body) * 3, len(plain))
+                if original is not None:
+                    self.assertEqual(plain, original)
+                else:
+                    self.assertEqual(len(json.loads(plain)["results"]), 400)
+                # A client that did not ask for it gets the plain bytes.
+                status, headers, body = self.get(path)
+                self.assertNotIn("content-encoding", headers)
+                self.assertEqual(body, plain)
+        for path in ("/assets/photo-91bc.png", "/media/products/compress.png", "/downloads/setup.exe"):
+            with self.subTest(path=path):
+                status, headers, _ = self.get(path, accept)
+                self.assertEqual(status, 200)
+                self.assertNotIn("content-encoding", headers)
+
+    def test_the_page_shell_is_checked_on_every_visit_and_versioned_files_are_kept(self):
+        for path in ("/", "/index.html", "/login", "/catalog?search=sut", "/pos"):
+            with self.subTest(path=path):
+                status, headers, body = self.get(path)
+                self.assertEqual((status, headers["cache-control"]), (200, "no-cache"))
+                self.assertIn(b"fixture", body)
+                # Unchanged, the shell costs a 304 without a body.
+                status, again, body = self.get(path, {"If-None-Match": headers["etag"]})
+                self.assertEqual((status, body, again["cache-control"]), (304, b"", "no-cache"))
+        kept = ", ".join(self.header_values("/assets/index-4f2a.js")["cache-control"])
+        self.assertIn("immutable", kept)
+        self.assertIn("max-age=31536000", kept)
+        # A file a new release removed is a plain 404, never the page shell with status 200.
+        status, headers, body = self.get("/assets/index-0ld0.js")
+        self.assertEqual(status, 404)
+        self.assertNotIn(b"fixture", body)
+
+    def test_a_picture_is_read_from_the_application_once(self):
+        path = "/media/products/kept.png"
+        first = self.get(path)
+        second = self.get(path)
+        self.assertEqual((first[0], second[0]), (200, 200))
+        self.assertEqual((first[1]["x-cache-status"], second[1]["x-cache-status"]), ("MISS", "HIT"))
+        self.assertEqual(first[2], PICTURE)
+        self.assertEqual(second[2], PICTURE)
+        self.assertEqual(Upstream.served[path], 1)
+        # The browser is told the same hour as before.
+        self.assertEqual(second[1]["cache-control"], "public, max-age=3600")
+        self.assertEqual(second[1]["content-type"], "image/png")
+        # Another address (a version in the query string) is another picture.
+        self.assertEqual(self.get(path + "?v=2")[1]["x-cache-status"], "MISS")
+        self.assertEqual(self.get(path + "?v=2")[1]["x-cache-status"], "HIT")
+        # "No such picture" is remembered for a minute, not an hour.
+        missing = "/media/products/gone/missing.png"
+        self.assertEqual([self.get(missing)[0], self.get(missing)[0]], [404, 404])
+        self.assertEqual(Upstream.served[missing], 1)
+        # Hidden files are refused at the edge and never asked of the application.
+        self.assertEqual(self.get("/media/.env")[0], 404)
+        self.assertEqual(Upstream.served["/media/.env"], 0)
+        # The API is never kept at the edge.
+        for _ in range(2):
+            self.assertNotIn("x-cache-status", self.get("/api/v1/catalog/variants/")[1])
+        self.assertEqual(Upstream.served["/api/v1/catalog/variants/"] >= 2, True)
+
+    def test_pictures_have_a_budget_of_their_own(self):
+        """A flood of picture requests is cut off without touching the API allowance."""
+        path, source = "/media/products/flood.png", "127.0.0.2"
+        statuses, rejections, lock = collections.Counter(), [], threading.Lock()
+
+        def flood():  # eight connections at once, so that a slow machine still outruns the refill
+            connection = self.connect(source)
+            try:
+                for _ in range(400):
+                    connection.request("GET", path, headers={"Host": HOST})
+                    response = connection.getresponse()
+                    body = response.read()
+                    with lock:
+                        statuses[response.status] += 1
+                        if response.status == 429 and not rejections:
+                            rejections.append((dict((name.lower(), value) for name, value in response.getheaders()), body))
+            finally:
+                connection.close()
+
+        workers = [threading.Thread(target=flood) for _ in range(8)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=60)
+        self.assertEqual(set(statuses), {200, 429})
+        # A catalogue page of pictures opened by several cashiers at once passes.
+        self.assertGreaterEqual(statuses[200], 480)
+        headers, body = rejections[0]
+        self.assertEqual(json.loads(body)["error"]["code"], "throttled")
+        self.assertEqual(headers["retry-after"], "1")
+        self.assertEqual(Upstream.served[path], 1)
+        # The same address still has its whole API allowance.
+        api = self.connect(source)
+        try:
+            api.request("GET", "/api/v1/auth/profile/", headers={"Host": HOST})
+            self.assertEqual(api.getresponse().status, 200)
+        finally:
+            api.close()
+        # Another address is not affected.
+        self.assertEqual(self.get(path)[0], 200)
 
     def test_the_image_uses_the_main_configuration_under_test(self):
         dockerfile = (FRONTEND / "Dockerfile").read_text(encoding="utf-8")
