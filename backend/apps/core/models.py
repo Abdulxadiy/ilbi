@@ -10,6 +10,14 @@ class BaseModel(models.Model):
     class Meta:
         abstract = True
 
+    def save(self, *args, **kwargs):
+        # Django writes auto_now fields only when they are listed, so a partial
+        # save used to leave the row looking unchanged since its last full save.
+        update_fields = kwargs.get("update_fields")
+        if update_fields:
+            kwargs["update_fields"] = {*update_fields, "updated_at"}
+        super().save(*args, **kwargs)
+
 
 class WorkspaceReminder(BaseModel):
     title = models.CharField(max_length=200)

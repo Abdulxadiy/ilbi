@@ -139,6 +139,27 @@ class TestVoidSale:
         cp.refresh_from_db()
         assert cp.debt_balance_uzs == Decimal("0.00")
 
+    def test_void_moves_updated_at_of_the_sale_its_lines_and_the_customer(self, tenant, staff, stocked_variant):
+        cp = CounterpartyFactory(tenant=tenant)
+        sale = SaleService.create_sale(
+            tenant=tenant,
+            user=staff,
+            items_data=[{"product_variant_id": stocked_variant.id, "quantity": "2", "unit_price": "15000.00"}],
+            payment_type="debt",
+            counterparty=cp,
+        )[0]
+        item = sale.items.get()
+        # The void saves only a few columns; updated_at used to keep its old value.
+        long_ago = timezone.now() - timedelta(days=3)
+        for row in (sale, item, cp):
+            type(row).objects.filter(pk=row.pk).update(updated_at=long_ago)
+
+        VoidService.void_sale(sale=sale, user=staff, reason="Mijoz qaytardi")
+
+        for row in (sale, item, cp):
+            row.refresh_from_db()
+            assert row.updated_at > long_ago, type(row).__name__
+
 
 class TestVoidSaleItem:
     def test_void_sale_item_partial_quantity(self, tenant, staff, stocked_variant):
