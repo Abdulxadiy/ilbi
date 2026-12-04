@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="uz"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"></head>
+<body><div id="root"></div><script type="module">
+// The real stylesheet around a synthetic table that is wider than its card.
+import '/src/index.css';
+const cell = text => `<td style="padding: 14px 16px; white-space: nowrap">${text}</td>`;
+const row = id => `<tr style="border-bottom: 1px solid var(--border-subtle)">${['#POS-20261204-00' + id, 'CARD', '190,000 UZS', 'Oddiy xaridor uzun ism bilan', 'Kassir 002 Demo', 'Bajarildi', '18:57:25'].map(cell).join('')}
+  <td style="padding: 14px 20px; text-align: right; white-space: nowrap"><div style="display: inline-flex; gap: 6px">
+    <button type="button" data-action="receipt"><span>Chek</span></button>
+    <button type="button" data-action="void" title="Sotuvni bekor qilish" aria-label="Bekor qilish"><span class="action-label-wide">Bekor qilish</span></button>
+  </div></td></tr>`;
+document.getElementById('root').innerHTML = `
+  <div class="glass-card" id="card" style="width: 760px; margin: 24px">
+    <div class="table-responsive" id="box">
+      <table class="table-actions" id="table" style="width: 100%; min-width: 1100px; border-collapse: collapse">
+        <thead><tr style="background: var(--bg-chip)">${['Chek #', 'To‘lov turi', 'Jami summa', 'Mijoz', 'Sotuvchi', 'Holat', 'Vaqt', 'Amallar'].map(text => `<th style="padding: 12px 16px; white-space: nowrap">${text}</th>`).join('')}</tr></thead>
+        <tbody>${[11, 12, 13].map(row).join('')}<tr id="empty"><td colspan="8" style="padding: 40px; text-align: center">Sotuvlar topilmadi</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="glass-card" style="width: 760px; margin: 24px">
+    <div class="table-responsive"><table id="plain" style="width: 100%; min-width: 1100px"><tbody><tr><td>1</td><td id="plain-last" style="white-space: nowrap">Sana</td></tr></tbody></table></div>
+  </div>`;
+window.tablesReady = true;
+</script></body></html>

@@ -552,7 +552,7 @@ export default function B2BTransactions() {
       {activeTab === 'inbox' && (
         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr
                   style={{
@@ -689,7 +689,7 @@ export default function B2BTransactions() {
       {activeTab === 'outgoing' && (
         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr
                   style={{

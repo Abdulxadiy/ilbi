@@ -163,7 +163,7 @@ export default function SellerProfileReviews() {
           <div role="alert" style={{ padding: 24, color: 'var(--accent-rose)' }}>{loadError}</div>
         ) : (
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 790, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 790, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
               <thead style={{ background: 'var(--bg-chip)', color: 'var(--text-muted)' }}>
                 <tr>
                   <th style={{ padding: '12px 16px' }}>Sotuvchi</th>

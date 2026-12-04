@@ -682,7 +682,7 @@ export default function Sales() {
 
                 {/* Day Sales Table */}
                 <div className="table-responsive">
-                  <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+                  <table className="table-actions" style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
                     <thead>
                       <tr
                         style={{
@@ -696,12 +696,12 @@ export default function Sales() {
                         }}
                       >
                         <th style={{ padding: '12px 20px', whiteSpace: 'nowrap' }}>Chek #</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>To‘lov turi</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Jami Summa</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Mijoz</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Sotuvchi</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Holat</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Vaqt</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>To‘lov turi</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Jami Summa</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Mijoz</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Sotuvchi</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Holat</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Vaqt</th>
                         <th style={{ padding: '12px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Amallar</th>
                       </tr>
                     </thead>
@@ -731,14 +731,14 @@ export default function Sales() {
                             <td style={{ padding: '14px 20px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                               #{s.receipt_number || s.id}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                               <span style={{ textTransform: 'uppercase', fontSize: 12, fontWeight: 600 }}>
                                 {s.payment_type || s.payment_method || 'Naqd'}
                               </span>
                             </td>
                             <td
                               style={{
-                                padding: '14px 16px',
+                                padding: '14px 12px',
                                 fontWeight: 700,
                                 color: isVoided ? 'var(--text-muted)' : 'var(--primary)',
                                 whiteSpace: 'nowrap',
@@ -746,13 +746,13 @@ export default function Sales() {
                             >
                               {Number(s.net_amount ?? s.total_amount ?? s.total_price_uzs ?? 0).toLocaleString()} {s.currency || 'UZS'}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                               {s.counterparty_name || 'Oddiy xaridor'}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', fontSize: 13, whiteSpace: 'nowrap' }}>
                               {s.sold_by_name || 'Kassir'}
                             </td>
-                            <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>
                               <span
                                 style={{
                                   padding: '3px 8px',
@@ -784,7 +784,7 @@ export default function Sales() {
                                   : s.status}
                               </span>
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
                               {timeStr}
                             </td>
                             <td style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -819,6 +819,7 @@ export default function Sales() {
                                     type="button"
                                     onClick={() => handleOpenInvoice(s)}
                                     title="A4 formatida rasmiy Hisob-faktura / Yuk xati"
+                                    aria-label="Faktura"
                                     style={{
                                       padding: '6px 12px',
                                       borderRadius: 'var(--radius-xs)',
@@ -833,7 +834,7 @@ export default function Sales() {
                                     }}
                                   >
                                     <FileText size={13} />
-                                    <span>Faktura</span>
+                                    <span className="action-label-wide">Faktura</span>
                                   </button>
                                 )}
 
@@ -841,6 +842,8 @@ export default function Sales() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenVoid(s.id)}
+                                    title="Sotuvni bekor qilish"
+                                    aria-label="Bekor qilish"
                                     style={{
                                       padding: '6px 10px',
                                       borderRadius: 'var(--radius-xs)',
@@ -856,7 +859,7 @@ export default function Sales() {
                                     }}
                                   >
                                     <Ban size={12} />
-                                    <span>Bekor qilish</span>
+                                    <span className="action-label-wide">Bekor qilish</span>
                                   </button>
                                 )}
                               </div>

@@ -850,6 +850,75 @@ input[type="number"] {
   display: block;
 }
 
+/* A table whose last column holds the row's actions keeps that column in
+   view: it stays at the right edge while the other columns scroll under it.
+   Not on phones and small tablets, where a pinned column would leave too
+   little room for the rest of the table. */
+@media (min-width: 1024px) {
+  .table-actions th:last-child,
+  .table-actions td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--bg-card);
+    box-shadow: -1px 0 0 var(--border-subtle);
+  }
+
+  /* A header row with its own colour passes it on to the pinned cell. */
+  .table-actions thead tr[style*="background:"] th:last-child {
+    background: inherit;
+  }
+
+  .table-actions td[colspan]:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* Several actions share a narrow column by wrapping onto a second line. */
+.table-actions-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 200px;
+}
+
+.table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-action-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
+}
+
+/* Below a wide screen the secondary actions keep their icon and tooltip only. */
+@media (max-width: 1599px) {
+  .table-actions .action-label-wide {
+    display: none;
+  }
+}
+
+@media (min-width: 1600px) {
+  .table-actions-wrap {
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+}
+
 .table-responsive::-webkit-scrollbar {
   height: 7px;
 }

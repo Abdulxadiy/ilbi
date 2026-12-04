@@ -445,7 +445,7 @@ function TenantDashboard() {
             <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}><IlbiLoader label="Do‘konlar yuklanmoqda..." /></div>
           ) : filteredTenants.length > 0 ? (
             <div className="table-responsive">
-              <table style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', fontSize: 13 }}>
+              <table className="table-actions" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>
                     <th style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>Do‘kon Nomi</th>

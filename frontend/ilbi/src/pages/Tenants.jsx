@@ -294,7 +294,7 @@ export default function Tenants() {
       {/* Tenants Table */}
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
-          <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left' }}>
+          <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr
                 style={{

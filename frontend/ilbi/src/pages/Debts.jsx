@@ -450,7 +450,7 @@ export default function Debts() {
       {/* Counterparties Table */}
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
-          <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+          <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
             <thead>
               <tr
                 style={{
@@ -463,11 +463,11 @@ export default function Debts() {
                 }}
               >
                 <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Mijoz / Hamkor Nomi</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Telefon Raqami</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>B2B Do‘kon Bog‘lanmasi</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Nasiya Qarz (UZS)</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Nasiya Qarz (USD)</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi To‘lov</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Telefon Raqami</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>B2B Do‘kon Bog‘lanmasi</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Nasiya Qarz (UZS)</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Nasiya Qarz (USD)</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Oxirgi To‘lov</th>
                 <th style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Amallar</th>
               </tr>
             </thead>
@@ -563,12 +563,12 @@ export default function Debts() {
                       </td>
 
                       {/* Phone */}
-                      <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                      <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                         {cp.phone_number || '—'}
                       </td>
 
                       {/* B2B target */}
-                      <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
+                      <td style={{ padding: '14px 12px', color: 'var(--text-secondary)' }}>
                         {cp.target_tenant_name ? (
                           <span
                             style={{
@@ -591,7 +591,7 @@ export default function Debts() {
                       </td>
 
                       {/* Debt UZS */}
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '14px 12px' }}>
                         {debtUzs > 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-rose)', fontSize: 13.5 }}>
@@ -612,7 +612,7 @@ export default function Debts() {
                       </td>
 
                       {/* Debt USD */}
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '14px 12px' }}>
                         {debtUsd > 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-rose)', fontSize: 13.5 }}>
@@ -633,7 +633,7 @@ export default function Debts() {
                       </td>
 
                       {/* Last Payment */}
-                      <td style={{ padding: '14px 16px', minWidth: 170 }}>
+                      <td style={{ padding: '14px 12px', minWidth: 170 }}>
                         {cp.last_payment ? (
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -706,12 +706,12 @@ export default function Debts() {
 
                       {/* Actions */}
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <div className="table-actions-wrap">
                           {canManageCp && <>
-                            <button className="btn btn-secondary" onClick={() => {
+                            <button type="button" className="table-action-btn" onClick={() => {
                               setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number); setNewCpNote(cp.note || ''); setNewCpDueDate(cp.debt_due_date || ''); setNewCpModalOpen(true);
                             }}>Tahrirlash</button>
-                            {isSettled && <button className="btn btn-secondary" onClick={async () => {
+                            {isSettled && <button type="button" className="table-action-btn" onClick={async () => {
                               if (!await confirm({ title: 'Kontragentni arxivlash', message: `${cp.name} arxivlansinmi? Xarid va to‘lov tarixi saqlanadi.`, confirmText: 'Arxivlash', cancelText: 'Bekor qilish' })) return;
                               try { await salesApi.deleteCounterparty(cp.id); await loadCounterparties(); toast.success('Kontragent arxivlandi'); }
                               catch (error) { toast.error(error.message); }

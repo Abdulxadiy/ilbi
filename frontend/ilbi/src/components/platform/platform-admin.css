@@ -33,3 +33,4 @@
 .admin-link{color:var(--primary);text-decoration:none;font-size:13px}
 .admin-empty{padding:28px;text-align:center;color:var(--text-muted);font-size:13px}
 @media(max-width:600px){.admin-card{padding:16px}.admin-actions .btn{flex:1;justify-content:center}.admin-toolbar>*{max-width:100%}.admin-heading h2{font-size:18px}}
+@media(min-width:1024px){.admin-table.table-actions th:last-child{background:var(--bg-surface)}}

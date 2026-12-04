@@ -309,7 +309,7 @@ export default function Employees() {
 
       <div className="glass-card" style={{ overflow: 'hidden', padding: 0 }}>
         <div className="table-responsive">
-          <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', textAlign: 'left' }}>
+          <table className="table-actions" style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-chip)', color: 'var(--text-muted)', fontSize: 12, textTransform: 'uppercase' }}>
                 <th style={{ padding: '14px 20px' }}>Xodim</th>
