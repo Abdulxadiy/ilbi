@@ -111,9 +111,9 @@ class EmployeeHireSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True)
     first_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
-    target_user_id = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.all(), source="target_user", required=False
-    )
+    # Resolved by the view against the shop: an ID may only name somebody who
+    # works or worked there, and an unknown ID gets the same answer as a stranger's.
+    target_user_id = serializers.IntegerField(min_value=1, required=False)
     position = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     permission_ids = serializers.PrimaryKeyRelatedField(
         queryset=Permission.objects.all(), many=True, required=False, source="permissions"
@@ -126,7 +126,7 @@ class EmployeeHireSerializer(serializers.Serializer):
         return permissions
 
     def validate(self, attrs):
-        if not attrs.get("phone_number") and not attrs.get("target_user"):
+        if not attrs.get("phone_number") and attrs.get("target_user_id") is None:
             raise serializers.ValidationError(
                 "Either phone_number or target_user_id must be provided."
             )
