@@ -56,8 +56,16 @@ class CatalogImportService:
             code: PermissionService.has_permission(user, code, tenant=tenant)
             for code in ("catalog.add_category", "catalog.change_product", "inventory.add_stock_intake")
         }
-        categories = list(Category.objects.filter(tenant=tenant))
-        products = list(Product.objects.filter(tenant=tenant).prefetch_related("variants"))
+        # Indexed once, so each row costs a lookup instead of a pass over the whole catalog.
+        categories, products, variant_names = {}, {}, {}
+        for category in Category.objects.filter(tenant=tenant):
+            categories.setdefault((category.name.casefold(), category.currency), []).append(category)
+        for product in Product.objects.filter(tenant=tenant).only("id", "category_id", "name", "is_active"):
+            products.setdefault((product.category_id, product.name.casefold()), []).append(product)
+        for product_id, variant_name in ProductVariant.objects.filter(product__tenant=tenant).values_list(
+            "product_id", "name"
+        ):
+            variant_names.setdefault(product_id, set()).add(variant_name.casefold())
         barcodes = set(
             ProductVariant.objects.filter(tenant=tenant)
             .exclude(barcode__isnull=True)
@@ -85,11 +93,7 @@ class CatalogImportService:
                 if data["barcode"] in seen_barcodes or data["barcode"] in barcodes:
                     errors["barcode"] = "Shtrix-kod faylda yoki katalogda allaqachon mavjud."
                 seen_barcodes.add(data["barcode"])
-            matches = [
-                category
-                for category in categories
-                if category.name.casefold() == data["category"].casefold() and category.currency == data["currency"]
-            ]
+            matches = categories.get((identity[0], data["currency"]), [])
             if len(matches) > 1:
                 errors["category"] = "Bir xil nomli kategoriyalar bor; avval ularning nomlarini farqlang."
             elif matches and not matches[0].is_active:
@@ -99,17 +103,11 @@ class CatalogImportService:
             if identity[:3] in seen_products and not allowed["catalog.change_product"]:
                 errors["variant_name"] = "Qo‘shimcha variant uchun tahrirlash ruxsati kerak."
             seen_products.add(identity[:3])
-            existing = [
-                p
-                for p in products
-                if matches and p.category_id == matches[0].pk and p.name.casefold() == data["name"].casefold()
-            ]
+            existing = products.get((matches[0].pk, identity[2]), []) if matches else []
             if len(existing) > 1:
                 errors["name"] = "Bir xil nomli mahsulotlar bor; avval ularni farqlang."
             elif existing:
-                if not existing[0].is_active or any(
-                    v.name.casefold() == data["variant_name"].casefold() for v in existing[0].variants.all()
-                ):
+                if not existing[0].is_active or identity[3] in variant_names.get(existing[0].pk, ()):
                     errors["name"] = "Bu mahsulot varianti allaqachon mavjud. Import mavjud tovarlarni o‘zgartirmaydi."
                 elif not allowed["catalog.change_product"]:
                     errors["name"] = "Mavjud mahsulotga variant qo‘shishga ruxsat yo‘q."
