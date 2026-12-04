@@ -254,6 +254,41 @@ try {
   assert.equal(await loginFlow.evaluate('Boolean(document.querySelector(".sidebar"))'), false);
   console.log('PASS logout in another tab hides private screens');
 
+  // Changing the password with the old one needs the Telegram code as well (audit SEC-09).
+  const change = await open('/login', { saved: false });
+  await wait(change, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
+  await fill(change, '#username', 'session_test');
+  await clickText(change, 'Unutdingizmi?');
+  await wait(change, 'document.body.innerText.includes("Email Manzil Mavjud Emas")');
+  await clickText(change, 'Eski Parol Bilan Yangilash');
+  await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
+  assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');
+  const submitChange = () => change.evaluate('document.querySelector("[data-api-field=old_password]").closest("form").requestSubmit()');
+  await fill(change, '[data-api-field=old_password]', 'synthetic-old-password');
+  await fill(change, '[data-api-field=new_password]', 'synthetic-new-password');
+  await fill(change, '[data-api-field=confirm_password]', 'synthetic-new-password');
+  await submitChange();
+  await wait(change, 'Boolean(document.querySelector("#change-password-code"))');
+  assert.equal(await change.evaluate('authQA.passwordChanges.length === 1 && !("verification_code" in authQA.passwordChanges[0])'), true);
+  assert.equal(await change.evaluate('document.body.innerText.includes("+998 ** *** ** 41")'), true, 'The form says where the code went');
+  assert.equal(await change.evaluate('document.activeElement?.id'), 'change-password-code');
+  await submitChange();
+  assert.equal(await change.evaluate('authQA.passwordChanges.length'), 1, 'An empty code is not sent');
+  await fill(change, '#change-password-code', '000000');
+  await submitChange();
+  await wait(change, 'authQA.passwordChanges.length === 2');
+  await wait(change, 'document.body.innerText.includes("Tasdiqlash kodi noto‘g‘ri")');
+  assert.equal(await change.evaluate('Boolean(document.querySelector("dialog[open] [data-api-field=old_password]"))'), true, 'A wrong code keeps the form open');
+  await fill(change, '#change-password-code', '12a34b56');
+  assert.equal(await change.evaluate('document.querySelector("#change-password-code").value'), '123456', 'Only six digits are kept');
+  await submitChange();
+  await wait(change, '!document.querySelector("dialog[open] [data-api-field=old_password]")');
+  assert.equal(await change.evaluate('authQA.passwordChanges.length === 3 && authQA.passwordChanges[2].verification_code === "123456" && authQA.passwordChanges[2].login === "session_test"'), true);
+  assert.equal(await change.evaluate('document.querySelector("#username").value'), 'session_test');
+  assert.equal(await change.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || sessionStorage.getItem("ilbi_access_token"))'), false, 'Changing the password does not sign in');
+  console.log('PASS changing the password with the old one asks for the Telegram code, rejects a wrong one and completes with the right one');
+  await release(change);
+
   for (const browser of browsers) assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
 } finally {
   for (const browser of browsers) await browser.close();

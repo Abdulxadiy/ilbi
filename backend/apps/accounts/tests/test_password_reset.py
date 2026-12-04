@@ -552,18 +552,29 @@ class TestPasswordResetEnhancements:
         assert data.get("has_email") is True
         assert data.get("email_hint") == "al***ce@example.com"
 
-    def test_change_password_with_old_success(self, client, staff_with_email):
+    def test_change_password_with_old_success(self, client, staff_with_email, settings):
+        settings.TELEGRAM_BOT_TOKEN = "123456789:unit-test-token"
         staff_with_email.username = "old_pass_user"
         staff_with_email.set_password("OldSecretPass123!")
         staff_with_email.save()
 
+        TelegramContact.objects.create(
+            phone_number=staff_with_email.phone_number, chat_id="12345", bot_id=current_bot_id()
+        )
+        payload = {
+            "login": "old_pass_user",
+            "old_password": "OldSecretPass123!",
+            "new_password": "BrandNewSecret456!",
+        }
+        # The old password alone only sends the Telegram code (audit SEC-09).
+        with patch("api.v1.accounts.views.misc.send_telegram_message", return_value=True):
+            asked = client.post(self.CHANGE_WITH_OLD_URL, data=payload, content_type="application/json")
+        assert asked.status_code == 428
+        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+
         response = client.post(
             self.CHANGE_WITH_OLD_URL,
-            data={
-                "login": "old_pass_user",
-                "old_password": "OldSecretPass123!",
-                "new_password": "BrandNewSecret456!",
-            },
+            data={**payload, "verification_code": code},
             content_type="application/json",
         )
         assert response.status_code == 200

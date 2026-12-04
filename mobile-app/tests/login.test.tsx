@@ -155,6 +155,44 @@ describe('Telegram login interface', () => {
     expect(screen.queryByText('Parol muvaffaqiyatli almashtirildi!')).toBeNull();
   });
 
+  test('old-password recovery asks for the Telegram code and reports no change until it is accepted', async () => {
+    mockStep = 'credentials';
+    mockRequest
+      .mockRejectedValueOnce(new ApiError('Kod yuborildi', 428, { error: 'otp_required', detail: 'Kod yuborildi', phone_hint: '+998 ** *** ** 41' }))
+      .mockRejectedValueOnce(new ApiError('Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan.', 400, { error: 'invalid_otp', detail: 'Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan.' }))
+      .mockResolvedValueOnce({ detail: 'Parolingiz muvaffaqiyatli yangilandi!' });
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await fireEvent.press(screen.getByText('Parolni unutdingizmi?'));
+    await fireEvent.press(screen.getByText('Eski parol'));
+    await fireEvent.changeText(screen.getByLabelText('Login yoki telefon'), 'seller');
+    await fireEvent.changeText(screen.getByLabelText('Eski parol'), 'old-password');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'new-password');
+    expect(screen.queryByLabelText('Telegram tasdiqlash kodi')).toBeNull();
+    await fireEvent.press(screen.getByText('Parolni almashtirish'));
+    await waitFor(() => expect(screen.getByLabelText('Telegram tasdiqlash kodi')).toBeTruthy());
+    expect(screen.getByText(/\+998 \*\* \*\*\* \*\* 41/)).toBeTruthy();
+    expect(screen.queryByText('Kod yuborildi')).toBeNull();
+    expect(screen.queryByText(/muvaffaqiyatli/)).toBeNull();
+
+    const body = { login: 'seller', old_password: 'old-password', new_password: 'new-password' };
+    await fireEvent.changeText(screen.getByLabelText('Telegram tasdiqlash kodi'), '12');
+    await fireEvent.press(screen.getByText('Kodni tasdiqlash va almashtirish'));
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Telegramga yuborilgan 6 xonali kodni kiriting.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Telegram tasdiqlash kodi'), '000000');
+    await fireEvent.press(screen.getByText('Kodni tasdiqlash va almashtirish'));
+    expect(mockRequest).toHaveBeenLastCalledWith('/auth/password-reset/change-with-old/', { method: 'POST', body: { ...body, verification_code: '000000' } });
+    await waitFor(() => expect(screen.getAllByText('Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan.').length).toBeGreaterThan(0));
+    expect(screen.queryByText(/muvaffaqiyatli/)).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('Telegram tasdiqlash kodi'), '12a34b56');
+    expect(screen.getByLabelText('Telegram tasdiqlash kodi').props.value).toBe('123456');
+    await fireEvent.press(screen.getByText('Kodni tasdiqlash va almashtirish'));
+    expect(mockRequest).toHaveBeenLastCalledWith('/auth/password-reset/change-with-old/', { method: 'POST', body: { ...body, verification_code: '123456' } });
+    await waitFor(() => expect(screen.getByText('Parolingiz muvaffaqiyatli yangilandi!')).toBeTruthy());
+  });
+
   test('closing recovery discards secrets and ignores a late response after reopening', async () => {
     mockStep = 'credentials';
     let resolveRequest!: (value: unknown) => void;

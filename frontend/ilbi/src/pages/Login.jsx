@@ -118,6 +118,10 @@ export default function Login() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // Changing the password with the old one also needs the Telegram code.
+  // null: not asked for yet; a string: the note shown above the code field.
+  const [changeCode, setChangeCode] = useState('');
+  const [changeCodeNote, setChangeCodeNote] = useState(null);
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [submittingStep1, setSubmittingStep1] = useState(false);
@@ -303,8 +307,15 @@ export default function Login() {
     await triggerPasswordReset(ident);
   };
 
+  const openChangeWithOld = () => {
+    setChangeCode('');
+    setChangeCodeNote(null);
+    setResetMode('change_with_old');
+  };
+
   const handleChangeWithOld = async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
     const loginUser = (resetIdentifier || username || '').trim();
     if (!loginUser) {
       toast.warning('Login kiritilishi shart');
@@ -319,8 +330,13 @@ export default function Login() {
       return;
     }
     if (newPassword !== confirmPassword) {
-      showFormErrors(e.currentTarget, { confirm_password: 'Yangi parollar bir-biriga mos kelmadi.' });
+      showFormErrors(form, { confirm_password: 'Yangi parollar bir-biriga mos kelmadi.' });
       toast.error('Yangi parollar bir-biriga mos kelmadi');
+      return;
+    }
+    const codeAsked = changeCodeNote !== null;
+    if (codeAsked && !/^\d{6}$/.test(changeCode)) {
+      showFormErrors(form, { verification_code: 'Telegramga yuborilgan 6 xonali kodni kiriting.' });
       return;
     }
     setResetLoading(true);
@@ -329,18 +345,33 @@ export default function Login() {
         login: loginUser,
         old_password: oldPassword,
         new_password: newPassword,
+        ...(codeAsked ? { verification_code: changeCode } : {}),
       });
       toast.success(res.detail || 'Parolingiz muvaffaqiyatli yangilandi!');
       setResetModalOpen(false);
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setChangeCode('');
+      setChangeCodeNote(null);
       setPassword('');
       setUsername(loginUser);
       if (passwordInputRef.current) {
         passwordInputRef.current.focus();
       }
     } catch (err) {
+      if (err.status === 428 && err.data?.error === 'otp_required') {
+        // The password was right; nothing has changed yet. The server has
+        // sent (or very recently sent) the code this account signs in with.
+        const where = err.data.phone_hint ? ` (${err.data.phone_hint})` : '';
+        setChangeCode('');
+        setChangeCodeNote(err.data.retry_after_seconds
+          ? `Tasdiqlash kodi yaqinda Telegramga yuborilgan${where}. O‘sha kodni kiriting.`
+          : `6 xonali tasdiqlash kodi Telegramga yuborildi${where}.`);
+        toast.info('Telegramga yuborilgan tasdiqlash kodini kiriting');
+        return;
+      }
+      if (err.data?.error === 'invalid_otp') showFormErrors(form, { verification_code: err.message });
       toast.error(err.message || 'Parolni yangilashda xatolik');
     } finally {
       setResetLoading(false);
@@ -988,7 +1019,7 @@ export default function Login() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setResetMode('change_with_old')}
+                    onClick={openChangeWithOld}
                     style={{
                       alignSelf: 'flex-start',
                       background: 'none',
@@ -1059,7 +1090,7 @@ export default function Login() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setResetMode('change_with_old')}
+                    onClick={openChangeWithOld}
                     className="btn btn-primary"
                   >
                     Eski Parol Bilan Yangilash
@@ -1170,6 +1201,32 @@ export default function Login() {
                 required
               />
             </div>
+
+            {changeCodeNote !== null && (
+              <div>
+                <label htmlFor="change-password-code" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+                  Telegram tasdiqlash kodi <span style={{ color: 'var(--accent-rose)' }}>*</span>
+                </label>
+                <input
+                  id="change-password-code"
+                  autoFocus
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={changeCode}
+                  data-api-field="verification_code"
+                  onChange={(e) => setChangeCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="input-field"
+                  style={{ letterSpacing: '0.3em', fontFamily: 'var(--font-mono, monospace)' }}
+                  required
+                />
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
+                  {changeCodeNote} Parol kod tasdiqlangandan keyingina almashadi.
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <button

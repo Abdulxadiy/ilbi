@@ -38,10 +38,16 @@ from api.v1.accounts.serializers import (
 )
 from api.v1.accounts.views.misc import (
     get_current_telegram_contact,
+    get_telegram_contact_or_error,
+    send_otp_or_error,
 )
-from apps.accounts.services import login_throttle, login_ticket_service, password_reset_service
+from apps.accounts.services import login_throttle, login_ticket_service, otp_services, password_reset_service
+from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.phone_utils import mask_phone_number
 from apps.core.utils.client_ip import client_ip
+
+# "Precondition Required": the request was understood, the second factor is missing.
+OTP_REQUIRED = 428
 
 __all__ = [
     "PasswordResetRequestView",
@@ -116,6 +122,11 @@ class ChangePasswordWithOldView(APIView):
 
     Allows resetting password using old/current password when email is inaccessible.
     Protected against brute-force attacks via login_throttle.
+
+    Two calls: the first (login, old_password, new_password) checks the
+    password and answers 428 ``otp_required`` after sending a code through
+    Telegram; the second repeats it with ``verification_code``. Nothing is
+    changed before the code is accepted.
     """
 
     permission_classes = [AllowAny]
@@ -145,21 +156,92 @@ class ChangePasswordWithOldView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
+        ok, msg, user = password_reset_service.verify_old_password(
+            login=login,
+            old_password=old_password,
+            new_password=new_password,
+        )
+        if not ok:
+            login_throttle.register_failure(login, address)
+            return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        # The old password is one factor only. Without the second one, whoever
+        # learned the password could change it here, sign every device out and
+        # lock the owner out without ever passing Telegram verification.
+        # The change therefore needs exactly what signing in needs.
+        if not self._second_factor_already_given(request, user):
+            code = serializer.validated_data.get("verification_code")
+            if not code:
+                return self._ask_for_code(user)
+            valid, _ = otp_services.verify_code(user.phone_number, code)
+            if not valid:
+                # Reaching this point required the password, so the failure
+                # is charged to the whole account, as it is when signing in.
+                login_throttle.register_failure(login)
+                return Response(
+                    {"error": "invalid_otp", "detail": "Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         ok, msg, user = password_reset_service.change_password_with_old(
             login=login,
             old_password=old_password,
             new_password=new_password,
         )
-
         if not ok:
-            login_throttle.register_failure(login, address)
             return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Knowing the old password proves nothing about the second factor,
-        # so only this client's own failures are forgotten: account-wide
-        # OTP locks and ban strikes must survive a password change.
+        # Only this client's own failures are forgotten: account-wide OTP
+        # locks and ban strikes must survive a password change.
         login_throttle.clear_client(login, address)
         return Response({"detail": msg}, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _second_factor_already_given(request, user):
+        """The same two exceptions signing in has: local demo accounts, and a
+        browser that passed Telegram verification for this account today."""
+        if DemoAccessService.enabled_for(user):
+            return True
+        from apps.accounts.services.daily_mfa import browser_verified_at
+
+        return (
+            browser_verified_at(request, user) is not None
+            and get_current_telegram_contact(user.phone_number) is not None
+        )
+
+    @staticmethod
+    def _ask_for_code(user):
+        """Send the code and say so. Not a success: nothing has changed yet, and
+        an app version without a code field must not report a changed password."""
+        hint = mask_phone_number(user.phone_number)
+        if otp_services.is_in_cooldown(user.phone_number):
+            # A code went out moments ago (for example while signing in); it is still good.
+            return Response(
+                {
+                    "error": "otp_required",
+                    "detail": "Tasdiqlash kodi yaqinda Telegramga yuborilgan. O‘sha kodni kiriting.",
+                    "phone_hint": hint,
+                    "retry_after_seconds": otp_services.get_cooldown_remaining(user.phone_number),
+                },
+                status=OTP_REQUIRED,
+            )
+        contact, error = get_telegram_contact_or_error(user.phone_number)
+        if error is not None:
+            return error
+        error = send_otp_or_error(user.phone_number, contact)
+        if error is not None:
+            return error
+        return Response(
+            {
+                "error": "otp_required",
+                "detail": (
+                    "Parolni almashtirish uchun Telegramga yuborilgan 6 xonali kodni kiriting. "
+                    "Kod maydoni ko‘rinmasa, ilovani yangilang yoki tizimga kirib, parolni profil orqali almashtiring."
+                ),
+                "phone_hint": hint,
+            },
+            status=OTP_REQUIRED,
+        )
 
 
 class PasswordResetConfirmView(APIView):

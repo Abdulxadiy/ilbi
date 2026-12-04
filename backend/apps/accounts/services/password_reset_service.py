@@ -614,13 +614,10 @@ def request_password_reset_with_hint(
     )
 
 
-@transaction.atomic
-def change_password_with_old(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
-    """
-    Change password by providing valid old_password when email reset is not accessible.
-    Validates user credentials, new password policy, updates password and token_version,
-    and logs audit trail.
-    """
+def _check_old_password(
+    login: str, old_password: str, new_password: str, *, lock: bool
+) -> tuple[bool, str, User | None]:
+    """Everything the old-password change requires, without changing anything."""
     if not login or not old_password or not new_password:
         return False, "Barcha maydonlar to‘ldirilishi shart.", None
 
@@ -631,7 +628,8 @@ def change_password_with_old(login: str, old_password: str, new_password: str) -
         return False, "Yangi parol joriy paroldan farq qilishi kerak.", None
 
     ident = login.strip()
-    user = User.objects.select_for_update().filter(
+    users = User.objects.select_for_update() if lock else User.objects
+    user = users.filter(
         Q(username__iexact=ident) | Q(phone_number=ident) | Q(email__iexact=ident)
     ).first()
 
@@ -655,6 +653,30 @@ def change_password_with_old(login: str, old_password: str, new_password: str) -
         validate_password(new_password, user)
     except ValidationError as exc:
         return False, " ".join(exc.messages), None
+    return True, "", user
+
+
+def verify_old_password(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
+    """The checks of ``change_password_with_old`` alone: nothing is written.
+
+    The public endpoint runs them first, so that the second factor is asked
+    only of somebody who already knows the password.
+    """
+    return _check_old_password(login, old_password, new_password, lock=False)
+
+
+@transaction.atomic
+def change_password_with_old(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
+    """
+    Change password by providing valid old_password when email reset is not accessible.
+    Validates user credentials, new password policy, updates password and token_version,
+    and logs audit trail.
+
+    The caller is responsible for the second factor (see ChangePasswordWithOldView).
+    """
+    ok, message, user = _check_old_password(login, old_password, new_password, lock=True)
+    if not ok:
+        return False, message, None
     user.set_password(new_password)
     user.token_version = getattr(user, 'token_version', 1) + 1
     user.save(update_fields=["password", "token_version"])

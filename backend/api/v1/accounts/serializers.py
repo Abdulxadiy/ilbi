@@ -292,6 +292,8 @@ class ChangePasswordWithOldSerializer(serializers.Serializer):
     login = serializers.CharField()
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=8)
+    # Sent on the second call: the code the first call delivered through Telegram.
+    verification_code = serializers.RegexField(r"^[0-9]{6}$", required=False, write_only=True)
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):

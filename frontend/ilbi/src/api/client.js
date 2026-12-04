@@ -308,10 +308,12 @@ export const authApi = {
     });
   },
 
-  changePasswordWithOld: ({ login, old_password, new_password }) =>
+  // The first call answers 428 "otp_required" after sending a Telegram code;
+  // the second one repeats it with verification_code.
+  changePasswordWithOld: ({ login, old_password, new_password, verification_code }) =>
     request('/auth/password-reset/change-with-old/', {
       method: 'POST',
-      body: JSON.stringify({ login, old_password, new_password }),
+      body: JSON.stringify({ login, old_password, new_password, ...(verification_code ? { verification_code } : {}) }),
     }),
 
   // The link token is a credential: it travels in the body, never in a URL

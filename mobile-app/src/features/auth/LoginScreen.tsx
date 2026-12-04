@@ -49,6 +49,10 @@ export const LoginScreen: React.FC = () => {
   const [forgotToken, setForgotToken] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotOldPassword, setForgotOldPassword] = useState('');
+  // Changing the password with the old one also needs the Telegram code.
+  // null: not asked for yet; a string: the note shown under the code field.
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotCodeNote, setForgotCodeNote] = useState<string | null>(null);
   const [forgotShowNewPass, setForgotShowNewPass] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
@@ -69,6 +73,8 @@ export const LoginScreen: React.FC = () => {
     setForgotToken('');
     setForgotNewPassword('');
     setForgotOldPassword('');
+    setForgotCode('');
+    setForgotCodeNote(null);
     setForgotShowNewPass(false);
     recoveryForm.clear();
   };
@@ -254,6 +260,11 @@ export const LoginScreen: React.FC = () => {
       recoveryForm.setErrors({ new_password: 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak' });
       return;
     }
+    const codeAsked = forgotCodeNote !== null;
+    if (codeAsked && !/^\d{6}$/.test(forgotCode)) {
+      recoveryForm.setErrors({ verification_code: 'Telegramga yuborilgan 6 xonali kodni kiriting.' });
+      return;
+    }
     setForgotError(null);
     recoveryForm.clear();
     setForgotSuccess(null);
@@ -262,16 +273,29 @@ export const LoginScreen: React.FC = () => {
     try {
       const res = await request('/auth/password-reset/change-with-old/', {
         method: 'POST',
-        body: { login: forgotIdentifier.trim(), old_password: forgotOldPassword, new_password: forgotNewPassword },
+        body: { login: forgotIdentifier.trim(), old_password: forgotOldPassword, new_password: forgotNewPassword, ...(codeAsked ? { verification_code: forgotCode } : {}) },
       });
       if (generation !== recoveryGeneration.current) return;
       setForgotSuccess(res?.detail || 'Parol muvaffaqiyatli almashtirildi!');
+      setForgotCode('');
+      setForgotCodeNote(null);
       setUsername(forgotIdentifier.trim());
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
     } catch (err: any) {
       if (generation !== recoveryGeneration.current) return;
-      recoveryForm.capture(err);
+      if (err?.status === 428 && err?.data?.error === 'otp_required') {
+        // The password was right; nothing has changed yet. The server has
+        // sent (or very recently sent) the code this account signs in with.
+        const where = typeof err.data.phone_hint === 'string' && err.data.phone_hint ? ' (' + err.data.phone_hint + ')' : '';
+        setForgotCode('');
+        setForgotCodeNote(err.data.retry_after_seconds
+          ? 'Tasdiqlash kodi yaqinda Telegramga yuborilgan' + where + '. O‘sha kodni kiriting.'
+          : '6 xonali tasdiqlash kodi Telegramga yuborildi' + where + '.');
+        return;
+      }
+      if (err?.data?.error === 'invalid_otp') recoveryForm.setErrors({ verification_code: err.message });
+      else recoveryForm.capture(err);
       setForgotError(err?.message || 'Parolni almashtirishda xatolik yuz berdi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
@@ -720,8 +744,28 @@ export const LoginScreen: React.FC = () => {
                 }
               />
 
+              {forgotCodeNote !== null && (
+                <>
+                  <Input
+                    label="Telegram tasdiqlash kodi"
+                    placeholder="000000"
+                    value={forgotCode}
+                    onChangeText={value => { setForgotCode(value.replace(/\D/g, '').slice(0, 6)); recoveryForm.clear('verification_code'); }}
+                    error={recoveryForm.errors.verification_code}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
+                    autoFocus
+                  />
+                  <Text style={[styles.instructionText, { color: colors.textSecondary }]}>
+                    {forgotCodeNote} Parol kod tasdiqlangandan keyingina almashadi.
+                  </Text>
+                </>
+              )}
+
               <Button
-                title="Parolni almashtirish"
+                title={forgotCodeNote !== null ? 'Kodni tasdiqlash va almashtirish' : 'Parolni almashtirish'}
                 loading={forgotLoading}
                 onPress={handleChangeWithOld}
                 fullWidth

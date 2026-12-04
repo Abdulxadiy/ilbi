@@ -201,11 +201,10 @@ class TestResets:
         for _ in range(2):
             login_throttle.register_failure(staff.username, OWNER)
 
-        response = api_client.post(
-            CHANGE_WITH_OLD_URL,
-            {"login": staff.username, "old_password": PASSWORD, "new_password": "BrandNewSecret456!"},
-            REMOTE_ADDR=OWNER,
-        )
+        payload = {"login": staff.username, "old_password": PASSWORD, "new_password": "BrandNewSecret456!"}
+        assert api_client.post(CHANGE_WITH_OLD_URL, payload, REMOTE_ADDR=OWNER).status_code == 428
+        code = otp.redis_client.get(otp._otp_key(staff.phone_number))
+        response = api_client.post(CHANGE_WITH_OLD_URL, {**payload, "verification_code": code}, REMOTE_ADDR=OWNER)
 
         assert response.status_code == 200
         assert login_throttle.redis_client.get(login_throttle._strikes_key(staff.username)) == "2"
