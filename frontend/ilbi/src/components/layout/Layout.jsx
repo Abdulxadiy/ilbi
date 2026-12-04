@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import TenantChooser from './TenantChooser';
 import Modal from '../common/Modal';
 import PriceInput from '../common/PriceInput';
 import { cashboxApi, salesApi } from '../../api/client';
@@ -390,7 +391,7 @@ function LayoutContent({ children }) {
           <React.Suspense fallback={null}>
             <div className="animate-fade-in" key={location.pathname}>
             {!isAdmin && !activeTenant && !['/my-tenants', '/profile', '/docs', '/support'].includes(location.pathname)
-              ? <div className="glass-card" style={{ padding: 24 }}>Yuqoridagi menyudan do‘konni tanlang.</div>
+              ? <TenantChooser />
               : (children || <Outlet key={`${user?.id}:${activeTenant?.id || 'platform'}`} />)}
             </div>
           </React.Suspense>

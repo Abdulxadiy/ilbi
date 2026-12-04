@@ -1,5 +1,5 @@
 // Synthetic responses only: this fixture never calls a real API or sends an OTP.
-export function installAuthFixture({ saved = true, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false } = {}) {
+export function installAuthFixture({ saved = true, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false, shopChosen = true } = {}) {
   const tenants = role === 'owner' ? [{ id: 7, name: 'Birinchi do‘kon', is_owner: true, permissions: ['*'] }, { id: 8, name: 'Ikkinchi do‘kon', is_owner: true, permissions: ['*'] }] : [];
   const user = { id: 41, username: 'session_test', first_name: 'Sessiya', last_name: 'Sinov', role, terms_accepted: true, tenants, permissions: ['*'], phone_number: '+998900000041' };
   const jwt = (id, kind) => `fixture.${btoa(JSON.stringify({ user_id: id, exp: Date.now() / 1000 + 3600, token_type: kind }))}.fixture`;
@@ -17,7 +17,8 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
       forgetLogin:async kind=>vault.delete(kind),
     };
   }
-  if (tenants.length) localStorage.setItem('ilbi_active_tenant:41', '7');
+  // shopChosen:false is a browser that never worked in any of the owner's shops.
+  if (tenants.length && shopChosen) localStorage.setItem('ilbi_active_tenant:41', '7');
   if (saved) {
     localStorage.setItem('ilbi_access_token', tokens.access);
     localStorage.setItem('ilbi_refresh_token', tokens.refresh);

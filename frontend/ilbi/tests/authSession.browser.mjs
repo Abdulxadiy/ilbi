@@ -289,6 +289,32 @@ try {
   console.log('PASS changing the password with the old one asks for the Telegram code, rejects a wrong one and completes with the right one');
   await release(change);
 
+  // An owner of several shops, on a browser that never worked in one, picks the shop in place (audit UI-02).
+  const chooser = await open('/pos', { role: 'owner', shopChosen: false });
+  await wait(chooser, 'document.querySelectorAll(".tenant-chooser__shop").length === 2');
+  assert.deepEqual(await chooser.evaluate('[...document.querySelectorAll(".tenant-chooser__shop")].map(node => node.innerText.trim())'), ['Birinchi do‘kon', 'Ikkinchi do‘kon']);
+  assert.equal(await chooser.evaluate('document.querySelector("#tenant-chooser-title").innerText'), 'Qaysi do‘konda ishlaysiz?');
+  assert.equal(await chooser.evaluate('authQA.requests.some(item => item.path.startsWith("/api/v1/catalog/"))'), false, 'No shop data is asked for before a shop is chosen');
+  assert.equal(await chooser.evaluate('localStorage.getItem("ilbi_active_tenant:41")'), null);
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/tenant-chooser.png', Buffer.from(data, 'base64'));
+  }
+  await chooser.resize(390, 800);
+  await delay(200);
+  assert.equal(await chooser.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'The chooser fits a phone screen');
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/tenant-chooser-phone.png', Buffer.from(data, 'base64'));
+  }
+  await chooser.resize(1280, 900);
+  await clickText(chooser, 'Ikkinchi do‘kon');
+  await wait(chooser, '!document.querySelector(".tenant-chooser") && Boolean(document.querySelector(".glass-card.interactive"))');
+  assert.equal(await chooser.evaluate('localStorage.getItem("ilbi_active_tenant:41")'), '8');
+  assert.equal(await chooser.evaluate('sessionStorage.getItem("ilbi_active_tenant:41")'), '8');
+  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it');
+  await release(chooser);
+
   // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
   const intro = await open('/login', { saved: false });
   await wait(intro, 'localStorage.getItem("ilbi_intro_seen") === "1" && Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
