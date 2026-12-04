@@ -7,7 +7,7 @@ async function invoke(channel, ...args) {
   }
 }
 contextBridge.exposeInMainWorld('ilbiDesktop', Object.freeze({
-  version: '1.5.1',
+  version: '1.6.0',
   setup: () => invoke('ilbi:setup'),
   join: code => invoke('ilbi:join',code),
   getJoinState:()=>invoke('ilbi:join-state'),
