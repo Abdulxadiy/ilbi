@@ -359,7 +359,7 @@ def test_telegram_reply_voice_and_sticker():
     assert msg2_res.data["reply_to"]["text"] == "First message"
 
     # 2. Test Voice: send audio upload and download via voice endpoint
-    fake_audio = SimpleUploadedFile("voice.webm", b"RIFFFAKEOPUSDATA", content_type="audio/webm")
+    fake_audio = SimpleUploadedFile("voice.webm", b"\x1a\x45\xdf\xa3FAKEOPUSDATA", content_type="audio/webm")
     voice_res = client.post(
         f"/api/v1/support/guest/{pk}/messages/",
         {"voice": fake_audio, "voice_duration": 12, "client_id": str(uuid.uuid4())},
@@ -374,7 +374,7 @@ def test_telegram_reply_voice_and_sticker():
     stream_res = client.get(f"/api/v1/support/guest/{pk}/messages/{voice_msg_id}/voice/")
     assert stream_res.status_code == 200
     assert stream_res["Content-Type"] == "audio/webm"
-    assert stream_res.content == b"RIFFFAKEOPUSDATA"
+    assert stream_res.content == b"\x1a\x45\xdf\xa3FAKEOPUSDATA"
 
     # 3. Test Sticker: send sticker
     sticker_res = client.post(

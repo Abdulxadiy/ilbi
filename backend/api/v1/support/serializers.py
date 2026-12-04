@@ -4,7 +4,12 @@ from io import BytesIO
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
+from apps.support.media import audio_type
 from apps.support.models import Conversation, Message
+from apps.support.quota import GUEST_VOICE_BYTES, MEGABYTE, VOICE_BYTES
+
+
+MAX_VOICE_SECONDS = 60 * 60
 
 
 def validate_support_image(upload):
@@ -32,16 +37,28 @@ def validate_support_image(upload):
         raise serializers.ValidationError("Use a valid PNG, JPEG or WebP image (up to 16 MP).") from exc
 
 
-def validate_support_voice(upload):
-    if upload.size > 10 * 1024 * 1024:
-        raise serializers.ValidationError("Voice limit: 10 MB.")
-    content_type = getattr(upload, "content_type", "")
-    if content_type and not (content_type.startswith("audio/") or content_type in ("video/webm", "application/ogg")):
+def validate_support_voice(upload, guest=False):
+    limit = GUEST_VOICE_BYTES if guest else VOICE_BYTES
+    if upload.size > limit:
+        raise serializers.ValidationError(f"Ovozli xabar hajmi {limit // MEGABYTE} MB dan oshmasin.")
+    data = upload.read()
+    # The declared content type is chosen by the sender; the bytes are not.
+    if audio_type(data) is None:
         raise serializers.ValidationError("Faqat audio fayllar ruxsat etiladi.")
-    return upload.read()
+    return data
 
 
-class StartSerializer(serializers.Serializer):
+class AttachmentRules:
+    """Shared attachment checks; ``context['guest']`` selects the visitor limits."""
+
+    def validate_image(self, upload):
+        return validate_support_image(upload)
+
+    def validate_voice(self, upload):
+        return validate_support_voice(upload, guest=bool(self.context.get("guest")))
+
+
+class StartSerializer(AttachmentRules, serializers.Serializer):
     name = serializers.CharField(max_length=100)
     subject = serializers.CharField(max_length=160)
     language = serializers.ChoiceField(choices=["uz", "ru", "en"], default="uz", required=False)
@@ -50,7 +67,7 @@ class StartSerializer(serializers.Serializer):
     consent = serializers.BooleanField()
     image = serializers.FileField(required=False)
     voice = serializers.FileField(required=False)
-    voice_duration = serializers.IntegerField(required=False, default=0, min_value=0)
+    voice_duration = serializers.IntegerField(required=False, default=0, min_value=0, max_value=MAX_VOICE_SECONDS)
     sticker = serializers.CharField(required=False, allow_blank=True, max_length=100, default="")
 
     def validate_consent(self, value):
@@ -58,32 +75,20 @@ class StartSerializer(serializers.Serializer):
             raise serializers.ValidationError("Please accept the support privacy notice.")
         return value
 
-    def validate_image(self, upload):
-        return validate_support_image(upload)
-
-    def validate_voice(self, upload):
-        return validate_support_voice(upload)
-
     def validate(self, data):
         if not data.get("text") and not data.get("image") and not data.get("voice") and not data.get("sticker"):
             raise serializers.ValidationError("Xabar, rasm, ovozli xabar yoki stiker talab qilinadi.")
         return data
 
 
-class SendSerializer(serializers.Serializer):
+class SendSerializer(AttachmentRules, serializers.Serializer):
     text = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
     client_id = serializers.UUIDField()
     image = serializers.FileField(required=False)
     voice = serializers.FileField(required=False)
-    voice_duration = serializers.IntegerField(required=False, default=0, min_value=0)
+    voice_duration = serializers.IntegerField(required=False, default=0, min_value=0, max_value=MAX_VOICE_SECONDS)
     sticker = serializers.CharField(required=False, allow_blank=True, max_length=100, default="")
     reply_to_id = serializers.IntegerField(required=False, allow_null=True)
-
-    def validate_image(self, upload):
-        return validate_support_image(upload)
-
-    def validate_voice(self, upload):
-        return validate_support_voice(upload)
 
     def validate(self, data):
         if not data.get("text") and not data.get("image") and not data.get("voice") and not data.get("sticker"):

@@ -22,7 +22,9 @@ from rest_framework.views import APIView
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
 from apps.accounts.services.tenant_context_service import resolve_active_context
+from apps.support.media import LEGACY_AUDIO_TYPE, audio_extension, audio_type
 from apps.support.models import Conversation, Message
+from apps.support.quota import charge_guest_conversation, charge_guest_media
 from apps.support.tasks import enqueue_notification
 from apps.support.notifications import notify_support_message, mark_support_read, suppress_unassigned_operator_alerts
 
@@ -74,6 +76,31 @@ class SupportWriteThrottle(SupportThrottle):
 
     def allow_request(self, request, view):
         return True if request.method in ("GET", "HEAD", "OPTIONS") else super().allow_request(request, view)
+
+
+def ranged_response(request, data, content_type):
+    """Serve ``data`` whole, or the single byte range a media player asked for."""
+    size = len(data)
+    requested = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("Range", "").strip())
+    if not requested or not (requested[1] or requested[2]):
+        response = HttpResponse(data, content_type=content_type)
+        response["Content-Length"] = str(size)
+        return response
+    if requested[1]:
+        first = int(requested[1])
+        last = min(int(requested[2]), size - 1) if requested[2] else size - 1
+    else:
+        first, last = max(size - int(requested[2]), 0), size - 1
+        if int(requested[2]) == 0:
+            first = size
+    if first >= size or first > last:
+        response = HttpResponse(status=416)
+        response["Content-Range"] = f"bytes */{size}"
+        return response
+    response = HttpResponse(data[first:last + 1], status=206, content_type=content_type)
+    response["Content-Range"] = f"bytes {first}-{last}/{size}"
+    response["Content-Length"] = str(last - first + 1)
+    return response
 
 
 def is_operator(request):
@@ -173,7 +200,7 @@ class ConversationsView(SupportView):
 
     @transaction.atomic
     def post(self, request):
-        data = StartSerializer(data=request.data)
+        data = StartSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         data.is_valid(raise_exception=True)
         values = data.validated_data
         if request.user.is_authenticated:
@@ -189,6 +216,9 @@ class ConversationsView(SupportView):
         tenant = None
         if request.user.is_authenticated and request.headers.get("X-Tenant-ID"):
             tenant = resolve_active_context(request.user, request.headers.get("X-Tenant-ID")).tenant
+        if not request.user.is_authenticated:
+            charge_guest_conversation(request)
+            charge_guest_media(request, values.get("image"), values.get("voice"))
         conversation = Conversation.objects.create(
             user=request.user if request.user.is_authenticated else None,
             guest_hash="" if request.user.is_authenticated else guest_hash(request),
@@ -349,7 +379,7 @@ class MessagesView(ConversationView):
     @transaction.atomic
     def post(self, request, pk):
         conversation = self.get_conversation(request, pk, lock=True)
-        serializer = SendSerializer(data=request.data)
+        serializer = SendSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         sender = "operator" if self.inbox else "visitor"
@@ -368,6 +398,8 @@ class MessagesView(ConversationView):
             raise ValidationError("Reopen the conversation before sending a message.")
         if self.inbox and (conversation.operator_id != request.user.pk or conversation.status != "active"):
             return Response({"detail": "Accept the conversation before replying."}, status=409)
+        if not request.user.is_authenticated:
+            charge_guest_media(request, data.get("image"), data.get("voice"))
 
         # Legacy personal threads remain private; bind only an explicitly
         # selected, authenticated visitor store, never an operator's guess.
@@ -453,9 +485,9 @@ class VoiceView(ConversationView):
         conversation = self.get_conversation(request, pk)
         message = get_object_or_404(conversation.messages, pk=message_id, has_voice=True)
         data = bytes(message.voice_data) if message.voice_data else b""
-        response = HttpResponse(data, content_type="audio/webm")
-        response["Content-Length"] = str(len(data))
-        response["Content-Disposition"] = f'inline; filename="voice-{message_id}.webm"'
+        media_type = audio_type(data) or LEGACY_AUDIO_TYPE
+        response = ranged_response(request, data, media_type)
+        response["Content-Disposition"] = f'inline; filename="voice-{message_id}.{audio_extension(media_type)}"'
         response["X-Content-Type-Options"] = "nosniff"
         response["Accept-Ranges"] = "bytes"
         return response
