@@ -9,5 +9,7 @@
     }
     var theme = saved === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
-  } catch (e) {}
+  } catch {
+    // Storage can be blocked; the default theme stays.
+  }
 })();
