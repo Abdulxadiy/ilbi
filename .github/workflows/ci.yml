@@ -62,6 +62,10 @@ jobs:
           python3 -m unittest discover -s tests/deployment -p 'test_mobile_bundle_sources.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_linux_downloads.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_release*.py' -v
+      - name: Test the edge policy with the shipped Nginx files
+        run: |
+          command -v nginx >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx; }
+          python3 -m unittest discover -s tests/deployment -p 'test_edge_policy.py' -v
       - name: Fetch isolated test images
         run: |
           docker pull nginx:alpine
