@@ -41,6 +41,7 @@ from api.v1.accounts.views.misc import (
 )
 from apps.accounts.services import login_throttle, login_ticket_service, password_reset_service
 from apps.accounts.services.phone_utils import mask_phone_number
+from apps.core.utils.client_ip import client_ip
 
 __all__ = [
     "PasswordResetRequestView",
@@ -128,7 +129,10 @@ class ChangePasswordWithOldView(APIView):
         old_password = serializer.validated_data["old_password"]
         new_password = serializer.validated_data["new_password"]
 
-        locked, remaining = login_throttle.is_locked(login)
+        # No ticket protects this endpoint, so failures are charged to the
+        # calling client only (see login_throttle).
+        address = client_ip(request)
+        locked, remaining = login_throttle.is_locked(login, address)
         if locked:
             return Response(
                 {
@@ -148,10 +152,13 @@ class ChangePasswordWithOldView(APIView):
         )
 
         if not ok:
-            login_throttle.register_failure(login)
+            login_throttle.register_failure(login, address)
             return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
 
-        login_throttle.register_success(login)
+        # Knowing the old password proves nothing about the second factor,
+        # so only this client's own failures are forgotten: account-wide
+        # OTP locks and ban strikes must survive a password change.
+        login_throttle.clear_client(login, address)
         return Response({"detail": msg}, status=status.HTTP_200_OK)
 
 
