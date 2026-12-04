@@ -37,6 +37,7 @@ from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_anoth
 from apps.accounts.services.password_reset_service import request_password_reset_for_user
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
+from apps.tenants import pause as tenant_pause
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tenants.settings_revision import settings_revision
 from apps.accounts.services.permission_service import PermissionService
@@ -45,11 +46,13 @@ from apps.tenants.services import TenantService, TenantServiceError
 from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, escape_markdown, is_group_destination
 
 from .serializers import (
+    PausedTenantSerializer,
     SellerProfileBindingSerializer,
     SellerProfileInputSerializer,
     SellerProfileOutputSerializer,
     SellerProfileReviewQueueSerializer,
     SellerProfileReviewSerializer,
+    TenantActivitySerializer,
     TenantAdminSerializer,
     TenantCompactSerializer,
     TenantChangeOwnerSerializer,
@@ -446,31 +449,47 @@ class TenantChangeOwnerView(APIView):
 
 
 class TenantDeactivateView(TenantContextMixin, APIView):
-    """POST /api/v1/tenants/<tenant_pk>/deactivate/ -- platform_admin (any) oe owner (own)"""
+    """POST /api/v1/tenants/{id}/deactivate/ -- platform_admin (any) or owner (the shop they are working in).
+
+    The shop is closed for everybody. Who closed it is remembered, so that the
+    owner can open a shop they closed themselves, and nobody but the platform
+    can open one the platform closed.
+    """
 
     permission_classes = [IsTenantOwnerOrPlatformAdmin]
 
-    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    @extend_schema(request=None, responses={200: TenantActivitySerializer})
     def post(self, request, pk):
         tenant = get_object_or_404(Tenant, pk=pk)
         self.check_object_permissions(request, tenant)
-        tenant.is_active = False
-        tenant.save(update_fields=["is_active"])
+        tenant = tenant_pause.pause(tenant.pk, actor=request.user, request=request)
         return Response({"id": tenant.id, "is_active": tenant.is_active})
 
 
-class TenantActivateView(TenantContextMixin, APIView):
-    """POST /api/v1/tenants/{id}/activate/ — platform_admin (any) or owner (own)."""
+class TenantActivateView(APIView):
+    """POST /api/v1/tenants/{id}/activate/ -- platform_admin (any) or the owner who paused it.
 
-    permission_classes = [IsTenantOwnerOrPlatformAdmin]
+    A paused shop can never be the caller's working shop, so the owner is
+    recognised here by ownership, not by X-Tenant-ID.
+    """
 
-    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=None, responses={200: TenantActivitySerializer})
     def post(self, request, pk):
         tenant = get_object_or_404(Tenant, pk=pk)
-        self.check_object_permissions(request, tenant)
-        tenant.is_active = True
-        tenant.save(update_fields=["is_active"])
+        tenant = tenant_pause.resume(tenant.pk, actor=request.user, request=request)
         return Response({"id": tenant.id, "is_active": tenant.is_active})
+
+
+class MyPausedTenantsView(APIView):
+    """GET /api/v1/tenants/my/paused/ -- the owner's shops that are switched off."""
+
+    permission_classes = [IsActiveOwner]
+
+    @extend_schema(request=None, responses={200: PausedTenantSerializer(many=True)})
+    def get(self, request):
+        return Response(PausedTenantSerializer(tenant_pause.paused_for_owner(request.user), many=True).data)
 
 
 class CurrentTenantView(TenantContextMixin, APIView):

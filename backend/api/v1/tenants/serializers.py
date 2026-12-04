@@ -111,6 +111,23 @@ class TenantMySerializer(serializers.ModelSerializer):
         return {"id": profile.id, "official_name": profile.official_name, "status": profile.status}
 
 
+class TenantActivitySerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    is_active = serializers.BooleanField(read_only=True)
+
+
+class PausedTenantSerializer(serializers.Serializer):
+    """One of the owner's switched-off shops."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    public_code = serializers.CharField(read_only=True)
+    address = serializers.CharField(read_only=True, allow_blank=True)
+    paused_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    # False: the platform closed it (or nobody knows who did), so only the platform opens it.
+    can_resume = serializers.BooleanField(read_only=True)
+
+
 class SellerProfileOutputSerializer(serializers.ModelSerializer):
     tax_identifier_masked = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)

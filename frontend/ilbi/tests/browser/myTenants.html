@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uz"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"></head>
+<body><div id="root"></div><script type="module">
+// Synthetic responses only: no real shop is paused or reopened by this page.
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import AuthContext from '/src/context/authContext.js';
+import { ThemeProvider } from '/src/context/ThemeContext.jsx';
+import { TenantProvider } from '/src/context/TenantContext.jsx';
+import { ToastProvider } from '/src/context/ToastContext.jsx';
+import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
+import Layout from '/src/components/layout/Layout.jsx';
+import MyTenants from '/src/pages/MyTenants.jsx';
+import '/src/index.css';
+
+const shop = (id, name) => ({ id, name, public_code: `QA00000${id}`, address: 'Toshkent shahri', is_active: true, seller_profile: null });
+window.tenantsQA = {
+  requests: [], failResume: false, profileRefreshes: 0,
+  working: [],
+  paused: [
+    { id: 8, name: 'Yunusobod do‘koni', public_code: 'QA000008', address: '', paused_at: '2026-12-01T09:30:00+05:00', can_resume: true },
+    { id: 9, name: 'Sergeli do‘koni', public_code: 'QA000009', address: '', paused_at: null, can_resume: false },
+  ],
+};
+// The last shop this browser worked in is the paused one, as it would be for a real owner.
+localStorage.setItem('ilbi_active_tenant:51', '8');
+localStorage.setItem('ilbi_access_token', `fixture.${btoa(JSON.stringify({user_id:51}))}.fixture`);
+const membership = row => ({ id: row.id, name: row.name, is_owner: true, permissions: ['*'] });
+const profile = () => ({ id: 51, role: 'owner', first_name: 'Aziz', last_name: 'Karimov', username: 'aziz', tenants: tenantsQA.working.map(membership) });
+
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, options = {}) => {
+  const url = new URL(input, location.origin), path = url.pathname, method = options.method || 'GET';
+  if (!path.startsWith('/api/')) return nativeFetch(input, options);
+  tenantsQA.requests.push({ path, method, tenant: options.headers?.['X-Tenant-ID'] || null });
+  const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+  if (path === '/api/v1/tenants/my/') return json(tenantsQA.working);
+  if (path === '/api/v1/tenants/my/paused/') return json(tenantsQA.paused);
+  if (path === '/api/v1/tenants/seller-profiles/') return json([]);
+  const resume = path.match(/^\/api\/v1\/tenants\/(\d+)\/activate\/$/);
+  if (resume && method === 'POST') {
+    const row = tenantsQA.paused.find(item => item.id === Number(resume[1]));
+    if (tenantsQA.failResume) return json({ detail: 'Sinov: hozir yoqib bo‘lmadi' }, 409);
+    if (!row || !row.can_resume) return json({ detail: 'Bu do‘kon platforma tomonidan to‘xtatilgan.' }, 403);
+    tenantsQA.paused = tenantsQA.paused.filter(item => item !== row);
+    tenantsQA.working = [...tenantsQA.working, shop(row.id, row.name)];
+    return json({ id: row.id, is_active: true });
+  }
+  if (path === '/api/v1/cashbox/shift/current/') return json({ id: 1, is_open: true });
+  if (path === '/api/v1/sales/notifications/') return json({ results: [], count: 0, unread_count: 0 });
+  if (path === '/api/v1/tenants/current/') return json({ id: tenantsQA.working[0]?.id || null, usd_rate: '12800' });
+  throw Error('Unexpected fixture request: ' + path);
+};
+
+function App() {
+  const [user, setUser] = useState(profile);
+  const auth = {
+    user, isOwner: true, isAdmin: false, isAuthenticated: true, role: 'owner', logout() {},
+    refreshProfile: async () => { tenantsQA.profileRefreshes += 1; setUser(profile()); },
+  };
+  return React.createElement(AuthContext.Provider, { value: auth },
+    React.createElement(ThemeProvider, null, React.createElement(TenantProvider, null,
+      React.createElement(ToastProvider, null, React.createElement(ConfirmProvider, null,
+        React.createElement(MemoryRouter, { initialEntries: ['/my-tenants'] }, React.createElement(Routes, null,
+          React.createElement(Route, { element: React.createElement(Layout) },
+            React.createElement(Route, { path: 'my-tenants', element: React.createElement(MyTenants) })),
+        )),
+      )),
+    )),
+  );
+}
+createRoot(document.getElementById('root')).render(React.createElement(App));
+</script></body></html>

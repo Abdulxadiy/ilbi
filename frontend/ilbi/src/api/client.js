@@ -399,6 +399,7 @@ export const analyticsApi = {
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),
+  getMyPausedTenants: () => request('/tenants/my/paused/'),
   createMyTenant: (data) => request('/tenants/my/', {
     method: 'POST',
     body: JSON.stringify(data),
