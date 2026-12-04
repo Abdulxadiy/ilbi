@@ -47,7 +47,7 @@ describe('Native invitation/reset links', () => {
     expect(request).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Taklif yoki tiklash havolasi').props.secureTextEntry).toBe(true);
     await fireEvent.press(screen.getByText('Havolani tekshirish'));
-    expect(request).toHaveBeenCalledWith('/auth/password-reset/verify/?token=' + token, expect.objectContaining({ skipTenant: true, expectedServerScope: 'https://ilbi.uz/api/v1' }));
+    expect(request).toHaveBeenCalledWith('/auth/password-reset/verify/', expect.objectContaining({ method: 'POST', body: { token }, skipTenant: true, expectedServerScope: 'https://ilbi.uz/api/v1' }));
     expect(await screen.findByText('Jamoaga xush kelibsiz · Contract store · Kassir')).toBeTruthy();
   });
   test('incoming link is inspected once without consuming a token or sending OTP/password', async () => {
@@ -134,7 +134,7 @@ describe('Native invitation/reset links', () => {
   });
   test('late verification from an old link cannot populate the replacement account screen', async () => {
     let finish!: (value: any) => void;
-    jest.mocked(request).mockImplementation(path => path.endsWith(token) ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(info({ tenant_name: 'Second' })));
+    jest.mocked(request).mockImplementation((_path, options) => options?.body?.token === token ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(info({ tenant_name: 'Second' })));
     const screen = await openWithToken(); await waitFor(() => expect(finish).toBeDefined());
     mockParams = { token: 'different-invitation-abcdef123456789' };
     await screen.rerender(<ThemeProvider><SetupAccountScreen /></ThemeProvider>);

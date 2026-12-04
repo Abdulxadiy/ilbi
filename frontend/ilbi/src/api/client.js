@@ -299,8 +299,13 @@ export const authApi = {
       body: JSON.stringify({ login, old_password, new_password }),
     }),
 
+  // The link token is a credential: it travels in the body, never in a URL
+  // that proxies and access logs record.
   passwordResetVerify: (token) =>
-    request('/auth/password-reset/verify/?token=' + encodeURIComponent(token)),
+    request('/auth/password-reset/verify/', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 
   passwordResetConfirm: (data) =>
     request('/auth/password-reset/confirm/', {

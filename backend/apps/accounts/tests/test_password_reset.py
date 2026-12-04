@@ -625,6 +625,31 @@ class TestPasswordResetEnhancements:
         res_after = client.get(VERIFY_URL + f"?token={token}")
         assert res_after.json()["valid"] is False
 
+    def test_verify_reads_the_token_from_the_body(self, client, staff_with_email):
+        """The link token stays out of URLs, and so out of access logs (audit SEC-10)."""
+        VERIFY_URL = "/api/v1/auth/password-reset/verify/"
+        token = password_reset_service.generate_reset_token()
+        password_reset_service.store_reset_token(
+            token, staff_with_email.id, purpose="new_employee",
+            extra_context={"tenant_name": "Test Supermarket", "position": "Kassir"},
+        )
+
+        posted = client.post(VERIFY_URL, {"token": token}, content_type="application/json")
+
+        assert posted.status_code == 200
+        assert posted.json()["valid"] is True
+        assert posted.json()["purpose"] == "new_employee"
+        assert posted.json()["tenant_name"] == "Test Supermarket"
+        # Same answer as the query-string form that installed apps still use.
+        assert posted.json() == client.get(VERIFY_URL, {"token": token}).json()
+        # Reading it twice consumed nothing.
+        assert password_reset_service.peek_reset_token(token) is not None
+
+        for body in ({}, {"token": ""}, {"token": 7}, {"token": ["x"]}, {"token": "unknown"}):
+            answer = client.post(VERIFY_URL, body, content_type="application/json")
+            assert answer.status_code in (200, 400), body
+            assert answer.json()["valid"] is False, body
+
 
 @pytest.mark.django_db
 class TestInvitationResume:

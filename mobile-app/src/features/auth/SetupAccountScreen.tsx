@@ -32,7 +32,7 @@ function SetupBody({ incoming }: { incoming: string }) {
     const operation = ++sequence.current;
     try {
       const token = setupToken(link); assertAuthScope(scope);
-      const parsed = parseSetupInfo(await request('/auth/password-reset/verify/?token=' + encodeURIComponent(token), { skipTenant: true, expectedServerScope: scope.server }));
+      const parsed = parseSetupInfo(await request('/auth/password-reset/verify/', { method: 'POST', body: { token }, skipTenant: true, expectedServerScope: scope.server }));
       if (!current(operation)) return;
       checkedToken.current = token; setInfo(parsed); setRecheck(false); setUsername(''); setPassword(''); setConfirm('');
     } catch (failure: any) {

@@ -251,18 +251,29 @@ class PasswordResetResumeView(APIView):
 
 
 class PasswordResetVerifyView(APIView):
-    """GET /api/v1/auth/password-reset/verify/?token=<token>
+    """POST /api/v1/auth/password-reset/verify/  {"token": "<token>"}
 
     Validates a password reset or onboarding setup token and returns tailored UI metadata
     (purpose, tenant_name, position, username, masked phone/email).
     Does NOT consume the token (read-only peek).
+
+    The token is a credential, so clients send it in the body, where it is
+    not written to access logs. ``GET ?token=`` keeps working for app
+    versions that are already installed.
     """
 
     permission_classes = [AllowAny]
 
+    @extend_schema(request=InvitationResumeSerializer, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        token = request.data.get("token", "")
+        return self._inspect(token.strip() if isinstance(token, str) else "")
+
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
-        token = request.query_params.get("token", "").strip()
+        return self._inspect(request.query_params.get("token", "").strip())
+
+    def _inspect(self, token):
         if not token:
             return Response(
                 {"valid": False, "detail": "Xavfsizlik tokeni kiritilmadi."},
