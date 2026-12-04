@@ -10,6 +10,7 @@ import { authApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import IlbiLogo from '../components/common/IlbiLogo';
 import IlbiIntroAnimation from '../components/common/IlbiIntroAnimation';
+import { rememberIntroSeen, shouldShowIntro } from '../utils/introSeen.js';
 import TelegramConnectionGate from '../components/auth/TelegramConnectionGate';
 import DesktopAccess from '../components/sync/DesktopAccess';
 import { readRememberedLogin, rememberLogin, forgetRememberedLogin } from '../utils/rememberedLogin';
@@ -23,7 +24,8 @@ export default function Login() {
   const { isDark, toggleTheme } = useTheme();
   const toast = useToast();
 
-  const [showIntro, setShowIntro] = useState(true);
+  // Shown on a browser's first visit only; the "Intro" button replays it.
+  const [showIntro, setShowIntro] = useState(shouldShowIntro);
   const [step, setStep] = useState(1); // 1 = credentials, 2 = Telegram binding, 3 = OTP
   const [rememberMe, setRememberMe] = useState(() => {
     const saved = localStore.getItem('ilbi_remember_me');
@@ -394,7 +396,10 @@ export default function Login() {
       {/* Fullscreen Intro Animation */}
       {showIntro && (
         <IlbiIntroAnimation
-          onComplete={() => setShowIntro(false)}
+          onComplete={() => {
+            rememberIntroSeen();
+            setShowIntro(false);
+          }}
         />
       )}
 

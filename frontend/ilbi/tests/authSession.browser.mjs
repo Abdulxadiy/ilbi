@@ -289,6 +289,24 @@ try {
   console.log('PASS changing the password with the old one asks for the Telegram code, rejects a wrong one and completes with the right one');
   await release(change);
 
+  // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
+  const intro = await open('/login', { saved: false });
+  await wait(intro, 'localStorage.getItem("ilbi_intro_seen") === "1" && Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
+  await intro.call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__introNodes = 0; new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && (node.matches('.ilbi-intro') || node.querySelector('.ilbi-intro'))) window.__introNodes += 1; }).observe(document, { childList: true, subtree: true });` });
+  await intro.call('Page.reload', {});
+  await wait(intro, 'window.__introNodes === 0 && Boolean(document.querySelector("#username"))');
+  await delay(400);
+  assert.equal(await intro.evaluate('window.__introNodes'), 0, 'A returning visitor goes straight to the form');
+  assert.equal(await intro.evaluate('Boolean(document.querySelector(".ilbi-intro"))'), false);
+  await fill(intro, '#username', 'session_test');
+  assert.equal(await intro.evaluate('document.querySelector("#username").value'), 'session_test');
+  await intro.evaluate('document.querySelector("button[title=\\"Kirish animatsiyasini qayta ko‘rish\\"]").click()');
+  await wait(intro, 'window.__introNodes === 1');
+  await wait(intro, '!document.querySelector(".ilbi-intro")');
+  assert.equal(await intro.evaluate('document.querySelector("#username").value'), 'session_test', 'Replaying keeps what was typed');
+  console.log('PASS the opening animation is shown on the first visit only and can be replayed');
+  await release(intro);
+
   for (const browser of browsers) assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
 } finally {
   for (const browser of browsers) await browser.close();
