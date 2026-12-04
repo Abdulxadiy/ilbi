@@ -40,6 +40,7 @@ from api.v1.accounts.views.misc import (
     get_current_telegram_contact,
     get_telegram_contact_or_error,
     send_otp_or_error,
+    wait_text,
 )
 from apps.accounts.services import login_throttle, login_ticket_service, otp_services, password_reset_service
 from apps.accounts.services.demo_access_service import DemoAccessService
@@ -171,7 +172,7 @@ class ChangePasswordWithOldView(APIView):
                 {
                     "detail": (
                         "Ushbu hisobga kirish urinishlari ko‘payib ketgani sababli "
-                        f"vaqtincha bloklandi. Iltimos, {remaining} soniyadan keyin qayta urinib ko‘ring."
+                        f"vaqtincha bloklandi. Iltimos, {wait_text(remaining)}dan keyin qayta urinib ko‘ring."
                     ),
                     "retry_after_seconds": remaining,
                 },

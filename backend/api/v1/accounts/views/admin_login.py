@@ -30,6 +30,7 @@ from api.v1.accounts.views.misc import (
     get_telegram_contact_or_error,
     issue_tokens,
     send_otp_or_error,
+    wait_text,
 )
 
 User = get_user_model()
@@ -37,15 +38,14 @@ User = get_user_model()
 
 def _bad_credentials():
     return Response(
-        {"detail": "Username or password incorrect!"},
+        {"detail": "Login yoki parol noto‘g‘ri"},
         status=status.HTTP_401_UNAUTHORIZED,
-
     )
 
 
 def _bad_otp():
     return Response(
-        {"detail": "Verification code incorrect!"},
+        {"detail": "Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan."},
         status=status.HTTP_401_UNAUTHORIZED,
     )
 
@@ -61,15 +61,16 @@ def _bad_ticket():
 
 
 def _blocked(second_remining: int):
+    """A lock that ends by itself names its wait; a disabled account names who can restore it."""
+    if second_remining > 0:
+        detail = (
+            "Noto‘g‘ri urinishlar ko‘payib ketgani uchun kirish vaqtincha bloklandi. "
+            f"{wait_text(second_remining)}dan keyin qayta urinib ko‘ring."
+        )
+    else:
+        detail = "Hisob bloklangan. Kirishni tiklash uchun do‘kon egasiga yoki yordam markaziga murojaat qiling."
     return Response(
-        {
-            "detail": (
-                "Too many failed attempts from this device. Access to"
-                "this platform has been blocked. Contact the"
-                "administrator to restore access."
-            ),
-            "retry_after_seconds": second_remining,
-        },
+        {"detail": detail, "retry_after_seconds": second_remining},
         status=status.HTTP_429_TOO_MANY_REQUESTS,
     )
 

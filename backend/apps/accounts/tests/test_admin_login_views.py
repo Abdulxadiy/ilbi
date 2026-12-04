@@ -90,7 +90,7 @@ class TestAdminLoginPasswordStep:
         )
 
         assert response.status_code == 401
-        assert response.data["detail"] == "Username or password incorrect!"
+        assert response.data["detail"] == "Login yoki parol noto‘g‘ri"
 
     def test_nonexistent_username_rejected_identically(self, api_client, staff_with_credentials):
         # The response for a wrong password on a REAL username must be
@@ -265,7 +265,7 @@ class TestAdminLoginOTPStep:
         )
 
         assert response.status_code == 401
-        assert response.data["detail"] == "Verification code incorrect!"
+        assert response.data["detail"] == "Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan."
 
     def test_five_wrong_codes_consume_ticket(self, api_client, staff_with_credentials):
         ticket = self._ticket(api_client, staff_with_credentials)
@@ -390,5 +390,9 @@ class TestBannedAccountLogin:
         )
 
         assert response.status_code == 429
-        assert "blocked" in response.data["detail"]
+        assert response.data["retry_after_seconds"] == 0
+        # No wait would help here, so the message names who can restore the account instead.
+        assert response.data["detail"] == (
+            "Hisob bloklangan. Kirishni tiklash uchun do‘kon egasiga yoki yordam markaziga murojaat qiling."
+        )
 

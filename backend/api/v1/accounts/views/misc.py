@@ -43,6 +43,15 @@ def issue_tokens(user, *, mfa_verified_at=None):
         "refresh": str(refresh),
     }
 
+def wait_text(seconds: int) -> str:
+    """A wait in the largest unit that fits, rounded up: 45 soniya, 12 daqiqa, 24 soat."""
+    if seconds < 60:
+        return f"{max(seconds, 1)} soniya"
+    if seconds < 3600:
+        return f"{-(-seconds // 60)} daqiqa"
+    return f"{-(-seconds // 3600)} soat"
+
+
 def get_current_telegram_contact(phone_number):
     """Only a contact registered through the configured bot counts as linked."""
     bot_id = current_bot_id()
