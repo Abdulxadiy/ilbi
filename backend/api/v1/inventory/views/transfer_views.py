@@ -3,7 +3,9 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.permissions import HasEmployeePermission
+from api.schema import optional_pagination
 from api.v1.inventory.idempotency import keyed_inventory_mutation
 from api.v1.inventory.serializers import (
     TenantTransferCreateSerializer,
@@ -22,7 +24,7 @@ class TenantTransferListCreateView(InventoryAPIView):
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.transfer_stock"
 
-    @extend_schema(request=None, responses={200: TenantTransferOutputSerializer(many=True)})
+    @extend_schema(request=None, responses={200: optional_pagination(TenantTransferOutputSerializer)})
     def get(self, request):
         transfers = TenantTransfer.objects.filter(
             source_tenant=self.tenant
@@ -38,11 +40,15 @@ class TenantTransferListCreateView(InventoryAPIView):
                 raise ValidationError({'status': ['Transfer holati noto‘g‘ri.']})
             transfers = transfers.filter(status=state)
         if request.query_params.get('page'):
-            from api.pagination import StandardResultsSetPagination
             pagination = StandardResultsSetPagination()
             rows = pagination.paginate_queryset(transfers, request)
-            return pagination.get_paginated_response(TenantTransferOutputSerializer(rows, many=True).data)
-        return Response(TenantTransferOutputSerializer(transfers, many=True).data)
+            response = pagination.get_paginated_response(TenantTransferOutputSerializer(rows, many=True).data)
+            # The "waiting for you" badge must not depend on the page or status filter in view.
+            response.data['summary'] = {'pending_incoming_count': TenantTransfer.objects.filter(
+                destination_tenant=self.tenant, status=TenantTransfer.STATUS_PENDING,
+            ).count()}
+            return response
+        return Response(TenantTransferOutputSerializer(unpaginated(transfers), many=True).data)
 
     @extend_schema(request=TenantTransferCreateSerializer, responses={201: TenantTransferOutputSerializer})
     @keyed_inventory_mutation('transfer', 'transfer.dispatch')

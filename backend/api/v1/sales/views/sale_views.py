@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission, IsActiveOwner
 from api.schema import optional_pagination
 from api.v1.sales.serializers import (
@@ -108,7 +109,7 @@ class SaleListCreateView(SalesAPIView):
                 )
             return response
 
-        return Response(SaleOutputSerializer(qs, many=True, context={"request": request}).data)
+        return Response(SaleOutputSerializer(unpaginated(qs), many=True, context={"request": request}).data)
 
     @extend_schema(request=SaleCreateInputSerializer, responses={201: SaleOutputSerializer(many=True)})
     def post(self, request):

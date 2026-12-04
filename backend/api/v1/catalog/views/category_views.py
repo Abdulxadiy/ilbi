@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
 from api.query_params import positive_id
 from api.permissions import HasEmployeePermission
 from api.schema import optional_pagination
@@ -49,7 +50,7 @@ class CategoryListCreateView(CatalogAPIView):
             page_data = paginator.paginate_queryset(categories, request)
             return paginator.get_paginated_response(CategoryOutputSerializer(page_data, many=True).data)
 
-        return Response(CategoryOutputSerializer(categories, many=True).data)
+        return Response(CategoryOutputSerializer(unpaginated(categories), many=True).data)
 
     @extend_schema(request=CategoryCreateSerializer, responses={201: CategoryOutputSerializer})
     def post(self, request):

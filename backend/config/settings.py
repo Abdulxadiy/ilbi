@@ -184,6 +184,11 @@ REST_FRAMEWORK = {
     },
 }
 
+# A list request without ?page= answers with a plain array (older screens and
+# bounded lookups such as ?ids= rely on it). Above this many rows the request
+# is refused with `pagination_required` instead of loading a whole shop history.
+UNPAGINATED_LIST_MAX_ROWS = 1000
+
 try:
     APP_VERSION = importlib.metadata.version("ilbi")
 except importlib.metadata.PackageNotFoundError:

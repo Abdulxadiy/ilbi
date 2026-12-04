@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from api.mixins import OwnerStaffOnlyAPIView
-from api.pagination import StandardResultsSetPagination
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import ShiftStatusSerializer, optional_pagination
 from api.v1.cashbox.serializers import (
@@ -67,7 +67,7 @@ class CashExpenseListCreateView(_BaseCashboxAPIView):
         expenses = filter_cashbox_rows(expenses, request, "category")
         if request.query_params.get("page"):
             return cashbox_page(expenses, request, CashExpenseSerializer)
-        serializer = CashExpenseSerializer(expenses, many=True)
+        serializer = CashExpenseSerializer(unpaginated(expenses), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(request=CashExpenseSerializer, responses={201: CashExpenseSerializer})
@@ -104,7 +104,7 @@ class CashIncomeListCreateView(_BaseCashboxAPIView):
         incomes = filter_cashbox_rows(incomes, request, "source")
         if request.query_params.get("page"):
             return cashbox_page(incomes, request, CashIncomeSerializer)
-        serializer = CashIncomeSerializer(incomes, many=True)
+        serializer = CashIncomeSerializer(unpaginated(incomes), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(request=CashIncomeSerializer, responses={201: CashIncomeSerializer})
@@ -193,7 +193,7 @@ class DailyCashReportListView(_BaseCashboxAPIView):
             Prefetch("incomes", queryset=CashIncome.objects.select_related("recorded_by")),
             Prefetch("expenses", queryset=CashExpense.objects.select_related("recorded_by")),
         )
-        serializer = DailyCashReportSerializer(reports, many=True)
+        serializer = DailyCashReportSerializer(unpaginated(reports), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

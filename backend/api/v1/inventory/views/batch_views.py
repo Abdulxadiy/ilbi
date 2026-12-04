@@ -1,11 +1,14 @@
 from datetime import timedelta
 
+from django.db.models import Count, Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.permissions import HasEmployeePermission
+from api.schema import optional_pagination
 from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
 from apps.inventory.models import StockBatch
 
@@ -58,7 +61,7 @@ class StockBatchListView(InventoryAPIView):
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.view_stock"
 
-    @extend_schema(parameters=[BatchListQuerySerializer], responses={200: StockBatchOutputSerializer(many=True)})
+    @extend_schema(parameters=[BatchListQuerySerializer], responses={200: optional_pagination(StockBatchOutputSerializer)})
     def get(self, request):
         query = BatchListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
@@ -78,13 +81,13 @@ class StockBatchListView(InventoryAPIView):
         elif params["status"] == "valid":
             batches = batches.filter(expires_on__gt=today + timedelta(days=30))
         if params.get("search"):
-            from django.db.models import Q
             from apps.accounts.services.permission_service import PermissionService
 
             search_term = params["search"].strip()
             search_q = (
                 Q(batch_code__icontains=search_term)
                 | Q(product_variant__product__name__icontains=search_term)
+                | Q(product_variant__name__icontains=search_term)
             )
             if PermissionService.has_permission(
                 request.user, "inventory.view_supplier", tenant=self.tenant, employee=self.employee
@@ -92,10 +95,21 @@ class StockBatchListView(InventoryAPIView):
                 search_q |= Q(supplier__icontains=search_term)
 
             batches = batches.filter(search_q)
+        batches = batches.order_by("expires_on", "pk")
+        if request.query_params.get("page"):
+            paginator = StandardResultsSetPagination()
+            rows = paginator.paginate_queryset(batches, request)
+            response = paginator.get_paginated_response(
+                StockBatchOutputSerializer(rows, many=True, context={"request": request}).data
+            )
+            # Shop-wide warning figures, independent of the page, search and status in view.
+            response.data["summary"] = StockBatch.objects.filter(tenant=self.tenant, quantity__gt=0).aggregate(
+                expired_count=Count("pk", filter=Q(expires_on__lt=today)),
+                soon_count=Count("pk", filter=Q(expires_on__gte=today, expires_on__lte=today + timedelta(days=30))),
+            )
+            return response
         return Response(
-            StockBatchOutputSerializer(
-                batches.order_by("expires_on", "pk"), many=True, context={"request": request}
-            ).data
+            StockBatchOutputSerializer(unpaginated(batches), many=True, context={"request": request}).data
         )
 
 

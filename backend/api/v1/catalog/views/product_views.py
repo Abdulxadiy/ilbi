@@ -12,6 +12,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
 from api.parsers import ObjectJSONParser
 from api.query_params import positive_id, nonnegative_price
 from api.permissions import HasEmployeePermission
@@ -105,7 +106,7 @@ class ProductListCreateView(CatalogAPIView):
             )
 
         return Response(
-            ProductOutputSerializer(qs, many=True, context={"request": request}).data
+            ProductOutputSerializer(unpaginated(qs), many=True, context={"request": request}).data
         )
 
     @extend_schema(request=ProductCreateSerializer, responses={201: ProductOutputSerializer})
@@ -569,6 +570,6 @@ class ProductVariantListView(CatalogAPIView):
             )
 
         return Response(
-            ProductVariantOutputSerializer(ordered_qs, many=True, context={"request": request}).data,
+            ProductVariantOutputSerializer(unpaginated(ordered_qs), many=True, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )

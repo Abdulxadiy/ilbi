@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import optional_pagination
 from api.v1.sales.serializers import (
@@ -79,7 +80,7 @@ class CounterpartyListCreateView(SalesAPIView):
             )
             response.data['summary'] = summary
             return response
-        return Response(CounterpartyOutputSerializer(qs, many=True).data)
+        return Response(CounterpartyOutputSerializer(unpaginated(qs), many=True).data)
 
     @extend_schema(request=CounterpartyCreateSerializer, responses={201: CounterpartyOutputSerializer})
     def post(self, request):
@@ -156,7 +157,7 @@ class DebtPaymentListCreateView(SalesAPIView):
             paginator = StandardResultsSetPagination()
             rows = paginator.paginate_queryset(payments, request)
             return paginator.get_paginated_response(DebtPaymentOutputSerializer(rows, many=True).data)
-        return Response(DebtPaymentOutputSerializer(payments, many=True).data)
+        return Response(DebtPaymentOutputSerializer(unpaginated(payments), many=True).data)
 
     @extend_schema(request=DebtPaymentCreateSerializer, responses={201: DebtPaymentOutputSerializer})
     def post(self, request, counterparty_id):
@@ -319,5 +320,5 @@ class CounterpartySalesListView(SalesAPIView):
             return response
         return Response({
             'counterparty': CounterpartyOutputSerializer(cp).data, **summary, 'summary': summary,
-            'sales': SaleOutputSerializer(qs, many=True, context={'request': request}).data,
+            'sales': SaleOutputSerializer(unpaginated(qs), many=True, context={'request': request}).data,
         })

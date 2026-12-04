@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
 from api.query_params import positive_id
 from api.schema import optional_pagination
@@ -71,7 +72,7 @@ class StockMovementListView(InventoryAPIView):
                 StockMovementOutputSerializer(page_data, many=True, context={"request": request}).data
             )
 
-        return Response(StockMovementOutputSerializer(movements, many=True, context={"request": request}).data)
+        return Response(StockMovementOutputSerializer(unpaginated(movements), many=True, context={"request": request}).data)
 
 
 class _BaseMovementCreateView(InventoryAPIView):
