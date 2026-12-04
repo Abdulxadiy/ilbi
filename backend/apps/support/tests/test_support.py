@@ -446,6 +446,38 @@ def test_operator_customer_profile_get_and_patch():
 
 
 
+def test_operator_cannot_rename_a_shop_to_a_taken_name(owner, tenant, platform_admin):
+    """A duplicate shop name is a field error and leaves the contact fields untouched (audit BUG-07)."""
+    from tests.factories import TenantFactory
+
+    TenantFactory(name="Band Do‘kon")
+    visitor = APIClient()
+    visitor.force_authenticate(owner)
+    pk = start(visitor, root="conversations").data["id"]
+    Conversation.objects.filter(pk=pk).update(tenant=tenant)
+    operator = APIClient()
+    operator.force_authenticate(platform_admin)
+    original = (owner.first_name, tenant.name)
+
+    refused = operator.patch(
+        f"/api/v1/support/inbox/{pk}/customer/",
+        {"first_name": "O‘zgarmasin", "tenant_name": "band do‘kon"},
+        format="json",
+    )
+
+    assert refused.status_code == 400
+    assert "tenant_name" in refused.data.get("error", {}).get("details", refused.data)
+    owner.refresh_from_db()
+    tenant.refresh_from_db()
+    assert (owner.first_name, tenant.name) == original
+    renamed = operator.patch(
+        f"/api/v1/support/inbox/{pk}/customer/", {"tenant_name": "Yangi Nom"}, format="json"
+    )
+    assert renamed.status_code == 200
+    tenant.refresh_from_db()
+    assert tenant.name == "Yangi Nom"
+
+
 def test_mobile_support_wire_contracts(owner, tenant, platform_admin):
     """Real mobile request shapes; notification delivery remains mocked by this module's fixture."""
     import json

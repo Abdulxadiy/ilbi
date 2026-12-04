@@ -5,7 +5,7 @@ from ipaddress import ip_address
 
 from django.conf import settings
 from django.core.cache import caches
-from django.db import ProgrammingError, transaction
+from django.db import IntegrityError, ProgrammingError, transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -622,28 +622,42 @@ class CustomerProfileView(SupportView):
         changed_fields = []
 
         user = conversation.user
-        if user:
-            user_fields = []
-            for field in ("first_name", "last_name", "contact_phone"):
-                if field in validated:
-                    setattr(user, field, validated[field])
-                    user_fields.append(field)
-            if user_fields:
-                user.save(update_fields=user_fields)
-                changed_fields.extend(user_fields)
-
         tenant = conversation.tenant or (user and getattr(user, "owned_tenants", None) and user.owned_tenants.first())
-        if tenant:
-            tenant_fields = []
-            if "tenant_name" in validated:
-                tenant.name = validated["tenant_name"]
-                tenant_fields.append('name')
-            if "tenant_address" in validated:
-                tenant.address = validated["tenant_address"]
-                tenant_fields.append('address')
-            if tenant_fields:
-                tenant.save(update_fields=tenant_fields)
-                changed_fields.extend('tenant_' + field for field in tenant_fields)
+        duplicate_name = ValidationError({"tenant_name": ["Bunday nomli do‘kon allaqachon mavjud."]})
+        if tenant and "tenant_name" in validated and (
+            type(tenant).objects.filter(name__iexact=validated["tenant_name"]).exclude(pk=tenant.pk).exists()
+        ):
+            raise duplicate_name
+
+        try:
+            # One unit: a refused shop name must not leave the contact fields half saved.
+            with transaction.atomic():
+                if user:
+                    user_fields = []
+                    for field in ("first_name", "last_name", "contact_phone"):
+                        if field in validated:
+                            setattr(user, field, validated[field])
+                            user_fields.append(field)
+                    if user_fields:
+                        user.save(update_fields=user_fields)
+                        changed_fields.extend(user_fields)
+
+                if tenant:
+                    tenant_fields = []
+                    if "tenant_name" in validated:
+                        tenant.name = validated["tenant_name"]
+                        tenant_fields.append('name')
+                    if "tenant_address" in validated:
+                        tenant.address = validated["tenant_address"]
+                        tenant_fields.append('address')
+                    if tenant_fields:
+                        tenant.save(update_fields=tenant_fields)
+                        changed_fields.extend('tenant_' + field for field in tenant_fields)
+        except IntegrityError as exc:
+            # Two operators renaming at once: the database constraint decides.
+            if "unique_tenant_name_ci" not in str(exc):
+                raise
+            raise duplicate_name from exc
 
         if changed_fields:
             from apps.core.models import AuditAction
