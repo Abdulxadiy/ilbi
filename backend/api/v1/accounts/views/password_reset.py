@@ -91,6 +91,12 @@ class PasswordResetRequestView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
+        if reason == "service_unavailable":
+            return Response(
+                {"detail": "Parolni tiklash xizmati hozir ishlamayapti. Keyinroq qayta urinib ko‘ring."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         if reason == "no_email" or (ok and not email_hint):
             # A login nobody has and an account without an e-mail address get
             # one and the same answer, so this form cannot be used to find out

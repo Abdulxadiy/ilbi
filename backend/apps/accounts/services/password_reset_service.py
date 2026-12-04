@@ -88,6 +88,8 @@ def _client_requests_key(client: str) -> str:
 
 def _count(key: str, ttl: int) -> int:
     """Count one more event in a window that starts with the first one."""
+    if not redis_client:
+        return 0
     redis_client.set(key, 0, ex=ttl, nx=True)
     count = redis_client.incr(key)
     if redis_client.ttl(key) < 0:
@@ -102,6 +104,8 @@ def generate_reset_token() -> str:
 
 def is_in_cooldown(user_id: int) -> bool:
     """Check if the user is currently throttled from requesting another reset email."""
+    if not redis_client:
+        return False
     return redis_client.exists(_cooldown_key(user_id)) == 1
 
 
@@ -154,6 +158,9 @@ def _parse_token_raw(raw_val: str | None) -> dict | None:
 
 def _read_token(token: str) -> tuple[str, dict | None]:
     key = _token_key(token)
+    if not redis_client:
+        # Links are kept in Redis only, so without it no link can be valid.
+        return key, None
     raw = redis_client.get(key)
     if raw is None:
         key = _legacy_token_key(token)
@@ -179,7 +186,7 @@ def consume_reset_token(token: str) -> int | None:
     Retrieve user_id associated with token and immediately delete it
     to enforce single-use semantics. Returns user_id or None if invalid/expired.
     """
-    if not token:
+    if not token or not redis_client:
         return None
     key, _ = _read_token(token)
     parsed = _parse_token_raw(redis_client.getdel(key))
@@ -266,6 +273,8 @@ def invitation_ttl(token: str) -> int:
 
 def complete_pending_invitations(user_id: int) -> None:
     """Successful Telegram 2FA login terminates every outstanding invite for this account."""
+    if not redis_client:
+        return
     index_key = _invitation_index_key(user_id)
     while key := redis_client.spop(index_key):
         parsed = _parse_token_raw(redis_client.get(key))
@@ -275,6 +284,8 @@ def complete_pending_invitations(user_id: int) -> None:
 
 def invalidate_password_links(user_id: int) -> None:
     """Revoke all setup/reset links, including legacy keys, after an account edit."""
+    if not redis_client:
+        return
     for key in redis_client.scan_iter(match="pwd_reset:*"):
         parsed = _parse_token_raw(redis_client.get(key))
         if parsed and parsed.get("user_id") == user_id:
@@ -530,6 +541,9 @@ def _request_password_reset_for_user(
     user, purpose: str, extra_context: dict | None = None,
 ) -> tuple[bool, str, str | None]:
     """Send a setup link to this exact account, without an ambiguous e-mail lookup."""
+    if not redis_client:
+        # A link that cannot be stored could never be opened; do not send one.
+        return False, "service_unavailable", None
     user = User.objects.select_for_update().get(pk=user.pk)
     if user.role not in ("staff", "owner", "platform_admin"):
         return False, "invalid_user", None
@@ -612,6 +626,10 @@ def request_password_reset(
         if return_hint:
             return False, "identifier_required", None
         return False, "email_required"
+
+    if not redis_client:
+        # Answered before the account lookup, so it says nothing about which logins exist.
+        return (False, "service_unavailable", None) if return_hint else (False, "service_unavailable")
 
     if client and _count(_client_requests_key(client), _HOUR) > HOURLY_REQUESTS_PER_CLIENT:
         return (False, "client_limit", None) if return_hint else (False, "client_limit")
@@ -749,6 +767,8 @@ def confirm_password_reset(
     """
     if not token or not new_password:
         return False, "missing_fields", None
+    if not redis_client:
+        return False, "invalid_or_expired_token", None
 
     lock_key = f"pwd_reset_lock:{hashlib.sha256(token.encode()).hexdigest()}"
     with redis_client.lock(lock_key, timeout=30, blocking_timeout=5):
