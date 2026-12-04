@@ -246,7 +246,11 @@ class ProductService:
         if current_count >= 3:
             raise ProductServiceError("Bitta mahsulotga maksimal 3 tagacha rasm yuklash mumkin.")
 
-        optimized = optimize_image(image_file)
+        try:
+            optimized = optimize_image(image_file)
+        except ValidationError as exc:
+            # Tell the seller what is wrong with the file instead of a generic failure.
+            raise ProductServiceError(" ".join(exc.messages)) from exc
         return ProductImage.objects.create(
             tenant=product.tenant,
             product=product,
