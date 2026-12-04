@@ -30,15 +30,21 @@ ILBI is an enterprise-grade multi-tenant retail and wholesale sales platform des
 
 ### 1. Environment Setup
 
-Copy example environment files to configure your local environment:
+Create the three ignored local environment files (`.env`, `backend/.env`, `telegram_bot_sms/.env`) from their examples:
 
 ```bash
-cp .env.example .env
-cp backend/.env.example backend/.env
-cp telegram_bot_sms/.env.example telegram_bot_sms/.env
+python scripts/create_local_env.py
 ```
 
-Review and adjust variables in all three environment files. Use matching PostgreSQL credentials and internal service tokens. For local development set `DJANGO_DEBUG=True`; enable synthetic demo login only when explicitly needed.
+The script fills every local secret with a fresh random value, keeps the PostgreSQL credentials and the internal service token identical across the files, turns on `DJANGO_DEBUG` and the synthetic demo login for local use, and never overwrites a file that already exists. It does not create production files. To sign in with real Telegram codes locally, put the token of a separate test bot (not the production bot) into `TELEGRAM_BOT_TOKEN` in `backend/.env` and `telegram_bot_sms/.env`.
+
+Without a Telegram bot, load synthetic demo data into the empty local database after the first start and sign in as `demo_owner` or `demo_admin` with the `ILBI_DEMO_PASSWORD` value from `backend/.env`:
+
+```bash
+docker compose exec ilbi python manage.py seed_demo_platform --products-per-tenant 200 --employees-per-tenant 5 --sales-per-tenant 50
+```
+
+To write the files by hand instead, copy each `*.env.example` next to itself without the `.example` suffix and use matching PostgreSQL credentials and internal service tokens.
 
 ---
 
