@@ -73,7 +73,7 @@ export default function Header({
             </span>
           </div>
         ) : canViewCashbox ? (
-          <div role="button" tabIndex={0}
+          <div role="button" tabIndex={0} className="header-shift-chip"
             onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
             }}
@@ -134,7 +134,7 @@ export default function Header({
 
   return (
     <header className="app-header">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div className="header-title-block" style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
         {onOpenMobileMenu && (
           <button
             type="button"
@@ -158,16 +158,17 @@ export default function Header({
         </div>
       </div>
 
-      <div className="header-actions-row" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="header-actions-row">
         {!isAdmin && activeTenant && (
           <details className="workspace-dropdown" style={{ position: 'relative' }}>
             <summary
               className="header-create-button"
+              aria-label="Yangi amal"
               title="Yangi amal yoki topshiriq biriktirish"
             >
               <Plus size={15} />
-              <span>Yangi</span>
-              <ChevronDown size={13} />
+              <span className="header-chip-label">Yangi</span>
+              <ChevronDown className="header-chip-label" size={13} />
             </summary>
             <div
               className="workspace-dropdown-panel"
@@ -316,6 +317,8 @@ export default function Header({
         {!isAdmin && activeTenant && (
           <button
             type="button"
+            className="header-reminders-chip"
+            aria-label={reminders?.overdue_count > 0 ? `Eslatmalar, ${reminders.overdue_count} tasining muddati o‘tgan` : 'Eslatmalar'}
             onClick={onOpenReminders}
             style={{
               display: 'flex',
@@ -335,9 +338,10 @@ export default function Header({
             title="Eslatmalar va xodimlarga topshiriqlar"
           >
             <BellRing size={14} color={reminders?.overdue_count > 0 ? 'var(--accent-rose)' : 'var(--primary)'} />
-            <span>Eslatmalar</span>
+            <span className="header-chip-label">Eslatmalar</span>
             {reminders?.overdue_count > 0 && (
               <span
+                className="header-chip-count"
                 style={{
                   background: 'var(--accent-rose)',
                   color: '#fff',
@@ -355,6 +359,7 @@ export default function Header({
 
         {/* Live Clock with Synthetic Lime Accent */}
         <div
+          className="header-clock"
           style={{
             display: 'flex',
             alignItems: 'center',

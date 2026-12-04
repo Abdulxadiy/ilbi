@@ -667,8 +667,10 @@ input[type="number"] {
   z-index: 80;
   padding: 16px 24px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  row-gap: 12px;
   background: var(--bg-card);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -677,6 +679,27 @@ input[type="number"] {
   box-shadow: var(--shadow-sm);
   transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   width: 100%;
+}
+
+/* When the controls do not fit beside the page name (tablets, small laptops,
+   long shop names) they move to a row of their own instead of squeezing the
+   name to nothing and running past the edge of the header. */
+.header-title-block {
+  flex: 1 1 180px;
+}
+
+.header-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .header-clock {
+    display: none !important;
+  }
 }
 
 .mobile-menu-trigger {
@@ -819,22 +842,93 @@ input[type="number"] {
     width: 100% !important;
   }
 
+  /* Phone header: two short rows instead of five. The first holds the menu
+     button, the page name and the two quick actions as icons; the second holds
+     the shop and the shift. The page description and the clock are left out
+     (a phone shows the time itself). */
   .app-header {
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-radius: 16px;
-    flex-wrap: wrap;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  /* 104px = the two 40px icon buttons with their gaps (96px) and 8px more:
+     the buttons fit beside the page name, and whatever comes next has to
+     start the second row. */
+  .header-title-block {
+    flex: 1 1 calc(100% - 104px);
+    gap: 10px !important;
+  }
+
+  .header-title-block > div {
+    flex: 1 1 auto;
   }
 
   .header-page-title {
     font-size: 17px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-page-subtitle,
+  .app-header .header-chip-label {
+    display: none !important;
   }
 
   .header-actions-row {
-    width: 100%;
+    display: contents;
+  }
+
+  .header-actions-row > * {
+    order: 3;
+  }
+
+  .header-actions-row > .workspace-dropdown {
+    order: 1;
+  }
+
+  .header-actions-row > .header-reminders-chip {
+    order: 2;
+  }
+
+  .app-header .header-create-button,
+  .app-header .header-reminders-chip {
+    position: relative;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
+    justify-content: center;
+    border-radius: 12px !important;
+  }
+
+  .app-header .header-chip-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    border: 2px solid var(--bg-card);
+  }
+
+  /* The quick-action menu opens under the "+" button, which is no longer at
+     the right edge: line it up with the header's edge so it stays on screen. */
+  .app-header .workspace-dropdown-panel {
+    right: -48px !important;
+    max-width: calc(100vw - 48px);
+  }
+
+  /* The shop name gives way (with "…") before the shift is pushed to a
+     third row; 96px keeps it from joining the first row. */
+  .app-header .header-shop {
+    flex: 1 1 96px;
     min-width: 0;
-    flex-wrap: wrap;
-    justify-content: flex-start;
+    max-width: fit-content !important;
+  }
+
+  .app-header .header-shift-chip {
+    flex: 0 0 auto;
+    margin-left: auto;
   }
 }
 

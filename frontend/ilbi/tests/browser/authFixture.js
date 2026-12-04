@@ -1,5 +1,5 @@
 // Synthetic responses only: this fixture never calls a real API or sends an OTP.
-export function installAuthFixture({ saved = true, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false, shopChosen = true } = {}) {
+export function installAuthFixture({ saved = true, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false, shopChosen = true, overdueReminders = 0 } = {}) {
   const tenants = role === 'owner' ? [{ id: 7, name: 'Birinchi do‘kon', is_owner: true, permissions: ['*'] }, { id: 8, name: 'Ikkinchi do‘kon', is_owner: true, permissions: ['*'] }] : [];
   const user = { id: 41, username: 'session_test', first_name: 'Sessiya', last_name: 'Sinov', role, terms_accepted: true, tenants, permissions: ['*'], phone_number: '+998900000041' };
   const jwt = (id, kind) => `fixture.${btoa(JSON.stringify({ user_id: id, exp: Date.now() / 1000 + 3600, token_type: kind }))}.fixture`;
@@ -60,6 +60,7 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
     if (path === '/api/v1/catalog/variants/') return json({ count: 1, results: [{ id: 51, product: 51, product_name: 'Qoralama mahsuloti', name: 'Standart', stock_quantity: '100', price_recommended: '10000', price_min: '9000', cost_price: '5000', currency: 'UZS', unit: 'dona', barcode: '00051', category: 1, expired_batches: [] }] });
     if (path === '/api/v1/cashbox/shift/current/') return json({ id: 1, opened_at: '2026-10-16T07:00:00Z' });
     if (path.includes('/notifications/')) return json({ results: [], unread_count: 0 });
+    if (path === '/api/v1/workspace/reminders/') return json({ results: [], count: 0, overdue_count: overdueReminders });
     if (path.includes('/counterparties/')) return json({ results: [], count: 0 });
     if (path === '/api/v1/platform/support-unread/') return json({ unread: 0 });
     if (path === '/api/v1/platform/overview/') return json({ counts: {}, activity: [] });

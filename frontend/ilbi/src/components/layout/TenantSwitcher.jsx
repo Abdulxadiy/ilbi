@@ -18,6 +18,7 @@ export default function TenantSwitcher() {
               placeholder="Do‘konni tanlang"
               icon={Store}
               size="sm"
+              className="header-shop"
               title="Do‘konni tanlash"
               style={{
                 borderRadius: 10,
@@ -33,10 +34,12 @@ export default function TenantSwitcher() {
             />
           ) : activeTenant ? (
             <div
+              className="header-shop"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
+                minWidth: 0,
                 padding: '5px 12px',
                 borderRadius: 999,
                 background: 'var(--bg-chip)',
@@ -47,8 +50,8 @@ export default function TenantSwitcher() {
               }}
               title={`Faol do‘kon: ${activeTenant.name}`}
             >
-              <Store size={14} color="var(--primary)" />
-              <span>{activeTenant.name}</span>
+              <Store size={14} color="var(--primary)" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeTenant.name}</span>
             </div>
           ) : null
         )}</>;

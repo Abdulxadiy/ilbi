@@ -375,6 +375,61 @@ try {
   console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone; the help launcher keeps to the page margin');
   await release(chooser);
 
+  // On a phone the page header is two short rows, not five (audit UI-06).
+  const phone = await open('/profile', { role: 'owner', overdueReminders: 3 });
+  await wait(phone, 'Boolean(document.querySelector(".app-header .header-chip-count"))');
+  const header = () => phone.evaluate(`(() => {
+    const shown = node => Boolean(node) && node.getClientRects().length > 0;
+    const head = document.querySelector('.app-header').getBoundingClientRect();
+    const title = document.querySelector('.header-page-title');
+    const controls = [...document.querySelectorAll('.header-actions-row > *')].filter(shown).map(node => node.getBoundingClientRect());
+    const centers = [document.querySelector('.header-title-block').getBoundingClientRect(), ...controls].map(box => (box.top + box.bottom) / 2).sort((a, b) => a - b);
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    return {
+      height: Math.round(head.height),
+      rows: centers.reduce((count, center, index) => count + (index === 0 || center - centers[index - 1] > 12 ? 1 : 0), 0),
+      controls: controls.length,
+      inside: controls.every(box => box.left >= head.left - 0.5 && box.right <= head.right + 0.5 && box.right <= innerWidth),
+      titleLines: new Set([...text.getClientRects()].map(box => Math.round(box.top))).size,
+      titleWidth: Math.round(title.getBoundingClientRect().width),
+      description: shown(document.querySelector('.header-page-subtitle')),
+      clock: shown(document.querySelector('.header-clock')),
+      labels: [...document.querySelectorAll('.app-header .header-chip-label')].some(shown),
+      names: [document.querySelector('.header-create-button').getAttribute('aria-label'), document.querySelector('.header-reminders-chip').getAttribute('aria-label')].join(' | '),
+      overdue: document.querySelector('.header-chip-count').innerText,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+  const wide = await header();
+  assert.deepEqual({ ...wide, height: 0, titleWidth: 0 }, { height: 0, rows: 1, controls: 5, inside: true, titleLines: 1, titleWidth: 0, description: true, clock: true, labels: true, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true });
+  for (const [width, height] of [[390, 800], [320, 640]]) {
+    await phone.resize(width, height);
+    await delay(250);
+    const compact = await header();
+    assert.deepEqual({ ...compact, height: 0, titleWidth: 0 }, { height: 0, rows: 2, controls: 4, inside: true, titleLines: 1, titleWidth: 0, description: false, clock: false, labels: false, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true }, `Phone header at ${width}px`);
+    assert.ok(compact.height <= 110, `The phone header is ${compact.height}px tall at ${width}px`);
+    // Both icon buttons are finger-sized and their menu opens on screen.
+    assert.deepEqual(await phone.evaluate(`[...document.querySelectorAll('.app-header .header-create-button, .app-header .header-reminders-chip')].map(node => Math.round(node.getBoundingClientRect().width) + 'x' + Math.round(node.getBoundingClientRect().height))`), ['40x40', '40x40']);
+    await phone.evaluate('document.querySelector(".app-header .header-create-button").click()');
+    await wait(phone, 'document.querySelector(".app-header .workspace-dropdown").open');
+    assert.equal(await phone.evaluate(`(() => { const panel = document.querySelector('.app-header .workspace-dropdown-panel').getBoundingClientRect(); return panel.left >= 0 && panel.right <= innerWidth && panel.width >= 200; })()`), true, `The quick-action menu stays on a ${width}px screen`);
+    if (process.env.ILBI_AUTH_QA_DIR) {
+      const { data } = await phone.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      await (await import('node:fs/promises')).writeFile(`${process.env.ILBI_AUTH_QA_DIR}/phone-header-${width}.png`, Buffer.from(data, 'base64'));
+    }
+    await phone.evaluate('document.querySelector(".app-header .header-create-button").click()');
+    await wait(phone, '!document.querySelector(".app-header .workspace-dropdown").open');
+  }
+  // A tablet shows the page name in full and every control inside the header.
+  await phone.resize(1024, 768);
+  await delay(250);
+  const tablet = await header();
+  assert.deepEqual({ ...tablet, height: 0, titleWidth: 0 }, { height: 0, rows: 2, controls: 4, inside: true, titleLines: 1, titleWidth: 0, description: true, clock: false, labels: true, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true });
+  assert.ok(tablet.titleWidth >= 180, `The page name has ${tablet.titleWidth}px on a tablet`);
+  console.log('PASS the page header is two short rows on a phone, keeps every control inside it on a tablet and is unchanged on a wide screen');
+  await release(phone);
+
   // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
   const intro = await open('/login', { saved: false });
   // A guest still sees the launcher with its name spelled out.
