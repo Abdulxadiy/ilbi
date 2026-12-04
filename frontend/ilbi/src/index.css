@@ -590,7 +590,7 @@ input[type="number"] {
 .sidebar .actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
@@ -602,9 +602,17 @@ input[type="number"] {
   gap: 6px;
 }
 
+.sidebar.collapsed .actions .action-btn {
+  flex: 0 0 42px;
+}
+
 .sidebar .actions .action-btn {
   width: 42px;
   height: 42px;
+  /* Owners and staff have six tools here: they share the row instead of
+     pushing "Chiqish" out of the panel. */
+  flex: 0 1 42px;
+  min-width: 30px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -613,7 +621,6 @@ input[type="number"] {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  flex-shrink: 0;
   transition: all 0.2s ease;
   position: relative;
 }
@@ -781,6 +788,7 @@ input[type="number"] {
   .sidebar .actions .action-btn {
     width: 44px;
     height: 44px;
+    flex-basis: 44px;
     border-radius: 12px;
   }
 

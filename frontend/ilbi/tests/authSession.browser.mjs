@@ -312,7 +312,42 @@ try {
   await wait(chooser, '!document.querySelector(".tenant-chooser") && Boolean(document.querySelector(".glass-card.interactive"))');
   assert.equal(await chooser.evaluate('localStorage.getItem("ilbi_active_tenant:41")'), '8');
   assert.equal(await chooser.evaluate('sessionStorage.getItem("ilbi_active_tenant:41")'), '8');
-  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it');
+  // With a shop selected the sidebar has six tools; none may leave the panel (audit UI-03).
+  const toolRow = () => chooser.evaluate(`(() => {
+    const row = document.querySelector('.sidebar .actions').getBoundingClientRect();
+    const panel = document.querySelector('.sidebar').getBoundingClientRect();
+    const tools = [...document.querySelectorAll('.sidebar .actions .action-btn')].filter(node => node.offsetParent !== null).map(node => node.getBoundingClientRect());
+    return {
+      count: tools.length,
+      inside: tools.every(tool => tool.left >= row.left - 0.5 && tool.right <= row.right + 0.5 && tool.right <= panel.right),
+      usable: tools.every(tool => tool.width >= 30 && tool.height >= 30),
+      exitLast: document.querySelector('.sidebar .actions .action-btn:last-child').getAttribute('aria-label'),
+    };
+  })()`);
+  assert.deepEqual(await toolRow(), { count: 6, inside: true, usable: true, exitLast: 'Chiqish' });
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/sidebar-tools.png', Buffer.from(data, 'base64'));
+  }
+  // The compact sidebar stacks the same tools at full size.
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ixchamlashtirish\\"]").click()');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("collapsed")');
+  await delay(450);
+  const stacked = await chooser.evaluate(`(() => {
+    const panel = document.querySelector('.sidebar').getBoundingClientRect();
+    const tools = [...document.querySelectorAll('.sidebar .actions .action-btn')].filter(node => node.offsetParent !== null).map(node => node.getBoundingClientRect());
+    return { count: tools.length, square: tools.every(tool => Math.round(tool.width) === 42 && Math.round(tool.height) === 42), inside: tools.every(tool => tool.left >= panel.left && tool.right <= panel.right), column: tools.every((tool, index) => index === 0 || tool.top > tools[index - 1].top) };
+  })()`);
+  assert.deepEqual(stacked, { count: 6, square: true, inside: true, column: true });
+  // On a phone the drawer shows five tools (the workspace switch is desktop-only).
+  await chooser.resize(360, 760);
+  await delay(250);
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ochish\\"]").click()');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("mobile-open")');
+  await delay(450);
+  assert.deepEqual(await toolRow(), { count: 5, inside: true, usable: true, exitLast: 'Chiqish' });
+  await chooser.resize(1280, 900);
+  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone');
   await release(chooser);
 
   // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
