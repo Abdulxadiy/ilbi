@@ -2,6 +2,7 @@ from apps.core.media_urls import public_media_url
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from api.fields import PhoneNumberField
 from apps.accounts.models.employee_model import Employee
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
 from apps.permissions.models import Permission
@@ -106,14 +107,14 @@ class UserProfileUpdateSerializer(serializers.Serializer):
 class EmployeeHireSerializer(serializers.Serializer):
     """Validates input for hiring a new staff member."""
 
-    phone_number = serializers.CharField(max_length=20, required=False)
+    phone_number = PhoneNumberField(required=False)
     email = serializers.EmailField(required=False, allow_blank=True)
     first_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
     target_user_id = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.all(), source="target_user", required=False
     )
-    position = serializers.CharField(required=False, allow_blank=True, default="")
+    position = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     permission_ids = serializers.PrimaryKeyRelatedField(
         queryset=Permission.objects.all(), many=True, required=False, source="permissions"
     )

@@ -24,9 +24,7 @@ class UserManager(BaseUserManager):
 
     @staticmethod
     def normalize_phone_number(phone_number: str) -> str:
-        if not phone_number:
-            return ""
-        raw = phone_number.strip().replace(" ", "").replace('-', '')
-        if raw.startswith("998") and not raw.startswith("+"):
-            return f"+{raw}"
-        return raw
+        """Lenient form for lookups; new numbers are checked with ``canonical_phone_number``."""
+        from apps.accounts.services.phone_utils import strip_phone_formatting
+
+        return strip_phone_formatting(phone_number) if phone_number else ""

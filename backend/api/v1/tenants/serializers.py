@@ -3,6 +3,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from api.fields import PhoneNumberField
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, is_group_destination
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
@@ -55,7 +56,7 @@ User = get_user_model()
 class TenantCreateSerializer(serializers.ModelSerializer):
     """Validate input for creating a tenant with its owner."""
 
-    owner_phone_number = serializers.CharField(max_length=20, required=False, write_only=True)
+    owner_phone_number = PhoneNumberField(required=False, write_only=True)
     # Required e-mail address for the owner to send the password setup magic link.
     owner_email = serializers.EmailField(required=False, allow_blank=False, write_only=True)
     owner_id = serializers.PrimaryKeyRelatedField(
@@ -327,10 +328,7 @@ class TenantChangeOwnerSerializer(serializers.Serializer):
         queryset=User.objects.all(),
         required=False,
     )
-    new_owner_phone_number = serializers.CharField(
-        max_length=20,
-        required=False,
-    )
+    new_owner_phone_number = PhoneNumberField(required=False)
     new_owner_email = serializers.EmailField(
         required=False,
         allow_blank=False,

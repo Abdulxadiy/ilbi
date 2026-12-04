@@ -2,6 +2,7 @@
 
 from apps.accounts.services.employee_service import EmployeeService, EmployeeServiceError
 from apps.accounts.services.membership_policy import MembershipPolicyError, assert_can_own_tenants
+from apps.accounts.services.phone_utils import PHONE_RULE, canonical_phone_number
 from django.db import transaction
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS
@@ -141,7 +142,10 @@ class TenantService:
             raise TenantServiceError("Only platform_admin may create tenants.")
 
         if owner_phone_number:
-            owner_phone_number = User.objects.normalize_phone_number(owner_phone_number)
+            # One account per number, however the number was typed.
+            owner_phone_number = canonical_phone_number(owner_phone_number)
+            if owner_phone_number is None:
+                raise TenantServiceError(PHONE_RULE)
             defaults = {"role": "owner", "profile_completed": False}
             if owner_email:
                 defaults["email"] = owner_email
