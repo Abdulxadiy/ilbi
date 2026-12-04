@@ -1,3 +1,4 @@
+from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.permissions import BasePermission
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -175,6 +176,10 @@ class HasEmployeePermission(BasePermission):
             if method == "OPTIONS":
                 codename = permission_map.get("GET") or next(iter(permission_map.values()), None)
             if codename is None:
+                if getattr(view, request.method.lower(), None) is None:
+                    # The view does not serve this method at all, so there is
+                    # nothing to authorize: answer 405 like any other view.
+                    raise MethodNotAllowed(request.method)
                 raise ImproperlyConfigured(
                     f"{view.__class__.__name__}.permission_map has no entry "
                     f"for method '{request.method}'."

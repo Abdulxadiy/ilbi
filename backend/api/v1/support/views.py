@@ -452,11 +452,11 @@ class OperatorMessagesView(MessagesView):
     inbox = True
 
 
-@extend_schema_view(
-    get=extend_schema(responses={(200, 'image/jpeg'): OpenApiTypes.BINARY}),
-    post=extend_schema(exclude=True),
-)
+@extend_schema_view(get=extend_schema(responses={(200, 'image/jpeg'): OpenApiTypes.BINARY}))
 class ImageView(ConversationView):
+    # Read-only: the conversation actions inherited from the base do not apply here.
+    http_method_names = ["get", "head", "options"]
+
     def get(self, request, pk, message_id):
         conversation = self.get_conversation(request, pk)
         message = get_object_or_404(conversation.messages, pk=message_id, has_image=True)
@@ -476,11 +476,11 @@ class OperatorImageView(ImageView):
     inbox = True
 
 
-@extend_schema_view(
-    get=extend_schema(responses={(200, 'audio/webm'): OpenApiTypes.BINARY}),
-    post=extend_schema(exclude=True),
-)
+@extend_schema_view(get=extend_schema(responses={(200, 'audio/webm'): OpenApiTypes.BINARY}))
 class VoiceView(ConversationView):
+    # Read-only: the conversation actions inherited from the base do not apply here.
+    http_method_names = ["get", "head", "options"]
+
     def get(self, request, pk, message_id):
         conversation = self.get_conversation(request, pk)
         message = get_object_or_404(conversation.messages, pk=message_id, has_voice=True)

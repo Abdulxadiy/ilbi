@@ -23,6 +23,7 @@ User = get_user_model()
 
 from api.mixins import TenantContextMixin
 from api.pagination import StandardResultsSetPagination
+from api.query_params import positive_id
 from api.permissions import (
     HasEmployeePermission,
     IsActiveOwner,
@@ -297,7 +298,6 @@ class TenantListCreateView(generics.ListCreateAPIView):
         return TenantCompactSerializer if self.request.query_params.get('compact') == 'true' else TenantAdminSerializer
 
     def get_queryset(self):
-        from api.query_params import positive_id
         qs = super().get_queryset()
         params = self.request.query_params
         selected_id = positive_id(params.get('id'), 'id')
@@ -482,7 +482,7 @@ class CurrentTenantView(TenantContextMixin, APIView):
     def _get_tenant(self, request):
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.query_params.get("tenant_id")
+            tenant_id = positive_id(request.query_params.get("tenant_id"), "tenant_id")
             return get_object_or_404(Tenant, pk=tenant_id) if tenant_id else None
         return self.tenant
 
@@ -520,7 +520,8 @@ class TenantTransferTargetsView(TenantContextMixin, APIView):
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
-        profile = self.tenant.seller_profile
+        # A platform administrator acts without a shop, so has no transfer targets.
+        profile = self.tenant.seller_profile if self.tenant else None
         if profile is None or profile.status != SellerProfile.STATUS_APPROVED:
             return Response([])
         tenants = Tenant.objects.filter(
@@ -576,7 +577,9 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant
@@ -651,7 +654,9 @@ class TenantSendReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant
@@ -681,7 +686,9 @@ class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, A
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant

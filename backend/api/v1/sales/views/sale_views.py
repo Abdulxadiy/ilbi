@@ -64,7 +64,8 @@ class SaleListCreateView(SalesAPIView):
 
         # QueryDict/HTML BooleanField treats an omitted optional checkbox as false.
         # Omission means all sales; only an explicitly supplied filter may exclude B2B.
-        if "b2b_only" in request.query_params:
+        # A supplied but empty value is dropped by validation, so it filters nothing.
+        if "b2b_only" in request.query_params and "b2b_only" in params:
             qs = qs.filter(b2b_target_tenant__isnull=not params["b2b_only"])
         search = request.query_params.get('search')
         if search:

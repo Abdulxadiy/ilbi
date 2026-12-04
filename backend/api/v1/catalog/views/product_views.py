@@ -9,9 +9,10 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from api.parsers import ObjectJSONParser
 from api.query_params import positive_id, nonnegative_price
 from api.permissions import HasEmployeePermission
 from api.schema import ImageUploadInputSerializer, optional_pagination
@@ -56,7 +57,7 @@ class ProductListCreateView(CatalogAPIView):
     POST /api/v1/catalog/products/ -- creates the Product AND its
     mandatory first ProductVariant in one call."""
 
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
     history_model = Product
     permission_classes = [HasEmployeePermission]
     permission_map = {"GET": "catalog.view_product", "POST": "catalog.add_product"}
@@ -181,7 +182,7 @@ class ProductDetailView(CatalogAPIView):
         "PATCH": "catalog.change_product",
         "DELETE": "catalog.archive_product",
     }
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=None, responses={200: ProductOutputSerializer})
     def get(self, request, pk):
@@ -281,7 +282,7 @@ class ProductVariantCreateView(CatalogAPIView):
     history_model = ProductVariant
     permission_classes = [HasEmployeePermission]
     required_permission = "catalog.change_product"
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=ProductVariantCreateSerializer, responses={201: ProductVariantOutputSerializer})
     def post(self, request, product_id):
@@ -310,7 +311,7 @@ class ProductVariantDetailView(CatalogAPIView):
         "PATCH": "catalog.change_product",
         "DELETE": "catalog.archive_product",
     }
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=ProductVariantUpdateSerializer, responses={200: ProductVariantOutputSerializer})
     @transaction.atomic

@@ -28,7 +28,8 @@ def filter_cashbox_rows(queryset, request, text_field):
         condition = Q(**{f"{text_field}__icontains": search})
         if queryset.model == DailyCashReport:
             condition |= Q(closed_by__first_name__icontains=search) | Q(closed_by__last_name__icontains=search)
-            if search.isdigit():
+            # isdigit() is also true for characters such as "²" that int() rejects.
+            if search.isascii() and search.isdigit():
                 condition |= Q(pk=int(search))
         else:
             condition |= Q(note__icontains=search)
