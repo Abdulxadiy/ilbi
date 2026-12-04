@@ -386,7 +386,9 @@ function LayoutContent({ children }) {
           unreadCount={unreadCount}
           notifications={notifications}
         />
-        <main style={{ marginTop: 24, position: 'relative', zIndex: 1 }}>
+        {/* Room below the page so its last row can be scrolled clear of the help button.
+            The POS fills the window exactly and places the button above its checkout. */}
+        <main style={{ marginTop: 24, position: 'relative', zIndex: 1, paddingBottom: location.pathname === '/pos' ? 0 : 56 }}>
           {mode === 'fast' && location.pathname !== '/dashboard' && <div className="workspace-page-heading"><h1>{title}</h1><p>{subtitle}</p></div>}
           <React.Suspense fallback={null}>
             <div className="animate-fade-in" key={location.pathname}>

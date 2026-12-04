@@ -700,6 +700,20 @@
 .support-launcher.compact:hover {
   transform: scale(1.08);
 }
+/* Signed-in pages: the button sits in the page margin, clear of row actions. */
+.support-launcher.compact.in-margin {
+  width: 40px;
+  height: 40px;
+}
+/* The round button has no room beside its icon: unread replies show on its corner. */
+.support-launcher.compact .support-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: var(--accent-rose);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--bg-app);
+}
 .support-login-link {
   display: block;
   text-align: center;
@@ -1118,6 +1132,15 @@
     padding: 11px;
   }
   .support-launcher > span:not(.support-badge) {
+    display: none;
+  }
+  .support-launcher.compact.in-margin {
+    width: 44px;
+    height: 44px;
+  }
+  /* On a phone the POS has no free corner: the button would sit on the
+     products' "+" buttons. Help stays one tap away in the menu. */
+  .support-launcher.on-pos:not(.active-open) {
     display: none;
   }
   .support-tg-hint {

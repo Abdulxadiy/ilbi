@@ -104,6 +104,11 @@ function HelpLauncherContent() {
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef({ isDragging: false, startY: 0, startBottom: 0, hasMoved: false });
 
+  // Signed in, the launcher is a small round button in the page margin: the
+  // sidebar already names the help centre, and the wide pill covered row actions.
+  const compact = isAuthenticated || pathname === '/pos';
+  const inMargin = isAuthenticated && pathname !== '/pos';
+
   // Default safe positions: in POS sits safely above checkout (125px), otherwise 38px
   const defaultBottom = pathname === '/pos' ? 125 : 38;
   const launcherBottom = customBottom ?? defaultBottom;
@@ -753,10 +758,10 @@ function HelpLauncherContent() {
         onPointerDown={handlePointerDown}
         onClick={handleLauncherClick}
         onDoubleClick={handleLauncherDoubleClick}
-        className={`support-launcher ${pathname === '/pos' ? 'compact' : ''} ${isOpen ? 'active-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
+        className={`support-launcher ${compact ? 'compact' : ''} ${inMargin ? 'in-margin' : ''} ${pathname === '/pos' ? 'on-pos' : ''} ${isOpen ? 'active-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
         style={{
           bottom: launcherBottom,
-          right: pathname === '/pos' ? 20 : 24,
+          right: inMargin ? 6 : pathname === '/pos' ? 20 : 24,
         }}
         aria-label={`${title}${unread ? ` (${unread})` : ''}`}
         title={isOpen ? 'Chatni yopish' : `${title} (O‘rnini surish uchun bosing va torting, joyiga qaytarish uchun 2 marta bosing)`}

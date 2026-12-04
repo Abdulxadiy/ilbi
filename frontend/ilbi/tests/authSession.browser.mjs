@@ -329,6 +329,28 @@ try {
     const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/sidebar-tools.png', Buffer.from(data, 'base64'));
   }
+  // Signed in, the help launcher is a small round button in the page margin (audit UI-05).
+  const launcher = () => chooser.evaluate(`(() => {
+    const node = document.querySelector('.support-launcher');
+    const rect = node.getBoundingClientRect();
+    const page = document.querySelector('.main-content');
+    const contentRight = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight);
+    return {
+      classes: ['compact', 'in-margin'].filter(name => node.classList.contains(name)).join(' '),
+      size: Math.round(rect.width) + 'x' + Math.round(rect.height),
+      overlap: Math.max(0, Math.round(contentRight - rect.left)),
+      labelShown: [...node.querySelectorAll('span:not(.support-badge)')].some(span => getComputedStyle(span).display !== 'none'),
+      name: node.getAttribute('aria-label'),
+      roomBelow: getComputedStyle(document.querySelector('.main-content main')).paddingBottom,
+    };
+  })()`);
+  // The POS keeps its own arrangement: the button above the checkout, no extra room below.
+  assert.deepEqual(await launcher(), { classes: 'compact', size: '46x46', overlap: 34, labelShown: false, name: 'Yordam markazi', roomBelow: '0px' });
+  await chooser.evaluate(`document.querySelector('.sidebar a[href="/profile"]').click()`);
+  await wait(chooser, 'location.pathname === "/profile" && document.querySelector(".support-launcher").classList.contains("in-margin")');
+  assert.deepEqual(await launcher(), { classes: 'compact in-margin', size: '40x40', overlap: 14, labelShown: false, name: 'Yordam markazi', roomBelow: '56px' });
+  await chooser.evaluate(`document.querySelector('.sidebar a[href="/pos"]').click()`);
+  await wait(chooser, 'location.pathname === "/pos" && Boolean(document.querySelector(".glass-card.interactive"))');
   // The compact sidebar stacks the same tools at full size.
   await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ixchamlashtirish\\"]").click()');
   await wait(chooser, 'document.querySelector(".sidebar").classList.contains("collapsed")');
@@ -346,12 +368,19 @@ try {
   await wait(chooser, 'document.querySelector(".sidebar").classList.contains("mobile-open")');
   await delay(450);
   assert.deepEqual(await toolRow(), { count: 5, inside: true, usable: true, exitLast: 'Chiqish' });
+  // On a phone the POS shows no floating help button; the menu that is open here has the help centre.
+  assert.equal(await chooser.evaluate('getComputedStyle(document.querySelector(".support-launcher")).display'), 'none');
+  assert.equal(await chooser.evaluate('Boolean(document.querySelector(".sidebar .sidebar-support-widget"))'), true);
   await chooser.resize(1280, 900);
-  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone');
+  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone; the help launcher keeps to the page margin');
   await release(chooser);
 
   // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
   const intro = await open('/login', { saved: false });
+  // A guest still sees the launcher with its name spelled out.
+  await wait(intro, 'Boolean(document.querySelector(".support-launcher"))');
+  assert.equal(await intro.evaluate('document.querySelector(".support-launcher").classList.contains("compact")'), false);
+  assert.equal(await intro.evaluate('document.querySelector(".support-launcher").innerText.trim()'), 'Yordam markazi');
   await wait(intro, 'localStorage.getItem("ilbi_intro_seen") === "1" && Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
   await intro.call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__introNodes = 0; new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && (node.matches('.ilbi-intro') || node.querySelector('.ilbi-intro'))) window.__introNodes += 1; }).observe(document, { childList: true, subtree: true });` });
   await intro.call('Page.reload', {});
