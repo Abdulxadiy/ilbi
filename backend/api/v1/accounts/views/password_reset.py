@@ -167,9 +167,9 @@ class PasswordResetConfirmView(APIView):
 
     Set the password once using the link. Invitations remain resume-only.
 
-    Optional ``username`` field: only needed when the user is setting their
-    password for the very first time and has no username yet.  If the user
-    already has a username the field is silently ignored.
+    Optional ``username`` field: honoured only for invitation links (a new
+    owner, a new employee, an ownership transfer), where it must satisfy the
+    sign-in name rule. A plain password-reset link never renames the account.
 
     Possible error responses
     ------------------------

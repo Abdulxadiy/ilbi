@@ -67,6 +67,15 @@ describe('Native invitation/reset links', () => {
     expect(screen.getByLabelText('Yangi parolni takrorlang').props['aria-invalid']).toBe(true);
     expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('/confirm/'))).toBe(false);
   });
+  test.each(['998901234567', 'boss@example.com', 'ab', 'ali kassir'])('a sign-in name that reads as a phone, an e-mail or free text (%s) never reaches confirm', async name => {
+    const screen = await openWithToken(); await screen.findByLabelText('Yangi parol');
+    await fireEvent.changeText(screen.getByLabelText('Yangi foydalanuvchi nomi'), name);
+    await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'Long-password-123');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parolni takrorlang'), 'Long-password-123');
+    await fireEvent.press(screen.getByText('Parolni saqlash va davom etish'));
+    expect(screen.getByLabelText('Yangi foydalanuvchi nomi').props['aria-invalid']).toBe(true);
+    expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('/confirm/'))).toBe(false);
+  });
   test('first-time confirmation adopts only the server ticket and continues existing Telegram/OTP login', async () => {
     const screen = await openWithToken(); await screen.findByLabelText('Yangi parol');
     await fireEvent.changeText(screen.getByLabelText('Yangi foydalanuvchi nomi'), 'worker');

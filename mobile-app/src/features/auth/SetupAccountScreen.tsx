@@ -59,7 +59,7 @@ function SetupBody({ incoming }: { incoming: string }) {
         const fields: Record<string, string> = {};
         if (password.length < 8) fields.new_password = 'Parol kamida 8 belgidan iborat bo‘lsin.';
         if (password !== confirm) fields.confirm_password = 'Parollar bir xil bo‘lishi kerak.';
-        if (!info.has_username && info.purpose !== 'reset_password' && !/^[A-Za-z0-9_.@+-]{3,150}$/.test(username.trim())) fields.username = 'Foydalanuvchi nomini kiriting (kamida 3 belgi).';
+        if (!info.has_username && info.purpose !== 'reset_password' && !/^(?=.*[A-Za-z])[A-Za-z0-9_.-]{3,100}$/.test(username.trim())) fields.username = 'Foydalanuvchi nomi 3–100 belgi: lotin harflari, raqamlar, nuqta, chiziqcha yoki pastki chiziq.';
         if (Object.keys(fields).length) throw formError(fields);
       }
       sent = true;

@@ -300,9 +300,10 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     ------
     token       -- The opaque one-time token from the magic link URL.
     new_password -- The password the user wants to set.
-    username    -- Optional.  Only required when this is the *first* login and
-                   the user has not chosen a username yet (i.e. the User record
-                   has no username).  Ignored when a username is already set.
+    username    -- Optional.  The sign-in name chosen while accepting an
+                   invitation; it must follow the rule in
+                   ``password_reset_service.is_valid_username``.  Ignored for
+                   a plain password-reset link.
     """
 
     token = serializers.CharField()

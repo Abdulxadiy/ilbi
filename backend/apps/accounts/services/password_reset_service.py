@@ -6,6 +6,7 @@ Roadmap reference: Phase 7 (Password reset / setup via email).
 import hashlib
 import json
 import logging
+import re
 import secrets
 
 import redis
@@ -34,6 +35,18 @@ redis_client = (
 
 TOKEN_TTL_SECONDS = 86400  # 24 hours
 COOLDOWN_SECONDS = 60      # Minimum interval between email dispatch requests
+
+
+USERNAME_RULE = (
+    "Foydalanuvchi nomi 3–100 belgidan iborat bo‘lsin: lotin harflari, raqamlar, nuqta, "
+    "chiziqcha yoki pastki chiziq, kamida bitta harf bilan."
+)
+_USERNAME = re.compile(r"(?=.*[A-Za-z])[A-Za-z0-9_.-]{3,100}")
+
+
+def is_valid_username(value: str) -> bool:
+    """A sign-in name that can never be mistaken for a phone number or an e-mail address."""
+    return _USERNAME.fullmatch(value) is not None
 
 
 def _token_key(token: str) -> str:
@@ -692,12 +705,15 @@ def confirm_password_reset(
             return False, "invalid_or_expired_token", None
 
         cleaned_username = username.strip() if username else ""
-        if cleaned_username and User.objects.filter(
-            username__iexact=cleaned_username
-        ).exclude(id=user.id).exists():
-            return False, "username_taken", None
-
-        if cleaned_username:
+        if payload.get("purpose") not in INVITE_PURPOSES:
+            # A reset link proves control of the mailbox; it is not a request
+            # to rename the account, so only an invitation may set the name.
+            cleaned_username = ""
+        if cleaned_username and cleaned_username != user.username:
+            if not is_valid_username(cleaned_username):
+                return False, USERNAME_RULE, None
+            if User.objects.filter(username__iexact=cleaned_username).exclude(id=user.id).exists():
+                return False, "username_taken", None
             user.username = cleaned_username
         try:
             validate_password(new_password, user)

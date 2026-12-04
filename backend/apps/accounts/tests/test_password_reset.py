@@ -219,10 +219,10 @@ class TestInvitationEmailBody:
 class TestConfirmPasswordReset:
     """Unit-level tests for confirm_password_reset()."""
 
-    def _store_token_for(self, user) -> str:
+    def _store_token_for(self, user, purpose="reset_password") -> str:
         """Helper: store a fresh token for *user* and return it."""
         token = password_reset_service.generate_reset_token()
-        password_reset_service.store_reset_token(token, user.id)
+        password_reset_service.store_reset_token(token, user.id, purpose=purpose)
         return token
 
     def test_valid_token_sets_password(self, staff_with_email):
@@ -270,7 +270,7 @@ class TestConfirmPasswordReset:
         """When a username is supplied and the user has none yet, it should be saved."""
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._store_token_for(user)
+        token = self._store_token_for(user, purpose="new_employee")
 
         ok, _, returned_user = password_reset_service.confirm_password_reset(
             token=token,
@@ -281,6 +281,75 @@ class TestConfirmPasswordReset:
         user.refresh_from_db()
         assert user.username == "alice_new"
 
+    def test_reset_link_never_renames_the_account(self, staff_with_email):
+        """A reset link proves the mailbox, nothing more (audit SEC-11)."""
+        before = staff_with_email.username
+        token = self._store_token_for(staff_with_email)
+
+        ok, reason, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username="renamed_by_link",
+        )
+
+        assert (ok, reason) == (True, "success")
+        staff_with_email.refresh_from_db()
+        assert staff_with_email.username == before
+        assert staff_with_email.check_password("Pass12345!")
+
+    @pytest.mark.parametrize("name", [
+        "ab",                       # too short
+        "a" * 101,                  # longer than the column
+        "998901234567",             # reads as a phone number
+        "+998901234567",
+        "boss@example.com",         # reads as an e-mail address
+        "ali kassir",               # whitespace
+        "ali\nkassir",
+        "<b>ali</b>",
+        "алишер",                   # not Latin: a look-alike of another name
+        "ali/../admin",
+    ])
+    def test_invitation_refuses_a_malformed_username(self, db, name):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="new_employee")
+
+        ok, reason, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username=name,
+        )
+
+        assert ok is False
+        assert reason == password_reset_service.USERNAME_RULE
+        user.refresh_from_db()
+        assert user.username is None
+        assert not user.check_password("Pass12345!")
+        # The invitation is still usable with a proper name.
+        assert password_reset_service.peek_reset_token(token)["phase"] == "password_required"
+
+    @pytest.mark.parametrize("name", ["ali", "ali_kassir", "Ali.Kassir-2", "a" * 100, "9ali"])
+    def test_invitation_accepts_a_well_formed_username(self, db, name):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="new_owner")
+
+        ok, _, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username=name,
+        )
+
+        assert ok is True
+        user.refresh_from_db()
+        assert user.username == name
+
+    def test_invitation_keeps_an_unchanged_legacy_username(self, db):
+        """Names saved before the rule existed must not block their owners."""
+        user = StaffFactory(username="old name@shop")
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="transfer_owner")
+
+        ok, _, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username="old name@shop",
+        )
+
+        assert ok is True
+
     def test_username_collision_is_rejected(self, db):
         """If the desired username is already taken, confirm must return False."""
         # Another user already has this username.
@@ -288,7 +357,7 @@ class TestConfirmPasswordReset:
 
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._store_token_for(user)
+        token = self._store_token_for(user, purpose="new_employee")
 
         ok, reason, _ = password_reset_service.confirm_password_reset(
             token=token,
@@ -364,9 +433,9 @@ class TestPasswordResetConfirmView:
 
     CONFIRM_URL = "/api/v1/auth/password-reset/confirm/"
 
-    def _valid_token_for(self, user) -> str:
+    def _valid_token_for(self, user, purpose="reset_password") -> str:
         token = password_reset_service.generate_reset_token()
-        password_reset_service.store_reset_token(token, user.id)
+        password_reset_service.store_reset_token(token, user.id, purpose=purpose)
         return token
 
     def test_valid_token_returns_200(self, client, staff_with_email):
@@ -429,7 +498,7 @@ class TestPasswordResetConfirmView:
         StaffFactory(username="existing_user")
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._valid_token_for(user)
+        token = self._valid_token_for(user, purpose="new_employee")
 
         response = client.post(
             self.CONFIRM_URL,
@@ -438,6 +507,20 @@ class TestPasswordResetConfirmView:
         )
         assert response.status_code == 400
         assert "username_taken" in response.json().get("detail", "")
+
+    def test_malformed_username_returns_the_rule(self, client, db):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._valid_token_for(user, purpose="new_employee")
+
+        response = client.post(
+            self.CONFIRM_URL,
+            data={"token": token, "new_password": "ValidPass123!", "username": "+998901234567"},
+            content_type="application/json",
+        )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == password_reset_service.USERNAME_RULE
 
 
 @pytest.mark.django_db
