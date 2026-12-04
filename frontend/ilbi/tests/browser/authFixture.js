@@ -6,7 +6,7 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
   const tokens = { access: jwt(user.id, 'access'), refresh: jwt(user.id, 'refresh') };
   const conversation = { id: 'private-41', subject: 'Shaxsiy sinov suhbati', name: 'Sinov', status: 'active', operator_id: user.id, unread_count: 0 };
   const message = { id: 101, text: 'PRIVATE_HISTORY_SENTINEL', sender: 'visitor', author_name: 'Sinov', created_at: '2026-10-16T07:00:00Z' };
-  window.authQA = { requests: [], user, tokens, profileFailure, dailyMfa, idle:false, holdProfile: false, pendingProfiles: [], holdList: false, pendingLists: [] };
+  window.authQA = { requests: [], endedSessions: [], user, tokens, profileFailure, dailyMfa, idle:false, holdProfile: false, pendingProfiles: [], holdList: false, pendingLists: [] };
   if (desktop) {
     // In-memory bridge double only. Native acceptance verifies the real encrypted file.
     const vault = new Map();
@@ -39,6 +39,7 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
       return json(authQA.user);
     }
     if (path === '/api/v1/auth/token/refresh/') return json(authQA.tokens);
+    if (path === '/api/v1/auth/logout/') { authQA.endedSessions.push(body?.refresh); return new Response(null, { status: 204 }); }
     if (path === '/api/v1/auth/admin-login/') {
       if (authQA.rejectCredentials) return json({ detail: 'Username or password incorrect!' }, 401);
       return authQA.dailyMfa?json({...authQA.tokens,password_login:true}):json({ login_ticket: 'synthetic-ticket', telegram_linked: true, phone_hint: '+998 ** *** ** 41' });

@@ -76,7 +76,9 @@ try {
   await delay(250);
   assert.equal(await logout.evaluate('document.body.innerText.includes("PRIVATE_HISTORY_SENTINEL")'), false, 'Logout must remove private chat history immediately');
   assert.equal(await logout.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || localStorage.getItem("inventra_access_token"))'), false);
-  console.log('PASS logout clears private chat and both token namespaces');
+  assert.equal(await logout.evaluate('authQA.endedSessions.length === 1 && authQA.endedSessions[0] === authQA.tokens.refresh'), true, 'Logout must end the sign-in on the server too');
+  assert.equal(await logout.evaluate('authQA.requests.some(item => item.path === "/api/v1/auth/logout/" && item.authorized)'), false);
+  console.log('PASS logout clears private chat and both token namespaces, and ends the server session once');
   await release(logout);
 
   const offline = await open('/support', { profileFailure: true });

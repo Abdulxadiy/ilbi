@@ -148,6 +148,21 @@ async function handleResponse(response, responseType, requestBody) {
   return data;
 }
 
+// Signing out ends the sign-in on the server too: clearing this browser alone
+// would leave a copied refresh token usable until it expires. Best effort —
+// local sign-out never waits for it. The desktop app locks its own offline
+// session, so a token it issued is not sent anywhere.
+export function endServerSession(refresh = getRefreshToken()) {
+  const claims = parseJwt(refresh);
+  if (!refresh || !claims || claims.desktop_device || isTokenExpired(refresh)) return Promise.resolve(false);
+  return fetch(`${BASE_URL}/auth/logout/`, {
+    method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json',
+      ...(typeof window !== 'undefined' && window.ilbiDesktop ? { 'X-ILBI-Cloud-Session': 'true' } : {}) },
+    body: JSON.stringify({ refresh }),
+  }).then((response) => response.ok, () => false);
+}
+
 let refreshOperation = null;
 
 export function refreshAccessToken() {

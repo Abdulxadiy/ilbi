@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview, previewUser } from '../../dev/preview';
-import { clearTokens, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setTokens } from '../../api/client';
+import { clearTokens, endServerSession, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setTokens } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { ApiError } from '../../api/errors';
 import { chooseTenant, validateProfile } from './profile';
@@ -182,7 +182,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (current === sequence.current) setActiveTenant(selected);
   };
   const logout = async () => {
-    try { await revokePushInstallation(); }
+    // The server is told while the token is still in hand, but a slow or absent
+    // connection may not hold the local sign-out: the request finishes by itself.
+    const ended = endServerSession(getRefreshToken());
+    try { await Promise.all([revokePushInstallation(), Promise.race([ended, new Promise(resolve => setTimeout(resolve, 1200))])]); }
     finally { resetSession(); await clearTokens(); }
   };
   const acceptTerms = async () => { await request('/auth/accept-terms/', { method: 'POST', body: {} }); await refreshProfile(); };

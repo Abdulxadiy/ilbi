@@ -7,3 +7,4 @@ from .password_reset import *
 from .profile_views import *
 from .terms_views import *
 from .docs_views import *
+from .logout import *

@@ -1,5 +1,6 @@
 from apps.accounts.services import otp_services
 from apps.accounts.services.demo_access_service import DemoAccessService
+from apps.accounts.services.session_revocation import start_session
 from apps.tg_bot.identity import current_bot_id, is_private_chat_id
 from apps.tg_bot.models import TelegramContact
 from apps.tg_bot.services import send_telegram_message
@@ -19,6 +20,9 @@ def issue_tokens(user, *, mfa_verified_at=None):
     if DemoAccessService.is_blocked(user):
         raise AuthenticationFailed("Hisobga kirish ruxsat etilmagan.")
     refresh = RefreshToken.for_user(user)
+    # The access tokens made from this refresh token inherit the session identifier,
+    # so signing out can end exactly this sign-in.
+    start_session(refresh)
 
     # Attach custom claims to refresh token
     refresh["role"] = user.role

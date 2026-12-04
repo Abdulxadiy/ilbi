@@ -1,4 +1,4 @@
-import { assertAuthScope, captureAuthScope, clearTokens, getAccessToken, getAuthGeneration, request, setTokens, setApiBaseUrl, getApiBaseUrl, onSessionCleared, setActiveTenantId, refreshAccessToken } from '../src/api/client';
+import { assertAuthScope, captureAuthScope, clearTokens, endServerSession, getAccessToken, getAuthGeneration, request, setTokens, setApiBaseUrl, getApiBaseUrl, onSessionCleared, setActiveTenantId, refreshAccessToken } from '../src/api/client';
 jest.mock('../src/api/storage', () => ({ secureStorage: { setItem: jest.fn(async () => {}), removeItem: jest.fn(async () => {}), getItem: jest.fn(async () => null) } }));
 const reply = (data: unknown, status = 200) => ({ status, ok: status < 400, headers: { get: () => 'application/json' }, json: async () => data }) as unknown as Response;
 const refresh = 'header.' + btoa(JSON.stringify({ exp: 9999999999 })) + '.signature';
@@ -13,6 +13,29 @@ describe('Session refresh and stale responses', () => {
     expect(() => assertAuthScope(captureAuthScope(1, 7))).toThrow('Sessiya yoki do‘kon');
     expect(() => assertAuthScope(captureAuthScope(2, 8))).toThrow('Sessiya yoki do‘kon');
     expect(() => assertAuthScope(captureAuthScope(2, 7))).not.toThrow();
+  });
+  test('signing out sends only the refresh token, in the body, to the sign-out address', async () => {
+    await setTokens('existing-private-access', refresh);
+    const spy = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(reply(null, 204));
+    expect(await endServerSession()).toBe(true);
+    const [url, options] = spy.mock.calls[0];
+    expect(String(url)).toBe(getApiBaseUrl() + '/auth/logout/');
+    expect(String(url)).not.toContain(refresh);
+    expect(options?.method).toBe('POST');
+    expect(JSON.parse(String(options?.body))).toEqual({ refresh });
+    expect(new Headers(options?.headers).get('Authorization')).toBeNull();
+  });
+  test('signing out never fails locally: no connection, a server error, or nothing to end', async () => {
+    await setTokens('existing-private-access', refresh);
+    const spy = jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Network request failed'));
+    expect(await endServerSession()).toBe(false);
+    spy.mockResolvedValueOnce(reply({ detail: 'unavailable' }, 503));
+    expect(await endServerSession()).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(2);
+    const expired = 'header.' + btoa(JSON.stringify({ exp: 1 })) + '.signature';
+    expect(await endServerSession(expired)).toBe(false);
+    expect(await endServerSession(null)).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(2);
   });
   test('failed authentication cannot echo the submitted password in a banner or field data', async () => {
     const password = 'Synthetic Example Password!';

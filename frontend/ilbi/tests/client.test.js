@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, inventoryApi, catalogApi } from '../src/api/client.js';
+import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, endServerSession, inventoryApi, catalogApi } from '../src/api/client.js';
 import { getOrCreateRequestKey } from '../src/utils/requestKey.js';
 
 class Storage {
@@ -36,6 +36,45 @@ test('desktop online writes and refresh stay in the cloud; enrolled offline toke
     await refreshAccessToken();
     assert.equal(writes, 1); assert.equal(refreshes, 1);
   }
+});
+
+test('signing out sends only the refresh token, in the body, and never fails locally', async () => {
+  const refresh = token();
+  setTokens(token(), refresh);
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push([url, options]); return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(), true);
+  const [url, options] = calls[0];
+  assert.equal(url, '/api/v1/auth/logout/');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.keepalive, true);
+  assert.deepEqual(JSON.parse(options.body), { refresh });
+  assert.equal(options.headers.Authorization, undefined);
+  assert.equal(options.headers['X-ILBI-Cloud-Session'], undefined);
+  assert.equal(getRefreshToken(), refresh, 'the caller decides when the local copy goes');
+
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  assert.equal(await endServerSession(), false);
+  globalThis.fetch = async () => json({ detail: 'unavailable' }, 503);
+  assert.equal(await endServerSession(), false);
+
+  globalThis.fetch = async () => { throw new Error('nothing may be sent'); };
+  assert.equal(await endServerSession(token(1, Date.now() / 1000 - 60)), false);
+  assert.equal(await endServerSession('not-a-token'), false);
+  clearTokens();
+  assert.equal(await endServerSession(), false);
+});
+
+test('desktop: an online sign-in is ended in the cloud, an offline session only by the app itself', async () => {
+  window.ilbiDesktop = { version: 'qa' };
+  const cloud = token();
+  const offline = `test.${Buffer.from(JSON.stringify({ user_id: 1, exp: Date.now() / 1000 + 3600, desktop_device: 'qa' })).toString('base64url')}.test`;
+  const headers = [];
+  globalThis.fetch = async (url, options) => { headers.push(options.headers); return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(cloud), true);
+  assert.equal(await endServerSession(offline), false);
+  assert.equal(headers.length, 1);
+  assert.equal(headers[0]['X-ILBI-Cloud-Session'], 'true');
 });
 
 test('Excel requests return binary data and keep structured server errors', async () => {

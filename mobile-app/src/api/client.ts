@@ -123,6 +123,16 @@ async function transport(url: string, options: RequestInit, timeoutMs: number): 
     throw new ApiError('Internet yoki server bilan aloqa uzildi. Amal natijasini tekshiring.', 0, null, 0, 'NETWORK');
   } finally { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); }
 }
+// Signing out ends the sign-in on the server too; deleting the tokens from this
+// phone alone would leave a copied refresh token usable until it expires.
+// Never throws: without a connection the sign-out stays local.
+export async function endServerSession(refresh: string | null = refreshToken, base = getApiBaseUrl()): Promise<boolean> {
+  if (isDesignPreview || !refresh || isTokenExpired(refresh)) return false;
+  try {
+    const response = await transport(base + '/auth/logout/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh }) }, 5000);
+    return response.ok;
+  } catch { return false; }
+}
 let refreshOperation: { generation: number; promise: Promise<string> } | null = null;
 export async function refreshAccessToken(): Promise<string> {
   const generation = authGeneration, currentRefresh = refreshToken;
