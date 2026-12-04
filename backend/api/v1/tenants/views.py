@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from kombu.exceptions import OperationalError as QueueUnavailable
 from rest_framework import generics, status
 from rest_framework.exceptions import APIException, Throttled
 from rest_framework.permissions import IsAuthenticated
@@ -646,6 +647,15 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _queue_unavailable():
+    """The message queue did not take the report; nothing was sent."""
+    logger.error("Report was not queued: the task broker is unavailable")
+    return Response(
+        {"success": False, "detail": "Hisobotni hozir yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring."},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
 class TenantSendReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/send-report-now/ -- trigger daily report immediately.
@@ -669,7 +679,10 @@ class TenantSendReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
         if not tenant:
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
 
-        success = send_daily_report_for_tenant_task(tenant.id)
+        try:
+            success = send_daily_report_for_tenant_task(tenant.id)
+        except QueueUnavailable:
+            return _queue_unavailable()
         if success:
             return Response({"success": True, "detail": "Kunlik hisobot Telegramga yuborildi."})
         return Response({
@@ -701,7 +714,10 @@ class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, A
         if not tenant:
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
 
-        res = send_low_stock_report_for_tenant_task(tenant.id)
+        try:
+            res = send_low_stock_report_for_tenant_task(tenant.id)
+        except QueueUnavailable:
+            return _queue_unavailable()
         if res.get("success"):
             count = res.get("count", 0)
             return Response({

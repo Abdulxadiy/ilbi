@@ -268,6 +268,13 @@ CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60
+# Enqueueing happens inside web requests (a sale, a report, a debt payment).
+# No code reads task results, so they are not stored and enqueueing depends on
+# the broker alone; a broker that is down or frozen then fails the enqueue
+# within seconds instead of holding the request for ~20 seconds or for ever.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_BROKER_CONNECTION_TIMEOUT = 3
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 10}
 
 # MinIO / S3 media settings
 USE_MINIO = os.environ.get('USE_MINIO', 'False').lower() in ('true', '1')
