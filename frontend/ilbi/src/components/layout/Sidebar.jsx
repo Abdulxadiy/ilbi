@@ -261,7 +261,7 @@ export default function Sidebar({
                         }}
                       >
                         <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff' }} />
-                        Live
+                        Onlayn
                       </span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

@@ -34,7 +34,7 @@ export function getNavigation({ user, isOwner, isAdmin }) {
       ? [
           {
             to: '/dashboard',
-            label: isAdmin ? 'Boshqaruv paneli' : 'Dashboard',
+            label: isAdmin ? 'Boshqaruv paneli' : 'Ish stoli',
             icon: LayoutDashboard,
           },
         ]

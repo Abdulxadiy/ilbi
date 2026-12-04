@@ -1056,7 +1056,7 @@ export default function Catalog() {
             Mahsulotlar & Tovar Nomenklaturasi
           </h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Narxlar, shtrix-kodlar, MinIO rasmlari va qoldiqlar nazorati
+            Narxlar, shtrix-kodlar, rasmlar va qoldiqlar nazorati
           </p>
         </div>
 
@@ -1945,7 +1945,7 @@ export default function Catalog() {
 
           <div>
             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-              Mahsulot Rasmi (MinIO Cloud Saqlash)
+              Mahsulot rasmi
             </label>
             <input
               type="file"
@@ -2771,7 +2771,7 @@ export default function Catalog() {
 
           <div>
             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-              Mahsulot Rasmi (MinIO Cloud Saqlash)
+              Mahsulot rasmi
             </label>
             <input
               type="file"

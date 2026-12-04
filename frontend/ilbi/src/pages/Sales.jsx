@@ -30,6 +30,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
+import { paymentTypeLabel } from '../utils/paymentLabels';
 
 const DEFAULT_SALES_FILTERS = {
   search: '',
@@ -456,9 +457,9 @@ export default function Sales() {
               onChange={(val) => setSalesFilters({ ...salesFilters, paymentMethod: val })}
               options={[
                 { value: 'all', label: 'Barcha to‘lovlar' },
-                { value: 'cash', label: 'Naqd pul (CASH)' },
-                { value: 'card', label: 'Plastik karta (CARD)' },
-                { value: 'debt', label: 'Nasiya / Qarz (DEBT)' },
+                { value: 'cash', label: 'Naqd pul' },
+                { value: 'card', label: 'Plastik karta' },
+                { value: 'debt', label: 'Nasiya / Qarz' },
               ]}
               size="md"
               style={{ minWidth: 160 }}
@@ -732,8 +733,8 @@ export default function Sales() {
                               #{s.receipt_number || s.id}
                             </td>
                             <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                              <span style={{ textTransform: 'uppercase', fontSize: 12, fontWeight: 600 }}>
-                                {s.payment_type || s.payment_method || 'Naqd'}
+                              <span style={{ fontSize: 12, fontWeight: 600 }}>
+                                {paymentTypeLabel(s.payment_type || s.payment_method)}
                               </span>
                             </td>
                             <td

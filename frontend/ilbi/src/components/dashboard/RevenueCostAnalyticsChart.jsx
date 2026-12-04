@@ -1198,7 +1198,7 @@ export default function RevenueCostAnalyticsChart({
             >
               {showRevenue && <Check size={10} color="#ffffff" strokeWidth={3} />}
             </div>
-            <span>Revenue (Tushum)</span>
+            <span>Tushum</span>
           </button>
 
           {/* Debt Toggle */}
@@ -1244,7 +1244,7 @@ export default function RevenueCostAnalyticsChart({
             >
               {showCosts && <Check size={10} color="#ffffff" strokeWidth={3} />}
             </div>
-            <span>Costs (Xarajatlar)</span>
+            <span>Xarajatlar</span>
           </button>
 
           {/* Net Profit Toggle */}
@@ -1267,7 +1267,7 @@ export default function RevenueCostAnalyticsChart({
             >
               {showProfit && <Check size={10} color="#ffffff" strokeWidth={3} />}
             </div>
-            <span>Net profit (Sof foyda)</span>
+            <span>Sof foyda</span>
           </button>
         </div>
 

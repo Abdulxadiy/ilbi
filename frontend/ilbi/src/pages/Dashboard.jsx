@@ -119,7 +119,7 @@ function TenantDashboard() {
         const res = await analyticsApi.getDashboard(selectedPeriod, null, null, null, { signal });
         if (!signal?.aborted) setData(res);
       } catch (err) {
-        if (!signal?.aborted) toast.error(err.message || 'Dashboard ma’lumotlarini yuklashda xatolik');
+        if (!signal?.aborted) toast.error(err.message || 'Ish stoli ma’lumotlarini yuklashda xatolik');
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -729,7 +729,7 @@ function TenantDashboard() {
           <TrendingUp size={28} />
         </div>
         <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>
-          Dashboard va Analitika
+          Savdo analitikasi
         </h2>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 24px' }}>
           Sizning hisobingizda do‘konning savdo analitikasi va moliyaviy ko‘rsatkichlarini ko‘rish ruxsati mavjud emas. Ushbu bo‘limdan foydalanish uchun do‘kon rahbariga murojaat qiling.
@@ -925,7 +925,7 @@ function TenantDashboard() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
                   <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Jami Sof Foyda (All-Time)
+                    Jami sof foyda (butun davr)
                   </span>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     Barcha davrlardagi sof daromad

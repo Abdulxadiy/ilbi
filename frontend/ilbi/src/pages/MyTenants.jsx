@@ -17,6 +17,7 @@ import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import CustomSelect from '../components/common/CustomSelect';
+import { sellerProfileStatusLabel } from '../utils/paymentLabels';
 
 const LEGAL_FORM_OPTIONS = [
   { value: 'ytt', label: 'YTT (Yakka tartibdagi tadbirkor)' },
@@ -195,7 +196,7 @@ export default function MyTenants() {
     { value: '', label: 'Sotuvchi profiliga biriktirmaslik' },
     ...profiles.map((p) => ({
       value: String(p.id),
-      label: `${p.official_name} (${p.status_display || p.status})`,
+      label: `${p.official_name} (${sellerProfileStatusLabel(p)})`,
       badge:
         p.status === 'approved'
           ? 'Faol'
@@ -405,7 +406,7 @@ export default function MyTenants() {
                           {tenant.seller_profile ? (
                             <strong style={{ color: 'var(--text-secondary)' }}>
                               {tenant.seller_profile.official_name} (
-                              {tenant.seller_profile.status || 'faol'})
+                              {sellerProfileStatusLabel(tenant.seller_profile)})
                             </strong>
                           ) : (
                             <span style={{ fontStyle: 'italic' }}>biriktirilmagan</span>
@@ -433,7 +434,7 @@ export default function MyTenants() {
                             { value: '', label: 'Profil biriktirilmagan' },
                             ...profiles.map((p) => ({
                               value: String(p.id),
-                              label: `${p.official_name} · ${p.status_display || p.status}`,
+                              label: `${p.official_name} · ${sellerProfileStatusLabel(p)}`,
                             })),
                           ]}
                           size="sm"
@@ -862,7 +863,7 @@ export default function MyTenants() {
                             : 'var(--accent-amber)',
                         }}
                       >
-                        {profile.status_display || profile.status}
+                        {sellerProfileStatusLabel(profile)}
                       </span>
                     </div>
 

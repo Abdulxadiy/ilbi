@@ -463,7 +463,7 @@ export default function Shifts() {
                 }}
               >
                 <Lock size={15} />
-                <span>Smenani Yopish (Z-Report)</span>
+                <span>Smenani yopish (Z-hisobot)</span>
               </button>
             ) : (
               <button

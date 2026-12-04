@@ -564,7 +564,7 @@ export default function SetupAccount() {
                 {config.showUsernameField && (
                   <div>
                     <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                      Foydalanuvchi Nomi (Username — Ixtiyoriy)
+                      Login (ixtiyoriy)
                     </label>
                     <div style={{ position: 'relative' }}>
                       <User

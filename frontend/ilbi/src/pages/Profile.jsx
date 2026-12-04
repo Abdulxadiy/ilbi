@@ -512,7 +512,7 @@ export default function Profile() {
               size="lg"
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Format: YYYY-MM-DD (masalan: 1995-05-20)
+              Kun, oy va yilni taqvimdan tanlang
             </span>
           </div>
         </div>
@@ -601,7 +601,7 @@ export default function Profile() {
 
           <div>
             <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
-              Foydalanuvchi Nomi (Username)
+              Login
             </label>
             <input
               type="text"

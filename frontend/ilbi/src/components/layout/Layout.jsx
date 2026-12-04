@@ -214,7 +214,7 @@ function LayoutContent({ children }) {
     switch (location.pathname) {
       case '/dashboard':
         return {
-          title: isAdmin ? 'Platforma boshqaruvi' : 'Savdo Analitikasi & Dashboard',
+          title: isAdmin ? 'Boshqaruv paneli' : 'Ish stoli',
           subtitle: isAdmin ? 'Hisoblar, do‘konlar, murojaatlar va ma’muriy nazorat' : 'Biznesingizning jonli ko‘rsatkichlari, tushum va qoldiqlar',
         };
       case '/pos':
@@ -225,12 +225,12 @@ function LayoutContent({ children }) {
       case '/catalog':
         return {
           title: 'Mahsulotlar Katalogi',
-          subtitle: 'Barcha tovarlar, narxlar va MinIO rasmlari',
+          subtitle: 'Barcha tovarlar, narxlar va rasmlar',
         };
       case '/inventory':
         return {
           title: 'Ombor & Harakatlar Tarixi',
-          subtitle: 'Tovar kirimi, qoldiqlar tahlili va spisanielar',
+          subtitle: 'Tovar kirimi, qoldiqlar tahlili va hisobdan chiqarishlar',
         };
       case '/sales':
         return {

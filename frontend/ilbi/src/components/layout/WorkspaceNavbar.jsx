@@ -207,7 +207,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
               <span>Yordam</span>
               <span className="workspace-live-badge">
                 <span className="workspace-live-dot" />
-                Live
+                Onlayn
               </span>
             </NavLink>
           )}

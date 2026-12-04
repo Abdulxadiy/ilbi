@@ -108,7 +108,10 @@ class TenantMySerializer(serializers.ModelSerializer):
         profile = obj.seller_profile
         if profile is None:
             return None
-        return {"id": profile.id, "official_name": profile.official_name, "status": profile.status}
+        return {
+            "id": profile.id, "official_name": profile.official_name, "status": profile.status,
+            "status_display": profile.get_status_display(),
+        }
 
 
 class TenantActivitySerializer(serializers.Serializer):

@@ -183,7 +183,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               <Award size={22} />
             </div>
             <div>
-              <span>Jami Sof Foyda (All-Time)</span>
+              <span>Jami sof foyda (butun davr)</span>
               <strong>{loading && !data ? '…' : formatUZS(store.all_time_profit_uzs)}</strong>
               <small>{formatUSD(store.all_time_profit_usd)} · Jamg‘arilgan</small>
             </div>
@@ -196,7 +196,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               <TrendingUp size={22} />
             </div>
             <div>
-              <span>Umumiy Aylanma (All-Time)</span>
+              <span>Umumiy aylanma (butun davr)</span>
               <strong>{loading && !data ? '…' : formatUZS(store.all_time_sales_uzs)}</strong>
               <small>{formatUSD(store.all_time_sales_usd)} · {store.all_time_sales_count ? `${store.all_time_sales_count} ta chek` : 'Barcha davrlar'}</small>
             </div>

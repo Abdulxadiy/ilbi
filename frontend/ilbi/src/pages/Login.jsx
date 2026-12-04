@@ -436,7 +436,7 @@ export default function Login() {
           title="Kirish animatsiyasini qayta ko‘rish"
         >
           <Play size={13} fill="var(--primary)" color="var(--primary)" />
-          <span>Intro</span>
+          <span>Tanishtiruv</span>
         </button>
 
         <button
@@ -553,7 +553,7 @@ export default function Login() {
                 />
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                Username, tizimga biriktirilgan telefon raqam (+998...) yoki email orqali kiring
+                Login, tizimga biriktirilgan telefon raqam (+998...) yoki email orqali kiring
               </span>
             </div>
 

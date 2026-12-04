@@ -173,7 +173,7 @@ export default function ZReportModernView({
             }}
           >
             <CheckCircle2 size={13} />
-            <span>YOPILGAN (Z-Report)</span>
+            <span>YOPILGAN (Z-hisobot)</span>
           </div>
         </div>
 

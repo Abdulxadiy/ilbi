@@ -50,7 +50,7 @@ const CATEGORY_META = {
     name: 'Hisobot va Analitika',
     icon: TrendingUp,
     color: 'var(--accent-cyan)',
-    description: 'Dashboard analitikasi, savdo ko‘rsatkichlari va davriy hisobotlar',
+    description: 'Ish stoli analitikasi, savdo ko‘rsatkichlari va davriy hisobotlar',
   },
 };
 
@@ -80,7 +80,7 @@ const PERMISSION_DESCRIPTIONS = {
   manage_counterparty: 'Mijozlar (kontragentlar) ro‘yxatini boshqarish',
   manage_b2b: 'B2B shartnomalar va ulgurji transferlarni boshqarish',
   record_debt_payment: 'Mijozlardan qarz to‘lovlarini qabul qilish va kiritish',
-  view_dashboard: 'Dashboard, savdo grafiklari va umumiy biznes ko‘rsatkichlarini ko‘rish',
+  view_dashboard: 'Ish stoli, savdo grafiklari va umumiy biznes ko‘rsatkichlarini ko‘rish',
   view_reports: 'Moliyaviy va umumiy davriy hisobotlarni ko‘rish hamda yuklab olish',
 };
 
