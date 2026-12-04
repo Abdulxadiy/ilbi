@@ -16,6 +16,7 @@ from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.models import WorkspaceReminder
 from apps.core.services.workspace_notifications import notify_assignment, mark_reminder_notifications_read
+from apps.inventory.services import DeficitService
 from apps.sales.models import Counterparty, Sale
 
 
@@ -246,11 +247,13 @@ class WorkspaceOverviewView(WorkspaceView):
         def allowed(code):
             return PermissionService.has_permission(request.user, code, tenant=self.tenant)
 
+        # The same stock level the deficit list uses; the card names it, so it must come from here.
+        threshold = DeficitService.DEFAULT_STOCK_THRESHOLD
         low_stock = None
         if allowed("inventory.view_stock"):
             low_stock = (
                 ProductVariant.objects.filter(tenant=self.tenant, is_active=True, product__is_active=True)
-                .filter(Q(stock__quantity__lte=5) | Q(stock__isnull=True))
+                .filter(Q(stock__quantity__lte=threshold) | Q(stock__isnull=True))
                 .count()
             )
         sales = []
@@ -273,7 +276,9 @@ class WorkspaceOverviewView(WorkspaceView):
                 }
                 for row in rows
             ]
-        return Response({"low_stock_count": low_stock, "recent_sales": sales})
+        return Response(
+            {"low_stock_count": low_stock, "low_stock_threshold": f"{threshold.normalize():f}", "recent_sales": sales}
+        )
 
 
 urlpatterns = [

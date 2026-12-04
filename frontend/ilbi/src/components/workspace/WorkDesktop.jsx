@@ -291,7 +291,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               <div>
                 <span>Kam qolgan tovar</span>
                 <strong>{overview?.low_stock_count == null ? '…' : `${overview.low_stock_count} ta`}</strong>
-                <small>Qoldiq 5 birlik yoki kam</small>
+                <small>Qoldiq {overview?.low_stock_threshold ?? 5} birlik yoki kam</small>
               </div>
               <ArrowUpRight size={15} />
             </div>
