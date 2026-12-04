@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="uz"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"></head>
+<body><div id="root"></div><script type="module">
+// The real stylesheet around a page's tabs and action buttons, written the way the stock page writes them.
+import '/src/index.css';
+const tab = text => `<button type="button" style="padding: 8px 18px; border: none; font-weight: 700; font-size: 13px">${text}</button>`;
+const action = (text, primary) => `<button type="button"${primary ? ' class="action-strip-primary" id="primary"' : ''} style="padding: 9px 16px; font-weight: 700; font-size: 13px">${text}</button>`;
+document.getElementById('root').innerHTML = `
+  <div style="padding: 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+      <div class="tab-strip" id="tabs" style="display: flex; gap: 6px; padding: 4px; flex-wrap: wrap; border: 1px solid var(--border-subtle)">
+        ${['Ombor Qoldiqlari', 'Transferlar', 'Kamchiliklar', 'Harakatlar Tarixi', 'Partiyalar va yaroqlilik'].map(tab).join('')}
+      </div>
+    </div>
+    <div class="action-strip" id="actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+      ${action('Butun omborni Excelga yuklash')}${action('+ Tovar Kirimi', true)}${action('Tuzatish')}${action('Mijoz Qaytardi (Cheksiz)')}${action('Ta’minotchiga Qaytarish')}${action('Isrofgarchilik')}
+    </div>
+  </div>`;
+window.stripsReady = true;
+</script></body></html>

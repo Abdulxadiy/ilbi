@@ -539,7 +539,11 @@ export default function Shifts() {
       </div>
 
       {/* Tabs Bar */}
-      <div style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', width: 'fit-content' }}>
+      <div
+        className="tab-strip"
+        onClick={(event) => event.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+        style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', width: 'fit-content' }}
+      >
         <button
           onClick={() => setActiveTab('reports')}
           style={{

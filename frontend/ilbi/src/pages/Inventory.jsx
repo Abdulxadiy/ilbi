@@ -348,7 +348,11 @@ export default function Inventory() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {/* Row 1: Section Tabs */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+          <div
+            className="tab-strip"
+            onClick={(event) => event.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+            style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}
+          >
             <button
               onClick={() => setActiveTab('stock')}
               style={{
@@ -467,7 +471,7 @@ export default function Inventory() {
         </div>
 
         {/* Row 2: Action Buttons - ALWAYS stays cleanly below the tabs on all sections */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="action-strip" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {activeTab === 'stock' && isOwner && <>
             <ExcelExportButton endpoint="/inventory/stock/export/" params={{ scope: 'all' }}
               filename="ilbi-butun-ombor.xlsx" disabled={loading}
@@ -478,6 +482,7 @@ export default function Inventory() {
                 filename="ilbi-ombor-filtrlangan.xlsx" disabled={loading} label="Filtrlangan ro‘yxatni yuklash" />}
           </>}
           <button
+            className="action-strip-primary"
             onClick={() => {
               setSelectedVariantForIntake(null);
               setIntakeModalOpen(true);
