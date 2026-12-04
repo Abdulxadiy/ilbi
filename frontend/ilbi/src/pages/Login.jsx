@@ -32,22 +32,7 @@ export default function Login() {
   const [username, setUsername] = useState(() => {
     return localStore.getItem('ilbi_remember_login') || '';
   });
-  const [password, setPassword] = useState(() => {
-    if (window.ilbiDesktop) return '';
-    const saved = localStore.getItem('ilbi_remember_pass_vault');
-    if (!saved) return '';
-    try {
-      const raw = saved.startsWith('v1:') ? saved.slice(3) : saved;
-      return decodeURIComponent(escape(atob(raw)));
-    } catch {
-      try {
-        const raw = saved.startsWith('v1:') ? saved.slice(3) : saved;
-        return atob(raw);
-      } catch {
-        return '';
-      }
-    }
-  });
+  const [password, setPassword] = useState('');
   const [loginTicket, setLoginTicket] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [requiresPassword, setRequiresPassword] = useState(false);

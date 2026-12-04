@@ -3,6 +3,8 @@ const LEGACY = 'inventra_';
 const CURRENT = 'ilbi_';
 const AUTH = new Set(['access_token', 'refresh_token', 'user']);
 const AUTH_MARKER = 'ilbi_auth_namespace_v1';
+// Password copies written by earlier builds; removed from every browser on load.
+const RETIRED_PASSWORDS = ['remember_password', 'remember_pass_vault', 'remember_offline_pass_vault'];
 const SIMPLE = new Set([
   ...AUTH, 'remember_me', 'remember_login', 'theme', 'sidebar_collapsed',
   'receipt_paper_width', 'support_guest',
@@ -76,7 +78,7 @@ export function migrateBrandStorage(local, session) {
   for (const store of stores) {
     // A saved password is obsolete and must never be migrated under a new name.
     for (const prefix of [LEGACY, CURRENT]) {
-      attempt(() => store.removeItem(prefix + 'remember_password'));
+      for (const name of RETIRED_PASSWORDS) attempt(() => store.removeItem(prefix + name));
     }
     const keys = new Set([...SIMPLE].map(name => LEGACY + name));
     attempt(() => {
