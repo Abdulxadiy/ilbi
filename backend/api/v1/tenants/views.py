@@ -32,6 +32,7 @@ from api.permissions import (
     IsTenantOwnerOrPlatformAdmin,
 )
 from apps.accounts.models import Employee
+from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.password_reset_service import request_password_reset_for_user
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
@@ -416,6 +417,8 @@ class TenantChangeOwnerView(APIView):
                     defaults = {"role": "owner", "profile_completed": False}
                     if new_email:
                         defaults["email"] = new_email
+                        if email_taken_by_another(new_email, User.objects.filter(phone_number=normalized_phone).first()):
+                            raise TenantServiceError(EMAIL_TAKEN)
                     new_owner, created = User.objects.get_or_create(
                         phone_number=normalized_phone, defaults=defaults
                     )
@@ -425,6 +428,8 @@ class TenantChangeOwnerView(APIView):
                 if new_email and new_owner.email and new_owner.email.casefold() != new_email.casefold():
                     raise TenantServiceError("Bu hisobga boshqa email biriktirilgan. Mavjud egani tekshiring.")
                 if new_email and not new_owner.email:
+                    if email_taken_by_another(new_email, new_owner):
+                        raise TenantServiceError(EMAIL_TAKEN)
                     new_owner.email = new_email
                     new_owner.save(update_fields=["email"])
                 TenantService.change_owner(

@@ -1,6 +1,27 @@
 """
-Utilities for masking and sanitizing email addresses for safe API exposure.
+E-mail addresses: one account per address for new writes, and a masked form
+for safe API exposure.
 """
+
+EMAIL_TAKEN = "Bu email boshqa hisobga biriktirilgan."
+
+
+def email_taken_by_another(email: str | None, user=None) -> bool:
+    """True when writing ``email`` to ``user`` would give two accounts one address.
+
+    Setup and reset links are looked up by address, so a second account with
+    the same one could receive, or lose, the other's mail. An address the
+    account already holds (in any letter case) is never a conflict.
+    """
+    from django.contrib.auth import get_user_model
+
+    email = (email or "").strip()
+    if not email or (user is not None and (user.email or "").casefold() == email.casefold()):
+        return False
+    others = get_user_model().objects.filter(email__iexact=email)
+    if user is not None and user.pk:
+        others = others.exclude(pk=user.pk)
+    return others.exists()
 
 
 def mask_email(email: str) -> str:

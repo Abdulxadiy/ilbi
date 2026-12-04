@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -16,7 +16,23 @@ from api.v1.accounts.serializers import (
     UserProfileUpdateSerializer,
 )
 from apps.accounts.services.avatar_service import set_user_avatar
+from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
+from apps.accounts.services.password_reset_service import invalidate_password_links
 from apps.core.utils.image_optimizer import optimize_image
+
+
+def change_email(user, email):
+    """Put a new recovery address on ``user`` (not saved here).
+
+    Setup and reset links are found by address, so one address serves one
+    account; links already mailed to the previous address stop working.
+    """
+    email = (email or "").strip()
+    if email_taken_by_another(email, user):
+        raise serializers.ValidationError({"email": [EMAIL_TAKEN]})
+    if (user.email or "").casefold() != email.casefold():
+        invalidate_password_links(user.pk)
+    user.email = email
 
 
 class UserProfileView(APIView):
@@ -43,7 +59,7 @@ class UserProfileView(APIView):
         if 'last_name' in data:
             user.last_name = data['last_name']
         if 'email' in data:
-            user.email = data['email']
+            change_email(user, data['email'])
         if 'date_of_birth' in data:
             user.date_of_birth = data['date_of_birth']
         if 'contact_phone' in data:
