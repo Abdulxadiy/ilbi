@@ -36,6 +36,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
 
+const NO_FILTERS = {};
 const DEFAULT_INVENTORY_FILTERS = {
   stockSearch: '',
   stockCategory: 'all',
@@ -53,7 +54,6 @@ export default function Inventory() {
   const canViewSupplier = isOwner || activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
 
   const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'transfers' | 'deficits' | 'movements'
-  const [transfers, setTransfers] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [deficitsList, setDeficitsList] = useState([]);
   const [deficitCount, setDeficitCount] = useState(0);
@@ -62,6 +62,7 @@ export default function Inventory() {
   const [loadingOther, setLoading] = useState(false);
   const STOCK_PAGE_SIZE = 25;
   const MOVEMENT_PAGE_SIZE = 25;
+  const TRANSFER_PAGE_SIZE = 20;
   const [inventoryFilters, setInventoryFilters, resetInventoryFilters] = usePersistedState(
     `ilbi_inventory_filters_v2:${activeTenant?.id || 'pending'}`,
     DEFAULT_INVENTORY_FILTERS
@@ -85,11 +86,18 @@ export default function Inventory() {
     { search: movementSearch, type: inventoryFilters.movementType, date: inventoryFilters.movementDate },
     { tenantId: activeTenant?.id, pageSize: MOVEMENT_PAGE_SIZE, enabled: activeTab === 'movements' },
   );
-  const loading = loadingOther || loadingStock || loadingMovements;
+  const { items: transfers, total: transferCount, page: transferPage, setPage: setTransferPage,
+    refresh: refreshTransfers, loading: loadingTransfers, error: transferError, summary: transferSummary } = usePaginatedList(
+    inventoryApi.getTransfers, NO_FILTERS,
+    { tenantId: activeTenant?.id, pageSize: TRANSFER_PAGE_SIZE, enabled: activeTab === 'transfers' },
+  );
+  // Counted by the server over every transfer, not only the page on screen.
+  const pendingIncomingTransfers = transferSummary?.pending_incoming_count || 0;
+  const loading = loadingOther || loadingStock || loadingMovements || loadingTransfers;
   useEffect(() => {
-    const error = stockError || movementError;
+    const error = stockError || movementError || transferError;
     if (error) toast.error(error.message || 'Ombor ma’lumotlarini yuklab bo‘lmadi.');
-  }, [stockError, movementError, toast]);
+  }, [stockError, movementError, transferError, toast]);
 
   // Modals state
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
@@ -152,11 +160,8 @@ export default function Inventory() {
       if (activeTab === 'stock') {
         refreshStock();
       } else if (activeTab === 'transfers') {
-        const [res, availableTargets] = await Promise.all([
-          inventoryApi.getTransfers(), tenantApi.getTransferTargets(),
-        ]);
-        const list = res.results || res;
-        setTransfers(Array.isArray(list) ? list : []);
+        // The transfer list itself is paged by usePaginatedList above.
+        const availableTargets = await tenantApi.getTransferTargets();
         setTransferTargets(Array.isArray(availableTargets) ? availableTargets : []);
       } else if (activeTab === 'deficits') {
         const res = await inventoryApi.getDeficits(deficitSearch);
@@ -387,7 +392,7 @@ export default function Inventory() {
               }}
             >
               <span>Transferlar</span>
-              {transfers.filter((t) => t.status === 'pending' && String(t.destination_tenant) === String(activeTenant?.id)).length > 0 && (
+              {pendingIncomingTransfers > 0 && (
                 <span
                   style={{
                     fontSize: 10.5,
@@ -398,7 +403,7 @@ export default function Inventory() {
                     fontWeight: 800,
                   }}
                 >
-                  {transfers.filter((t) => t.status === 'pending' && String(t.destination_tenant) === String(activeTenant?.id)).length}
+                  {pendingIncomingTransfers}
                 </span>
               )}
             </button>
@@ -1082,10 +1087,11 @@ export default function Inventory() {
             activeTenant={activeTenant}
             isOwner={isOwner}
             transfers={transfers}
+            pendingIncomingCount={pendingIncomingTransfers}
             targets={transferTargets}
             categories={categories}
             loading={loading}
-            reload={loadData}
+            reload={refreshTransfers}
             toast={toast}
             confirm={confirm}
           />
@@ -1327,6 +1333,15 @@ export default function Inventory() {
           totalItems={stockCount}
           pageSize={STOCK_PAGE_SIZE}
           onPageChange={setStockPage}
+        />
+      )}
+
+      {activeTab === 'transfers' && transferCount > TRANSFER_PAGE_SIZE && (
+        <Pagination
+          currentPage={transferPage}
+          totalItems={transferCount}
+          pageSize={TRANSFER_PAGE_SIZE}
+          onPageChange={setTransferPage}
         />
       )}
 

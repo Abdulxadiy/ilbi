@@ -128,6 +128,8 @@ jobs:
           npm run test:validation
       - name: Check download links and mobile layout in Chrome
         run: npm run test:downloads
+      - name: Check that long inventory lists are read a page at a time
+        run: npm run test:inventory-lists
       - name: Check desktop update notices
         run: node tests/updates.browser.mjs
       - run: npm run build

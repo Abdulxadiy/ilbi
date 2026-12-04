@@ -452,6 +452,14 @@ Successful catalog API mutations now record actor, object name and before/after 
 
 Validation: `cd backend && .venv/bin/python -m pytest apps/core/tests/test_history_api.py apps/catalog/tests -q`; `cd frontend/ilbi && npm run test:history`. Browser QA uses synthetic data and covers receipts/A4, intake/edit details, filtering/pagination, tenant switching with delayed replies, errors and mobile/light/dark layout.
 
+## List size limit
+
+List endpoints answer a request that carries `?page=` (with an optional `page_size`, at most 100) one page at a time. Without `?page=` they still answer with a plain array, which the till uses for bounded lookups such as `?ids=` and `?barcodes=`, but only while the result has at most `UNPAGINATED_LIST_MAX_ROWS` rows (1000, `backend/config/settings.py`). A longer list is refused with HTTP 400 and the error code `pagination_required` instead of being cut silently or loaded whole. This covers sales, B2B inbox and outgoing sales, customers with their sales and payments, notifications, categories, products, variants, stock, stock movements, batches, shop transfers and cash expenses, income and shift reports.
+
+The web inventory page reads transfers and batches a page at a time; the number of transfers waiting for the shop and the expired / expiring batch figures come from the `summary` of the paged answer.
+
+Validation: `cd backend && .venv/bin/python -m pytest apps/core/tests/test_unpaginated_list_limit.py -q`; `cd frontend/ilbi && npm run test:inventory-lists`.
+
 ## ILBI rebranding and existing deployments
 
 Backend source is in `backend/`; frontend source is in `frontend/ilbi/`. The master plan is `ILBI_MASTER_PLAN.md`; the implementation checklist is [REBRANDING_AUDIT_ILBI_UZ.md](REBRANDING_AUDIT_ILBI_UZ.md). UI, loading, print, email and Telegram branding use ILBI / ilbi.uz without a PRO product badge.

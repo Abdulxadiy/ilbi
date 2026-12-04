@@ -607,7 +607,7 @@ export const catalogApi = {
 
 export const inventoryApi = {
   getSuppliers: () => request('/inventory/suppliers/'),
-  getBatches: (params = {}) => request(`/inventory/batches/?${new URLSearchParams(params)}`),
+  getBatches: (params = {}, options = {}) => request(`/inventory/batches/?${queryString(params)}`, options),
   getStock: (pageOrParams = 1, search = '', options = {}) => {
     if (typeof pageOrParams === 'object' && pageOrParams !== null) {
       const query = new URLSearchParams();
@@ -663,7 +663,7 @@ export const inventoryApi = {
   },
 
   // Internal tenant-to-tenant stock movements (separate from B2B sales).
-  getTransfers: () => request('/inventory/transfers/'),
+  getTransfers: (params = {}, options = {}) => request(`/inventory/transfers/?${queryString(params)}`, options),
   createTransfer: (data) =>
     request('/inventory/transfers/', {
       method: 'POST',
