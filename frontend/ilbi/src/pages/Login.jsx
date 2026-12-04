@@ -1067,17 +1067,18 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Email Manzil Mavjud Emas
+                      Emailga Yuborib Bo‘lmadi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Akkauntga email biriktirilmagan
+                      Email biriktirilmagan yoki login noto‘g‘ri
                     </span>
                   </div>
                 </div>
 
                 <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                  Ushbu hisobga elektron pochta biriktirilmagan. Parolni eslab qolgan eski (joriy)
-                  parolingiz orqali yangilashingiz mumkin.
+                  Bu login bo‘yicha emailga havola yuborib bo‘lmadi. Loginni tekshiring. Hisobga elektron
+                  pochta biriktirilmagan bo‘lsa, parolni eslab qolgan eski (joriy) parolingiz orqali
+                  yangilashingiz mumkin.
                 </p>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>

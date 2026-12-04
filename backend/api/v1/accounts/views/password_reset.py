@@ -44,7 +44,7 @@ from api.v1.accounts.views.misc import (
 from apps.accounts.services import login_throttle, login_ticket_service, otp_services, password_reset_service
 from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.phone_utils import mask_phone_number
-from apps.core.utils.client_ip import client_ip
+from apps.core.utils.client_ip import client_bucket, client_ip
 
 # "Precondition Required": the request was understood, the second factor is missing.
 OTP_REQUIRED = 428
@@ -65,7 +65,9 @@ class PasswordResetRequestView(APIView):
     email to the associated email address if the account exists.
 
     Returns the masked email (e.g. ab***ov@gmail.com) without exposing
-    the full address.
+    the full address. An unknown login and an account without an e-mail
+    address get the same answer. Bounded per account (letters a day) and per
+    client address (requests an hour).
     """
 
     permission_classes = [AllowAny]
@@ -79,14 +81,24 @@ class PasswordResetRequestView(APIView):
         ok, reason, email_hint = password_reset_service.request_password_reset_with_hint(
             identifier=identifier,
             purpose="reset_password",
+            client=client_bucket(client_ip(request)),
         )
 
-        if reason == "no_email":
+        if reason == "client_limit":
+            return Response(
+                {"detail": "Bu qurilmadan juda ko‘p so‘rov yuborildi. Bir soatdan keyin qayta urinib ko‘ring."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        if reason == "no_email" or (ok and not email_hint):
+            # A login nobody has and an account without an e-mail address get
+            # one and the same answer, so this form cannot be used to find out
+            # which logins exist. The wording is true of both.
             return Response(
                 {
                     "detail": (
-                        "Ushbu hisobga email manzili biriktirilmagan. "
-                        "Parolni eski parol orqali yangilashingiz mumkin."
+                        "Bu login bo‘yicha emailga havola yuborib bo‘lmadi: hisobga email biriktirilmagan "
+                        "bo‘lishi mumkin. Loginni tekshiring yoki parolni eski parol orqali yangilang."
                     ),
                     "has_email": False,
                     "email_hint": None,
@@ -97,6 +109,16 @@ class PasswordResetRequestView(APIView):
         if not ok:
             if reason == "cooldown":
                 return Response({"detail": "Yangi havola so‘rashdan oldin 60 soniya kuting."}, status=429)
+            if reason == "daily_limit":
+                return Response(
+                    {
+                        "detail": (
+                            "Bugun bu hisobga tiklash havolasi bir necha marta yuborildi. Pochtangizni "
+                            "(“Spam” papkasini ham) tekshiring yoki ertaga qayta urinib ko‘ring."
+                        )
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             return Response({"detail": "Email yuborilmadi. Keyinroq qayta urinib ko‘ring."}, status=502)
 
         return Response(

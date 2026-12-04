@@ -259,7 +259,7 @@ try {
   await wait(change, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
   await fill(change, '#username', 'session_test');
   await clickText(change, 'Unutdingizmi?');
-  await wait(change, 'document.body.innerText.includes("Email Manzil Mavjud Emas")');
+  await wait(change, 'document.body.innerText.includes("Emailga Yuborib Bo‘lmadi")');
   await clickText(change, 'Eski Parol Bilan Yangilash');
   await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
   assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');

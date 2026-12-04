@@ -71,6 +71,30 @@ def _cooldown_key(user_id: int) -> str:
     return f"pwd_reset_cooldown:{user_id}"
 
 
+# The public "forgot password" form needs no sign-in, so it is bounded twice:
+# one account cannot be flooded with letters, one client cannot probe at volume.
+DAILY_LINKS_PER_ACCOUNT = 5
+HOURLY_REQUESTS_PER_CLIENT = 20
+_DAY, _HOUR = 86400, 3600
+
+
+def _daily_links_key(user_id: int) -> str:
+    return f"pwd_reset_daily:{user_id}"
+
+
+def _client_requests_key(client: str) -> str:
+    return f"pwd_reset_client:{hashlib.sha256(client.encode()).hexdigest()[:32]}"
+
+
+def _count(key: str, ttl: int) -> int:
+    """Count one more event in a window that starts with the first one."""
+    redis_client.set(key, 0, ex=ttl, nx=True)
+    count = redis_client.incr(key)
+    if redis_client.ttl(key) < 0:
+        redis_client.expire(key, ttl)
+    return count
+
+
 def generate_reset_token() -> str:
     """Generate a cryptographically secure 32-byte URL-safe token."""
     return secrets.token_urlsafe(32)
@@ -575,13 +599,22 @@ def request_password_reset(
     return_hint: bool = False,
     purpose: str = "auto",
     extra_context: dict | None = None,
+    client: str | None = None,
 ) -> tuple[bool, str] | tuple[bool, str, str | None]:
-    """Public reset lookup; unknown accounts get a generic success response."""
+    """Public reset lookup; unknown accounts get a generic success response.
+
+    ``client`` is the caller's address bucket. When given, that client may ask
+    only HOURLY_REQUESTS_PER_CLIENT times an hour, whatever logins it names.
+    One account receives at most DAILY_LINKS_PER_ACCOUNT letters a day.
+    """
     ident = (identifier or email or "").strip()
     if not ident:
         if return_hint:
             return False, "identifier_required", None
         return False, "email_required"
+
+    if client and _count(_client_requests_key(client), _HOUR) > HOURLY_REQUESTS_PER_CLIENT:
+        return (False, "client_limit", None) if return_hint else (False, "client_limit")
 
     user = User.objects.filter(
         Q(email__iexact=ident) | Q(username__iexact=ident) | Q(phone_number=ident)
@@ -591,7 +624,12 @@ def request_password_reset(
             return True, "sent", None
         return True, "sent"
 
+    if int(redis_client.get(_daily_links_key(user.id)) or 0) >= DAILY_LINKS_PER_ACCOUNT:
+        return (False, "daily_limit", None) if return_hint else (False, "daily_limit")
+
     ok, reason, email_hint = _request_password_reset_for_user(user, purpose, extra_context)
+    if ok and reason == "sent":
+        _count(_daily_links_key(user.id), _DAY)
     # Preserve the generic public response for accounts without an active role.
     if reason in ("invalid_user", "inactive_user"):
         ok, reason, email_hint = True, "sent", None
@@ -604,6 +642,7 @@ def request_password_reset_with_hint(
     identifier: str,
     purpose: str = "reset_password",
     extra_context: dict | None = None,
+    client: str | None = None,
 ) -> tuple[bool, str, str | None]:
     """Helper returning (ok, reason, email_hint) for API views."""
     return request_password_reset(
@@ -611,6 +650,7 @@ def request_password_reset_with_hint(
         return_hint=True,
         purpose=purpose,
         extra_context=extra_context,
+        client=client,
     )
 
 
