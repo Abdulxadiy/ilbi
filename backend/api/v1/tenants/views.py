@@ -13,10 +13,10 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, Throttled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 User = get_user_model()
@@ -39,6 +39,7 @@ from apps.tenants.settings_revision import settings_revision
 from apps.accounts.services.permission_service import PermissionService
 from apps.tenants.seller_profile_service import SellerProfileService, SellerProfileServiceError
 from apps.tenants.services import TenantService, TenantServiceError
+from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, escape_markdown, is_group_destination
 
 from .serializers import (
     SellerProfileBindingSerializer,
@@ -535,7 +536,33 @@ class TenantTransferTargetsView(TenantContextMixin, APIView):
         ])
 
 
-class TenantTestTelegramView(TenantContextMixin, APIView):
+class TelegramActionThrottle(SimpleRateThrottle):
+    """Messages the official bot sends on request: three a minute per user and action."""
+
+    scope = "tenant_telegram_action"
+    rate = "3/min"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": f"{request.user.pk}:{type(view).__name__}"}
+
+
+class TelegramActionThrottled(Throttled):
+    default_detail = "Juda ko‘p urinish."
+    extra_detail_singular = extra_detail_plural = "{wait} soniyadan keyin qayta urinib ko‘ring."
+
+
+class TelegramActionMixin:
+    """Keep the official bot from being driven as a bulk sender."""
+
+    throttle_classes = [TelegramActionThrottle]
+
+    def throttled(self, request, wait):
+        raise TelegramActionThrottled(wait)
+
+
+class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/test-telegram/ -- send test message to configured Telegram destinations.
     """
@@ -559,7 +586,18 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
 
         dest_chat_ids = set()
         custom_group_id = request.data.get("telegram_group_id")
-        group_id = custom_group_id if custom_group_id is not None else tenant.telegram_group_id
+        if custom_group_id is None:
+            group_id = tenant.telegram_group_id
+        else:
+            # An unsaved destination is tried out here, so it obeys the same
+            # rule as a saved one: a group or a channel, never a private chat.
+            group_id = custom_group_id.strip() if isinstance(custom_group_id, str) else None
+            if group_id is None or (
+                group_id and group_id != tenant.telegram_group_id and not is_group_destination(group_id)
+            ):
+                return Response(
+                    {"success": False, "detail": GROUP_DESTINATION_ERROR}, status=status.HTTP_400_BAD_REQUEST
+                )
         if group_id and group_id.strip():
             dest_chat_ids.add(group_id.strip())
 
@@ -577,7 +615,7 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
         rate_text = f"{effective_rate:,.2f} UZS" if effective_rate is not None else "Kurs mavjud emas"
         test_msg = (
             "🔔 *ILBI Test Bildirishnomasi*\n\n"
-            f"🏢 *Do'kon:* {tenant.name}\n"
+            f"🏢 *Do'kon:* {escape_markdown(tenant.name)}\n"
             f"💵 *Ichki dollar kursi:* `{rate_text}`\n"
             "✅ *Aloqa holati:* Telegram kanali/guruhi muvaffaqiyatli ulandi va sozlandi!"
         )
@@ -600,7 +638,7 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TenantSendReportNowView(TenantContextMixin, APIView):
+class TenantSendReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/send-report-now/ -- trigger daily report immediately.
     """
@@ -630,7 +668,7 @@ class TenantSendReportNowView(TenantContextMixin, APIView):
         }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TenantSendLowStockReportNowView(TenantContextMixin, APIView):
+class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/send-low-stock-report-now/ -- trigger deficit report immediately.
     """

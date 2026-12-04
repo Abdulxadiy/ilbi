@@ -1,10 +1,10 @@
 """Serializers for tenant creation and management."""
 
 from django.contrib.auth import get_user_model
-import re
 from rest_framework import serializers
 
 from apps.tenants.models import SellerProfile, Tenant
+from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, is_group_destination
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
 from apps.tenants.settings_revision import settings_revision
 
@@ -26,8 +26,11 @@ class ReceiptSettingsMixin:
         return value
 
     def validate_telegram_group_id(self, value):
-        if value and not re.fullmatch(r"-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31}", value):
-            raise serializers.ValidationError("Telegram manzilini raqamli ID yoki @kanal_nomi shaklida kiriting.")
+        # A value saved before this rule existed stays editable around; only a
+        # new or changed destination has to be a group or a channel.
+        unchanged = value == getattr(self.instance, "telegram_group_id", None)
+        if value and not unchanged and not is_group_destination(value):
+            raise serializers.ValidationError(GROUP_DESTINATION_ERROR)
         return value
 
     def get_receipt_settings(self, obj) -> dict:
