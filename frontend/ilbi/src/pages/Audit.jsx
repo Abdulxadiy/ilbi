@@ -52,6 +52,7 @@ export default function Audit() {
     catalog_delete: 'Katalogdan o‘chirildi',
     account_identity_update: 'Login va Telegram yangilandi',
     support_telegram_settings: 'Yordam bildirishnomalari sozlandi',
+    document_update: 'Hujjat tahrirlandi',
     catalog_import: 'Katalog fayldan yuklandi',
     barcode_generate: 'Shtrix-kod yaratildi',
     price_change: 'Narx o‘zgarishi',

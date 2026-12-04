@@ -299,7 +299,7 @@ def test_public_document_read_and_admin_write_errors_do_not_echo_internal_except
     with patch('api.v1.accounts.views.docs_views._get_docs_root', return_value=tmp_path), patch.object(Path, 'read_text', side_effect=secret_error):
         read = api().get('/api/v1/docs/?doc=yordam_uz')
     assert read.status_code == 500
-    with patch('api.v1.accounts.views.docs_views._get_docs_root', return_value=tmp_path), patch.object(Path, 'write_text', side_effect=secret_error):
+    with patch('api.v1.accounts.views.docs_views._get_docs_root', return_value=tmp_path), patch('api.v1.accounts.views.docs_views.os.replace', side_effect=secret_error):
         write = api(platform_admin).put('/api/v1/docs/', {'doc': 'yordam_uz', 'content': 'Synthetic replacement'}, format='json')
     assert write.status_code == 500
     encoded = json.dumps([read.data, write.data], default=str) + caplog.text

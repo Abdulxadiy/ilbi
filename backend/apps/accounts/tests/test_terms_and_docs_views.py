@@ -160,3 +160,90 @@ def test_docs_edit_only_platform_admin(isolated_docs):
     assert updated_res.data["content"] == updated_content
     saved_file = isolated_docs / docs_views.DOCS_MAP["staff_qollanma"]["file"]
     assert saved_file.read_text(encoding="utf-8") == updated_content
+
+
+def _edit(client, doc, content):
+    return client.put("/api/v1/docs/", {"doc": doc, "content": content}, format="json")
+
+
+def test_docs_edit_is_recorded_and_keeps_the_replaced_text(isolated_docs):
+    """Who changed which document, from what to what (audit SEC-22)."""
+    import hashlib
+
+    from apps.core.models import AuditAction, AuditLog
+
+    admin = PlatformAdminFactory()
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    saved_file = isolated_docs / docs_views.DOCS_MAP["staff_qollanma"]["file"]
+    before = saved_file.read_bytes()
+
+    response = _edit(client, "staff_qollanma", "# Yangi matn\n")
+
+    assert response.status_code == status.HTTP_200_OK
+    entry = AuditLog.objects.get(action=AuditAction.DOCUMENT_UPDATE)
+    assert (entry.actor_id, entry.target_model, entry.target_id) == (admin.id, "Document", "staff_qollanma")
+    assert entry.changes["before_sha256"] == hashlib.sha256(before).hexdigest()
+    assert entry.changes["after_sha256"] == hashlib.sha256("# Yangi matn\n".encode()).hexdigest()
+    assert (entry.changes["before_bytes"], entry.changes["after_bytes"]) == (len(before), len("# Yangi matn\n".encode()))
+    # The replaced text is still on disk, where the log entry says it is.
+    assert (isolated_docs / entry.changes["previous_copy"]).read_bytes() == before
+    assert entry.changes["previous_copy"].startswith(".versions/staff_qollanma/")
+    # The text itself is not copied into the log.
+    assert "Yangi matn" not in str(entry.changes) + entry.description
+
+    # A second edit adds a second copy; nothing is overwritten.
+    _edit(client, "staff_qollanma", "# Uchinchi matn\n")
+    copies = sorted((isolated_docs / ".versions" / "staff_qollanma").iterdir())
+    assert [copy.read_bytes() for copy in copies] == [before, "# Yangi matn\n".encode()]
+    assert AuditLog.objects.filter(action=AuditAction.DOCUMENT_UPDATE).count() == 2
+    assert not list(saved_file.parent.glob("*.tmp"))
+
+
+def test_saving_an_unchanged_document_records_nothing(isolated_docs):
+    from apps.core.models import AuditAction, AuditLog
+
+    client = APIClient()
+    client.force_authenticate(user=PlatformAdminFactory())
+    current = client.get("/api/v1/docs/?doc=staff_qollanma").data["content"]
+
+    assert _edit(client, "staff_qollanma", current).status_code == status.HTTP_200_OK
+    assert not AuditLog.objects.filter(action=AuditAction.DOCUMENT_UPDATE).exists()
+    assert not (isolated_docs / ".versions").exists()
+
+
+@pytest.mark.parametrize("content", [["# list"], {"text": "x"}, 7, True, "a\x00b", "x" * (512 * 1024 + 1)])
+def test_docs_edit_refuses_what_is_not_a_reasonable_text(isolated_docs, content):
+    from apps.core.models import AuditAction, AuditLog
+
+    client = APIClient(raise_request_exception=False)
+    client.force_authenticate(user=PlatformAdminFactory())
+    saved_file = isolated_docs / docs_views.DOCS_MAP["staff_qollanma"]["file"]
+    before = saved_file.read_bytes()
+
+    response = _edit(client, "staff_qollanma", content)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
+    assert saved_file.read_bytes() == before
+    assert not AuditLog.objects.filter(action=AuditAction.DOCUMENT_UPDATE).exists()
+
+
+def test_a_failed_save_leaves_the_document_whole(isolated_docs, monkeypatch):
+    client = APIClient(raise_request_exception=False)
+    client.force_authenticate(user=PlatformAdminFactory())
+    saved_file = isolated_docs / docs_views.DOCS_MAP["staff_qollanma"]["file"]
+    before = saved_file.read_bytes()
+
+    def full_disk(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(docs_views.os, "replace", full_disk)
+    response = _edit(client, "staff_qollanma", "# Yarim yozilgan matn\n")
+
+    from apps.core.models import AuditAction, AuditLog
+
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert saved_file.read_bytes() == before
+    assert not list(saved_file.parent.glob(".*.tmp"))
+    # No record claims a change that did not happen.
+    assert not AuditLog.objects.filter(action=AuditAction.DOCUMENT_UPDATE).exists()
