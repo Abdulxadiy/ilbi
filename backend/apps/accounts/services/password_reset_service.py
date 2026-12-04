@@ -15,6 +15,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.utils.html import escape
 
 from apps.accounts.models import Employee
 from apps.accounts.services import login_throttle
@@ -259,9 +260,13 @@ def _resolve_email_copy(
     ctx = extra_context or {}
     tenant_name = ctx.get("tenant_name", "")
     position = ctx.get("position", "")
+    # Shop names and positions are written by users; inside the HTML body they
+    # must stay text, or an invitation could carry a link of the sender's choosing.
+    tenant_html = escape(tenant_name)
+    position_html = escape(position)
 
     if purpose == "new_owner":
-        tenant_badge = f" (Do‘kon: <strong>{tenant_name}</strong>)" if tenant_name else ""
+        tenant_badge = f" (Do‘kon: <strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Yangi do‘koningiz yaratildi! Hisobingizni faollashtiring",
             "title": "Do‘koningizga xush kelibsiz! 🎉",
@@ -281,12 +286,13 @@ def _resolve_email_copy(
 
     elif purpose == "new_employee":
         pos_str = f" ({position})" if position else ""
-        tenant_badge = f" (Do‘kon: <strong>{tenant_name}</strong>)" if tenant_name else ""
+        pos_html = f" ({position_html})" if position else ""
+        tenant_badge = f" (Do‘kon: <strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Siz jamoaga taklif qilindingiz",
             "title": "ILBI jamoasiga xush kelibsiz! 👋",
             "message_html": (
-                f"Assalomu alaykum! Siz ILBI tizimiga do‘kon xodimi{pos_str} sifatida taklif qilindingiz{tenant_badge}. "
+                f"Assalomu alaykum! Siz ILBI tizimiga do‘kon xodimi{pos_html} sifatida taklif qilindingiz{tenant_badge}. "
                 "Tizimda ishlashni boshlash uchun shaxsiy parolingizni belgilang va hisobingizni faollashtiring."
             ),
             "plain_intro": (
@@ -300,7 +306,7 @@ def _resolve_email_copy(
         }
 
     elif purpose == "transfer_owner":
-        tenant_badge = f" (<strong>{tenant_name}</strong>)" if tenant_name else ""
+        tenant_badge = f" (<strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Do‘kon egaligi sizga topshirildi",
             "title": "Do‘kon boshqaruvi topshirildi 🏢",

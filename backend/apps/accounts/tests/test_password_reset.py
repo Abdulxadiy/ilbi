@@ -26,9 +26,11 @@ Covers
 """
 
 import json
+import re
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core import mail
 
 from apps.accounts.services import login_ticket_service, otp_services, password_reset_service
@@ -172,6 +174,43 @@ class TestRequestPasswordReset:
         assert ok is False
         assert reason == "email_send_failed"
 
+
+
+
+class TestInvitationEmailBody:
+    """Shop names and positions are written by users (audit SEC-07)."""
+
+    HOSTILE = '<a href="https://evil.example/login">Sovg‘a</a>'
+
+    @pytest.mark.parametrize("purpose", ["new_owner", "new_employee", "transfer_owner"])
+    def test_user_written_text_cannot_add_markup(self, staff_with_email, purpose):
+        sent = password_reset_service.send_password_reset_email(
+            staff_with_email, "synthetic-token", purpose=purpose,
+            extra_context={"tenant_name": self.HOSTILE, "position": "<img src=x onerror=alert(1)>"},
+        )
+
+        assert sent is True
+        message = mail.outbox[-1]
+        html = message.alternatives[0][0]
+        assert "evil.example" in html  # the name is still shown ...
+        assert "<a href=\"https://evil.example" not in html  # ... as text, not as a link
+        assert "&lt;a href=&quot;https://evil.example/login&quot;&gt;" in html
+        assert "<img src=x" not in html
+        # Exactly one link target leaves the message: the setup page.
+        targets = set(re.findall(r'href="([^"]+)"', html))
+        assert all(target.startswith(settings.FRONTEND_URL) for target in targets), targets
+        # The plain-text part needs no escaping and must not show entities.
+        assert "&lt;" not in message.body and "&quot;" not in message.body
+
+    def test_ordinary_names_read_as_before(self, staff_with_email):
+        password_reset_service.send_password_reset_email(
+            staff_with_email, "synthetic-token", purpose="new_employee",
+            extra_context={"tenant_name": "Do‘kon №1 & Co", "position": "Katta sotuvchi"},
+        )
+
+        html = mail.outbox[-1].alternatives[0][0]
+        assert "<strong>Do‘kon №1 &amp; Co</strong>" in html
+        assert "(Katta sotuvchi)" in html
 
 # ---------------------------------------------------------------------------
 # confirm_password_reset() — service tests
