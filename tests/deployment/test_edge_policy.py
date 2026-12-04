@@ -1,11 +1,11 @@
-"""The production edge never logs a link token and the setup page sends no referrer.
+"""The production edge sends a Content-Security-Policy and never logs a link token.
 
 Runs the shipped Nginx files (frontend/ilbi/nginx.main.conf and nginx.prod.conf)
 with a local nginx binary on loopback ports, in front of a throwaway web root
 and a throwaway upstream. Nothing of the application is started.
 
 Run: python -m unittest discover -s tests/deployment -p 'test_edge_policy.py' -v
-Requires nginx and openssl on PATH (audit SEC-10).
+Requires nginx and openssl on PATH (audit SEC-05, SEC-10).
 """
 import getpass
 import http.client
@@ -154,6 +154,52 @@ class EdgePolicyTests(unittest.TestCase):
     def log(self, name="access.log"):
         time.sleep(0.2)  # the log line is written after the response is sent
         return (self.folder / "logs" / name).read_text(encoding="utf-8")
+
+    def test_every_kind_of_response_carries_the_policy(self):
+        for path, expected in (
+            ("/", 200), ("/login", 200), ("/catalog?search=sut", 200), (f"/setup-account?token={TOKEN}", 200),
+            ("/assets/app.js", 200), ("/assets/missing.js", 404), ("/downloads/releases.json", 200),
+            ("/api/v1/auth/profile/", 200), ("/.env", 404),
+        ):
+            with self.subTest(path=path):
+                status, headers, _ = self.get(path)
+                self.assertEqual(status, expected)
+                self.assertIn("content-security-policy", headers)
+                self.assertEqual(headers["x-content-type-options"], "nosniff")
+                self.assertEqual(headers["x-frame-options"], "DENY")
+                self.assertIn("max-age=3600", headers["strict-transport-security"])
+
+    def test_the_policy_lets_code_come_only_from_the_site_itself(self):
+        policy = dict(
+            (part.split()[0], part.split()[1:]) for part in self.get("/")[1]["content-security-policy"].split(";") if part.strip()
+        )
+        self.assertEqual(policy["default-src"], ["'self'"])
+        self.assertEqual(policy["script-src"], ["'self'"])
+        self.assertEqual(policy["connect-src"], ["'self'"])
+        self.assertEqual(policy["object-src"], ["'none'"])
+        self.assertEqual(policy["base-uri"], ["'self'"])
+        self.assertEqual(policy["form-action"], ["'self'"])
+        self.assertEqual(policy["frame-ancestors"], ["'none'"])
+        for directive, sources in policy.items():
+            self.assertNotIn("'unsafe-eval'", sources, directive)
+            self.assertNotIn("*", sources, directive)
+            if directive != "style-src":
+                self.assertNotIn("'unsafe-inline'", sources, directive)
+        # Hosts other than the site: the two font hosts, and pictures over https.
+        external = {source for sources in policy.values() for source in sources if "." in source}
+        self.assertEqual(external, {"https://fonts.googleapis.com", "https://fonts.gstatic.com"})
+
+    def test_the_page_is_built_without_inline_scripts(self):
+        """script-src 'self' would silently stop an inline script; keep the page free of them."""
+        page = (FRONTEND / "index.html").read_text(encoding="utf-8")
+        scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", page, flags=re.S)
+        self.assertTrue(scripts)
+        for attributes, body in scripts:
+            self.assertIn("src=", attributes)
+            self.assertEqual(body.strip(), "")
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", page))
+        self.assertNotIn("javascript:", page)
+        self.assertTrue((FRONTEND / "public/theme-init.js").is_file())
 
     def test_the_setup_page_sends_no_referrer(self):
         _, setup, body = self.get(f"/setup-account?token={TOKEN}")

@@ -17,19 +17,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
     <title>ILBI — Har bir savdo. Bir butun manzara.</title>
-    <script>
-      (function() {
-        try {
-          var saved = localStorage.getItem('ilbi_theme');
-          if (saved === null) {
-            saved = localStorage.getItem('inventra_theme');
-            if (saved !== null) localStorage.setItem('ilbi_theme', saved);
-          }
-          var theme = saved === 'dark' ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-theme', theme);
-        } catch (e) {}
-      })();
-    </script>
+    <!-- No inline scripts: the production Content-Security-Policy allows only files of this site. -->
+    <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/src/components/common/IlbiLoader.css" />
   </head>
   <body>
