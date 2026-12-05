@@ -22,6 +22,13 @@
   --shadow: var(--shadow-md);
   --shadow-sidebar: var(--shadow-lg);
   --shadow-glow-emerald: 0 4px 16px rgba(var(--success-rgb), 0.18);
+  /* Corner radii. Pages and components asked for these long before they were defined, so every
+     such field, tab and button was drawn square beside rounded cards and pill buttons. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
 }
 
 :root,
