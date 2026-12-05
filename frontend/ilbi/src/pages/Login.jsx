@@ -38,6 +38,8 @@ export default function Login() {
   const [loginTicket, setLoginTicket] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [requiresPassword, setRequiresPassword] = useState(false);
+  // A password filled in from the saved store is never shown on screen; editing it starts a new one.
+  const [passwordFromStore, setPasswordFromStore] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState('');
   const [credentialError, setCredentialError] = useState('');
@@ -56,7 +58,7 @@ export default function Login() {
     const edits = credentialEdits.current;
     readRememberedLogin('online', controller.signal).then(value => {
       if (!controller.signal.aborted && credentialEdits.current === edits && value) {
-        setUsername(value.username); setPassword(value.password);
+        setUsername(value.username); setPassword(value.password); setPasswordFromStore(Boolean(value.password));
         setRequiresPassword(Boolean(value.requiresPassword));
       }
     }).catch(() => {});
@@ -544,7 +546,11 @@ export default function Login() {
                   type="text"
                   placeholder="admin, +998901234567 yoki email"
                   value={username}
-                  onChange={(e) => { credentialEdits.current += 1; setUsername(e.target.value); setCredentialError(''); }}
+                  onChange={(e) => {
+                    credentialEdits.current += 1; setUsername(e.target.value); setCredentialError('');
+                    // The saved password belongs to the saved login, not to the one now being typed.
+                    if (passwordFromStore) { setPassword(''); setPasswordFromStore(false); }
+                  }}
                   aria-invalid={credentialError ? true : undefined}
                   aria-describedby={credentialError ? 'credential-error' : undefined}
                   required
@@ -573,17 +579,25 @@ export default function Login() {
                   name="password"
                   disabled={submittingStep1 || loading}
                   autoComplete="current-password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword && !passwordFromStore ? 'text' : 'password'}
                   placeholder="Parolingizni kiriting"
                   value={password}
-                  onChange={(e) => { credentialEdits.current += 1; setPassword(e.target.value); setCredentialError(''); }}
+                  onChange={(e) => {
+                    credentialEdits.current += 1; setCredentialError('');
+                    const typed = e.target.value;
+                    if (!passwordFromStore) { setPassword(typed); return; }
+                    // Any change to a saved password clears it, keeping only what was typed after its end, so the
+                    // reveal button can never show part of it.
+                    setPasswordFromStore(false);
+                    setPassword(typed.length > password.length && typed.startsWith(password) ? typed.slice(password.length) : '');
+                  }}
                   aria-invalid={credentialError ? true : undefined}
                   aria-describedby={credentialError ? 'credential-error' : undefined}
                   required
                   className="input-field"
                   style={{ paddingLeft: 42, paddingRight: 42 }}
                 />
-                <button
+                {!passwordFromStore && <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
@@ -600,7 +614,7 @@ export default function Login() {
                   }}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                </button>}
               </div>
 
               {/* Meni eslab qol & Parolni unutdingizmi */}

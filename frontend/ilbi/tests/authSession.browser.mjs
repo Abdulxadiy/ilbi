@@ -126,6 +126,29 @@ try {
   assert.equal(await remembered.evaluate('JSON.stringify({...localStorage,...sessionStorage}).includes("synthetic-password")'),false);
   await remembered.evaluate('window.dispatchEvent(new Event("auth:logout"))');
   await wait(remembered, 'location.pathname==="/login" && document.querySelector("#username")?.value==="session_test" && document.querySelector("#password")?.value==="synthetic-password"');
+  // A saved password is never shown: no reveal button while it fills the field, and any edit starts a new one.
+  assert.equal(await remembered.evaluate('document.querySelector("#password").type'), 'password');
+  assert.equal(await remembered.evaluate('Boolean(document.querySelector("button[aria-controls=password]"))'), false, 'A saved password cannot be revealed');
+  await fill(remembered, '#password', 'synthetic-passwor');
+  await wait(remembered, 'document.querySelector("#password").value===""');
+  assert.equal(await remembered.evaluate('Boolean(document.querySelector("button[aria-controls=password]"))'), true, 'A typed password can be revealed');
+  await fill(remembered, '#password', 'typed');
+  await remembered.evaluate('document.querySelector("button[aria-controls=password]").click()');
+  await wait(remembered, 'document.querySelector("#password").type==="text"');
+  // Open the sign-in page again so the saved login fills it once more.
+  const refill = async () => {
+    await remembered.evaluate('history.pushState({}, "", "/support"); dispatchEvent(new PopStateEvent("popstate"))');
+    await wait(remembered, 'location.pathname==="/support"');
+    await remembered.evaluate('history.pushState({}, "", "/login"); dispatchEvent(new PopStateEvent("popstate"))');
+    await wait(remembered, 'document.querySelector("#username")?.value==="session_test" && document.querySelector("#password")?.value==="synthetic-password"');
+  };
+  await refill();
+  await fill(remembered, '#password', 'synthetic-password!');
+  await wait(remembered, 'document.querySelector("#password").value==="!"');
+  await refill();
+  await fill(remembered, '#username', 'another_login');
+  await wait(remembered, 'document.querySelector("#password").value===""');
+  console.log('PASS a saved password is never revealed; editing it or the login clears it');
   await remembered.evaluate('document.querySelector("#remember-me").click()');
   await wait(remembered,'window.ilbiDesktop.getSavedLogin("online").then(value=>value===null)');
   assert.equal(await remembered.evaluate('localStorage.getItem("ilbi_remember_me")'), 'false');
