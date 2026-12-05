@@ -484,10 +484,10 @@ function HelpLauncherContent() {
 
                 <form onSubmit={handleStartConversation} className="support-widget-start-form">
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                    <label htmlFor="help-launcher-subject" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
                       Mavzu (ixtiyoriy)
                     </label>
-                    <input data-api-field="subject"
+                    <input id="help-launcher-subject" data-api-field="subject"
                       type="text"
                       className="input-field"
                       placeholder="Masalan: Kassa yoki hisob-kitob"
@@ -498,10 +498,10 @@ function HelpLauncherContent() {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                    <label htmlFor="help-launcher-text" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
                       Savolingiz matni <span style={{ color: 'var(--accent-rose)' }}>*</span>
                     </label>
-                    <textarea data-api-field="text"
+                    <textarea id="help-launcher-text" data-api-field="text"
                       rows={3}
                       className="input-field"
                       required

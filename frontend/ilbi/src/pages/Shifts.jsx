@@ -809,10 +809,11 @@ export default function Shifts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-kassadagi-haqiqiy-sanalgan-naqd" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Kassadagi haqiqiy sanalgan naqd pul (UZS) *
             </label>
             <PriceInput
+              id="shifts-kassadagi-haqiqiy-sanalgan-naqd"
               value={actualCashUzs}
               onChange={(e) => setActualCashUzs(e.target.value)}
               placeholder="0"
@@ -823,10 +824,11 @@ export default function Shifts() {
 
           {expectedUsd > 0 && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="shifts-kassadagi-haqiqiy-sanalgan-naqd-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Kassadagi haqiqiy sanalgan naqd pul (USD) *
               </label>
               <PriceInput
+                id="shifts-kassadagi-haqiqiy-sanalgan-naqd-2"
                 value={actualCashUsd}
                 onChange={(e) => setActualCashUsd(e.target.value)}
                 placeholder="0"
@@ -838,10 +840,11 @@ export default function Shifts() {
 
           {((actualCashUzs && parseFloat(actualCashUzs) !== expectedUzs) || (actualCashUsd && parseFloat(actualCashUsd) !== expectedUsd)) && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--accent-amber)', marginBottom: 6 }}>
+              <label htmlFor="shifts-tafovut-sababi" style={{ display: 'block', fontSize: 13, color: 'var(--accent-amber)', marginBottom: 6 }}>
                 Tafovut sababi {parseFloat(actualCashUzs || 0) !== expectedUzs && `(UZS farq: ${formatNumber(parseFloat(actualCashUzs || 0) - expectedUzs)} UZS)`} {parseFloat(actualCashUsd || 0) !== expectedUsd && `(USD farq: ${formatUSD(parseFloat(actualCashUsd || 0) - expectedUsd)})`}
               </label>
               <input
+                id="shifts-tafovut-sababi"
                 type="text"
                 placeholder="Nima sababdan naqd pul kam yoki ortiqcha chiqdi..."
                 value={discrepancyReason}
@@ -852,10 +855,11 @@ export default function Shifts() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-smena-boyicha-xodim-izohi" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Smena bo‘yicha xodim izohi
             </label>
             <input
+              id="shifts-smena-boyicha-xodim-izohi"
               type="text"
               placeholder="Ixtiyoriy eslatma..."
               value={staffNotes}
@@ -888,7 +892,7 @@ export default function Shifts() {
         <form onSubmit={handleExpenseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-chiqim-summasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Chiqim Summasi *
               </label>
               <div style={{ display: 'flex', gap: 4 }}>
@@ -916,6 +920,7 @@ export default function Shifts() {
             </div>
             <div style={{ position: 'relative' }}>
               <PriceInput
+                id="shifts-chiqim-summasi"
                 placeholder={expenseCurrency === 'USD' ? 'Masalan: 50.00' : 'Masalan: 50 000'}
                 value={expenseAmount}
                 onChange={(e) => setExpenseAmount(e.target.value)}
@@ -952,7 +957,7 @@ export default function Shifts() {
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-chiqim-toifasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Chiqim Toifasi *
               </label>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -960,6 +965,7 @@ export default function Shifts() {
               </span>
             </div>
             <input
+              id="shifts-chiqim-toifasi"
               type="text"
               list="expense-categories-datalist"
               placeholder="Masalan: Ijara, Dastavka, Bojxona..."
@@ -1034,10 +1040,11 @@ export default function Shifts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-izoh" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh
             </label>
             <input
+              id="shifts-izoh"
               type="text"
               placeholder="Masalan: Elektr energiyasi to‘lovi"
               value={expenseNote}
@@ -1070,7 +1077,7 @@ export default function Shifts() {
         <form onSubmit={handleIncomeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-kirim-summasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Kirim Summasi *
               </label>
               <div style={{ display: 'flex', gap: 4 }}>
@@ -1098,6 +1105,7 @@ export default function Shifts() {
             </div>
             <div style={{ position: 'relative' }}>
               <PriceInput
+                id="shifts-kirim-summasi"
                 placeholder={incomeCurrency === 'USD' ? 'Masalan: 100.00' : 'Masalan: 100 000'}
                 value={incomeAmount}
                 onChange={(e) => setIncomeAmount(e.target.value)}
@@ -1134,7 +1142,7 @@ export default function Shifts() {
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-kirim-manbasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Kirim Manbasi *
               </label>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -1142,6 +1150,7 @@ export default function Shifts() {
               </span>
             </div>
             <input
+              id="shifts-kirim-manbasi"
               type="text"
               list="income-sources-datalist"
               placeholder="Masalan: Qo‘shimcha xizmat, Dastavka to‘lovi..."
@@ -1216,10 +1225,11 @@ export default function Shifts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-izoh-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh
             </label>
             <input
+              id="shifts-izoh-2"
               type="text"
               placeholder="Masalan: Kserokopiya qog‘oz xizmati"
               value={incomeNote}

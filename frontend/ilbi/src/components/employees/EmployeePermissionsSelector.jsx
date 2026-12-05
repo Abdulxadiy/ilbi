@@ -201,6 +201,7 @@ export default function EmployeePermissionsSelector({
   onPresetSelect,
   currentPosition = '',
   disabled = false,
+  'aria-labelledby': labelledBy,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({});
@@ -350,6 +351,8 @@ export default function EmployeePermissionsSelector({
   return (
     <div
       className="employee-permissions-selector"
+      role="group"
+      aria-labelledby={labelledBy}
       style={{
         display: 'flex',
         flexDirection: 'column',

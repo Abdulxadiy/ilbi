@@ -416,10 +416,11 @@ export default function Employees() {
           </label>
 
           <div style={{ marginTop: 4 }}>
-            <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text-primary)' }}>
+            <label id="employees-hire-permissions-label" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text-primary)' }}>
               Xodimga beriladigan ruxsatlar va vakolatlar
             </label>
             <EmployeePermissionsSelector
+              aria-labelledby="employees-hire-permissions-label"
               permissionChoices={permissionChoices}
               selectedIds={hireForm.permission_ids || []}
               currentPosition={hireForm.position}
@@ -471,10 +472,11 @@ export default function Employees() {
 
           {!editTarget.employee.is_owner && (
             <div style={{ marginTop: 4 }}>
-              <label style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text-primary)' }}>
+              <label id="employees-edit-permissions-label" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text-primary)' }}>
                 Xodim ruxsatlari va vakolatlari
               </label>
               <EmployeePermissionsSelector
+                aria-labelledby="employees-edit-permissions-label"
                 permissionChoices={permissionChoices}
                 selectedIds={editForm.permission_ids || []}
                 currentPosition={editForm.position}

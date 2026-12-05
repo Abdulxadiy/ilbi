@@ -633,10 +633,10 @@ function TenantDashboard() {
         >
           <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="dashboard-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Do‘kon Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="name"
+              <input id="dashboard-name" data-api-field="name"
                 type="text"
                 className="input-field"
                 placeholder="Masalan: ILBI Flagship Store"
@@ -647,10 +647,10 @@ function TenantDashboard() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="dashboard-owner-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Egasi (Owner) Telefon Raqami <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <PhoneInput data-api-field="owner_phone_number"
+              <PhoneInput id="dashboard-owner-phone-number" data-api-field="owner_phone_number"
                 className="input-field"
                 value={tenantForm.owner_phone_number}
                 onChange={(e) => setTenantForm({ ...tenantForm, owner_phone_number: e.target.value })}
@@ -662,10 +662,10 @@ function TenantDashboard() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="dashboard-owner-email" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Egasi Email Manzili <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="owner_email"
+              <input id="dashboard-owner-email" data-api-field="owner_email"
                 type="email"
                 className="input-field"
                 placeholder="owner@example.com"
@@ -679,10 +679,10 @@ function TenantDashboard() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="dashboard-description" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Izoh / Manzil (Ixtiyoriy)
               </label>
-              <textarea data-api-field="description"
+              <textarea id="dashboard-description" data-api-field="description"
                 className="input-field"
                 rows={2}
                 placeholder="Filial yoki faoliyat turi haqida qisqacha ma’lumot..."

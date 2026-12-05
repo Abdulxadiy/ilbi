@@ -228,10 +228,11 @@ export default function SellerProfileReviews() {
             </div>
             {decision === 'approved' && (
               <div>
-                <label style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+                <label id="seller-profile-reviews-amal-qilish-muddati-label" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
                   Amal qilish muddati
                 </label>
                 <CustomDatePicker
+                  aria-labelledby="seller-profile-reviews-amal-qilish-muddati-label"
                   includeTime
                   fullWidth
                   value={expiresAt}

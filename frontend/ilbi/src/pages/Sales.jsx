@@ -1145,10 +1145,11 @@ export default function Sales() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-bekor-qilish-sababi-majburiy" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Bekor qilish sababi (majburiy) *
             </label>
             <textarea
+              id="sales-bekor-qilish-sababi-majburiy"
               rows={3}
               placeholder="Masalan: Xaridor to‘lov qilmadi yoki tovar qaytarildi..."
               value={voidReason}
@@ -1215,10 +1216,11 @@ export default function Sales() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-qaytariladigan-miqdor" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytariladigan Miqdor *
             </label>
             <input
+              id="sales-qaytariladigan-miqdor"
               type="number"
               step="any"
               min="0.001"
@@ -1240,10 +1242,11 @@ export default function Sales() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-bekor-qilish-sababi" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Bekor qilish sababi *
             </label>
             <textarea
+              id="sales-bekor-qilish-sababi"
               rows={3}
               placeholder="Masalan: Nuqsonli tovar, xaridor xohlamadi..."
               value={voidItemReason}

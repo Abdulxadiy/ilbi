@@ -799,7 +799,7 @@ export default function POS() {
                 {/* 1. Hisob / Savat Summasi (UZS) */}
                 <div style={{ background: 'var(--bg-input)', padding: 10, borderRadius: 'var(--radius-xs)', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="pos-tolov-savat-summasi-uzs" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       To‘lov / Savat summasi (UZS)
                     </label>
                     {cartTotalUZS > 0 && (
@@ -822,6 +822,7 @@ export default function POS() {
                     )}
                   </div>
                   <PriceInput
+                    id="pos-tolov-savat-summasi-uzs"
                     value={usdCalculatorSaleTotalUzs}
                     onChange={(event) => setUsdCalculatorSaleTotalUzs(event.target.value)}
                     placeholder="0"
@@ -832,7 +833,7 @@ export default function POS() {
                 {/* 2. Mijoz Bergan Valyuta ($ USD) */}
                 <div style={{ background: 'var(--bg-input)', padding: 10, borderRadius: 'var(--radius-xs)', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="pos-mijoz-bergan-summa-usd" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Mijoz bergan summa ($ USD)
                     </label>
                     <div style={{ display: 'flex', gap: 4 }}>
@@ -858,6 +859,7 @@ export default function POS() {
                     </div>
                   </div>
                   <PriceInput
+                    id="pos-mijoz-bergan-summa-usd"
                     value={usdCalculatorAmount}
                     onChange={(event) => setUsdCalculatorAmount(event.target.value)}
                     placeholder="0"
@@ -1566,10 +1568,10 @@ export default function POS() {
           </div>}
           {/* Payment Method Selector */}
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+            <label id="pos-tolov-usuli-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
               To‘lov Usuli
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            <div role="group" aria-labelledby="pos-tolov-usuli-label" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               {[
                 { id: 'CASH', label: 'Naqd Pul', icon: Banknote },
                 { id: 'CARD', label: 'Bank Karta', icon: CreditCard },
@@ -1608,6 +1610,7 @@ export default function POS() {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <label
+                  id="pos-counterparty-label"
                   style={{
                     fontSize: 13,
                     fontWeight: paymentMethod === 'DEBT' ? 700 : 500,
@@ -1745,6 +1748,7 @@ export default function POS() {
               ) : (
                 /* Single, Unified Searchable Select */
                 <CustomSelect
+                  aria-labelledby="pos-counterparty-label"
                   value={selectedCounterparty}
                   onChange={(val) => {
                     setSelectedCounterparty(val);
@@ -1915,10 +1919,11 @@ export default function POS() {
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    <label htmlFor="pos-mijozdan-qabul-qilingan-summa" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       Mijozdan qabul qilingan summa ($)
                     </label>
                     <PriceInput
+                      id="pos-mijozdan-qabul-qilingan-summa"
                       value={paidAmountUSD}
                       onChange={(e) => setPaidAmountUSD(e.target.value)}
                       placeholder="0"
@@ -2046,10 +2051,11 @@ export default function POS() {
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    <label htmlFor="pos-mijozdan-qabul-qilingan-summa-2" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       Mijozdan qabul qilingan summa (UZS)
                     </label>
                     <PriceInput
+                      id="pos-mijozdan-qabul-qilingan-summa-2"
                       value={paidAmountUZS}
                       onChange={(e) => setPaidAmountUZS(e.target.value)}
                       placeholder="0"
@@ -2098,10 +2104,11 @@ export default function POS() {
                   </div>
                   {paymentMethod === 'CASH' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      <label htmlFor="pos-mijozdan-qabul-qilingan-summa-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                         Mijozdan qabul qilingan summa ($)
                       </label>
                       <PriceInput
+                        id="pos-mijozdan-qabul-qilingan-summa-3"
                         value={paidAmountUSD}
                         onChange={(e) => setPaidAmountUSD(e.target.value)}
                         placeholder="0"
@@ -2145,10 +2152,11 @@ export default function POS() {
                   </div>
                   {paymentMethod === 'CASH' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      <label htmlFor="pos-mijozdan-qabul-qilingan-summa-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                         Mijozdan qabul qilingan summa (UZS)
                       </label>
                       <PriceInput
+                        id="pos-mijozdan-qabul-qilingan-summa-4"
                         value={paidAmountUZS}
                         onChange={(e) => setPaidAmountUZS(e.target.value)}
                         placeholder="0"

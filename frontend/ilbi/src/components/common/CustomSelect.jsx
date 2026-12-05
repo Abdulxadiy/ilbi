@@ -49,6 +49,7 @@ export default function CustomSelect({
   fullWidth = false,
   title = '',
   'aria-label': ariaLabel,
+  'aria-labelledby': labelledBy,
   searchable = true,
   searchValue,
   onSearchChange,
@@ -306,6 +307,8 @@ export default function CustomSelect({
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
         aria-label={ariaLabel}
+        // A visible label names the choice; the trigger's own text adds the chosen value.
+        aria-labelledby={labelledBy ? `${labelledBy} ${validationId}` : undefined}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={(e) => {
           if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {

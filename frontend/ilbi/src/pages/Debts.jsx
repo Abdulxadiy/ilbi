@@ -807,10 +807,11 @@ export default function Debts() {
       <Modal isOpen={newCpModalOpen} onClose={() => setNewCpModalOpen(false)} title={editingCp ? "Kontragentni tahrirlash" : "Yangi Mijoz / Kontragent Qo‘shish"}>
         <form onSubmit={handleCreateCounterparty} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Mijoz / Do‘kon Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input
+              id="debts-name"
               type="text"
               placeholder="Masalan: Sardor aka yoki Smartfon Savdo MCHJ"
               data-api-field="name" value={newCpName}
@@ -823,12 +824,13 @@ export default function Debts() {
           {!editingCp && (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label htmlFor="debts-target-tenant-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                   B2B Hamkor Do‘kon Kodi
                 </label>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>(ixtiyoriy)</span>
               </div>
               <input
+                id="debts-target-tenant-code"
                 type="text"
                 className="input-field"
                 data-api-field="target_tenant_code" value={newCpCode}
@@ -843,10 +845,11 @@ export default function Debts() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Telefon Raqami
             </label>
             <PhoneInput
+              id="debts-phone-number"
               placeholder="+998 90 123 45 67"
               disabled={Boolean(editingCp)}
               data-api-field="phone_number" value={newCpPhone}
@@ -856,10 +859,11 @@ export default function Debts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-note" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qo‘shimcha Izoh
             </label>
             <input
+              id="debts-note"
               type="text"
               placeholder="Masalan: Doimiy ulgurji hamkor, Abu Saxiy 3-qator"
               data-api-field="note" value={newCpNote}
@@ -959,10 +963,11 @@ export default function Debts() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="debts-amount" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 To‘lov Summasi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <PriceInput
+                id="debts-amount"
                 placeholder="Masalan: 500 000"
                 data-api-field="amount" value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
@@ -971,10 +976,11 @@ export default function Debts() {
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-currency-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Valyuta <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <CustomSelect
+                aria-labelledby="debts-currency-label"
                 data-api-field="currency" value={paymentCurrency}
                 onChange={(val) => setPaymentCurrency(val)}
                 options={[
@@ -986,10 +992,11 @@ export default function Debts() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-payment-type-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 To‘lov Turi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <CustomSelect
+                aria-labelledby="debts-payment-type-label"
                 data-api-field="payment_type" value={paymentType}
                 onChange={setPaymentType}
                 options={[
@@ -1001,10 +1008,11 @@ export default function Debts() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-branch-id-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Qaysi Filialga *
               </label>
               <CustomSelect
+                aria-labelledby="debts-branch-id-label"
                 data-api-field="branch_id" value={paymentBranchId}
                 onChange={(val) => setPaymentBranchId(val)}
                 options={branchOptions}
@@ -1044,10 +1052,11 @@ export default function Debts() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-note-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh / Kassa kvitansiyasi
             </label>
             <input
+              id="debts-note-2"
               type="text"
               className="input-field"
               placeholder="Masalan: Kassa orqali naqd berildi"

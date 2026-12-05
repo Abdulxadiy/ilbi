@@ -511,7 +511,7 @@ export default function Tenants() {
       >
         <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="tenant-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Do‘kon Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input data-api-field="name"
@@ -528,7 +528,7 @@ export default function Tenants() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="owner-phone" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Egasi (Owner) Telefon Raqami <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <PhoneInput data-api-field="owner_phone_number"
@@ -545,7 +545,7 @@ export default function Tenants() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="owner-email" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Egasi Email Manzili <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input data-api-field="owner_email"
@@ -566,10 +566,10 @@ export default function Tenants() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="tenants-description" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Do‘kon Tavsifi / Manzil (Ixtiyoriy)
             </label>
-            <textarea data-api-field="description"
+            <textarea id="tenants-description" data-api-field="description"
               className="input-field"
               rows={2}
               placeholder="Filial yoki faoliyat turi haqida qisqacha ma’lumot..."
@@ -608,10 +608,10 @@ export default function Tenants() {
       >
         <form onSubmit={handleUpdateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="tenants-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Do‘kon Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
-            <input data-api-field="name"
+            <input id="tenants-name" data-api-field="name"
               type="text"
               className="input-field"
               value={editForm.name}
@@ -621,10 +621,10 @@ export default function Tenants() {
           </div>
 
           {!editingTenant?.auto_usd_rate && <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="tenants-usd-rate" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Ichki Dollar Kursi (USD Rate, UZS)
             </label>
-            <PriceInput data-api-field="usd_rate"
+            <PriceInput id="tenants-usd-rate" data-api-field="usd_rate"
               className="input-field"
               placeholder="12 800"
               value={editForm.usd_rate}
@@ -640,10 +640,10 @@ export default function Tenants() {
           </div>}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="tenants-description-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Do‘kon Tavsifi / Manzil (Ixtiyoriy)
             </label>
-            <textarea data-api-field="description"
+            <textarea id="tenants-description-2" data-api-field="description"
               className="input-field"
               rows={3}
               placeholder="Filial yoki faoliyat turi haqida qisqacha ma’lumot..."
@@ -730,7 +730,7 @@ export default function Tenants() {
                 }}
               >
                 <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  <label htmlFor="new-owner-phone" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                     Yangi Egasining Telefon Raqami <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <PhoneInput data-api-field="new_owner_phone_number"
@@ -744,7 +744,7 @@ export default function Tenants() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  <label htmlFor="new-owner-email" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                     Yangi Egasining Email Manzili <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <input data-api-field="new_owner_email"

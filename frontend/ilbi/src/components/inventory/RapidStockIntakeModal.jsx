@@ -641,11 +641,11 @@ export default function RapidStockIntakeModal({
           }}
         >
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-supplier" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <Truck size={13} style={{ color: 'var(--primary)' }} />
               Ta’minotchi
             </label>
-            <input data-api-field="supplier"
+            <input id="rapid-stock-intake-modal-supplier" data-api-field="supplier"
               type="text"
               list="rapid-intake-suppliers-list"
               placeholder="Yetkazib beruvchi nomi (ixtiyoriy)"
@@ -699,11 +699,11 @@ export default function RapidStockIntakeModal({
           </div>
 
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-invoice-number" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <FileText size={13} style={{ color: 'var(--primary)' }} />
               Faktura / Nakladnoy №
             </label>
-            <input data-api-field="invoiceNumber"
+            <input id="rapid-stock-intake-modal-invoice-number" data-api-field="invoiceNumber"
               type="text"
               placeholder="Masalan: FAK-2026-904"
               value={draft.invoiceNumber || ''}
@@ -723,11 +723,11 @@ export default function RapidStockIntakeModal({
           </div>
 
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-note" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <MessageSquare size={13} style={{ color: 'var(--primary)' }} />
               Izoh
             </label>
-            <input data-api-field="note"
+            <input id="rapid-stock-intake-modal-note" data-api-field="note"
               type="text"
               placeholder="Qisqa izoh..."
               value={draft.note || ''}

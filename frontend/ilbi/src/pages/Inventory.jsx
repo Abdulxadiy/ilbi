@@ -1376,10 +1376,11 @@ export default function Inventory() {
         <form onSubmit={handleAdjustSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={formDirection === 'in'} />
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Tovar Varianti *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-label"
               enabled={adjustModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1391,10 +1392,11 @@ export default function Inventory() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="inventory-direction-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Yo‘nalish *
               </label>
               <CustomSelect
+                aria-labelledby="inventory-direction-label"
                 data-api-field="direction" value={formDirection}
                 onChange={(val) => setFormDirection(val)}
                 options={[
@@ -1405,10 +1407,11 @@ export default function Inventory() {
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="inventory-quantity" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Miqdor (dona) *
               </label>
               <input
+                id="inventory-quantity"
                 type="number"
                 step="0.001"
                 min="0.001"
@@ -1422,10 +1425,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Tuzatish Sababi / Izoh
             </label>
             <input
+              id="inventory-note"
               type="text"
               placeholder="Masalan: Yillik inventarizatsiya natijasi"
               data-api-field="note" value={formNote}
@@ -1467,10 +1471,11 @@ export default function Inventory() {
             </div>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-2-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarilgan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-2-label"
               enabled={customerReturnModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1481,10 +1486,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarilgan Miqdor (dona) *
             </label>
             <input
+              id="inventory-quantity-2"
               type="number"
               step="0.001"
               min="0.001"
@@ -1497,10 +1503,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarish Sababi / Chek raqami
             </label>
             <input
+              id="inventory-note-2"
               type="text"
               placeholder="Masalan: Chek #582, o‘lchami to‘g‘ri kelmadi"
               data-api-field="note" value={formNote}
@@ -1533,10 +1540,11 @@ export default function Inventory() {
         <form onSubmit={handleSupplierReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={false} />
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-3-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytariladigan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-3-label"
               enabled={supplierReturnModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1547,10 +1555,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Chiqariladigan Miqdor (dona) *
             </label>
             <input
+              id="inventory-quantity-3"
               type="number"
               step="0.001"
               min="0.001"
@@ -1563,10 +1572,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh / Sabab / Ta’minotchi nomi
             </label>
             <input
+              id="inventory-note-3"
               type="text"
               placeholder="Masalan: Zavod braki, Ta’minotchi bilan kelishildi"
               data-api-field="note" value={formNote}
@@ -1603,10 +1613,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-4-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Hisobdan chiqariladigan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-4-label"
               enabled={writeOffModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1617,10 +1628,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Hisobdan chiqariladigan Miqdor *
             </label>
             <input
+              id="inventory-quantity-4"
               type="number"
               step="0.001"
               min="0.001"
@@ -1633,10 +1645,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Sabab (Buzilgan, Yaroqsiz, Siniq) *
             </label>
             <input
+              id="inventory-note-4"
               type="text"
               placeholder="Masalan: Tashish paytida sindi"
               data-api-field="note" value={formNote}

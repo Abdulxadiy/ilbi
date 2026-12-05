@@ -604,6 +604,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-dokon-nomi"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -615,6 +616,7 @@ export default function MyTenants() {
               Do‘kon nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input
+              id="my-tenants-dokon-nomi"
               className="input-field"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -626,6 +628,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-manzil-ixtiyoriy"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -637,6 +640,7 @@ export default function MyTenants() {
               Manzil (ixtiyoriy)
             </label>
             <input
+              id="my-tenants-manzil-ixtiyoriy"
               className="input-field"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -647,6 +651,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-izoh-tavsif-ixtiyoriy"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -658,6 +663,7 @@ export default function MyTenants() {
               Izoh / Tavsif (ixtiyoriy)
             </label>
             <textarea
+              id="my-tenants-izoh-tavsif-ixtiyoriy"
               className="input-field"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -670,6 +676,7 @@ export default function MyTenants() {
           {profiles.length > 0 && (
             <div>
               <label
+                id="my-tenants-sotuvchi-profili-fiskal-malumotlar-label"
                 style={{
                   display: 'block',
                   fontSize: 13,
@@ -681,6 +688,7 @@ export default function MyTenants() {
                 Sotuvchi profili (Fiskal ma’lumotlar)
               </label>
               <CustomSelect
+                aria-labelledby="my-tenants-sotuvchi-profili-fiskal-malumotlar-label"
                 value={sellerProfile}
                 onChange={setSellerProfile}
                 options={sellerProfileOptions}
@@ -693,6 +701,7 @@ export default function MyTenants() {
           {tenants.length > 0 && (
             <div>
               <label
+                id="my-tenants-sozlamalarni-nusxalash-ixtiyoriy-label"
                 style={{
                   display: 'block',
                   fontSize: 13,
@@ -704,6 +713,7 @@ export default function MyTenants() {
                 Sozlamalarni nusxalash (ixtiyoriy)
               </label>
               <CustomSelect
+                aria-labelledby="my-tenants-sozlamalarni-nusxalash-ixtiyoriy-label"
                 value={copyFrom}
                 onChange={setCopyFrom}
                 options={copyFromOptions}
@@ -909,6 +919,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                id="my-tenants-legal-form-label"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -919,7 +930,7 @@ export default function MyTenants() {
               >
                 Tashkiliy-huquqiy shakli <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <CustomSelect data-api-field="legal_form"
+              <CustomSelect aria-labelledby="my-tenants-legal-form-label" data-api-field="legal_form"
                 value={profileForm.legal_form}
                 onChange={(val) => setProfileForm({ ...profileForm, legal_form: val })}
                 options={LEGAL_FORM_OPTIONS}
@@ -930,6 +941,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-official-name"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -940,7 +952,7 @@ export default function MyTenants() {
               >
                 Rasmiy nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="official_name"
+              <input id="my-tenants-official-name" data-api-field="official_name"
                 className="input-field"
                 required
                 maxLength={200}
@@ -954,6 +966,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-tax-identifier"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -964,7 +977,7 @@ export default function MyTenants() {
               >
                 STIR yoki tegishli identifikator <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="tax_identifier"
+              <input id="my-tenants-tax-identifier" data-api-field="tax_identifier"
                 className="input-field"
                 required={!editingProfileId}
                 maxLength={20}
@@ -978,6 +991,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-tax-regime"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -988,7 +1002,7 @@ export default function MyTenants() {
               >
                 Soliq rejimi (ixtiyoriy)
               </label>
-              <input data-api-field="tax_regime"
+              <input id="my-tenants-tax-regime" data-api-field="tax_regime"
                 className="input-field"
                 maxLength={100}
                 placeholder="Masalan: Aylanmadan olinadigan soliq (4%)"
@@ -1001,6 +1015,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-permitted-activity"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -1011,7 +1026,7 @@ export default function MyTenants() {
               >
                 Ruxsatli faoliyat turi (ixtiyoriy)
               </label>
-              <textarea data-api-field="permitted_activity"
+              <textarea id="my-tenants-permitted-activity" data-api-field="permitted_activity"
                 className="input-field"
                 rows={2}
                 placeholder="Masalan: Uyali aloqa vositalari va aksessuarlari savdosi..."
@@ -1025,6 +1040,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-fiscal-provider"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -1035,7 +1051,7 @@ export default function MyTenants() {
               >
                 Fiskal provayder (ixtiyoriy)
               </label>
-              <input data-api-field="fiscal_provider"
+              <input id="my-tenants-fiscal-provider" data-api-field="fiscal_provider"
                 className="input-field"
                 maxLength={150}
                 placeholder="Masalan: Soliq servis / E-POS"

@@ -97,8 +97,8 @@ export default function Reminders({ compact = false, initiallyCreating = false }
             />
           </label>
           <div style={{ position: 'relative' }}>
-            <label style={{ display: 'block', marginBottom: 6 }}>Bajarish muddati (Sana va vaqt)</label>
-            <CustomDatePicker includeTime fullWidth value={due} onChange={setDue} placeholder="Sana va vaqtni tanlang..." />
+            <label id="reminders-bajarish-muddati-sana-va-label" style={{ display: 'block', marginBottom: 6 }}>Bajarish muddati (Sana va vaqt)</label>
+            <CustomDatePicker aria-labelledby="reminders-bajarish-muddati-sana-va-label" includeTime fullWidth value={due} onChange={setDue} placeholder="Sana va vaqtni tanlang..." />
             <input
               type="datetime-local"
               value={due ? due.slice(0, 16) : ''}
@@ -110,8 +110,9 @@ export default function Reminders({ compact = false, initiallyCreating = false }
           </div>
           {canAssignStaff && members.length > 0 && (
             <div>
-              <label style={{ display: 'block', marginBottom: 6 }}>Mas’ul xodim (Topshiriq biriktiriladigan xodim)</label>
+              <label id="reminders-masul-xodim-topshiriq-biriktiriladigan-label" style={{ display: 'block', marginBottom: 6 }}>Mas’ul xodim (Topshiriq biriktiriladigan xodim)</label>
               <CustomSelect
+                aria-labelledby="reminders-masul-xodim-topshiriq-biriktiriladigan-label"
                 value={assigned}
                 onChange={value => setAssigned(String(value))}
                 options={members.map(member => ({

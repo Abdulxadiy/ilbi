@@ -896,10 +896,11 @@ export default function B2BTransactions() {
                       </div>
                     ) : (
                       <>
-                        <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                        <label id={`b2b-accept-category-${item.id}-label`} style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                           Mahalliy kategoriyangiz *
                         </label>
                         <CustomSelect
+                          aria-labelledby={`b2b-accept-category-${item.id}-label`}
                           value={b2bAcceptCategoryByItem[item.id] || ''}
                           onChange={(val) => setB2BAcceptCategoryByItem((current) => ({ ...current, [item.id]: val }))}
                           options={[
@@ -942,10 +943,11 @@ export default function B2BTransactions() {
       <Modal isOpen={b2bRejectModalOpen} onClose={() => setB2BRejectModalOpen(false)} title="B2B Fakturasini Rad Etish">
         <form onSubmit={handleConfirmRejectB2B} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="b2b-transactions-rad-etish-sababi-majburiy" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Rad etish sababi (majburiy) *
             </label>
             <textarea
+              id="b2b-transactions-rad-etish-sababi-majburiy"
               rows={3}
               placeholder="Masalan: Tovar nomenklaturasi xato yuborilgan yoki narx to‘g‘ri kelmadi..."
               value={b2bRejectReason}

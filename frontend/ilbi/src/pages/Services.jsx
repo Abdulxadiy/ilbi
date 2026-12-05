@@ -426,11 +426,11 @@ function TenantServices() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
               {!formData.auto_usd_rate && <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <label htmlFor="services-usd-rate" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                   Qo‘lda kiritilgan dollar kursi (so‘mda)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <PriceInput data-api-field="usd_rate"
+                  <PriceInput id="services-usd-rate" data-api-field="usd_rate"
                     aria-label="Qo‘lda kiritilgan dollar kursi"
                     value={formData.usd_rate}
                     disabled={formData.auto_usd_rate || saving}
@@ -598,10 +598,10 @@ function TenantServices() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              <label htmlFor="services-telegram-group-id" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                 Telegram Guruh / Kanal ID (yoki @kanal_nomi)
               </label>
-              <input data-api-field="telegram_group_id"
+              <input id="services-telegram-group-id" data-api-field="telegram_group_id"
                 type="text"
                 placeholder="Masalan: -1001928374650 yoki @mening_dokonim"
                 value={formData.telegram_group_id}
@@ -749,10 +749,10 @@ function TenantServices() {
 
             {/* Kunlik Hisobot Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-1-kunlik-yigma-hisobot-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 1. Kunlik Yig‘ma Hisobot Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-1-kunlik-yigma-hisobot-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan guruhga jo‘natadi' },
@@ -806,10 +806,10 @@ function TenantServices() {
 
             {/* Smena Yopilgandagi Z-Hisobot Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-2-smena-yopilgandagi-z-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 2. Smena Yopilgandagi Z-Hisobot Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-2-smena-yopilgandagi-z-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Guruhga hamda egasining shaxsiy Telegramiga jo‘natadi' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Faqat do‘kon guruhiga yuboriladi' },
@@ -863,10 +863,10 @@ function TenantServices() {
 
             {/* Kamayib Qolgan Tovarlar Hisoboti Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-3-kamayib-qolgan-tovarlar-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 3. Kamayib Qolgan Tovarlar (Kamchiliklar) Hisoboti Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-3-kamayib-qolgan-tovarlar-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan faqat guruhga jo‘natadi' },
@@ -1102,10 +1102,11 @@ function TenantServices() {
             </div>
 
             <div style={{ maxWidth: 300 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="services-hisobot-yuborilish-soati" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Hisobot Yuborilish Soati
               </label>
               <input
+                id="services-hisobot-yuborilish-soati"
                 type="time"
                 step="60"
                 value={formData.daily_report_time.slice(0, 5)}
@@ -1174,10 +1175,10 @@ function TenantServices() {
 
             {/* Frequency Selection */}
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              <label id="services-yuborilish-davriyligi-chastotasi-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                 Yuborilish Davriyligi (Chastotasi)
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-yuborilish-davriyligi-chastotasi-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'daily', label: 'Har kuni', desc: 'Har kuni belgilangan vaqtda kamchiliklar tekshirilib yuboriladi' },
                   { value: 'weekly', label: 'Haftada bir marta', desc: 'Haftaning ma’lum bir belgilangan kunida yuboriladi' },
@@ -1231,10 +1232,10 @@ function TenantServices() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               {formData.low_stock_frequency === 'weekly' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label id="services-low-stock-weekday-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Haftaning Qaysi Kuni?
                   </label>
-                  <CustomSelect data-api-field="low_stock_weekday"
+                  <CustomSelect aria-labelledby="services-low-stock-weekday-label" data-api-field="low_stock_weekday"
                     value={formData.low_stock_weekday}
                     onChange={(val) => setFormData({ ...formData, low_stock_weekday: parseInt(val, 10) })}
                     options={[
@@ -1253,10 +1254,10 @@ function TenantServices() {
 
               {formData.low_stock_frequency === 'monthly' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label id="services-low-stock-day-of-month-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Oyning Qaysi Sanasida? (1 — 31)
                   </label>
-                  <CustomSelect data-api-field="low_stock_day_of_month"
+                  <CustomSelect aria-labelledby="services-low-stock-day-of-month-label" data-api-field="low_stock_day_of_month"
                     value={formData.low_stock_day_of_month}
                     onChange={(val) => setFormData({ ...formData, low_stock_day_of_month: parseInt(val, 10) })}
                     options={Array.from({ length: 31 }, (_, i) => ({
@@ -1270,10 +1271,11 @@ function TenantServices() {
 
               {/* Time Picker */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="services-yuborilish-soati" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Yuborilish Soati
                 </label>
                 <input
+                  id="services-yuborilish-soati"
                   type="time"
                   step="60"
                   value={formData.low_stock_report_time.slice(0, 5)}
