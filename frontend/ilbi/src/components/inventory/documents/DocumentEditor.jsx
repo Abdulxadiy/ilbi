@@ -16,7 +16,7 @@ import { amountsText, paymentBadge, remainingTotals } from '../suppliers/supplie
 import DocumentPrintSheet from './DocumentPrintSheet';
 import VariantSearchBox from './VariantSearchBox';
 import {
-  KINDS, REASONS, STATUSES, addVariant, decimalInput, editorSnapshot, editorTotals, isPlainLineOf, lineCostTotal,
+  KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, isPlainLineOf, lineCostTotal,
   lineFromServer, lineFromVariant, linePayload, lineProblems, moneyText, totalsText, withLastCost,
 } from './documentModel';
 import { usePermission } from './usePermission';
@@ -219,11 +219,16 @@ export default function DocumentEditor({ documentId, newKind }) {
     const controller = new AbortController();
     setLoading(true);
     documentsApi.get(documentId, { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) applyDocument(data); })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        // A stocktake has its own page (an old link or a typed address may lead here).
+        if (KINDS[data.kind]?.path) { navigate(documentPath(data.kind, data.id), { replace: true }); return; }
+        applyDocument(data);
+      })
       .catch(error => { if (!controller.signal.aborted) setLoadError(error); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [documentId, applyDocument, activeTenant?.id]);
+  }, [documentId, applyDocument, activeTenant?.id, navigate]);
 
   useEffect(() => {
     if (!showSupplier) return undefined;

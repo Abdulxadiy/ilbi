@@ -38,3 +38,12 @@ test('administrator preset includes all 25 permissions', () => {
   assert.equal(admin.label, 'Administrator');
   assert.equal(admin.permissions.length, 25);
 });
+
+test('cashier presets may count a stocktake but not change stock', () => {
+  for (const key of ['kassir', 'katta_kassir']) {
+    const preset = ROLE_PRESETS.find((p) => p.key === key);
+    assert.ok(preset.permissions.includes('count_stock'), `${key} should count stocktakes`);
+    assert.ok(!preset.permissions.includes('adjust_stock'), `${key} must not adjust stock`);
+    assert.ok(!preset.permissions.includes('view_stock'), `${key} counts blind`);
+  }
+});

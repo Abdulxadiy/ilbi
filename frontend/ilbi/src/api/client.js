@@ -740,6 +740,24 @@ export const documentsApi = {
   exportExcel: (id) => request(`/inventory/documents/${id}/export/`, { responseType: 'blob' }),
 };
 
+// Stocktakes ("inventarizatsiya"): counting into a draft, the uncounted list and Excel.
+// Creating, completing, cancelling and the act's export use documentsApi.
+export const stocktakesApi = {
+  open: (options = {}) => request('/inventory/documents/open-stocktakes/', options),
+  counts: (id, params = {}, options = {}) => request(`/inventory/documents/${id}/counts/?${queryString(params)}`, options),
+  count: (id, data) => request(`/inventory/documents/${id}/counts/`, { method: 'POST', body: JSON.stringify(data) }),
+  removeCount: (id, lineId) => request(`/inventory/documents/${id}/counts/${lineId}/`, { method: 'DELETE' }),
+  uncounted: (id, params = {}, options = {}) => request(`/inventory/documents/${id}/uncounted/?${queryString(params)}`, options),
+  zeroUncounted: (id) => request(`/inventory/documents/${id}/uncounted/zero/`, { method: 'POST', body: JSON.stringify({}) }),
+  importCounts: (id, file, mode = 'set') => {
+    const data = new FormData();
+    data.append('file', file);
+    data.append('mode', mode);
+    return request(`/inventory/documents/${id}/import/`, { method: 'POST', body: data });
+  },
+  template: (id) => request(`/inventory/documents/${id}/count-template/`, { responseType: 'blob' }),
+};
+
 // The shop's supplier cards (name, phones, STIR, legal details).
 export const suppliersApi = {
   list: (params = {}, options = {}) => request(`/inventory/supplier-directory/?${queryString(params)}`, options),

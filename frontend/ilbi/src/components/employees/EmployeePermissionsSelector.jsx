@@ -72,6 +72,7 @@ const PERMISSION_DESCRIPTIONS = {
   view_stock: 'Ombordagi tovarlar qoldig‘i va zaxirani ko‘rish',
   add_stock_intake: 'Omborga tovarlarni tezkor qabul qilish (Kirim)',
   adjust_stock: 'Ombor qoldiqlarini qo‘lda inventarizatsiya/tuzatish',
+  count_stock: 'Inventarizatsiyada tovar sanash (tizimdagi qoldiqni ko‘rmasdan; qoldiqni o‘zgartirmaydi)',
   transfer_stock: 'Filiallar o‘rtasida tovarlarni jo‘natish va qabul qilish',
   view_sale: 'Barcha amalga oshirilgan savdolar tarixini ko‘rish',
   add_sale: 'Kassada yangi savdo va chek chiqarish (POS)',

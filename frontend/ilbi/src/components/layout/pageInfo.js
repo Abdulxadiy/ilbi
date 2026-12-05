@@ -18,6 +18,12 @@ export function pageInfo(pathname, isAdmin = false) {
   if (pathname.startsWith('/inventory/documents/')) {
     return { title: 'Ombor hujjati', subtitle: 'Qoralama, yakunlash, chop etish va Excel' };
   }
+  if (pathname === '/inventory/stocktakes/new') {
+    return { title: 'Yangi inventarizatsiya', subtitle: 'Butun do‘kon, bitta kategoriya yoki bitta ta’minotchi tovarlari' };
+  }
+  if (pathname.startsWith('/inventory/stocktakes/')) {
+    return { title: 'Inventarizatsiya', subtitle: 'Sanash, farqlar, dalolatnoma va yakunlash' };
+  }
   switch (pathname) {
     case '/dashboard':
       return {
@@ -43,6 +49,11 @@ export function pageInfo(pathname, isAdmin = false) {
       return {
         title: 'Ombor hujjatlari',
         subtitle: 'Kirim, ta’minotchiga qaytarish va hisobdan chiqarish hujjatlari',
+      };
+    case '/inventory/stocktakes':
+      return {
+        title: 'Inventarizatsiya',
+        subtitle: 'Bir nechta xodim bilan sanash, kamomad va ortiqchani tuzatish',
       };
     case '/suppliers':
       return {

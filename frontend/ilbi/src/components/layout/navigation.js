@@ -18,6 +18,7 @@ import {
   Download,
   FileStack,
   Truck,
+  ClipboardCheck,
 } from 'lucide-react';
 
 
@@ -81,6 +82,12 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             label: 'Ombor hujjatlari',
             keywords: 'kirim nakladnoy qaytarish hisobdan chiqarish hujjat',
             icon: FileStack,
+          },
+          {
+            to: '/inventory/stocktakes',
+            label: 'Inventarizatsiya',
+            keywords: 'sanash qoldiq kamomad ortiqcha revizia dalolatnoma',
+            icon: ClipboardCheck,
           },
           {
             to: '/suppliers',

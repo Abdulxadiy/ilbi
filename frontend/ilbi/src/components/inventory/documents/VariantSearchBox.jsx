@@ -9,8 +9,9 @@ import CameraBarcodeScanner from '../../common/CameraBarcodeScanner';
 /**
  * Find a product by name, SKU, code or barcode. A hand scanner types the code and
  * presses Enter: an exact code match is added at once, otherwise the first result.
+ * `showStock={false}` hides the system's quantity (a blind stocktake count).
  */
-export default function VariantSearchBox({ onPick, disabled = false, autoFocus = false }) {
+export default function VariantSearchBox({ onPick, disabled = false, autoFocus = false, showStock = true }) {
   const { activeTenant } = useTenant();
   const toast = useToast();
   const [query, setQuery] = useState('');
@@ -129,9 +130,11 @@ export default function VariantSearchBox({ onPick, disabled = false, autoFocus =
                     SKU {variant.sku}{variant.barcode ? ` · #${variant.barcode}` : ''}
                   </small>
                 </span>
-                <small style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
-                  {variant.stock_quantity} {variant.unit}
-                </small>
+                {showStock && (
+                  <small style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                    {variant.stock_quantity} {variant.unit}
+                  </small>
+                )}
               </li>
             ))}
           </ul>

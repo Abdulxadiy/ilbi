@@ -22,7 +22,22 @@ export const KINDS = {
     newLabel: 'Yangi hisobdan chiqarish',
     permission: 'inventory.adjust_stock',
   },
+  // Counted on its own page (several people at once), not in the line editor.
+  stocktake: {
+    label: 'Inventarizatsiya',
+    title: 'Inventarizatsiya dalolatnomasi',
+    newLabel: 'Yangi inventarizatsiya',
+    permission: 'inventory.adjust_stock',
+    path: '/inventory/stocktakes',
+  },
 };
+
+/** Where a document of this kind opens: a stocktake on its own page, others in the editor. */
+export function documentPath(kind, id) {
+  const base = KINDS[kind]?.path;
+  if (base) return id ? `${base}/${id}` : `${base}/new`;
+  return id ? `/inventory/documents/${id}` : `/inventory/documents/new/${kind}`;
+}
 
 export const STATUSES = {
   draft: { label: 'Qoralama', color: '#b45309', background: 'rgba(245, 158, 11, 0.14)' },

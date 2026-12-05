@@ -28,6 +28,7 @@ export const ROLE_PRESETS = [
       'record_debt_payment',
       'view_product',
       'view_category',
+      'count_stock',
     ],
   },
   {
@@ -49,6 +50,7 @@ export const ROLE_PRESETS = [
       'record_debt_payment',
       'view_product',
       'view_category',
+      'count_stock',
     ],
   },
   {

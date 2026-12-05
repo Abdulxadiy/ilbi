@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { FilePlus2, Search, Truck } from 'lucide-react';
 import { documentsApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
@@ -9,7 +9,7 @@ import CustomSelect from '../components/common/CustomSelect';
 import IlbiLoader from '../components/common/IlbiLoader';
 import Pagination from '../components/common/Pagination';
 import DocumentEditor from '../components/inventory/documents/DocumentEditor';
-import { KINDS, STATUSES, serverTotalsText } from '../components/inventory/documents/documentModel';
+import { KINDS, STATUSES, documentPath, serverTotalsText } from '../components/inventory/documents/documentModel';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { PAYMENT_FILTERS, paymentBadge } from '../components/inventory/suppliers/supplierMoney';
 
@@ -45,7 +45,7 @@ function DocumentList() {
           {showSupplier && <Link to="/suppliers" className="btn btn-secondary"><Truck size={16} /> Ta’minotchilar</Link>}
           {creatable.map(([value, meta]) => (
             <button key={value} type="button" className={value === 'intake' ? 'btn btn-primary' : 'btn btn-secondary'}
-              onClick={() => navigate(`/inventory/documents/new/${value}`)}>
+              onClick={() => navigate(documentPath(value))}>
               <FilePlus2 size={16} /> {meta.newLabel}
             </button>
           ))}
@@ -115,8 +115,8 @@ function DocumentList() {
                 const badge = paymentBadge(row);
                 return (
                   <tr key={row.id} style={{ cursor: 'pointer' }} tabIndex={0}
-                    onClick={() => navigate(`/inventory/documents/${row.id}`)}
-                    onKeyDown={event => { if (event.key === 'Enter') navigate(`/inventory/documents/${row.id}`); }}>
+                    onClick={() => navigate(documentPath(row.kind, row.id))}
+                    onKeyDown={event => { if (event.key === 'Enter') navigate(documentPath(row.kind, row.id)); }}>
                     <td><strong>{row.display_number}</strong></td>
                     <td>{row.kind_label}</td>
                     <td>
@@ -157,6 +157,8 @@ function DocumentList() {
 
 export default function WarehouseDocuments() {
   const { documentId, kind } = useParams();
+  // A stocktake is counted on its own page.
+  if (kind && KINDS[kind]?.path) return <Navigate to={documentPath(kind)} replace />;
   if (documentId || kind) {
     // One editor instance survives the switch from /new/:kind to /:id after the first save.
     return <DocumentEditor key="editor" documentId={documentId ? Number(documentId) : null} newKind={kind} />;
