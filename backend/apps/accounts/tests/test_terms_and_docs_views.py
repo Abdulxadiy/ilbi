@@ -41,6 +41,21 @@ def test_accept_terms_success():
     assert user.terms_accepted_ip == "195.158.10.25"
 
 
+def test_accept_terms_records_the_proxy_address_not_a_forged_one():
+    user = StaffFactory(terms_accepted=False, terms_accepted_at=None, terms_accepted_ip=None)
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.post(
+        "/api/v1/auth/accept-terms/",
+        REMOTE_ADDR="172.31.0.1",
+        HTTP_X_FORWARDED_FOR="1.2.3.4, 195.158.10.25",
+    )
+    assert response.status_code == status.HTTP_200_OK
+    user.refresh_from_db()
+    assert user.terms_accepted_ip == "195.158.10.25"
+
+
 def test_docs_list_by_role():
     client = APIClient()
 

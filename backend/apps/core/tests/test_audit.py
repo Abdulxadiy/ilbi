@@ -69,9 +69,10 @@ class TestAuditLogImmutability:
 
     def test_audit_service_extracts_ip_and_user_agent_from_request(self, tenant, owner):
         rf = RequestFactory()
+        # The client wrote 198.51.100.42; our proxy appended the address it saw.
         req = rf.get(
             "/api/v1/catalog/products/",
-            HTTP_X_FORWARDED_FOR="198.51.100.42, 10.0.0.1",
+            HTTP_X_FORWARDED_FOR="198.51.100.42, 203.0.113.10",
             HTTP_USER_AGENT="Mozilla/5.0 SecurityTester",
         )
         req.user = owner
@@ -83,7 +84,7 @@ class TestAuditLogImmutability:
             target_model="ProductVariant",
             target_id="1",
         )
-        assert log.ip_address == "198.51.100.42"
+        assert log.ip_address == "203.0.113.10"
         assert log.user_agent == "Mozilla/5.0 SecurityTester"
         assert log.actor == owner
         assert log.tenant == tenant

@@ -1,7 +1,6 @@
 import hashlib
 import logging
 import re
-from ipaddress import ip_address
 
 from django.conf import settings
 from django.core.cache import caches
@@ -23,6 +22,7 @@ from api.exceptions import error_response
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
 from apps.accounts.services.tenant_context_service import resolve_active_context
+from apps.core.utils.client_ip import client_ip
 from apps.support.media import LEGACY_AUDIO_TYPE, audio_extension, audio_type
 from apps.support.models import Conversation, Message
 from apps.support.quota import charge_guest_conversation, charge_guest_media
@@ -55,14 +55,9 @@ class SupportThrottle(SimpleRateThrottle):
         return "120/min"
 
     def get_ident(self, request):
-        # Both project Nginx configs append the actual client address. Do not
-        # include a client-supplied XFF prefix in the rate-limit identity.
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        candidate = forwarded.split(",")[-1].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
-        try:
-            return str(ip_address(candidate))
-        except ValueError:
-            return request.META.get("REMOTE_ADDR", "unknown")
+        # The address our proxy saw; a client-written X-Forwarded-For prefix
+        # never chooses the rate-limit identity.
+        return client_ip(request)
 
     def get_cache_key(self, request, view):
         ident = f"user:{request.user.pk}" if request.user.is_authenticated else self.get_ident(request)

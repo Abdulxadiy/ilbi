@@ -1,7 +1,5 @@
 """Platform-only account recovery; never merge users or take another account's chat."""
 
-from ipaddress import ip_address
-
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -10,6 +8,7 @@ from apps.accounts.models import User
 from apps.accounts.services import login_throttle, otp_services
 from apps.accounts.services.password_reset_service import invalidate_password_links
 from apps.core.models import AuditAction, AuditLog
+from apps.core.utils.client_ip import stored_client_ip
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 
@@ -24,13 +23,7 @@ def verify_admin(actor, password):
 def log_platform_action(
     *, actor, action, target_model, target_id, changes, request, description="Platforma boshqaruvi"
 ):
-    candidate = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[-1].strip() or request.META.get(
-        "REMOTE_ADDR", ""
-    )
-    try:
-        address = str(ip_address(candidate))
-    except ValueError:
-        address = None
+    address = stored_client_ip(request)
     return AuditLog.objects.create(
         tenant=None,
         actor=actor,

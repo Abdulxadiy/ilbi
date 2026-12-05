@@ -25,6 +25,14 @@ def client_ip(request) -> str:
     return UNKNOWN_CLIENT
 
 
+def stored_client_ip(request) -> str | None:
+    """``client_ip`` for a record: ``None`` instead of ``"unknown"``."""
+    if request is None:
+        return None
+    address = client_ip(request)
+    return None if address == UNKNOWN_CLIENT else address
+
+
 def client_bucket(address: str | None) -> str:
     """Collapse an address to the unit one subscriber controls.
 

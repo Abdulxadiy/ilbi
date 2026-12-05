@@ -7,14 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.v1.accounts.serializers import UserProfileSerializer
-
-
-def get_client_ip(request):
-    """Extract real client IP address from HTTP headers or remote addr."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+from apps.core.utils.client_ip import stored_client_ip
 
 
 class AcceptTermsView(APIView):
@@ -31,7 +24,8 @@ class AcceptTermsView(APIView):
         user = request.user
         user.terms_accepted = True
         user.terms_accepted_at = timezone.now()
-        user.terms_accepted_ip = get_client_ip(request)
+        # The address our proxy saw, not one the client wrote into X-Forwarded-For.
+        user.terms_accepted_ip = stored_client_ip(request)
         user.save(update_fields=["terms_accepted", "terms_accepted_at", "terms_accepted_ip"])
 
         serializer = UserProfileSerializer(user, context={"request": request})
