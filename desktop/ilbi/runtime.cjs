@@ -32,6 +32,12 @@ function safePath(root, pathname) {
   if (candidate !== resolve(root) && !candidate.startsWith(resolve(root) + sep)) throw Error('Invalid file path');
   return candidate;
 }
+// The local page server answers only requests addressed to it by the app's own origin. A web page whose
+// domain is pointed at 127.0.0.1 (DNS rebinding) still sends its own name as Host and is refused, and a
+// cross-site request names a foreign Origin.
+function localRequestAllowed(headers, origin) {
+  return 'http://' + headers.host === origin && (!headers.origin || headers.origin === origin);
+}
 function equalKey(actual, expected) {
   const left = Buffer.from(actual || ''); const right = Buffer.from(expected || '');
   return left.length === right.length && timingSafeEqual(left, right);
@@ -107,4 +113,4 @@ async function startHost({ resources, dataDir, secrets, bridgeKey, server, execu
     throw error;
   }
 }
-module.exports = { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, privateHost, safePath, equalKey, freePort, command, startHost };
+module.exports = { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, privateHost, safePath, localRequestAllowed, equalKey, freePort, command, startHost };

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
-const { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, safePath, equalKey, startHost } = require('../runtime.cjs');
+const { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, safePath, localRequestAllowed, equalKey, startHost } = require('../runtime.cjs');
 
 test('cloud destinations are restricted to the official release origin', () => {
   assert.equal(validateServer(OFFICIAL_SERVER), OFFICIAL_SERVER);
@@ -61,4 +61,17 @@ test('native errors are presented without Electron transport wrappers', async ()
       ipcRenderer: { invoke: async () => { throw Error("Error invoking remote method 'ilbi:setup': Error: Parollar omboriga ulanib bo‘lmadi."); } } }),
   });
   await assert.rejects(bridge.setup(), error => error.message === 'Parollar omboriga ulanib bo‘lmadi.');
+});
+test('the local page server answers only its own address and origin', () => {
+  const origin = 'http://127.0.0.1:49244';
+  assert.equal(localRequestAllowed({ host: '127.0.0.1:49244' }, origin), true);
+  assert.equal(localRequestAllowed({ host: '127.0.0.1:49244', origin }, origin), true);
+  // DNS rebinding: the attacker's own name arrives as Host, with or without an Origin header.
+  assert.equal(localRequestAllowed({ host: 'rebind.example:49244' }, origin), false);
+  assert.equal(localRequestAllowed({ host: 'rebind.example:49244', origin: 'http://rebind.example:49244' }, origin), false);
+  for (const host of [undefined, '', '127.0.0.1', '127.0.0.1:49245', 'localhost:49244', '127.0.0.1:49244.rebind.example']) {
+    assert.equal(localRequestAllowed({ host }, origin), false, String(host));
+  }
+  assert.equal(localRequestAllowed({ host: '127.0.0.1:49244', origin: 'https://evil.example' }, origin), false);
+  assert.equal(localRequestAllowed({ host: '127.0.0.1:49244', origin: 'null' }, origin), false);
 });

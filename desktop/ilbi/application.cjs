@@ -16,7 +16,7 @@ const { Backups, protectProfile, recoverRestore } = require('./backups.cjs');
 const { captureDrafts, restoreDrafts } = require('./draft-backup.cjs');
 const { networkInterfaces } = require('node:os');
 const { randomBytes, createHash } = require('node:crypto');
-const { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, privateHost, safePath, equalKey, startHost } = require('./runtime.cjs');
+const { OFFICIAL_SERVER, validateServer, migrateStoredServer, validatePairing, privateHost, safePath, localRequestAllowed, equalKey, startHost } = require('./runtime.cjs');
 const { configureSecretStore, serveReleases } = require('./services.cjs');
 const { saveDocumentPDF, receiptShareLinks } = require('./document-sharing.cjs');
 configureSecretStore(app);
@@ -304,7 +304,7 @@ else {
       updater.on('available', () => { void notifyUpdate().catch(() => {}); });
       webServer = httpServer(async (req, res) => {
         try {
-          if (req.headers.origin && req.headers.origin !== origin) { res.writeHead(403); res.end(); return; }
+          if (!localRequestAllowed(req.headers, origin)) { res.writeHead(403); res.end(); return; }
           const url = new URL(req.url, 'http://localhost');
           if (url.pathname === '/desktop/app-update/' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(updater.status())); return; }
           if (url.pathname === '/desktop/releases/') { await serveReleases(req, res, (...args) => net.fetch(...args)); return; }
