@@ -112,6 +112,18 @@ Bu papka faqat egasiga ochiq; kalit va parol fayli Git’dan tashqarida. Parolla
 
 Keyinchalik Google Play’dan ham shu APK ustiga yangilashni xohlasangiz, Play App Signing’da ham o‘sha **app signing key** ishlatilishi kerak. Play’dagi **upload key** boshqa vazifa bajarishi mumkin. Birinchi Play sozlashida bu farqni hisobga oling. [Android imzolash va yangilash hujjati](https://developer.android.com/studio/publish/app-signing).
 
+### Firebase kaliti (`google-services.json`)
+
+`google-services.json` Git’da turishi xato emas. Firebase hujjatiga ko‘ra undagi API kalit maxfiy emas: u faqat loyiha va ilovani tanitadi, ruxsatni esa Firebase qoidalari va server tomonidagi kalitlar belgilaydi. Bu kalit har bir APK ichida baribir bo‘ladi. [Firebase API kalitlari hujjati](https://firebase.google.com/docs/projects/api-keys).
+
+Bir marta [Google Cloud konsoli → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials) sahifasida `ilbi-80eb1` loyihasini tanlab tekshiring:
+
+1. Firebase yaratgan Android kalitida **API restrictions** yoqilgan bo‘lsin. Firebase o‘zi yaratgan kalitlarga buni avtomatik qo‘shadi. Ro‘yxatdagi Firebase API’larini olib tashlamang, aks holda push xabarlar to‘xtaydi.
+2. Bu kalitga Gemini yoki boshqa pullik API’larni qo‘shmang: kalit ochiq bo‘lgani uchun ularni begonalar sizning hisobingizdan ishlatishi mumkin.
+3. **Application restrictions** (Android paketi `uz.ilbi.mobile` va imzo sertifikatining SHA-1 izi) ixtiyoriy. Qo‘shsangiz, imzolash kaliti almashganda yangi izni ham shu yerga qo‘shing, aks holda ilova “invalid API key” xatosini oladi.
+
+Server push yuborish uchun ishlatadigan Firebase **service account** fayli boshqa narsa: u maxfiy, Git’ga ham, ilovaga ham qo‘shilmaydi ([Firebase sozlash yozuvi](FIREBASE_ANDROID_SETUP_2026_10_27.md)).
+
 ## 4. iPhone uchun yig‘ish
 
 iPhone APK o‘rnatmaydi; unga Apple tomonidan imzolangan iOS paketi kerak. iOS build’ni EAS bulutda bajarishi mumkin, shuning uchun bu usulda o‘z kompyuteringiz Mac bo‘lishi shart emas. Haqiqiy iPhone uchun distributsiya sertifikati/provisioning va pullik Apple Developer Program a’zoligi talab qilinadi. [Expo iOS build hujjati](https://docs.expo.dev/build/setup/).
