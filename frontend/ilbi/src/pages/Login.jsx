@@ -574,7 +574,7 @@ export default function Login() {
                   disabled={submittingStep1 || loading}
                   autoComplete="current-password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
+                  placeholder="Parolingizni kiriting"
                   value={password}
                   onChange={(e) => { credentialEdits.current += 1; setPassword(e.target.value); setCredentialError(''); }}
                   aria-invalid={credentialError ? true : undefined}
@@ -1134,7 +1134,7 @@ export default function Login() {
               <div style={{ position: 'relative' }}>
                 <input
                   type={showOldPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
+                  placeholder="Hozirgi parolingiz"
                   value={oldPassword}
                   data-api-field="old_password"
                   onChange={(e) => setOldPassword(e.target.value)}
@@ -1199,7 +1199,7 @@ export default function Login() {
               </label>
               <input
                 type="password"
-                placeholder="••••••••"
+                placeholder="Yangi parolni qayta kiriting"
                 value={confirmPassword}
                 data-api-field="confirm_password"
                 onChange={(e) => setConfirmPassword(e.target.value)}

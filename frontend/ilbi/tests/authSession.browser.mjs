@@ -114,6 +114,9 @@ try {
   await release(guest);
 
   const loginFlow = await open('/login', { saved: false });
+  await wait(loginFlow, 'Boolean(document.querySelector("#password"))');
+  // An empty password field must not look filled in ("••••••••" read as a saved password).
+  assert.equal(await loginFlow.evaluate('document.querySelector("#password").placeholder'), 'Parolingizni kiriting');
   await signIn(loginFlow);
   console.log('PASS normal login requires the OTP step before authenticated navigation');
 
