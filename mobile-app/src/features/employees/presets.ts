@@ -4,8 +4,8 @@ const catalog = ['catalog.view_product', 'catalog.view_category'];
 const sales = ['sales.add_sale', 'sales.view_sale', 'sales.record_debt_payment'];
 const stock = ['inventory.view_stock', 'inventory.add_stock_intake', 'inventory.adjust_stock', 'inventory.transfer_stock'];
 export const teamPresets = [
-  { name: 'Kassir', codes: [...cash, ...catalog, ...sales] },
-  { name: 'Katta kassir', codes: [...cash, ...catalog, ...sales, 'sales.void_sale', 'sales.manage_counterparty'] },
+  { name: 'Kassir', codes: [...cash, ...catalog, ...sales, 'inventory.count_stock'] },
+  { name: 'Katta kassir', codes: [...cash, ...catalog, ...sales, 'sales.void_sale', 'sales.manage_counterparty', 'inventory.count_stock'] },
   { name: 'Omborchi', codes: [...stock, ...catalog, 'catalog.add_product', 'catalog.change_product'] },
   { name: 'Bosh omborchi', codes: [...stock, ...catalog, 'catalog.add_product', 'catalog.change_product', 'catalog.archive_product', 'catalog.view_cost_price', 'inventory.view_supplier', 'inventory.manage_suppliers', 'sales.manage_b2b'] },
   { name: 'Menejer', codes: [...cash, ...catalog, ...sales, ...stock, 'sales.void_sale', 'sales.manage_counterparty', 'catalog.add_product', 'catalog.change_product', 'catalog.add_category', 'inventory.view_supplier', 'inventory.manage_suppliers', 'analytics.view_dashboard', 'analytics.view_reports'] },

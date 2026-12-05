@@ -61,6 +61,22 @@ describe('Camera barcode boundary', () => {
     expect(screen.queryByTestId('scan-camera')).toBeNull(); expect(screen.getByText('Device camera unavailable')).toBeTruthy(); expect(code).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Kamerani qayta tekshirish')); expect(screen.getByTestId('scan-camera')).toBeTruthy();
   });
+  test('counting mode keeps the camera open: a held code counts once, the next code at once', async () => {
+    const code = jest.fn(), close = jest.fn();
+    let now = 10_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const screen = await render(<ThemeProvider><BarcodeScanner continuous onCode={code} onClose={close} closeLabel="Sanashni to‘xtatish" /></ThemeProvider>);
+    const frame = (data: string, at: number) => { now = at; screen.getByTestId('scan-camera').props.onBarcodeScanned({ data, type: 'ean13' }); };
+    await act(async () => { frame('4780000000123', 10_000); frame('4780000000123', 10_400); frame('4780000000123', 11_900); });
+    expect(code).toHaveBeenCalledTimes(1);
+    await act(async () => { frame('4780000000999', 12_000); });
+    expect(code).toHaveBeenLastCalledWith('4780000000999');
+    // The first code counts again only after it has been out of view.
+    await act(async () => { frame('4780000000123', 14_100); });
+    expect(code).toHaveBeenCalledTimes(3);
+    expect(close).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Sanashni to‘xtatish')); expect(close).toHaveBeenCalledTimes(1);
+  });
   test('an invalid code is not accepted', async () => {
     const code = jest.fn(), screen = await show(code);
     await fireEvent(screen.getByTestId('scan-camera'), 'barcodeScanned', { data: 'bad\ncode' });
