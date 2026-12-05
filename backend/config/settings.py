@@ -166,6 +166,11 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'apps.accounts.authentication.CustomJWTAuthentication',
     ),
+    # A view that forgets to name its permission is closed to guests, not open.
+    # Public views say AllowAny themselves (audit SEC-19).
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
     'EXCEPTION_HANDLER': 'api.exceptions.custom_exception_handler',
     # Every error answer leaves with `detail` and `code` (see api/exceptions.py).
     'DEFAULT_RENDERER_CLASSES': (
