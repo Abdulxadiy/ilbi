@@ -4,12 +4,20 @@ import { LoginScreen } from '../src/features/auth/LoginScreen';
 import { ThemeProvider } from '../src/theme/ThemeContext';
 import * as Linking from 'expo-linking';
 import { ApiError } from '../src/api/errors';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveRememberedLogin } from '../src/features/auth/rememberedLogin';
 const mockCheck = jest.fn(async () => {}), mockSend = jest.fn(async () => {}), mockVerify = jest.fn(async () => {}), mockReset = jest.fn(), mockLogin = jest.fn();
 let mockStep = 'telegram', mockDeadline = 0;
 const mockRequest = jest.fn();
 jest.mock('../src/api/client', () => ({ ...jest.requireActual('../src/api/client'), request: (...args: unknown[]) => mockRequest(...args) }));
 jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, sendOtp: mockSend, verifyOtp: mockVerify, loginStep: mockStep, loginTicket: 'ticket', phoneHint: '+99890***1234', checkTelegram: mockCheck, resetLogin: mockReset, otpResendAt: mockDeadline }) }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn(async () => {}) }));
+const mockSecure = new Map<string, string>();
+jest.mock('../src/api/storage', () => ({ secureStorage: {
+  getItem: async (key: string) => mockSecure.get(key) ?? null,
+  setItem: async (key: string, value: string) => { mockSecure.set(key, value); },
+  removeItem: async (key: string) => { mockSecure.delete(key); },
+} }));
 describe('Telegram login interface', () => {
   beforeEach(() => { jest.clearAllMocks(); mockRequest.mockReset(); mockLogin.mockReset(); mockStep = 'telegram'; mockDeadline = 0; });
   test('bot onboarding offers the actual bot link and a connection check', async () => {
@@ -262,5 +270,46 @@ describe('Telegram login interface', () => {
     expect(screen.getByLabelText('Foydalanuvchi nomi yoki telefon').props['aria-invalid']).toBe(true);
     expect(screen.getByLabelText('Parol').props['aria-invalid']).toBe(false);
     expect(screen.queryByText('Belgilangan maydonni tekshiring.')).toBeNull();
+  });
+});
+describe('"Meni eslab qol" on the sign-in screen', () => {
+  beforeEach(async () => { jest.clearAllMocks(); mockLogin.mockReset(); mockStep = 'credentials'; mockSecure.clear(); await AsyncStorage.clear(); });
+  test('the remembered name is filled in, the box starts on, and turning it off goes with the sign-in', async () => {
+    await saveRememberedLogin(true, 'kassir');
+    mockLogin.mockResolvedValue({ otpRequired: false });
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await waitFor(() => expect(screen.getByLabelText('Foydalanuvchi nomi yoki telefon').props.value).toBe('kassir'));
+    const box = screen.getByRole('checkbox', { name: 'Meni eslab qol' });
+    expect(box.props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(box);
+    expect(screen.getByRole('checkbox', { name: 'Meni eslab qol' }).props.accessibilityState.checked).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('Parol'), 'Synthetic-Test-Password-Only!');
+    await fireEvent.press(screen.getByText('Kirish'));
+    expect(mockLogin).toHaveBeenCalledWith('kassir', 'Synthetic-Test-Password-Only!', false);
+    // The password is never put anywhere on the phone by this screen.
+    expect([...mockSecure.values(), ...(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())).map(([, value]) => value)].join(' ')).not.toContain('Synthetic-Test-Password-Only!');
+  });
+  test('a phone where it was turned off keeps it off and fills in nothing', async () => {
+    await saveRememberedLogin(false, 'kassir');
+    mockLogin.mockResolvedValue({ otpRequired: false });
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Meni eslab qol' }).props.accessibilityState.checked).toBe(false));
+    expect(screen.getByLabelText('Foydalanuvchi nomi yoki telefon').props.value).toBe('');
+    await fireEvent.changeText(screen.getByLabelText('Foydalanuvchi nomi yoki telefon'), 'sotuvchi');
+    await fireEvent.changeText(screen.getByLabelText('Parol'), 'Synthetic-Test-Password-Only!');
+    await fireEvent.press(screen.getByText('Kirish'));
+    expect(mockLogin).toHaveBeenCalledWith('sotuvchi', 'Synthetic-Test-Password-Only!', false);
+  });
+  test('a name the person started typing is not replaced by the remembered one', async () => {
+    let release!: () => void;
+    await saveRememberedLogin(true, 'kassir');
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const storage: { getItem: (key: string) => Promise<string | null> } = jest.requireMock('../src/api/storage').secureStorage;
+    const original = storage.getItem;
+    jest.spyOn(storage, 'getItem').mockImplementationOnce(async (key: string) => { await gate; return original(key); });
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await fireEvent.changeText(screen.getByLabelText('Foydalanuvchi nomi yoki telefon'), 'boshqa');
+    await act(async () => { release(); await gate; });
+    expect(screen.getByLabelText('Foydalanuvchi nomi yoki telefon').props.value).toBe('boshqa');
   });
 });

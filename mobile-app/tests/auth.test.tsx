@@ -2,12 +2,16 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider, useAuth } from '../src/features/auth/AuthContext';
-import { clearTokens, endServerSession, request, setTokens } from '../src/api/client';
+import { clearTokens, endServerSession, request, setSessionPersistence, setTokens } from '../src/api/client';
+import { saveRememberedLogin } from '../src/features/auth/rememberedLogin';
+import { markActive } from '../src/features/auth/appActivity';
 import { ApiError } from '../src/api/errors';
 let mockGeneration = 0, mockAccess: string | null = null, mockTenant: string | null = null;
 let mockCleared: (() => void) | undefined;
 let mockRefresh: string | null = null;
 jest.mock('../src/features/notifications/pushRegistration', () => ({ revokePushInstallation: jest.fn(async () => {}) }));
+jest.mock('../src/features/auth/rememberedLogin', () => ({ saveRememberedLogin: jest.fn(async () => {}) }));
+jest.mock('../src/features/auth/appActivity', () => ({ markActive: jest.fn() }));
 jest.mock('../src/api/client', () => ({
   request: jest.fn(), getAuthGeneration: () => mockGeneration,
   getAccessToken: () => mockAccess, getRefreshToken: () => mockRefresh, parseJwt: () => null,
@@ -16,6 +20,7 @@ jest.mock('../src/api/client', () => ({
   onSessionCleared: (listener: () => void) => { mockCleared = listener; return () => { mockCleared = undefined; }; },
   clearTokens: jest.fn(async () => { mockAccess = null; mockGeneration++; mockCleared?.(); }),
   setTokens: jest.fn(async (access: string) => { mockAccess = access; mockGeneration++; }),
+  setSessionPersistence: jest.fn(async () => {}),
   setActiveTenantId: jest.fn(async (value: string | null) => { if (value !== mockTenant) mockGeneration++; mockTenant = value; }),
   refreshAccessToken: jest.fn(),
 }));
@@ -162,5 +167,35 @@ describe('Verified authentication state machine', () => {
     await act(async () => { hook.result.current.resetLogin(); finish({ access: 'stale', refresh: 'stale' }); });
     expect(await attempt).toMatchObject({ code: 'SESSION_CHANGED' });
     expect(setTokens).not.toHaveBeenCalled();
+  });
+  test('"Meni eslab qol" decides before the request whether the session is kept, and the name is kept only after the password is accepted', async () => {
+    const order: string[] = [];
+    jest.mocked(setSessionPersistence).mockImplementationOnce(async () => { order.push('persistence'); });
+    jest.mocked(request).mockImplementation(async path => { order.push(String(path)); return path === '/auth/admin-login/' ? { access: 'a', refresh: 'r' } : profile; });
+    const hook = await renderHook(useAuth, { wrapper });
+    await act(async () => { await hook.result.current.login('cashier', 'password', false); });
+    expect(setSessionPersistence).toHaveBeenCalledWith(false);
+    expect(order.slice(0, 2)).toEqual(['persistence', '/auth/admin-login/']);
+    expect(saveRememberedLogin).toHaveBeenCalledWith(false, 'cashier');
+    expect(markActive).toHaveBeenCalledWith({ save: true });
+    expect(hook.result.current.isAuthenticated).toBe(true);
+  });
+  test('without a choice the session and name are kept, as before this option existed', async () => {
+    jest.mocked(request).mockImplementation(async path => path === '/auth/admin-login/' ? { login_ticket: 'ticket', telegram_linked: true } : path.includes('verify-otp') ? { access: 'a', refresh: 'r' } : path.includes('send-otp') ? { otp_sent: true } : profile);
+    const hook = await renderHook(useAuth, { wrapper });
+    await act(async () => { await hook.result.current.login('cashier', 'password'); });
+    expect(setSessionPersistence).toHaveBeenCalledWith(true);
+    expect(saveRememberedLogin).toHaveBeenCalledWith(true, 'cashier');
+    jest.mocked(markActive).mockClear();
+    await act(async () => { await hook.result.current.verifyOtp('123456'); });
+    expect(markActive).toHaveBeenCalledWith({ save: true });
+    expect(hook.result.current.isAuthenticated).toBe(true);
+  });
+  test('a wrong password leaves the remembered name and the last use as they were', async () => {
+    jest.mocked(request).mockRejectedValue(new ApiError('Login yoki parol noto‘g‘ri', 401, { code: 'invalid_credentials' }));
+    const hook = await renderHook(useAuth, { wrapper });
+    await act(async () => { await expect(hook.result.current.login('cashier', 'wrong', true)).rejects.toMatchObject({ status: 401 }); });
+    expect(saveRememberedLogin).not.toHaveBeenCalled();
+    expect(markActive).not.toHaveBeenCalled();
   });
 });

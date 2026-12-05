@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import * as Linking from 'expo-linking';
-import { CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react-native';
+import { Check, CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react-native';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -22,6 +22,7 @@ import { isDesignPreview } from '../../dev/preview';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { LoginHero } from './LoginHero';
 import { safeDisplayText } from '../../security/presentation';
+import { readRememberedLogin } from './rememberedLogin';
 
 // The server marks a wrong login or password with the code invalid_credentials, so its wording can change
 // without breaking this check. Servers released before that code answered with an English sentence instead.
@@ -38,6 +39,7 @@ export const LoginScreen: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +106,17 @@ export const LoginScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    void readRememberedLogin().then(saved => {
+      if (!active) return;
+      setRemember(saved.remember);
+      // A name the person already started typing is left as it is.
+      if (saved.username) setUsername(current => current || saved.username);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (loginStep !== 'telegram' || !loginTicket) return;
     const check = () => { void checkTelegram().catch(error => setError(error.message)); };
     const first = setTimeout(check, 0), timer = setInterval(check, 8000);
@@ -124,7 +137,7 @@ export const LoginScreen: React.FC = () => {
     authSubmission.current = true;
     setLoading(true);
     try {
-      await login(username.trim(), password);
+      await login(username.trim(), password, remember);
     } catch (err: any) {
       if (wrongCredentials(err)) {
         form.setErrors({ password: 'Login yoki parol noto‘g‘ri' });
@@ -372,6 +385,22 @@ export const LoginScreen: React.FC = () => {
                   </TouchableOpacity>
                 }
               />
+
+              <TouchableOpacity
+                accessibilityRole="checkbox"
+                aria-checked={remember}
+                aria-disabled={loading}
+                accessibilityHint="Login va kirish shu telefonda himoyalangan holda saqlanadi, parol saqlanmaydi."
+                disabled={loading}
+                onPress={() => setRemember(value => !value)}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 8 }}
+                style={styles.rememberRow}
+              >
+                <View style={[styles.rememberBox, remember ? { backgroundColor: colors.primaryAction, borderColor: colors.primaryAction } : { borderColor: colors.textMuted }]}>
+                  {remember ? <Check size={14} strokeWidth={3} color={colors.primaryActionText} /> : null}
+                </View>
+                <Text style={[styles.rememberText, { color: colors.textSecondary }]}>Meni eslab qol</Text>
+              </TouchableOpacity>
 
               {error && !form.errors.password ? <Text style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
 
@@ -836,6 +865,25 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     marginTop: spacing.md,
+  },
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.sm,
+    minHeight: 44,
+  },
+  rememberBox: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.xs,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rememberText: {
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.medium,
   },
   footerLinksRow: {
     flexDirection: 'row',

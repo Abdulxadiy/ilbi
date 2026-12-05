@@ -1,4 +1,5 @@
-import { assertAuthScope, captureAuthScope, clearTokens, endServerSession, getAccessToken, getAuthGeneration, request, setTokens, setApiBaseUrl, getApiBaseUrl, onSessionCleared, setActiveTenantId, refreshAccessToken } from '../src/api/client';
+import { assertAuthScope, captureAuthScope, clearTokens, endServerSession, getAccessToken, getAuthGeneration, request, setTokens, setApiBaseUrl, getApiBaseUrl, onSessionCleared, setActiveTenantId, refreshAccessToken, setSessionPersistence } from '../src/api/client';
+import { secureStorage } from '../src/api/storage';
 jest.mock('../src/api/storage', () => ({ secureStorage: { setItem: jest.fn(async () => {}), removeItem: jest.fn(async () => {}), getItem: jest.fn(async () => null) } }));
 const reply = (data: unknown, status = 200) => ({ status, ok: status < 400, headers: { get: () => 'application/json' }, json: async () => data }) as unknown as Response;
 const refresh = 'header.' + btoa(JSON.stringify({ exp: 9999999999 })) + '.signature';
@@ -13,6 +14,26 @@ describe('Session refresh and stale responses', () => {
     expect(() => assertAuthScope(captureAuthScope(1, 7))).toThrow('Sessiya yoki do‘kon');
     expect(() => assertAuthScope(captureAuthScope(2, 8))).toThrow('Sessiya yoki do‘kon');
     expect(() => assertAuthScope(captureAuthScope(2, 7))).not.toThrow();
+  });
+  test('without "Meni eslab qol" the session lives only in memory and nothing of it is written to the phone', async () => {
+    const session = /^ilbi_session_/;
+    try {
+      await setTokens('kept-access', refresh);
+      expect(secureStorage.setItem).toHaveBeenCalledWith(expect.stringMatching(session), expect.stringContaining('kept-access'));
+      jest.mocked(secureStorage.setItem).mockClear();
+      jest.mocked(secureStorage.removeItem).mockClear();
+      await setSessionPersistence(false);
+      // Choosing it at sign-in also removes a session an earlier sign-in left behind.
+      expect(secureStorage.removeItem).toHaveBeenCalledWith(expect.stringMatching(session));
+      await setTokens('memory-access', refresh);
+      await setActiveTenantId('7');
+      expect(getAccessToken()).toBe('memory-access');
+      expect(secureStorage.setItem).not.toHaveBeenCalled();
+    } finally {
+      await setSessionPersistence(true);
+    }
+    await setTokens('saved-again', refresh);
+    expect(secureStorage.setItem).toHaveBeenCalledWith(expect.stringMatching(session), expect.stringContaining('saved-again'));
   });
   test('signing out sends only the refresh token, in the body, to the sign-out address', async () => {
     await setTokens('existing-private-access', refresh);
