@@ -142,3 +142,32 @@ def check_and_send_low_stock_reports_task():
                 count += 1
 
     return count
+
+
+@shared_task(name="apps.inventory.tasks.complete_stocktake_task")
+def complete_stocktake_task(document_id: int, user_id: int):
+    """Complete a large stocktake that a user asked to complete (see
+    StocktakeService.queue_completion). All or nothing, like a direct completion;
+    a failure frees the draft and keeps the reason for the user."""
+    from apps.accounts.models import User
+    from apps.inventory.models import WarehouseDocument
+    from apps.inventory.services import StocktakeService, WarehouseDocumentError
+
+    document = WarehouseDocument.objects.filter(
+        pk=document_id, kind=WarehouseDocument.KIND_STOCKTAKE, status=WarehouseDocument.STATUS_DRAFT
+    ).first()
+    user = User.objects.filter(pk=user_id).first()
+    if document is None or user is None:
+        return {"completed": False}
+    try:
+        StocktakeService.complete(document, user=user, queued=True)
+    except WarehouseDocumentError as exc:
+        StocktakeService.record_failure(document_id, str(exc))
+        return {"completed": False}
+    except Exception:
+        logger.exception("Stocktake %s could not be completed", document_id)
+        StocktakeService.record_failure(
+            document_id, "Yakunlashda kutilmagan xato yuz berdi. Qayta urinib ko‘ring yoki yordamga yozing."
+        )
+        raise
+    return {"completed": True}

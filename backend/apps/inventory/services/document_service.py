@@ -17,8 +17,10 @@ KIND_PERMISSIONS = {
     WarehouseDocument.KIND_INTAKE: "inventory.add_stock_intake",
     WarehouseDocument.KIND_SUPPLIER_RETURN: "inventory.adjust_stock",
     WarehouseDocument.KIND_WRITE_OFF: "inventory.adjust_stock",
+    WarehouseDocument.KIND_STOCKTAKE: "inventory.adjust_stock",
 }
 _NOT_ENOUGH = re.compile(r"Not enough stock: ([\d.]+) available, ([\d.]+) requested\.")
+COMPLETING = "Inventarizatsiya yakunlanmoqda. Tugaguncha uni o‘zgartirib bo‘lmaydi; biroz kuting."
 
 
 class WarehouseDocumentError(Exception):
@@ -120,8 +122,31 @@ class WarehouseDocumentService:
             raise WarehouseDocumentError("Ta’minotchi shu do‘konga tegishli emas.")
         if kind == WarehouseDocument.KIND_WRITE_OFF:
             raise WarehouseDocumentError("Hisobdan chiqarish hujjatida ta’minotchi bo‘lmaydi.")
+        if kind == WarehouseDocument.KIND_STOCKTAKE:
+            raise WarehouseDocumentError(
+                "Inventarizatsiyada ta’minotchi tanlanmaydi; uning tovarlarini sanash uchun qismni tanlang."
+            )
         if not supplier.is_active:
             raise WarehouseDocumentError("Ta’minotchi arxivlangan. Avval uni tiklang.")
+
+    @staticmethod
+    def _check_scope(tenant, kind, scope_category, scope_supplier):
+        if scope_category is None and scope_supplier is None:
+            return
+        if kind != WarehouseDocument.KIND_STOCKTAKE:
+            raise WarehouseDocumentError("Qism (kategoriya yoki ta’minotchi) faqat inventarizatsiyada tanlanadi.")
+        if scope_category is not None and scope_supplier is not None:
+            raise WarehouseDocumentError("Qism uchun kategoriya yoki ta’minotchidan bittasini tanlang.")
+        if scope_category is not None and scope_category.tenant_id != tenant.pk:
+            raise WarehouseDocumentError("Kategoriya shu do‘konga tegishli emas.")
+        if scope_supplier is not None and scope_supplier.tenant_id != tenant.pk:
+            raise WarehouseDocumentError("Ta’minotchi shu do‘konga tegishli emas.")
+
+    @staticmethod
+    def _refuse_stocktake_lines(kind, lines):
+        # Even an empty list: replacing a stocktake's lines would wipe what people counted.
+        if kind == WarehouseDocument.KIND_STOCKTAKE and lines is not None:
+            raise WarehouseDocumentError("Inventarizatsiya qatorlari sanash orqali yoziladi.")
 
     @classmethod
     @transaction.atomic
@@ -137,11 +162,15 @@ class WarehouseDocumentService:
         payment_due_on=None,
         note="",
         lines=(),
+        scope_category=None,
+        scope_supplier=None,
     ):
         cls.required_permission(kind)
         lines = list(lines)
         cls._check_supplier(tenant, kind, supplier)
         cls._check_due_date(kind, payment_due_on)
+        cls._check_scope(tenant, kind, scope_category, scope_supplier)
+        cls._refuse_stocktake_lines(kind, lines or None)
         cls._check_lines(kind, lines)
         from apps.tenants.models import Tenant
 
@@ -157,6 +186,8 @@ class WarehouseDocumentService:
             invoice_date=invoice_date,
             payment_due_on=payment_due_on,
             note=(note or "").strip(),
+            scope_category=scope_category,
+            scope_supplier=scope_supplier,
             created_by=created_by,
         )
         cls._replace_lines(document, lines)
@@ -168,12 +199,20 @@ class WarehouseDocumentService:
             raise WarehouseDocumentError("To‘lov muddati faqat kirim hujjatida yoziladi.")
 
     @staticmethod
-    def _locked(document):
+    def _locked(document, *, allow_completing=False):
+        """The draft, locked for this transaction. A stocktake that a worker is completing
+        is refused before waiting for its lock, which the worker holds until it is done."""
+        if not allow_completing and document.kind == WarehouseDocument.KIND_STOCKTAKE:
+            fresh = WarehouseDocument.objects.only("status", "completion_started_at").get(pk=document.pk)
+            if fresh.completion_pending:
+                raise WarehouseDocumentError(COMPLETING)
         locked = WarehouseDocument.objects.select_for_update().get(pk=document.pk, tenant_id=document.tenant_id)
         if locked.status != WarehouseDocument.STATUS_DRAFT:
             raise WarehouseDocumentError(
                 "Hujjat yakunlangan yoki bekor qilingan. Uni o‘zgartirib bo‘lmaydi; xatoni yangi hujjat bilan tuzating."
             )
+        if not allow_completing and locked.completion_pending:
+            raise WarehouseDocumentError(COMPLETING)
         return locked
 
     @classmethod
@@ -191,8 +230,19 @@ class WarehouseDocumentService:
         if "payment_due_on" in fields:
             cls._check_due_date(document.kind, fields["payment_due_on"])
             document.payment_due_on = fields["payment_due_on"]
+        if "scope_category" in fields or "scope_supplier" in fields:
+            category = fields.get("scope_category", document.scope_category)
+            supplier = fields.get("scope_supplier", document.scope_supplier)
+            # Choosing one part replaces the other, so a client can switch with one field.
+            if "scope_category" in fields and fields["scope_category"] is not None and "scope_supplier" not in fields:
+                supplier = None
+            if "scope_supplier" in fields and fields["scope_supplier"] is not None and "scope_category" not in fields:
+                category = None
+            cls._check_scope(document.tenant, document.kind, category, supplier)
+            document.scope_category, document.scope_supplier = category, supplier
         if lines is not None:
             lines = list(lines)
+            cls._refuse_stocktake_lines(document.kind, lines)
             cls._check_lines(document.kind, lines)
             cls._replace_lines(document, lines)
         document.save()
@@ -232,6 +282,10 @@ class WarehouseDocumentService:
     @classmethod
     @transaction.atomic
     def complete(cls, document, *, user):
+        if document.kind == WarehouseDocument.KIND_STOCKTAKE:
+            from .stocktake_service import StocktakeService
+
+            return StocktakeService.complete(document, user=user)
         document = cls._locked(document)
         lines = list(document.lines.select_related("product_variant", "product_variant__product", "batch"))
         if not lines:

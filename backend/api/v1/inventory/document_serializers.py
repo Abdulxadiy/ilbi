@@ -4,9 +4,10 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
-from apps.catalog.models import ProductVariant
+from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import StockBatch, Supplier, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services.document_service import MAX_LINES, document_cost_totals, line_cost, line_unit_cost
+from apps.inventory.services.stocktake_service import MAX_COUNT, stocktake_summary
 from apps.inventory.services.supplier_ledger_service import balances as supplier_balances
 
 from .serializers import InventoryIdempotencyInputSerializer
@@ -119,8 +120,25 @@ class WarehouseDocumentWriteSerializer(InventoryIdempotencyInputSerializer):
     )
     note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     lines = WarehouseDocumentLineInputSerializer(many=True, required=False)
+    # Stocktake only: count one category (with its subcategories) or one supplier's goods.
+    scope_category_id = serializers.PrimaryKeyRelatedField(
+        queryset=Category.objects.all(), source="scope_category", required=False, allow_null=True
+    )
+    scope_supplier_id = serializers.PrimaryKeyRelatedField(
+        queryset=Supplier.objects.all(), source="scope_supplier", required=False, allow_null=True
+    )
 
     def validate_supplier_id(self, value):
+        if value is not None and value.tenant_id != self.context["tenant"].pk:
+            raise serializers.ValidationError("Ta’minotchi ushbu do‘konga tegishli emas.")
+        return value
+
+    def validate_scope_category_id(self, value):
+        if value is not None and value.tenant_id != self.context["tenant"].pk:
+            raise serializers.ValidationError("Kategoriya ushbu do‘konga tegishli emas.")
+        return value
+
+    def validate_scope_supplier_id(self, value):
         if value is not None and value.tenant_id != self.context["tenant"].pk:
             raise serializers.ValidationError("Ta’minotchi ushbu do‘konga tegishli emas.")
         return value
@@ -216,8 +234,19 @@ class WarehouseDocumentListSerializer(
     SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin, serializers.ModelSerializer
 ):
     cost_fields = ("cost_totals", "paid_totals")
-    supplier_fields = ("supplier", "supplier_name", "payment_status", "payment_overdue")
+    supplier_fields = (
+        "supplier",
+        "supplier_name",
+        "payment_status",
+        "payment_overdue",
+        "scope_supplier",
+        "scope_supplier_name",
+    )
     display_number = serializers.CharField(read_only=True)
+    scope_category_name = serializers.SerializerMethodField()
+    scope_supplier_name = serializers.SerializerMethodField()
+    scope_label = serializers.SerializerMethodField()
+    completion_pending = serializers.BooleanField(read_only=True)
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     supplier_name = serializers.SerializerMethodField()
@@ -245,6 +274,11 @@ class WarehouseDocumentListSerializer(
             "invoice_date",
             "payment_due_on",
             "note",
+            "scope_category",
+            "scope_category_name",
+            "scope_supplier",
+            "scope_supplier_name",
+            "scope_label",
             "lines_count",
             "cost_totals",
             "payment_status",
@@ -256,6 +290,8 @@ class WarehouseDocumentListSerializer(
             "completed_at",
             "cancelled_at",
             "cancel_reason",
+            "completion_pending",
+            "completion_error",
         ]
         read_only_fields = fields
 
@@ -263,6 +299,22 @@ class WarehouseDocumentListSerializer(
         if obj.status == WarehouseDocument.STATUS_COMPLETED:
             return obj.supplier_name
         return obj.supplier.name if obj.supplier_id else ""
+
+    def get_scope_category_name(self, obj) -> str:
+        return obj.scope_category.name if obj.scope_category_id else ""
+
+    def get_scope_supplier_name(self, obj) -> str:
+        return obj.scope_supplier.name if obj.scope_supplier_id else ""
+
+    def get_scope_label(self, obj) -> str:
+        """The part a stocktake covers, in words anyone may read (no supplier name)."""
+        if obj.kind != WarehouseDocument.KIND_STOCKTAKE:
+            return ""
+        if obj.scope_category_id:
+            return f"Kategoriya: {obj.scope_category.name}"
+        if obj.scope_supplier_id:
+            return "Bitta ta’minotchi tovarlari"
+        return "Barcha tovarlar"
 
     def get_lines_count(self, obj) -> int:
         count = getattr(obj, "lines_count", None)
@@ -313,12 +365,18 @@ class WarehouseDocumentListSerializer(
 
 
 class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
-    cost_fields = ("cost_totals", "paid_totals", "expected_profit")
+    """A document with its lines. A stocktake can hold thousands of counted products,
+    so its lines are read page by page from the counts endpoint; here it carries
+    ``stocktake`` (counts and sale-price values) and ``stocktake_cost`` (cost values)."""
+
+    cost_fields = ("cost_totals", "paid_totals", "expected_profit", "stocktake_cost")
     lines = serializers.SerializerMethodField()
     sale_totals = serializers.SerializerMethodField()
     expected_profit = serializers.SerializerMethodField()
     cancelled_by_name = serializers.SerializerMethodField()
     supplier_tax_id = serializers.SerializerMethodField()
+    stocktake = serializers.SerializerMethodField()
+    stocktake_cost = serializers.SerializerMethodField()
 
     class Meta(WarehouseDocumentListSerializer.Meta):
         fields = WarehouseDocumentListSerializer.Meta.fields + [
@@ -327,15 +385,61 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
             "expected_profit",
             "cancelled_by_name",
             "supplier_tax_id",
+            "stocktake",
+            "stocktake_cost",
         ]
         read_only_fields = fields
 
-    supplier_fields = ("supplier", "supplier_name", "supplier_tax_id", "payment_status", "payment_overdue")
+    supplier_fields = (
+        "supplier",
+        "supplier_name",
+        "supplier_tax_id",
+        "payment_status",
+        "payment_overdue",
+        "scope_supplier",
+        "scope_supplier_name",
+    )
+
+    def _summary(self, obj):
+        if obj.kind != WarehouseDocument.KIND_STOCKTAKE:
+            return None
+        cached = getattr(obj, "_stocktake_summary", None)
+        if cached is None:
+            cached = obj._stocktake_summary = stocktake_summary(obj)
+        return cached
+
+    def get_stocktake(self, obj) -> dict | None:
+        summary = self._summary(obj)
+        if summary is None:
+            return None
+        counts, sale, _ = summary
+        return {**counts, "shortage_sale": money_map(sale["shortage"]), "surplus_sale": money_map(sale["surplus"])}
+
+    def get_stocktake_cost(self, obj) -> dict | None:
+        summary = self._summary(obj)
+        if summary is None:
+            return None
+        _, _, cost = summary
+        return {"shortage": money_map(cost["shortage"]), "surplus": money_map(cost["surplus"])}
+
+    def get_cost_totals(self, obj) -> dict:
+        summary = self._summary(obj)
+        if summary is None:
+            return super().get_cost_totals(obj)
+        _, _, cost = summary
+        net = dict(cost["surplus"])
+        for currency, amount in cost["shortage"].items():
+            net[currency] = net.get(currency, Decimal("0")) - amount
+        return money_map(net)
 
     def get_lines(self, obj) -> list:
+        if obj.kind == WarehouseDocument.KIND_STOCKTAKE:
+            return []
         return WarehouseDocumentLineOutputSerializer(self._lines(obj), many=True, context=self.context).data
 
     def get_sale_totals(self, obj) -> dict:
+        if obj.kind == WarehouseDocument.KIND_STOCKTAKE:
+            return {}
         totals = {}
         for line in self._lines(obj):
             currency = line.product_variant.currency
@@ -361,3 +465,181 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
 
     def get_supplier_tax_id(self, obj) -> str:
         return obj.supplier.tax_id if obj.supplier_id else ""
+
+
+class StocktakeLineSerializer(SensitiveCostSerializerMixin, serializers.ModelSerializer):
+    """One counted product. ``expected_quantity`` is what the system held when it was
+    counted; ``stock_quantity`` and ``stock_changed`` (drafts) show whether it moved
+    since. Without ``inventory.view_stock`` the view drops every expected figure, so
+    a counter sees only what was counted (a blind count)."""
+
+    cost_fields = ("cost_price", "difference_cost")
+    stock_fields = (
+        "expected_quantity",
+        "difference",
+        "difference_sale",
+        "difference_cost",
+        "stock_quantity",
+        "stock_changed",
+    )
+    product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
+    variant_name = serializers.CharField(source="product_variant.name", read_only=True)
+    sku = serializers.CharField(source="product_variant.sku", read_only=True)
+    barcode = serializers.CharField(source="product_variant.barcode", read_only=True, allow_null=True)
+    unit = serializers.CharField(source="product_variant.unit", read_only=True)
+    currency = serializers.CharField(source="product_variant.currency", read_only=True)
+    category_name = serializers.CharField(source="product_variant.product.category.name", read_only=True)
+    sale_price = serializers.DecimalField(
+        source="product_variant.price_recommended", max_digits=12, decimal_places=2, read_only=True
+    )
+    difference = serializers.SerializerMethodField()
+    difference_sale = serializers.SerializerMethodField()
+    cost_price = serializers.SerializerMethodField()
+    difference_cost = serializers.SerializerMethodField()
+    counted_by_name = serializers.SerializerMethodField()
+    stock_quantity = serializers.SerializerMethodField()
+    stock_changed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WarehouseDocumentLine
+        fields = [
+            "id",
+            "position",
+            "product_variant",
+            "product_name",
+            "variant_name",
+            "sku",
+            "barcode",
+            "unit",
+            "currency",
+            "category_name",
+            "quantity",
+            "expected_quantity",
+            "difference",
+            "sale_price",
+            "difference_sale",
+            "cost_price",
+            "difference_cost",
+            "note",
+            "counted_by_name",
+            "counted_at",
+            "movement",
+            "stock_quantity",
+            "stock_changed",
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get("blind"):
+            for field in self.stock_fields:
+                data.pop(field, None)
+        return data
+
+    def _unit_cost(self, obj):
+        if obj.cost_price is not None:
+            return obj.cost_price
+        if obj.document.status != WarehouseDocument.STATUS_DRAFT:
+            return None
+        return (self.context.get("stock_costs") or {}).get(obj.product_variant_id)
+
+    def get_difference(self, obj) -> str:
+        return str(obj.quantity - obj.expected_quantity)
+
+    def get_difference_sale(self, obj) -> str:
+        difference = obj.quantity - obj.expected_quantity
+        value = line_cost(abs(difference), obj.product_variant.price_recommended)
+        return str(-value if difference < 0 else value)
+
+    def get_cost_price(self, obj) -> str | None:
+        cost = self._unit_cost(obj)
+        return None if cost is None else str(cost)
+
+    def get_difference_cost(self, obj) -> str | None:
+        cost = self._unit_cost(obj)
+        if cost is None:
+            return None
+        difference = obj.quantity - obj.expected_quantity
+        value = line_cost(abs(difference), cost)
+        return str(-value if difference < 0 else value)
+
+    def get_counted_by_name(self, obj) -> str:
+        return _user_name(obj.counted_by)
+
+    def get_stock_quantity(self, obj) -> str | None:
+        quantities = self.context.get("stock_quantities")
+        if quantities is None:
+            return None
+        return str(quantities.get(obj.product_variant_id, Decimal("0.000")))
+
+    def get_stock_changed(self, obj) -> bool:
+        quantities = self.context.get("stock_quantities")
+        if quantities is None:
+            return False
+        return quantities.get(obj.product_variant_id, Decimal("0")) != obj.expected_quantity
+
+
+class StocktakeCountInputSerializer(InventoryIdempotencyInputSerializer):
+    """One count: a product by id or by its barcode, and ``add`` (a scan adds to the
+    count) or ``set`` (the count is replaced)."""
+
+    product_variant_id = serializers.IntegerField(required=False, min_value=1)
+    barcode = serializers.CharField(required=False, max_length=64, allow_blank=False)
+    quantity = serializers.DecimalField(
+        max_digits=11,
+        decimal_places=3,
+        min_value=Decimal("0"),
+        max_value=MAX_COUNT,
+        error_messages={
+            "invalid": "Miqdor son bo‘lsin.",
+            "max_decimal_places": "Miqdorda ko‘pi bilan 3 ta kasr xonasi bo‘lsin.",
+            "min_value": "Miqdor manfiy bo‘lmaydi.",
+            "max_value": "Miqdor juda katta.",
+        },
+    )
+    mode = serializers.ChoiceField(choices=[("add", "add"), ("set", "set")], default="set")
+    note = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+    def validate(self, attrs):
+        if bool(attrs.get("product_variant_id")) == bool(attrs.get("barcode")):
+            raise serializers.ValidationError({"product_variant_id": "Tovarni id yoki shtrix-kod bilan ko‘rsating."})
+        return attrs
+
+
+class StocktakeImportSerializer(serializers.Serializer):
+    file = serializers.FileField()
+    mode = serializers.ChoiceField(choices=[("add", "add"), ("set", "set")], default="set")
+
+
+class OpenStocktakeSerializer(serializers.ModelSerializer):
+    """A draft stocktake as a counter sees it in the list of open counts."""
+
+    display_number = serializers.CharField(read_only=True)
+    scope_label = serializers.SerializerMethodField()
+    lines_count = serializers.IntegerField(read_only=True)
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WarehouseDocument
+        fields = [
+            "id",
+            "number",
+            "display_number",
+            "note",
+            "scope_label",
+            "lines_count",
+            "created_by_name",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_scope_label(self, obj) -> str:
+        if obj.scope_category_id:
+            return f"Kategoriya: {obj.scope_category.name}"
+        if obj.scope_supplier_id:
+            return "Bitta ta’minotchi tovarlari"
+        return "Barcha tovarlar"
+
+    def get_created_by_name(self, obj) -> str:
+        return _user_name(obj.created_by)

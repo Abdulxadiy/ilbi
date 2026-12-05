@@ -267,7 +267,7 @@ def excel_response(headers, rows, filename, title="ILBI", *, formats=None, width
     return response
 
 
-def read_import_file(upload):
+def read_import_file(upload, *, max_rows=MAX_IMPORT_ROWS):
     if upload.size > 8 * 1024 * 1024:
         raise ValidationError("Fayl 8 MB dan kichik bo‘lishi kerak.")
     suffix = Path(upload.name).suffix.lower()
@@ -283,8 +283,8 @@ def read_import_file(upload):
             reader = csv.reader(io.StringIO(text), dialect)
             for row in reader:
                 rows.append(row)
-                if len(rows) > MAX_IMPORT_ROWS + 1:
-                    raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                if len(rows) > max_rows + 1:
+                    raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
         elif suffix == ".xlsx":
             with ZipFile(io.BytesIO(content)) as archive:
                 if (
@@ -299,14 +299,14 @@ def read_import_file(upload):
                     raise ValidationError("Excel faylida jadval yo‘q.")
                 if sheet.max_column and sheet.max_column > 20:
                     raise ValidationError("Faylda ko‘pi bilan 20 ustun bo‘lsin.")
-                if sheet.max_row and sheet.max_row > MAX_IMPORT_ROWS + 1:
+                if sheet.max_row and sheet.max_row > max_rows + 1:
                     raise ValidationError(
-                        "Bitta faylda ko‘pi bilan 1000 qator bo‘lsin; ortiqcha bo‘sh qatorlarni olib tashlang."
+                        f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin; ortiqcha bo‘sh qatorlarni olib tashlang."
                     )
                 sheet.reset_dimensions()
                 for number, row in enumerate(sheet.iter_rows(max_col=21), start=1):
-                    if number > MAX_IMPORT_ROWS + 1:
-                        raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                    if number > max_rows + 1:
+                        raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
                     values = []
                     for cell in row:
                         if cell.data_type == "f":
@@ -324,8 +324,8 @@ def read_import_file(upload):
                     while values and values[-1] == "":
                         values.pop()
                     rows.append(values)
-                    if len(rows) > MAX_IMPORT_ROWS + 1:
-                        raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                    if len(rows) > max_rows + 1:
+                        raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
             finally:
                 workbook.close()
         else:

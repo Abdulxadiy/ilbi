@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Prefetch, Q, Sum
+from django.db.models import Case, Count, DecimalField, ExpressionWrapper, F, Prefetch, Q, Sum, When
 from django.db.models.functions import Round
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -38,12 +38,16 @@ def _allowed(request, view, code):
 
 def document_queryset(tenant):
     return WarehouseDocument.objects.filter(tenant=tenant).select_related(
-        "supplier", "created_by", "completed_by", "cancelled_by"
+        "supplier", "created_by", "completed_by", "cancelled_by", "scope_category", "scope_supplier"
     )
 
 
 def render_document(document, request, tenant):
-    """The detail payload, with current stock figures for the lines of a draft."""
+    """The detail payload, with current stock figures for the lines of a draft. A
+    stocktake carries its summary instead of its lines (see the counts endpoint)."""
+    if document.kind == WarehouseDocument.KIND_STOCKTAKE:
+        document = document_queryset(tenant).get(pk=document.pk)
+        return WarehouseDocumentDetailSerializer(document, context={"request": request}).data
     document = document_queryset(tenant).prefetch_related(Prefetch("lines", queryset=LINE_QUERYSET)).get(pk=document.pk)
     context = {"request": request, "document_payments": document_payments(tenant, [document])}
     if document.status == WarehouseDocument.STATUS_DRAFT:
@@ -63,7 +67,8 @@ class _DocumentView(InventoryAPIView):
             raise PermissionDenied("Bu turdagi hujjat uchun ruxsatingiz yo‘q.")
 
     def require_supplier_access(self, data):
-        if data.get("supplier") is not None and not _allowed(self.request, self, "inventory.view_supplier"):
+        chosen = data.get("supplier") is not None or data.get("scope_supplier") is not None
+        if chosen and not _allowed(self.request, self, "inventory.view_supplier"):
             raise PermissionDenied("Ta’minotchini tanlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
 
     def get_document(self, document_id):
@@ -125,10 +130,14 @@ class WarehouseDocumentListCreateView(_DocumentView):
         page = paginator.paginate_queryset(documents, request)
         ids = [document.pk for document in page]
         # Each line is rounded to cents first, exactly like the document and the supplier's balance.
+        # A stocktake's sum is its net difference: surplus minus shortage.
+        moved = Case(
+            When(expected_quantity__isnull=False, then=F("quantity") - F("expected_quantity")),
+            default=F("quantity"),
+            output_field=DecimalField(max_digits=15, decimal_places=3),
+        )
         cost = Round(
-            ExpressionWrapper(
-                F("quantity") * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)
-            ),
+            ExpressionWrapper(moved * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)),
             2,
         )
         totals = {}
@@ -189,6 +198,8 @@ class WarehouseDocumentListCreateView(_DocumentView):
                 payment_due_on=data.get("payment_due_on"),
                 note=data.get("note", ""),
                 lines=data.get("lines", []),
+                scope_category=data.get("scope_category"),
+                scope_supplier=data.get("scope_supplier"),
             )
         except WarehouseDocumentError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -217,7 +228,15 @@ class WarehouseDocumentDetailView(_DocumentView):
         self.require_supplier_access(data)
         fields = {
             name: data[name]
-            for name in ("supplier", "invoice_number", "invoice_date", "payment_due_on", "note")
+            for name in (
+                "supplier",
+                "invoice_number",
+                "invoice_date",
+                "payment_due_on",
+                "note",
+                "scope_category",
+                "scope_supplier",
+            )
             if name in data
         }
         try:
@@ -233,11 +252,21 @@ class WarehouseDocumentCompleteView(_DocumentView):
     permission_classes = [HasEmployeePermission]
     required_permission = ANY_DOCUMENT_WRITE
 
-    @extend_schema(request=None, responses={200: WarehouseDocumentDetailSerializer})
+    @extend_schema(
+        request=None,
+        responses={200: WarehouseDocumentDetailSerializer, 202: WarehouseDocumentDetailSerializer},
+        description=(
+            "A stocktake with many differences is completed by a background worker: 202, then poll the document."
+        ),
+    )
     @keyed_inventory_mutation("document", "document.complete")
     def post(self, request, document_id):
         document = self.get_document(document_id)
         self.require_kind(document.kind)
+        if document.kind == WarehouseDocument.KIND_STOCKTAKE:
+            from .stocktake_views import complete_stocktake
+
+            return complete_stocktake(self, request, document)
         if document.supplier_id and not _allowed(request, self, "inventory.view_supplier"):
             raise PermissionDenied("Ta’minotchili hujjatni yakunlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
         try:
@@ -276,6 +305,10 @@ class WarehouseDocumentExportView(_DocumentView):
     )
     def get(self, request, document_id):
         document = self.get_document(document_id)
+        if document.kind == WarehouseDocument.KIND_STOCKTAKE:
+            from .stocktake_views import stocktake_export
+
+            return stocktake_export(self, request, document)
         payload = render_document(document, request, self.tenant)
         cost_allowed = "cost_totals" in payload
         supplier_allowed = "supplier_name" in payload

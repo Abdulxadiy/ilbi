@@ -20,6 +20,15 @@ from .views.document_views import (
     WarehouseDocumentListCreateView,
 )
 from .views.stock_views import DeficitStockListView, StockDetailView, StockListView
+from .views.stocktake_views import (
+    OpenStocktakeListView,
+    StocktakeCountDetailView,
+    StocktakeCountListView,
+    StocktakeImportView,
+    StocktakeTemplateView,
+    StocktakeUncountedView,
+    StocktakeZeroUncountedView,
+)
 from .views.supplier_views import (
     SupplierBalanceSummaryView,
     SupplierCorrectionView,
@@ -58,6 +67,21 @@ urlpatterns = [
     path("documents/<int:document_id>/complete/", WarehouseDocumentCompleteView.as_view(), name="warehouse-document-complete"),
     path("documents/<int:document_id>/cancel/", WarehouseDocumentCancelView.as_view(), name="warehouse-document-cancel"),
     path("documents/<int:document_id>/export/", WarehouseDocumentExportView.as_view(), name="warehouse-document-export"),
+    path("documents/open-stocktakes/", OpenStocktakeListView.as_view(), name="open-stocktakes"),
+    path("documents/<int:document_id>/counts/", StocktakeCountListView.as_view(), name="stocktake-counts"),
+    path(
+        "documents/<int:document_id>/counts/<int:line_id>/",
+        StocktakeCountDetailView.as_view(),
+        name="stocktake-count-detail",
+    ),
+    path("documents/<int:document_id>/uncounted/", StocktakeUncountedView.as_view(), name="stocktake-uncounted"),
+    path(
+        "documents/<int:document_id>/uncounted/zero/",
+        StocktakeZeroUncountedView.as_view(),
+        name="stocktake-zero-uncounted",
+    ),
+    path("documents/<int:document_id>/import/", StocktakeImportView.as_view(), name="stocktake-import"),
+    path("documents/<int:document_id>/count-template/", StocktakeTemplateView.as_view(), name="stocktake-template"),
     path("stock/", StockListView.as_view(), name="stock-list"),
     path("stock/<int:product_variant_id>/", StockDetailView.as_view(), name="stock-detail"),
     path("deficits/", DeficitStockListView.as_view(), name="deficit-stock-list"),

@@ -331,6 +331,12 @@ def test_warehouse_documents_and_supplier_cards_are_live_only():
         "inventory/supplier-directory/3/ledger/",
         "inventory/supplier-directory/3/payments/",
         "inventory/supplier-directory/3/corrections/",
+        # Stocktake counting: several people count into one cloud document at once.
+        "inventory/documents/open-stocktakes/",
+        "inventory/documents/5/counts/",
+        "inventory/documents/5/counts/9/",
+        "inventory/documents/5/uncounted/zero/",
+        "inventory/documents/5/import/",
     ]:
         assert path.startswith(LIVE_ONLY_PREFIXES)
         for method in ("POST", "PATCH"):
