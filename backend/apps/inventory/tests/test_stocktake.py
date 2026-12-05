@@ -243,11 +243,15 @@ def test_counters_count_blind_and_cannot_change_stock(tenant):
 
     opened = counter.get(f"{URL}open-stocktakes/")
     assert opened.status_code == 200
-    assert [(row["id"], row["scope_label"]) for row in opened.data] == [(doc_id, "Barcha tovarlar")]
+    assert [(row["id"], row["scope_label"], row["completion_pending"]) for row in opened.data] == [
+        (doc_id, "Barcha tovarlar", False)
+    ]
     counted = count(counter, doc_id, product_variant_id=milk.pk, quantity="9")
     assert counted.status_code == 200, counted.data
     assert "expected_quantity" not in counted.data and "difference" not in counted.data
     assert "cost_price" not in counted.data
+    # The page offers to remove only the counter's own lines.
+    assert counted.data["counted_by"] == counter_user.pk
     listed = counter.get(f"{URL}{doc_id}/counts/").data["results"]
     assert [row["quantity"] for row in listed] == ["9.000"] and "stock_quantity" not in listed[0]
     assert counter.get(f"{URL}{doc_id}/counts/", {"difference": "shortage"}).status_code == 403
@@ -429,6 +433,9 @@ def test_a_large_stocktake_is_completed_by_the_background_worker(tenant, backgro
     assert queued.status_code == 202, queued.data
     assert (queued.data["status"], queued.data["completion_pending"]) == ("draft", True)
     assert background == [(doc_id, tenant.owner.pk)]
+    # Counters see it in the open list as being completed.
+    opened = owner.get(f"{URL}open-stocktakes/").data
+    assert [(row["id"], row["completion_pending"]) for row in opened] == [(doc_id, True)]
     # Nothing may change the draft until the worker is done.
     busy = count(owner, doc_id, product_variant_id=salt.pk, quantity="1")
     assert busy.status_code == 400 and "yakunlanmoqda" in busy.data["detail"]

@@ -521,6 +521,7 @@ class StocktakeLineSerializer(SensitiveCostSerializerMixin, serializers.ModelSer
             "cost_price",
             "difference_cost",
             "note",
+            "counted_by",
             "counted_by_name",
             "counted_at",
             "movement",
@@ -618,6 +619,8 @@ class OpenStocktakeSerializer(serializers.ModelSerializer):
     scope_label = serializers.SerializerMethodField()
     lines_count = serializers.IntegerField(read_only=True)
     created_by_name = serializers.SerializerMethodField()
+    # While the background worker completes it, nobody can count into it.
+    completion_pending = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = WarehouseDocument
@@ -628,6 +631,7 @@ class OpenStocktakeSerializer(serializers.ModelSerializer):
             "note",
             "scope_label",
             "lines_count",
+            "completion_pending",
             "created_by_name",
             "created_at",
             "updated_at",
