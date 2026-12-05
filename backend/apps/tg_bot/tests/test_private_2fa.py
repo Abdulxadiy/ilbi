@@ -11,6 +11,7 @@ from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from apps.tg_bot.services import send_telegram_message
 from tests.factories import StaffFactory
+from tests.otp_codes import sent_code
 
 pytestmark = pytest.mark.django_db
 REGISTER_URL = "/api/v1/internal/telegram/register/"
@@ -146,7 +147,7 @@ def test_relinking_group_to_private_chat_allows_full_otp_login(login_context, co
     assert client.post(SEND_URL, {"login_ticket": ticket}).status_code == 200
     configured_bot.assert_called_once()
     assert configured_bot.call_args.args[0] == "4294967296"
-    code = otp_services.redis_client.get(otp_services._otp_key(user.phone_number))
+    code = sent_code(user.phone_number)
     verified = client.post(VERIFY_URL, {"login_ticket": ticket, "verification_code": code})
     assert verified.status_code == 200
     assert verified.data["access"] and verified.data["refresh"]

@@ -13,11 +13,11 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.services import login_throttle
-from apps.accounts.services import otp_services as otp
 from apps.core.utils.client_ip import client_bucket, client_ip
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import EmployeeFactory, StaffFactory, TenantFactory
+from tests.otp_codes import sent_code
 
 pytestmark = pytest.mark.django_db
 
@@ -145,7 +145,7 @@ class TestOtpStepStaysAccountWide:
     def test_wrong_codes_lock_every_address(self, api_client, staff):
         ticket = _login(api_client, staff.username, PASSWORD, STRANGER).data["login_ticket"]
         assert api_client.post(SEND_OTP_URL, {"login_ticket": ticket}, REMOTE_ADDR=STRANGER).status_code == 200
-        real_code = otp.redis_client.get(otp._otp_key(staff.phone_number))
+        real_code = sent_code(staff.phone_number)
         wrong_code = "000000" if real_code != "000000" else "111111"
 
         statuses = []
@@ -171,7 +171,7 @@ class TestOtpStepStaysAccountWide:
 
         ticket = _login(api_client, staff.username, PASSWORD, OWNER).data["login_ticket"]
         api_client.post(SEND_OTP_URL, {"login_ticket": ticket}, REMOTE_ADDR=OWNER)
-        code = otp.redis_client.get(otp._otp_key(staff.phone_number))
+        code = sent_code(staff.phone_number)
         verified = api_client.post(
             VERIFY_URL, {"login_ticket": ticket, "verification_code": code}, REMOTE_ADDR=OWNER
         )
@@ -203,7 +203,7 @@ class TestResets:
 
         payload = {"login": staff.username, "old_password": PASSWORD, "new_password": "BrandNewSecret456!"}
         assert api_client.post(CHANGE_WITH_OLD_URL, payload, REMOTE_ADDR=OWNER).status_code == 428
-        code = otp.redis_client.get(otp._otp_key(staff.phone_number))
+        code = sent_code(staff.phone_number)
         response = api_client.post(CHANGE_WITH_OLD_URL, {**payload, "verification_code": code}, REMOTE_ADDR=OWNER)
 
         assert response.status_code == 200

@@ -26,6 +26,7 @@ from apps.accounts.services import otp_services as otp
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import StaffFactory
+from tests.otp_codes import sent_code
 
 pytestmark = pytest.mark.django_db
 
@@ -74,10 +75,9 @@ def staff_with_credentials(db):
 
 
 def _real_otp_code(phone_number):
-    """Reach into otp_services' Redis key directly to read back the code
-    that was actually sent — the test has no other way to 'receive' the
-    Telegram message."""
-    return otp.redis_client.get(otp._otp_key(phone_number))
+    """The code that was actually sent — Redis keeps only its hash, so it is
+    read where the person would read it (tests/otp_codes.py)."""
+    return sent_code(phone_number)
 
 
 class TestAdminLoginPasswordStep:

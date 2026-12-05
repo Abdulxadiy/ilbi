@@ -16,6 +16,7 @@ from apps.accounts.services import otp_services as otp
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import EmployeeFactory, StaffFactory, TenantFactory
+from tests.otp_codes import sent_code as sent_otp_code
 
 pytestmark = pytest.mark.django_db
 
@@ -53,7 +54,7 @@ def ask(client, user, **extra):
 
 
 def sent_code(user):
-    return otp.redis_client.get(otp._otp_key(user.phone_number))
+    return sent_otp_code(user.phone_number)
 
 
 def unchanged(user, version):

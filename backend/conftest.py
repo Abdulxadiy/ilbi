@@ -21,6 +21,13 @@ from tests.factories import (
     TenantFactory,
     EmployeeFactory,
 )
+from tests.otp_codes import remember_sent_codes
+
+
+@pytest.fixture(autouse=True)
+def _sent_otp_codes(monkeypatch):
+    """Lets any test read the login code it sent (see tests/otp_codes.py)."""
+    remember_sent_codes(monkeypatch)
 
 
 @pytest.fixture

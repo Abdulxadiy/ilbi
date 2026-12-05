@@ -33,7 +33,7 @@ import pytest
 from django.conf import settings
 from django.core import mail
 
-from apps.accounts.services import login_ticket_service, otp_services, password_reset_service
+from apps.accounts.services import login_ticket_service, password_reset_service
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import (
@@ -44,6 +44,7 @@ from tests.factories import (
     TenantFactory,
     UserFactory,
 )
+from tests.otp_codes import sent_code
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -570,7 +571,7 @@ class TestPasswordResetEnhancements:
         with patch("api.v1.accounts.views.misc.send_telegram_message", return_value=True):
             asked = client.post(self.CHANGE_WITH_OLD_URL, data=payload, content_type="application/json")
         assert asked.status_code == 428
-        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+        code = sent_code(staff_with_email.phone_number)
 
         response = client.post(
             self.CHANGE_WITH_OLD_URL,
@@ -781,7 +782,7 @@ class TestInvitationResume:
             )
         assert sent.status_code == 200
         send.assert_called_once()
-        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+        code = sent_code(staff_with_email.phone_number)
         verified = client.post(
             "/api/v1/auth/admin-login/verify-otp/",
             {"login_ticket": ticket, "verification_code": code},
@@ -831,7 +832,7 @@ class TestInvitationResume:
                 "/api/v1/auth/admin-login/send-otp/", {"login_ticket": ticket},
                 content_type="application/json",
             ).status_code == 200
-        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+        code = sent_code(staff_with_email.phone_number)
         assert client.post(
             "/api/v1/auth/admin-login/verify-otp/",
             {"login_ticket": ticket, "verification_code": code},
