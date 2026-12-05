@@ -12,8 +12,6 @@ import secrets
 import redis
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils.html import escape
 
@@ -22,6 +20,7 @@ from apps.accounts.services import login_throttle
 from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.email_utils import mask_email
 from apps.accounts.services.login_lookup import find_login_user
+from apps.accounts.services.password_rules import password_problems
 from apps.core.branding import send_branded_email as send_mail
 
 logger = logging.getLogger(__name__)
@@ -703,10 +702,9 @@ def _check_old_password(
     ).exists():
         return False, "Foydalanuvchi faol emas.", None
 
-    try:
-        validate_password(new_password, user)
-    except ValidationError as exc:
-        return False, " ".join(exc.messages), None
+    problems = password_problems(new_password, user)
+    if problems:
+        return False, " ".join(problems), None
     return True, "", user
 
 
@@ -791,10 +789,9 @@ def confirm_password_reset(
             if User.objects.filter(username__iexact=cleaned_username).exclude(id=user.id).exists():
                 return False, "username_taken", None
             user.username = cleaned_username
-        try:
-            validate_password(new_password, user)
-        except ValidationError as exc:
-            return False, " ".join(exc.messages), None
+        problems = password_problems(new_password, user)
+        if problems:
+            return False, " ".join(problems), None
         user.set_password(new_password)
         user.token_version = getattr(user, "token_version", 1) + 1
         try:

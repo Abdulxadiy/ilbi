@@ -1,5 +1,4 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
@@ -19,6 +18,7 @@ from api.v1.accounts.serializers import (
 from apps.accounts.services.avatar_service import set_user_avatar
 from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.password_reset_service import invalidate_password_links
+from apps.accounts.services.password_rules import password_problems
 from apps.core.utils.image_optimizer import optimize_image
 
 
@@ -138,10 +138,9 @@ class ChangePasswordView(APIView):
             message = 'Joriy parol noto‘g‘ri kiritildi.'
             return error_response(message, 'wrong_current_password', details={'old_password': [message]})
 
-        try:
-            validate_password(new_password, user)
-        except ValidationError as exc:
-            return error_response(' '.join(exc.messages), 'weak_password', details={'new_password': exc.messages})
+        problems = password_problems(new_password, user)
+        if problems:
+            return error_response(' '.join(problems), 'weak_password', details={'new_password': problems})
         user.set_password(new_password)
         user.token_version = getattr(user, 'token_version', 1) + 1
         user.save(update_fields=["password", "token_version"])
