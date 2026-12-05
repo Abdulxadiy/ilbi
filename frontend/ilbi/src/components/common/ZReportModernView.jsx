@@ -60,6 +60,12 @@ export default function ZReportModernView({
   const totalSalesUzs = cashSalesUzs + cardSalesUzs + debtSalesUzs;
   const totalSalesUsd = cashSalesUsd + cardSalesUsd + debtSalesUsd;
 
+  // Voids recorded in this shift: card money paid back, and debt sales cancelled.
+  const voidRows = [
+    ['Karta qaytarish:', CreditCard, Number(report.refund_card_uzs || 0), Number(report.refund_card_usd || 0)],
+    ['Bekor qilingan nasiya:', FileText, Number(report.voided_debt_uzs || 0), Number(report.voided_debt_usd || 0)],
+  ].filter(([, , uzs, usd]) => uzs > 0 || usd > 0);
+
   const extraIncomeUzs = Number(report.total_extra_income_uzs || 0);
   const extraIncomeUsd = Number(report.total_extra_income_usd || 0);
 
@@ -407,6 +413,16 @@ export default function ZReportModernView({
               {formatDualLine(totalSalesUzs, totalSalesUsd, { forceUsd: hasUsdActivity })}
             </span>
           </div>
+
+          {voidRows.map(([label, Icon, uzs, usd]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon size={13} />
+                <span>{label}</span>
+              </span>
+              <strong style={{ color: 'var(--accent-rose)' }}>{formatDualLine(-uzs, -usd)}</strong>
+            </div>
+          ))}
         </div>
       </div>
 

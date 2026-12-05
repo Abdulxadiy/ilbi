@@ -222,6 +222,8 @@ export default function ShiftReportSlip({
         <div>Boshlang‘ich naqd: {formatDual(report.opening_cash_uzs, report.opening_cash_usd)}</div>
         <div>Qarzdan naqd kirim: {formatDual(report.collected_debt_cash_uzs, report.collected_debt_cash_usd, { prefix: '+' })}</div>
         <div>Naqd qaytarish: {formatDual(-Number(report.refund_cash_uzs || 0), -Number(report.refund_cash_usd || 0))}</div>
+        <div>Karta qaytarish: {formatDual(-Number(report.refund_card_uzs || 0), -Number(report.refund_card_usd || 0))}</div>
+        <div>Bekor qilingan nasiya: {formatDual(-Number(report.voided_debt_uzs || 0), -Number(report.voided_debt_usd || 0))}</div>
       </div>
 
       {(extraIncomeUzs > 0 || extraIncomeUsd > 0 || (report.incomes && report.incomes.length > 0)) && (

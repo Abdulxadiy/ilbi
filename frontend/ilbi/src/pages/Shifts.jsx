@@ -525,6 +525,26 @@ export default function Shifts() {
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-sky)' }}>
               {formatNumber(Number(shiftStatus?.total_sale_card_uzs || 0))} UZS
             </div>
+            {Number(shiftStatus?.refund_card_uzs || 0) > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Qaytarilgan: -{formatNumber(Number(shiftStatus.refund_card_uzs))} UZS
+              </div>
+            )}
+          </div>
+
+          <div style={{ padding: 14, borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
+              <FileText size={14} color="var(--accent-amber)" />
+              <span>Nasiya Savdo</span>
+            </div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-amber)' }}>
+              {formatNumber(Number(shiftStatus?.total_sale_debt_uzs || 0))} UZS
+            </div>
+            {Number(shiftStatus?.voided_debt_uzs || 0) > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Bekor qilingan: -{formatNumber(Number(shiftStatus.voided_debt_uzs))} UZS
+              </div>
+            )}
           </div>
 
           <div style={{ padding: 14, borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
