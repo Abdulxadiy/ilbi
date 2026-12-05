@@ -23,6 +23,7 @@ import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
 import CustomSelect from '../components/common/CustomSelect';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
 const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0));
 
@@ -334,7 +335,7 @@ export default function B2BTransactions() {
               Kiruvchi B2B Fakturalar
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-              {inbox.total} ta kutilmoqda
+              {formatNumber(inbox.total)} ta kutilmoqda
             </div>
           </div>
         </div>
@@ -368,7 +369,7 @@ export default function B2BTransactions() {
               Jo‘natilgan B2B Tranzaksiyalar
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-              {outgoing.summary?.total_count ?? outgoing.total} ta faktura
+              {formatNumber(outgoing.summary?.total_count ?? outgoing.total)} ta faktura
             </div>
           </div>
         </div>
@@ -452,7 +453,7 @@ export default function B2BTransactions() {
                   color: activeTab === 'inbox' ? 'var(--text-on-primary)' : 'var(--on-success)',
                 }}
               >
-                {inbox.total}
+                {formatNumber(inbox.total)}
               </span>
             )}
           </button>
@@ -488,7 +489,7 @@ export default function B2BTransactions() {
                   color: activeTab === 'outgoing' ? '#fff' : 'var(--text-secondary)',
                 }}
               >
-                {outgoing.summary?.total_count ?? outgoing.total}
+                {formatNumber(outgoing.summary?.total_count ?? outgoing.total)}
               </span>
             )}
           </button>
@@ -596,12 +597,12 @@ export default function B2BTransactions() {
                         {(b.items || []).length} xil pozitsiya
                       </td>
                       <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--primary)' }}>
-                        {Number(b.total_amount || 0).toLocaleString()} {b.currency || 'UZS'}
+                        {formatNumber(Number(b.total_amount || 0))} {b.currency || 'UZS'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                           <Clock size={13} />
-                          <span>{new Date(b.created_at).toLocaleString('uz-UZ')}</span>
+                          <span>{formatDateTime(b.created_at)}</span>
                         </div>
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
@@ -771,10 +772,10 @@ export default function B2BTransactions() {
                           </span>
                         </td>
                         <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {Number(s.total_amount || 0).toLocaleString()} {s.currency || 'UZS'}
+                          {formatNumber(Number(s.total_amount || 0))} {s.currency || 'UZS'}
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
-                          {new Date(s.created_at).toLocaleString('uz-UZ')}
+                          {formatDateTime(s.created_at)}
                         </td>
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: 6 }}>
@@ -1091,7 +1092,7 @@ export default function B2BTransactions() {
                       {item.product_name} {item.product_variant_name && `— ${item.product_variant_name}`}
                     </div>
                     <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>
-                      Qaytishi kutilayotgan: {item.b2b_return_pending_quantity} {item.unit || 'dona'} · taxminiy tuzatish: {new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 2 }).format(amount)} {b2bDiscrepancySale?.currency || 'UZS'}
+                      Qaytishi kutilayotgan: {item.b2b_return_pending_quantity} {item.unit || 'dona'} · taxminiy tuzatish: {formatNumber(amount)} {b2bDiscrepancySale?.currency || 'UZS'}
                     </div>
                   </div>
                   <label style={{ fontSize: 12, color: 'var(--text-secondary)' }}>

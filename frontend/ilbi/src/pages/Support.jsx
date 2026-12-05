@@ -38,6 +38,7 @@ import StickerPicker, { StickerItem, STICKER_DICT } from '../components/support/
 import CustomerProfileModal from '../components/support/CustomerProfileModal';
 import CustomSelect from '../components/common/CustomSelect';
 import '../components/support/support.css';
+import { formatDateTime } from '../utils/displayFormat';
 
 function getDocIcon(key, category) {
   if (key.includes('admin')) return ShieldCheck;
@@ -730,7 +731,7 @@ function SupportCenter({ user, authenticated, operator }) {
                       {message.sticker && (
                         <StickerItem stickerId={message.sticker} showLabel={false} />
                       )}
-                      <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('uz-UZ')}</time>
+                      <time dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
                     </article>
                   </div>)}<div ref={endRef} />
               </div>

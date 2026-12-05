@@ -6,13 +6,14 @@ import Reminders from './Reminders';
 import { calculateExpression, canUse } from '../../utils/workspace';
 import { useTenant } from '../../context/TenantContext';
 import { salesApi } from '../../api/client';
+import { formatNumber } from '../../utils/displayFormat';
 
 function CalculatorPanel() {
   const [expression, setExpression] = useState('');
   const [answer, setAnswer] = useState('');
   return <form className="workspace-form" onSubmit={event => {
     event.preventDefault();
-    try { setAnswer(calculateExpression(expression).toLocaleString('uz-UZ', { maximumFractionDigits: 10 })); }
+    try { setAnswer(formatNumber(calculateExpression(expression), 10)); }
     catch (error) { setAnswer(error.message); }
   }}>
     <label>Hisob<input autoFocus aria-label="Hisoblash ifodasi" value={expression} onChange={event => setExpression(event.target.value)} maxLength={200} placeholder="125000 × 3 + 5000" /></label>

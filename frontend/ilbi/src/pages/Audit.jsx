@@ -7,6 +7,7 @@ import { auditApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import { useAuth } from '../hooks/useAuth';
 import { redactSensitiveData, safeDisplayText } from '../utils/safePresentation.js';
+import { formatDateTimeSeconds } from '../utils/displayFormat';
 
 export default function Audit() {
   const { isAdmin } = useAuth();
@@ -213,7 +214,7 @@ export default function Audit() {
                     {log.ip_address || '—'}
                   </td>
                   <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
-                    {new Date(log.created_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}
+                    {formatDateTimeSeconds(log.created_at)}
                   </td>
                   <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                     {log.changes && Object.keys(log.changes).length > 0 ? (

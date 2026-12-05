@@ -29,6 +29,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { useAccountDraft } from '../../hooks/useAccountDraft';
 import { useTenant } from '../../context/TenantContext';
 import { localStore } from '../../utils/brandStorage.js';
+import { formatNumber } from '../../utils/displayFormat';
 
 const supplierStorageKey = (tenantId) => `ilbi_saved_suppliers:${tenantId || 'pending'}`;
 
@@ -961,7 +962,7 @@ export default function RapidStockIntakeModal({
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Oxirgi tan narxi</div>
                           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {Number(info.costPrice).toLocaleString()} {info.currency}
+                            {formatNumber(Number(info.costPrice))} {info.currency}
                           </div>
                         </div>
                       ) : null}
@@ -1325,7 +1326,7 @@ export default function RapidStockIntakeModal({
 
                         {/* 8. Jami Qiymat */}
                         <td style={{ padding: '10px 12px', fontWeight: 700, color: lineTotal > 0 ? 'var(--primary)' : 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          {lineTotal.toLocaleString()} {currency}
+                          {formatNumber(lineTotal)} {currency}
                         </td>
 
                         {/* 9. Amallar: Duplicate & Delete */}
@@ -1413,7 +1414,7 @@ export default function RapidStockIntakeModal({
             </div>
             <div>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Jami kirim miqdori: </span>
-              <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{summary.totalQuantity.toLocaleString()} dona</strong>
+              <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{formatNumber(summary.totalQuantity, 3)} dona</strong>
             </div>
           </div>
 
@@ -1422,12 +1423,12 @@ export default function RapidStockIntakeModal({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {summary.totalSumUZS > 0 && (
                 <strong style={{ fontSize: 16, color: 'var(--primary)', fontWeight: 800 }}>
-                  {summary.totalSumUZS.toLocaleString()} UZS
+                  {formatNumber(summary.totalSumUZS)} UZS
                 </strong>
               )}
               {summary.totalSumUSD > 0 && (
                 <strong style={{ fontSize: 16, color: 'var(--accent-emerald)', fontWeight: 800 }}>
-                  {summary.totalSumUSD.toLocaleString()} USD
+                  {formatNumber(summary.totalSumUSD)} USD
                 </strong>
               )}
               {summary.totalSumUZS === 0 && summary.totalSumUSD === 0 && (

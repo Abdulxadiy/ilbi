@@ -4,6 +4,7 @@ import {
   BarChart2,
   Check,
 } from 'lucide-react';
+import { formatNumber, formatCompactNumber } from '../../utils/displayFormat';
 
 /**
  * Fritsch-Carlson Monotonic Cubic Hermite Spline algorithm.
@@ -66,17 +67,6 @@ function getMonotoneSplinePath(points) {
   }
 
   return d;
-}
-
-/**
- * Format currency amount compactly for chart Y-axis (e.g. 10.0M, 7.5M, 5.0M, 2.5M, 0)
- */
-function formatCompactAmount(val) {
-  if (val === 0) return '0';
-  if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}B`;
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
-  if (val >= 1_000) return `${(val / 1_000).toFixed(0)}K`;
-  return String(Math.round(val));
 }
 
 export default function RevenueCostAnalyticsChart({
@@ -396,42 +386,42 @@ export default function RevenueCostAnalyticsChart({
     if (showRevenue) {
       const revStr = formatUZS
         ? formatUZS(activePoint.revenue)
-        : `${(activePoint.revenue || 0).toLocaleString()} UZS`;
+        : `${formatNumber(activePoint.revenue || 0)} UZS`;
       rowWidths.push(estimateRowW('Tushum (Real):', revStr, Number(activePoint.raw?.revenue_usd || 0)));
     }
 
     if (showDebt) {
       const debtStr = formatUZS
         ? formatUZS(activePoint.debt)
-        : `${(activePoint.debt || 0).toLocaleString()} UZS`;
+        : `${formatNumber(activePoint.debt || 0)} UZS`;
       rowWidths.push(estimateRowW('Nasiya (Qarz):', debtStr, Number(activePoint.raw?.debt_sales_usd || 0)));
     }
 
     if (showCosts) {
       const costStr = formatUZS
         ? formatUZS(activePoint.cost)
-        : `${(activePoint.cost || 0).toLocaleString()} UZS`;
+        : `${formatNumber(activePoint.cost || 0)} UZS`;
       rowWidths.push(estimateRowW('Xarajatlar:', costStr, 0));
     }
 
     if (showProfit) {
       const profStr = formatUZS
         ? formatUZS(activePoint.profit)
-        : `${(activePoint.profit || 0).toLocaleString()} UZS`;
+        : `${formatNumber(activePoint.profit || 0)} UZS`;
       rowWidths.push(estimateRowW('Sof Foyda:', profStr, Number(activePoint.raw?.profit_usd || 0)));
     }
 
     if (activePoint.debt > 0 || activePoint.totalSales > activePoint.revenue) {
       const totalStr = formatUZS
         ? formatUZS(activePoint.totalSales)
-        : `${(activePoint.totalSales || 0).toLocaleString()} UZS`;
+        : `${formatNumber(activePoint.totalSales || 0)} UZS`;
       rowWidths.push(estimateRowW('Jami Savdo:', totalStr, Number(activePoint.raw?.total_sales_usd || 0)));
     }
 
     if (comparePrevPeriod && activePoint.prevProfit !== undefined) {
       const prevStr = formatUZS
         ? formatUZS(activePoint.prevProfit)
-        : `${Math.round(activePoint.prevProfit).toLocaleString()} UZS`;
+        : `${formatNumber(Math.round(activePoint.prevProfit))} UZS`;
       const prevDateSuffix = activePoint.prevDate ? ` (${activePoint.prevDate.slice(5)})` : '';
       rowWidths.push(estimateRowW(`Oldingi sof foyda${prevDateSuffix}:`, prevStr, Number(activePoint.raw?.prev_profit_usd || 0)));
     }
@@ -507,7 +497,7 @@ export default function RevenueCostAnalyticsChart({
       }}
     >
       <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--text-muted)' }}>
-        Grafikdagi USD summalari joriy do‘kon kursida ko‘rsatiladi: 1 USD = {Number(currencyRate).toLocaleString('uz-UZ')} UZS.
+        Grafikdagi USD summalari joriy do‘kon kursida ko‘rsatiladi: 1 USD = {formatNumber(Number(currencyRate))} UZS.
       </p>
       {/* Top Header Row (matching Image 2) */}
       <div
@@ -632,7 +622,7 @@ export default function RevenueCostAnalyticsChart({
                 lineHeight: 1,
               }}
             >
-              {formatCompactAmount(val)}
+              {formatCompactNumber(val)}
             </span>
           ))}
         </div>
@@ -973,7 +963,7 @@ export default function RevenueCostAnalyticsChart({
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_REV, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {formatUZS ? formatUZS(activePoint.revenue) : `${activePoint.revenue.toLocaleString()} UZS`}
+                        {formatUZS ? formatUZS(activePoint.revenue) : `${formatNumber(activePoint.revenue)} UZS`}
                       </strong>
                       {Number(activePoint.raw?.revenue_usd || 0) > 0 && formatUSD && (
                         <span style={{ fontSize: 11.5, fontWeight: 600, color: COLOR_REV, opacity: 0.9, whiteSpace: 'nowrap' }}>
@@ -991,7 +981,7 @@ export default function RevenueCostAnalyticsChart({
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_DEBT, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {formatUZS ? formatUZS(activePoint.debt) : `${activePoint.debt.toLocaleString()} UZS`}
+                        {formatUZS ? formatUZS(activePoint.debt) : `${formatNumber(activePoint.debt)} UZS`}
                       </strong>
                       {Number(activePoint.raw?.debt_sales_usd || 0) > 0 && formatUSD && (
                         <span style={{ fontSize: 11.5, fontWeight: 600, color: COLOR_DEBT, opacity: 0.9, whiteSpace: 'nowrap' }}>
@@ -1008,7 +998,7 @@ export default function RevenueCostAnalyticsChart({
                       Xarajatlar:
                     </span>
                     <strong style={{ color: COLOR_COST, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap', textAlign: 'right' }}>
-                      {formatUZS ? formatUZS(activePoint.cost) : `${activePoint.cost.toLocaleString()} UZS`}
+                      {formatUZS ? formatUZS(activePoint.cost) : `${formatNumber(activePoint.cost)} UZS`}
                     </strong>
                   </div>
                 )}
@@ -1020,7 +1010,7 @@ export default function RevenueCostAnalyticsChart({
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_PROFIT, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {formatUZS ? formatUZS(activePoint.profit) : `${activePoint.profit.toLocaleString()} UZS`}
+                        {formatUZS ? formatUZS(activePoint.profit) : `${formatNumber(activePoint.profit)} UZS`}
                       </strong>
                       {Number(activePoint.raw?.profit_usd || 0) > 0 && formatUSD && (
                         <span style={{ fontSize: 11.5, fontWeight: 600, color: COLOR_PROFIT, opacity: 0.9, whiteSpace: 'nowrap' }}>
@@ -1038,7 +1028,7 @@ export default function RevenueCostAnalyticsChart({
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap', textAlign: 'right', fontSize: 11 }}>
                       <span style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        {formatUZS ? formatUZS(activePoint.totalSales) : `${activePoint.totalSales.toLocaleString()} UZS`}
+                        {formatUZS ? formatUZS(activePoint.totalSales) : `${formatNumber(activePoint.totalSales)} UZS`}
                       </span>
                       {Number(activePoint.raw?.total_sales_usd || 0) > 0 && formatUSD && (
                         <span style={{ fontSize: 10.5, fontWeight: 600, color: COLOR_REV, opacity: 0.9, whiteSpace: 'nowrap' }}>
@@ -1068,7 +1058,7 @@ export default function RevenueCostAnalyticsChart({
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_PROFIT, fontFamily: 'var(--font-sans)', fontWeight: 700, opacity: 0.95, whiteSpace: 'nowrap' }}>
-                        {formatUZS ? formatUZS(activePoint.prevProfit) : `${Math.round(activePoint.prevProfit).toLocaleString()} UZS`}
+                        {formatUZS ? formatUZS(activePoint.prevProfit) : `${formatNumber(Math.round(activePoint.prevProfit))} UZS`}
                       </strong>
                       {Number(activePoint.raw?.prev_profit_usd || 0) > 0 && formatUSD && (
                         <span style={{ fontSize: 11, fontWeight: 600, color: COLOR_PROFIT, opacity: 0.85, whiteSpace: 'nowrap' }}>

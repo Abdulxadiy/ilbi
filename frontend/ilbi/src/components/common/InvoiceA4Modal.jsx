@@ -16,6 +16,7 @@ import ShareDocumentButton from './ShareDocumentButton';
 import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../context/TenantContext';
 import { numberToWordsUzbek } from '../../utils/numberToWordsUzbek';
+import { formatNumber, formatDateTime } from '../../utils/displayFormat';
 
 /**
  * Print A4 invoice in a clean, fully isolated hidden iframe.
@@ -513,7 +514,7 @@ export default function InvoiceA4Modal({
     const finalSigs = {
       sender: tempSenderSig,
       receiver: sigDataUrl,
-      signedAt: new Date().toLocaleString('uz-UZ'),
+      signedAt: formatDateTime(new Date()),
     };
     setSignatures(finalSigs);
     if (sale?.id) {
@@ -856,7 +857,7 @@ export default function InvoiceA4Modal({
                           {unit}
                         </td>
                         <td style={{ padding: '7px 8px', border: '1px solid #374151', textAlign: 'center', fontWeight: 700 }}>
-                          {qty.toLocaleString()}
+                          {formatNumber(qty, 3)}
                           {Number(it.voided_quantity || 0) > 0 && (
                             <div style={{ fontSize: 10, color: '#dc2626' }}>
                               (-{it.voided_quantity} qayt.)
@@ -864,10 +865,10 @@ export default function InvoiceA4Modal({
                           )}
                         </td>
                         <td style={{ padding: '7px 10px', border: '1px solid #374151', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          {unitPrice.toLocaleString()}
+                          {formatNumber(unitPrice)}
                         </td>
                         <td style={{ padding: '7px 10px', border: '1px solid #374151', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                          {lineTotal.toLocaleString()}
+                          {formatNumber(lineTotal)}
                         </td>
                       </tr>
                     );
@@ -879,13 +880,13 @@ export default function InvoiceA4Modal({
                       Jami tovarlar soni va qiymati:
                     </td>
                     <td style={{ padding: '8px 8px', border: '1px solid #374151', textAlign: 'center' }}>
-                      {totalQuantity.toLocaleString()}
+                      {formatNumber(totalQuantity, 3)}
                     </td>
                     <td style={{ padding: '8px 10px', border: '1px solid #374151', textAlign: 'right' }}>
                       —
                     </td>
                     <td style={{ padding: '8px 10px', border: '1px solid #374151', textAlign: 'right', fontSize: 13, color: '#111827' }}>
-                      {totalAmount.toLocaleString()} {currency}
+                      {formatNumber(totalAmount)} {currency}
                     </td>
                   </tr>
                 </tbody>
@@ -909,7 +910,7 @@ export default function InvoiceA4Modal({
                 {Number(sale.refunded_amount || 0) > 0 && <div>Chekning asl summasi: {sale.total_amount} {currency} · Qaytarilgan: {sale.refunded_amount} {currency}</div>}
                 <strong style={{ color: '#111827' }}>Jami to‘lanishi lozim bo‘lgan summa:</strong>{' '}
                 <span style={{ fontSize: 14, fontWeight: 800, color: '#111827' }}>
-                  {totalAmount.toLocaleString()} {currency}
+                  {formatNumber(totalAmount)} {currency}
                 </span>
               </div>
               <div style={{ fontSize: 12, color: '#374151', fontStyle: 'italic', marginBottom: 8 }}>

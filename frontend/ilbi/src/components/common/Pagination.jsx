@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { formatNumber } from '../../utils/displayFormat';
 
 export default function Pagination({
   currentPage = 1,
@@ -94,11 +95,11 @@ export default function Pagination({
       {/* Range Info */}
       {showInfo && (
         <div style={{ fontSize: compact ? 12 : 13, color: 'var(--text-secondary)' }}>
-          Jami <strong style={{ color: 'var(--primary)' }}>{totalItems}</strong> tadan{' '}
+          Jami <strong style={{ color: 'var(--primary)' }}>{formatNumber(totalItems)}</strong> tadan{' '}
           <strong style={{ color: 'var(--text-primary)' }}>
-            {startItem}–{endItem}
+            {formatNumber(startItem)}–{formatNumber(endItem)}
           </strong>{' '}
-          ko‘rsatilmoqda (Sahifa {currentPage} / {totalPages})
+          ko‘rsatilmoqda (Sahifa {formatNumber(currentPage)} / {formatNumber(totalPages)})
         </div>
       )}
 

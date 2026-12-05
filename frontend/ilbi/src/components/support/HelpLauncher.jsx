@@ -25,6 +25,7 @@ import VoicePlayer from './VoicePlayer';
 import StickerPicker, { StickerItem, STICKER_DICT } from './StickerPicker';
 import CustomerProfileModal from './CustomerProfileModal';
 import './support.css';
+import { formatTime } from '../../utils/displayFormat';
 
 function PrivateImage({ api, conversationId, messageId }) {
   const [url, setUrl] = useState('');
@@ -618,7 +619,7 @@ function HelpLauncherContent() {
                             <StickerItem stickerId={msg.sticker} showLabel={false} />
                           )}
                           <div className="support-widget-bubble-time">
-                            {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {formatTime(msg.created_at)}
                           </div>
                         </div>
                       </div>

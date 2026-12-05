@@ -1,6 +1,7 @@
 import React from 'react';
 import SpreadsheetImportModal from './SpreadsheetImportModal';
 import { salesApi } from '../../api/client';
+import { formatNumber } from '../../utils/displayFormat';
 
 const api = {
   getImportTemplate: salesApi.getCounterpartyImportTemplate,
@@ -12,7 +13,7 @@ const fieldNames = {
   debt_balance_usd: 'Nasiya (USD)', note: 'Izoh',
 };
 const money = (value) => Number.isFinite(Number(value || 0))
-  ? Number(value || 0).toLocaleString('uz-UZ', { maximumFractionDigits: 2 }) : String(value);
+  ? formatNumber(Number(value || 0), 2) : String(value);
 const columns = [
   { label: 'Mijoz', render: (data) => data.name },
   { label: 'Telefon', render: (data) => data.phone_number },

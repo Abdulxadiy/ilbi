@@ -18,6 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import CustomSelect from '../components/common/CustomSelect';
 import { sellerProfileStatusLabel } from '../utils/paymentLabels';
+import { formatDateTime } from '../utils/displayFormat';
 
 const LEGAL_FORM_OPTIONS = [
   { value: 'ytt', label: 'YTT (Yakka tartibdagi tadbirkor)' },
@@ -566,13 +567,7 @@ export default function MyTenants() {
                     {tenant.paused_at && (
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
                         To‘xtatilgan vaqt:{' '}
-                        {new Date(tenant.paused_at).toLocaleString('uz-UZ', {
-                          year: 'numeric',
-                          month: '2-digit',
-                          day: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                        {formatDateTime(tenant.paused_at)}
                       </div>
                     )}
                   </div>

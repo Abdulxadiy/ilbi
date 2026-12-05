@@ -3,6 +3,7 @@ import {Lock,ShieldCheck,RefreshCw} from 'lucide-react';
 import {getAccessToken} from '../../api/client';
 import {desktopRequest} from './desktopApi';
 import CustomSelect from '../common/CustomSelect';
+import { formatDateTime } from '../../utils/displayFormat';
 
 export default function DesktopSecurityPanel({visible}){
   const [session,setSession]=useState(null),[registers,setRegisters]=useState([]),[pair,setPair]=useState(null);
@@ -37,7 +38,7 @@ export default function DesktopSecurityPanel({visible}){
   return <section className="desktop-security" aria-label="Kassalar va xavfsizlik">
     <h3><ShieldCheck size={19}/>Kassalar va xavfsizlik</h3>
     {session&&<p className={remaining<24?'sync-lease-warning':''}>Qurilma ruxsati: {remaining>=24?`${Math.floor(remaining/24)} kun ${remaining%24} soat`:`${remaining} soat`}. Internet borida avtomatik yangilanadi.{remaining<24&&' Muddat tugashidan oldin internetga ulaning. Yuborilmagan ishlar saqlanadi.'}</p>}
-    {session?.mfa_expires_at&&<p>2FA tasdig‘i {new Date(session.mfa_expires_at*1000).toLocaleString('uz-UZ')} gacha amal qiladi. 24 soat tugagach internet va Telegram kodi kerak. Oddiy parol bilan kirish bu muddatni uzaytirmaydi.</p>}
+    {session?.mfa_expires_at&&<p>2FA tasdig‘i {formatDateTime(session.mfa_expires_at*1000)} gacha amal qiladi. 24 soat tugagach internet va Telegram kodi kerak. Oddiy parol bilan kirish bu muddatni uzaytirmaydi.</p>}
     <button className="btn btn-secondary" disabled={busy} onClick={()=>run(()=>native.lockSession(getAccessToken(),'explicit'))}><Lock size={16}/>Kassani qulflash</button>
     {error&&<p role="alert" className="sync-notice">{error}</p>}
     {session?.owner&&primary&&<>
@@ -54,14 +55,14 @@ export default function DesktopSecurityPanel({visible}){
           {pair.state==='expired'&&<p>Kod muddati tugadi. Yangi kod yarating.</p>}
           {!['completed','expired'].includes(pair.state)&&<button className="btn btn-secondary" disabled={busy} onClick={()=>run(async()=>setPair(await native.cancelPairing(getAccessToken(),pair.id)))}>Ulanishni bekor qilish</button>}
         </div>}
-        {registers.length>0&&<ul className="desktop-registers">{registers.map(row=><li key={row.id}><span><strong>{row.name}</strong><small>{row.lastSeen?`Oxirgi aloqa: ${new Date(row.lastSeen).toLocaleString('uz-UZ')}`:'Hali ishlatilmagan'}</small></span><button className="btn btn-secondary" disabled={busy} onClick={()=>run(async()=>{await native.revokeRegister(getAccessToken(),row.id);setRegisters(registers.filter(item=>item.id!==row.id));})}>Kassani uzish</button></li>)}</ul>}
+        {registers.length>0&&<ul className="desktop-registers">{registers.map(row=><li key={row.id}><span><strong>{row.name}</strong><small>{row.lastSeen?`Oxirgi aloqa: ${formatDateTime(row.lastSeen)}`:'Hali ishlatilmagan'}</small></span><button className="btn btn-secondary" disabled={busy} onClick={()=>run(async()=>{await native.revokeRegister(getAccessToken(),row.id);setRegisters(registers.filter(item=>item.id!==row.id));})}>Kassani uzish</button></li>)}</ul>}
       </details>
       <details><summary>Shifrlangan zaxiralar</summary><p>Dastur ochiq bo‘lib, bir daqiqa ishlatilmaganda kuniga bir marta zaxira yaratiladi. Oxirgi 7 nusxa shu kompyuterda qoladi. Baza, yuborilmagan navbat, rasmlar va qoralamalar saqlanadi.</p><small>Zaxira ushbu o‘rnatishning himoyalangan kaliti bilan ochiladi. Bu kompyuter yoki uning diskiga zarar yetishidan himoya qilmaydi. Ma’lumotlar papkasini va tizimning maxfiy kalitlar omborini o‘chirmang.</small>
-        {backup?.backups[0]&&<p>Oxirgi zaxira: {new Date(backup.backups[0].created).toLocaleString('uz-UZ')}</p>}
+        {backup?.backups[0]&&<p>Oxirgi zaxira: {formatDateTime(backup.backups[0].created)}</p>}
         {(backup?.busy||busy)&&<p role="status"><RefreshCw size={16} className="sync-arrows"/>Jarayon tugashini kuting. Bir oz vaqt amallar bajarilmaydi.</p>}
         {backup?.error&&<p role="alert">{backup.error}</p>}
         <button className="btn btn-secondary" disabled={busy||backup?.busy} onClick={()=>run(async()=>setBackup(await native.createBackup(getAccessToken())))}>Hozir zaxiralash</button>
-        {backup?.backups.length>0&&<form onSubmit={event=>{event.preventDefault();void run(async()=>{await native.restoreBackup(getAccessToken(),selected,password);setPassword('');});}}><div><label style={{ display: 'block', marginBottom: 4 }}>Tiklanadigan zaxira</label><CustomSelect value={selected} onChange={setSelected} placeholder="Zaxirani tanlang" fullWidth options={backup.backups.map(row=>({ value: String(row.id), label: `${new Date(row.created).toLocaleString('uz-UZ')} · ${(row.bytes/1048576).toFixed(1)} MB` }))}/></div><label>Odatiy hisob parolingiz<input type="password" required autoComplete="off" value={password} onChange={event=>setPassword(event.target.value)}/></label><button className="btn btn-secondary" disabled={busy||backup.busy||!selected||!password}>Zaxiradan tiklash</button><small>Avval hozirgi holatning yangi zaxirasi yaratiladi. Tiklash uchun yana tasdiqlash oynasi chiqadi.</small></form>}
+        {backup?.backups.length>0&&<form onSubmit={event=>{event.preventDefault();void run(async()=>{await native.restoreBackup(getAccessToken(),selected,password);setPassword('');});}}><div><label style={{ display: 'block', marginBottom: 4 }}>Tiklanadigan zaxira</label><CustomSelect value={selected} onChange={setSelected} placeholder="Zaxirani tanlang" fullWidth options={backup.backups.map(row=>({ value: String(row.id), label: `${formatDateTime(row.created)} · ${(row.bytes/1048576).toFixed(1)} MB` }))}/></div><label>Odatiy hisob parolingiz<input type="password" required autoComplete="off" value={password} onChange={event=>setPassword(event.target.value)}/></label><button className="btn btn-secondary" disabled={busy||backup.busy||!selected||!password}>Zaxiradan tiklash</button><small>Avval hozirgi holatning yangi zaxirasi yaratiladi. Tiklash uchun yana tasdiqlash oynasi chiqadi.</small></form>}
       </details>
     </>}
   </section>;

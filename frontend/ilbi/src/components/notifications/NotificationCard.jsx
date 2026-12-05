@@ -12,6 +12,7 @@ import {
 import { parseZReport, formatMarkdownLine } from './NotificationParser';
 import IlbiLogo from '../common/IlbiLogo';
 import { useNavigate } from 'react-router-dom';
+import { formatDateTime } from '../../utils/displayFormat';
 
 /**
  * Minimalist, authentic fiscal receipt layout matching the Shifts section receipt
@@ -470,13 +471,7 @@ export default function NotificationCard({ notification, onMarkRead, onDelete, o
               <Clock size={11} />
               <span>
                 {n.created_at
-                  ? new Date(n.created_at).toLocaleString('uz-UZ', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
+                  ? formatDateTime(n.created_at)
                   : ''}
               </span>
             </div>

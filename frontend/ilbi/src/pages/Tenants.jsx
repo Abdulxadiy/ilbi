@@ -23,6 +23,7 @@ import PriceInput from '../components/common/PriceInput';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
+import { formatDate } from '../utils/displayFormat';
 
 export default function Tenants() {
   const toast = useToast();
@@ -417,11 +418,7 @@ export default function Tenants() {
                   </td>
                   <td style={{ padding: '16px 20px', fontSize: 12, color: 'var(--text-muted)' }}>
                     {t.created_at
-                      ? new Date(t.created_at).toLocaleDateString('uz-UZ', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })
+                      ? formatDate(t.created_at)
                       : '—'}
                   </td>
                   <td style={{ padding: '16px 20px', textAlign: 'right' }}>

@@ -2,6 +2,7 @@ import React from 'react';
 import SpreadsheetImportModal from './SpreadsheetImportModal';
 import { catalogApi } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { formatNumber } from '../../utils/displayFormat';
 
 const fieldNames = {
   name: 'Mahsulot', category: 'Kategoriya', variant_name: 'Variant', barcode: 'Shtrix-kod',
@@ -12,7 +13,7 @@ const fieldNames = {
 const columns = [
   { label: 'Mahsulot / Variant', render: (data) => <>{data.name} / {data.variant_name || 'Standart'}{data.barcode && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{data.barcode}</div>}</> },
   { label: 'Kategoriya', render: (data) => data.category },
-  { label: 'Narx', render: (data) => <>{Number(data.price_recommended || 0).toLocaleString()} {data.currency || 'UZS'}</> },
+  { label: 'Narx', render: (data) => <>{formatNumber(Number(data.price_recommended || 0))} {data.currency || 'UZS'}</> },
   { label: 'Miqdor', render: (data) => <>{data.quantity || 0} {data.unit || 'dona'}</> },
 ];
 

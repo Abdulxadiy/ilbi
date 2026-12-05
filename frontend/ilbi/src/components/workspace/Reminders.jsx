@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useAuth } from '../../hooks/useAuth';
 import { workspaceApi } from '../../api/workspace';
+import { formatShortDateTime } from '../../utils/displayFormat';
 
 export default function Reminders({ compact = false, initiallyCreating = false }) {
   const { reminders, refreshReminders } = useWorkspace();
@@ -162,7 +163,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
               </div>
             </div>
             <time className={row.overdue ? 'overdue' : ''} dateTime={row.due_at}>
-              {new Date(row.due_at).toLocaleString('uz-UZ', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              {formatShortDateTime(row.due_at)}
             </time>
             {!compact && (
               <button

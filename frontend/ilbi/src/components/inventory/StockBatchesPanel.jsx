@@ -7,6 +7,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useDebouncedValue, usePaginatedList } from '../../hooks/usePaginatedList';
 import Pagination from '../common/Pagination';
 import CustomSelect from '../common/CustomSelect';
+import { formatNumber } from '../../utils/displayFormat';
 
 const STATUSES = { all: 'Barcha partiyalar', expired: 'Muddati o‘tgan', soon: '30 kun ichida tugaydi', valid: 'Muddati yetarli', unknown: 'Muddati kiritilmagan' };
 const PAGE_SIZE = 25;
@@ -82,7 +83,7 @@ export default function StockBatchesPanel() {
         )}
         <td>{batch.received_on}</td>
         <td>{batch.expires_on || '—'}</td>
-        <td>{Number(batch.quantity).toLocaleString()} {batch.unit}</td>
+        <td>{formatNumber(Number(batch.quantity), 3)} {batch.unit}</td>
         {showCost && <td>{batch.cost_price ?? '—'} {batch.currency}</td>}
         <td style={{ color: batch.expiry_status === 'expired' ? 'var(--accent-rose)' : batch.expiry_status === 'soon' ? 'var(--accent-amber)' : undefined }}>{STATUSES[batch.expiry_status]}</td>
       </tr>)}</tbody>

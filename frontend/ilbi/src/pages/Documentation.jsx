@@ -20,6 +20,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import { docsApi } from '../api/client';
 import MarkdownViewer from '../components/docs/MarkdownViewer';
+import { formatDateTime } from '../utils/displayFormat';
 
 export default function Documentation() {
   const { user, isOwner, isStaff, isAdmin } = useAuth();
@@ -529,7 +530,7 @@ export default function Documentation() {
                 <Calendar size={15} color="var(--primary)" />
                 <span>
                   {user?.terms_accepted_at
-                    ? new Date(user.terms_accepted_at).toLocaleString('uz-UZ')
+                    ? formatDateTime(user.terms_accepted_at)
                     : '2026-10-01 13:45:00 (Tasdiqlangan)'}
                 </span>
               </div>

@@ -19,6 +19,7 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { WorkspaceProvider, useWorkspace } from '../../context/WorkspaceContext';
 import '../../styles/workspace.css';
 import { platformApi } from '../../api/platform';
+import { formatNumber, formatUSD } from '../../utils/displayFormat';
 const Reminders = React.lazy(() => import('../workspace/Reminders'));
 
 function LayoutContent({ children }) {
@@ -421,11 +422,11 @@ function LayoutContent({ children }) {
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--primary)' }}>
-                {expectedUzs.toLocaleString()} UZS
+                {formatNumber(expectedUzs)} UZS
               </div>
               {expectedUsd > 0 && (
                 <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                  / ${expectedUsd.toFixed(2)}
+                  / {formatUSD(expectedUsd)}
                 </div>
               )}
             </div>
@@ -479,7 +480,7 @@ function LayoutContent({ children }) {
               <span>
                 {!hasDiff
                   ? '0 UZS (Tafovut yo‘q — Kassa to‘liq)'
-                  : `${diffUzs !== 0 ? `${diffUzs > 0 ? '+' : ''}${Math.round(diffUzs).toLocaleString()} UZS` : ''}${diffUsd !== 0 ? ` ${diffUsd > 0 ? '+$' : '-$'}${Math.abs(diffUsd).toFixed(2)}` : ''} (${diffUzs < 0 || diffUsd < 0 ? 'Kamomad' : 'Ortiqcha'})`}
+                  : `${diffUzs !== 0 ? `${diffUzs > 0 ? '+' : ''}${formatNumber(Math.round(diffUzs))} UZS` : ''}${diffUsd !== 0 ? ` ${diffUsd > 0 ? '+' : '-'}${formatUSD(Math.abs(diffUsd))}` : ''} (${diffUzs < 0 || diffUsd < 0 ? 'Kamomad' : 'Ortiqcha'})`}
               </span>
             </div>
           )}

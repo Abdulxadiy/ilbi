@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import ReceiptTaxSummary from './ReceiptTaxSummary';
 import ReceiptItemCodes from './ReceiptItemCodes';
 import { receiptShareURL } from '../../utils/documentShare';
+import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
 
 /**
  * High-resolution QR Code generator optimized for thermal printer heads (203 DPI)
@@ -387,15 +388,15 @@ export default function ReceiptSlip({
   const formatMoney = (val, cur = 'UZS') => {
     const num = Number(val || 0);
     if (cur === 'USD') {
-      return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      return formatUSD(num);
     }
-    return `${num.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} UZS`;
+    return `${formatNumber(num, 2)} UZS`;
   };
 
   const formatQty = (qty, unit) => {
     const n = Number(qty || 0);
     const unitStr = unit || 'ta';
-    return `${Number.isInteger(n) ? n : n.toFixed(2)} ${unitStr}`;
+    return `${formatNumber(n, 3)} ${unitStr}`;
   };
 
   const formatPaymentType = (type) => {
@@ -406,15 +407,7 @@ export default function ReceiptSlip({
   };
 
   const formatDate = (dateStr) => {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return formatDateTimeSeconds(dateStr || new Date());
   };
 
   return (

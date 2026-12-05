@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import IlbiLogo from './IlbiLogo';
 import { useAuth } from '../../hooks/useAuth';
+import { formatNumber, formatUSD, formatDateTime } from '../../utils/displayFormat';
 
 /**
  * Modern, clean, notification-inspired Z-Report UI component.
@@ -37,18 +38,11 @@ export default function ZReportModernView({
   const store = report?.tenant_name || user?.tenant_name || user?.tenant?.name || '';
   const cashier = report?.closed_by_name || report?.user_name || (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : 'Admin');
 
-  const formatUzs = (val) => `${Math.round(Number(val || 0)).toLocaleString('uz-UZ')} UZS`;
-  const formatUsd = (val) => `$${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatUzs = (val) => `${formatNumber(Math.round(Number(val || 0)))} UZS`;
+  const formatUsd = formatUSD;
 
   const formatDate = (dateStr) => {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDateTime(dateStr || new Date());
   };
 
   const cashSalesUzs = Number(report.total_sale_cash_uzs || 0);

@@ -1,8 +1,10 @@
+import { shopDayKey } from './displayFormat.js';
+
 const fallback = new Map();
 
 /** Business-day reminders follow the shop's Tashkent date, including across restarts. */
 export function updateDay(now = Date.now()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  return shopDayKey(now);
 }
 
 export function claimUpdateReminder(storage, { account, installed, offered, day = updateDay() }) {

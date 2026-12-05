@@ -22,6 +22,7 @@ import { workspaceApi } from '../../api/workspace';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../hooks/useAuth';
 import { canUse } from '../../utils/workspace';
+import { formatNumber, formatUSD, formatUZS, formatShortDateTime } from '../../utils/displayFormat';
 
 export default function WorkDesktop({ data, loading, period, setPeriod }) {
   const navigate = useNavigate();
@@ -55,9 +56,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
     ? Number(kpi.total_cost_usd)
     : Math.max(0, Number(kpi.total_sales_usd || kpi.total_revenue_usd || 0) - Number(kpi.net_profit_usd || 0));
 
-  const formatUZS = (val) => Number(val || 0).toLocaleString('uz-UZ') + ' UZS';
-  const formatUSD = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
-  const money = (val) => Number(val || 0).toLocaleString('uz-UZ', { maximumFractionDigits: 2 });
+  const money = (val) => formatNumber(Number(val || 0), 2);
 
   const periods = [
     { key: 'today', label: 'Bugun' },
@@ -159,7 +158,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             <div>
               <span>Ombor Qoldig‘i (Tannarx)</span>
               <strong>{loading && !data ? '…' : formatUZS(store.inventory_cost_value_uzs)}</strong>
-              <small>{store.inventory_total_qty ? `${store.inventory_total_qty} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
+              <small>{store.inventory_total_qty ? `${formatNumber(store.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -198,7 +197,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             <div>
               <span>Umumiy aylanma (butun davr)</span>
               <strong>{loading && !data ? '…' : formatUZS(store.all_time_sales_uzs)}</strong>
-              <small>{formatUSD(store.all_time_sales_usd)} · {store.all_time_sales_count ? `${store.all_time_sales_count} ta chek` : 'Barcha davrlar'}</small>
+              <small>{formatUSD(store.all_time_sales_usd)} · {store.all_time_sales_count ? `${formatNumber(store.all_time_sales_count)} ta chek` : 'Barcha davrlar'}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -277,7 +276,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             <div>
               <span>Jami Savdo / Cheklar</span>
               <strong>{loading && !data ? '…' : formatUZS(kpi.total_sales_uzs || kpi.total_revenue_uzs)}</strong>
-              <small>{kpi.sales_count || 0} ta chek yopilgan</small>
+              <small>{formatNumber(kpi.sales_count)} ta chek yopilgan</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -537,10 +536,10 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
                       {p.name || p.product_name}
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                      {Number(p.quantity_sold || p.total_quantity || 0).toLocaleString()} dona
+                      {formatNumber(Number(p.quantity_sold || p.total_quantity || 0), 3)} dona
                       {Number(p.debt_quantity || 0) > 0 && (
                         <span style={{ color: 'var(--accent-amber)', marginLeft: 4, fontWeight: 600 }}>
-                          ({Number(p.debt_quantity).toLocaleString()} nasiya)
+                          ({formatNumber(Number(p.debt_quantity), 3)} nasiya)
                         </span>
                       )}
                     </div>
@@ -592,12 +591,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               {overview?.recent_sales?.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    {new Date(row.created_at).toLocaleString('uz-UZ', {
-                      month: '2-digit',
-                      day: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatShortDateTime(row.created_at)}
                   </td>
                   <td>
                     <button

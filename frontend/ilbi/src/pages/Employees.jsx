@@ -13,6 +13,7 @@ import CustomSelect from '../components/common/CustomSelect';
 import PhoneInput from '../components/common/PhoneInput';
 import EmployeePermissionsSelector from '../components/employees/EmployeePermissionsSelector';
 import IdentityRecoveryModal from '../components/common/IdentityRecoveryModal';
+import { formatNumber } from '../utils/displayFormat';
 
 const PAGE_SIZE = 50;
 
@@ -275,7 +276,7 @@ export default function Employees() {
       <div className="glass-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 12 }}>
         <Users size={22} color="var(--primary)" />
         <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-          <strong style={{ color: 'var(--text-primary)' }}>{displayLoading ? 'Yuklanmoqda...' : visibleTotal.toLocaleString('uz-UZ') + ' ta xodim'}</strong>
+          <strong style={{ color: 'var(--text-primary)' }}>{displayLoading ? 'Yuklanmoqda...' : formatNumber(visibleTotal) + ' ta xodim'}</strong>
           {' '}— {statusFilter === 'true' ? 'faol' : statusFilter === 'false' ? 'ishdan bo‘shatilgan' : statusFilter === 'archived' ? 'o‘chirilgan' : 'barcha holatlar'}.
           Yangi xodim email havolasi orqali parol o‘rnatadi, so‘ng Telegram kontaktini ulaydi.
         </div>

@@ -16,6 +16,7 @@ import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import { saveSharedDocument } from '../utils/documentShare';
+import { formatNumber, formatUSD, formatDateTime } from '../utils/displayFormat';
 
 export default function PublicReceiptView() {
   const { token } = useParams();
@@ -59,30 +60,18 @@ export default function PublicReceiptView() {
     finally { setDownloading(false); }
   };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—';
-    const d = new Date(dateStr);
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   const formatMoney = (val, cur = 'UZS') => {
     const num = Number(val || 0);
     if (cur === 'USD') {
-      return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return formatUSD(num);
     }
-    return num.toLocaleString('uz-UZ', { maximumFractionDigits: 2 }) + ' UZS';
+    return formatNumber(num, 2) + ' UZS';
   };
 
   const formatQty = (qty, unit) => {
     const n = Number(qty || 0);
     const unitStr = unit || 'dona';
-    return (Number.isInteger(n) ? n : n.toFixed(2)) + ' ' + unitStr;
+    return `${formatNumber(n, 3)} ${unitStr}`;
   };
 
   if (loading) return <AppLoadingScreen message="Elektron chek yuklanmoqda..." />;
@@ -246,7 +235,7 @@ export default function PublicReceiptView() {
             </div>
             <div>
               <span style={{ color: '#64748b', fontSize: 12, display: 'block', marginBottom: 2 }}>Sana va vaqt</span>
-              <strong style={{ color: '#0f172a' }}>{formatDate(receipt.created_at)}</strong>
+              <strong style={{ color: '#0f172a' }}>{formatDateTime(receipt.created_at)}</strong>
             </div>
             <div>
               <span style={{ color: '#64748b', fontSize: 12, display: 'block', marginBottom: 2 }}>Kassir</span>

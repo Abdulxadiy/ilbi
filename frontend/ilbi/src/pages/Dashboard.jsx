@@ -39,6 +39,7 @@ import RevenueCostAnalyticsChart from '../components/dashboard/RevenueCostAnalyt
 import { InlineCardSparkline } from '../components/dashboard/MiniVisualizers';
 import PhoneInput from '../components/common/PhoneInput';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
+import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime } from '../utils/displayFormat';
 
 const WorkDesktop = React.lazy(() => import('../components/workspace/WorkDesktop'));
 const Reminders = React.lazy(() => import('../components/workspace/Reminders'));
@@ -223,12 +224,6 @@ function TenantDashboard() {
 
   const activeCount = tenantList.summary?.active_count || 0;
   const inactiveCount = tenantList.summary?.inactive_count || 0;
-
-  const formatUZS = (val) =>
-    Number(val || 0).toLocaleString('uz-UZ') + ' UZS';
-
-  const formatUSD = (val) =>
-    '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
 
   const periods = [
     { key: 'today', label: 'Bugun' },
@@ -489,7 +484,7 @@ function TenantDashboard() {
                         </span>
                       </td>
                       <td style={{ padding: '12px 14px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {t.created_at ? new Date(t.created_at).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' }) : '—'}
+                        {t.created_at ? formatDate(t.created_at) : '—'}
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', gap: 8 }}>
@@ -612,7 +607,7 @@ function TenantDashboard() {
             {recentAdminLogs.length ? recentAdminLogs.map((log) => (
               <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border-subtle)', fontSize: 12 }}>
                 <span style={{ color: 'var(--text-primary)' }}>{String(log.action || 'amal').replaceAll('_', ' ')} · {log.tenant ? `Do‘kon #${log.tenant}` : 'Platforma'}</span>
-                <time style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{new Date(log.created_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}</time>
+                <time style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDateTime(log.created_at)}</time>
               </div>
             )) : <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13 }}>Hozircha yozuv yo‘q yoki yuklanmadi.</p>}
             <button className="btn btn-secondary" onClick={() => navigate('/audit')}>Audit jurnalini ochish</button>
@@ -839,7 +834,7 @@ function TenantDashboard() {
                     Ombor Qoldig‘i (Tannarx)
                   </span>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {overview.inventory_total_qty ? `${overview.inventory_total_qty} dona tovar` : 'Mavjud tovarlar'}
+                    {overview.inventory_total_qty ? `${formatNumber(overview.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}
                     {overview.inventory_variants_count ? ` (${overview.inventory_variants_count} tur)` : ''}
                   </div>
                 </div>
@@ -972,7 +967,7 @@ function TenantDashboard() {
                     Umumiy Savdo Aylanmasi
                   </span>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {overview.all_time_sales_count ? `${overview.all_time_sales_count} ta savdo cheki` : 'Barcha davrlar'}
+                    {overview.all_time_sales_count ? `${formatNumber(overview.all_time_sales_count)} ta savdo cheki` : 'Barcha davrlar'}
                   </div>
                 </div>
                 <div
@@ -1310,7 +1305,7 @@ function TenantDashboard() {
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {kpi.sales_count || 0} ta chek {Number(kpi.total_sales_usd || 0) > 0 && `(+ ${formatUSD(kpi.total_sales_usd)})`}
+                {formatNumber(kpi.sales_count)} ta chek {Number(kpi.total_sales_usd || 0) > 0 && `(+ ${formatUSD(kpi.total_sales_usd)})`}
               </div>
               <InlineCardSparkline
                 data={
@@ -1557,10 +1552,10 @@ function TenantDashboard() {
                       {p.name || p.product_name}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      {Number(p.quantity_sold || p.total_quantity || 0).toLocaleString()} dona sotildi
+                      {formatNumber(Number(p.quantity_sold || p.total_quantity || 0), 3)} dona sotildi
                       {Number(p.debt_quantity || 0) > 0 && (
                         <span style={{ color: 'var(--accent-amber)', marginLeft: 6, fontWeight: 600 }}>
-                          ({Number(p.debt_quantity).toLocaleString()} dona nasiyaga)
+                          ({formatNumber(Number(p.debt_quantity), 3)} dona nasiyaga)
                         </span>
                       )}
                     </div>

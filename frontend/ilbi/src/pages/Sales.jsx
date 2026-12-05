@@ -31,6 +31,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
 import { paymentTypeLabel } from '../utils/paymentLabels';
+import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
 
 const DEFAULT_SALES_FILTERS = {
   search: '',
@@ -107,7 +108,7 @@ export default function Sales() {
   const [submittingItemVoid, setSubmittingItemVoid] = useState(false);
 
   const getSalesFilters = useCallback(() => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+    const today = shopDayKey();
     const day = new Date(`${today}T00:00:00Z`);
     const shiftDay = (offset) => { const date = new Date(day); date.setUTCDate(date.getUTCDate() + offset); return date.toISOString().slice(0, 10); };
     let dateFrom; let dateTo;
@@ -264,47 +265,31 @@ export default function Sales() {
 
   const filteredSales = salesList;
 
-  // Uzbek date formatter for day headers
+  // Day headers follow the shop's calendar, the same one the groups are keyed by.
   const formatUzbekDateHeader = (dateStr) => {
     if (!dateStr || dateStr === 'Noma’lum sana') {
       return { title: 'Noma’lum sana', isToday: false, isYesterday: false };
     }
-    const [y, m, d] = dateStr.split('-');
-    const dateObj = new Date(Number(y), Number(m) - 1, Number(d));
-
-    const now = new Date();
-    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-
-    const monthsUz = [
-      'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
-      'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
-    ];
-    const daysUz = [
-      'Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'
-    ];
-
-    const monthName = monthsUz[dateObj.getMonth()];
-    const dayName = daysUz[dateObj.getDay()];
-    const dayNum = parseInt(d, 10);
+    const todayKey = shopDayKey();
+    const yesterdayKey = shopDayKey(new Date(`${todayKey}T12:00:00Z`).getTime() - 24 * 60 * 60 * 1000);
+    const title = formatLongDate(dateStr);
+    const dayName = weekdayName(dateStr);
 
     if (dateStr === todayKey) {
-      return { title: `Bugun — ${dayNum}-${monthName}, ${y}`, isToday: true, isYesterday: false, dayName };
+      return { title: `Bugun — ${title}`, isToday: true, isYesterday: false, dayName };
     }
     if (dateStr === yesterdayKey) {
-      return { title: `Kecha — ${dayNum}-${monthName}, ${y}`, isToday: false, isYesterday: true, dayName };
+      return { title: `Kecha — ${title}`, isToday: false, isYesterday: true, dayName };
     }
-    return { title: `${dayNum}-${monthName}, ${y} (${dayName})`, isToday: false, isYesterday: false, dayName };
+    return { title: `${title} (${dayName})`, isToday: false, isYesterday: false, dayName };
   };
 
-  // Group filtered sales by local date
+  // Group filtered sales by the shop's calendar day
   const sortedDayGroups = useMemo(() => {
     const groups = filteredSales.reduce((acc, sale) => {
       let dateKey = 'Noma’lum sana';
       if (sale.created_at) {
-        const d = new Date(sale.created_at);
-        dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(d);
+        dateKey = shopDayKey(sale.created_at) || dateKey;
       }
 
       if (!acc[dateKey]) {
@@ -647,7 +632,7 @@ export default function Sales() {
                           fontSize: 13,
                         }}
                       >
-                        {group.totalUzs.toLocaleString()} UZS
+                        {formatNumber(group.totalUzs)} UZS
                       </span>
                     )}
                     {group.totalUsd > 0 && (
@@ -661,7 +646,7 @@ export default function Sales() {
                           fontSize: 13,
                         }}
                       >
-                        ${group.totalUsd.toLocaleString()} USD
+                        {formatUSD(group.totalUsd)}
                       </span>
                     )}
                     {group.voidedCount > 0 && (
@@ -714,11 +699,7 @@ export default function Sales() {
                         const isVoided = statusLower === 'voided';
                         const canVoid = isCompleted || isPartiallyVoided;
                         const timeStr = s.created_at
-                          ? new Date(s.created_at).toLocaleTimeString('uz-UZ', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })
+                          ? formatTimeSeconds(s.created_at)
                           : '—';
 
                         return (
@@ -745,7 +726,7 @@ export default function Sales() {
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {Number(s.net_amount ?? s.total_amount ?? s.total_price_uzs ?? 0).toLocaleString()} {s.currency || 'UZS'}
+                              {formatNumber(Number(s.net_amount ?? s.total_amount ?? s.total_price_uzs ?? 0))} {s.currency || 'UZS'}
                             </td>
                             <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                               {s.counterparty_name || 'Oddiy xaridor'}
@@ -1228,7 +1209,7 @@ export default function Sales() {
             <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{selectedItemToVoid.product_name}</div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-                Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {Number(selectedItemToVoid.unit_price).toLocaleString()} UZS
+                Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {formatNumber(Number(selectedItemToVoid.unit_price))} UZS
               </div>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { formatNumber, formatUSD } from '../../utils/displayFormat.js';
 /**
  * Notification Parser Utility
  * Converts raw Telegram markdown & structured notification strings into clean objects for UI rendering.
@@ -30,11 +31,10 @@ export function formatTafovut(diffUzsStr, diffUsdStr, diffReason) {
   const parts = [];
   if (hasDiffUzs) {
     const sign = numUzs > 0 ? "+" : "";
-    parts.push(`${sign}${Math.round(numUzs).toLocaleString('uz-UZ')} UZS`);
+    parts.push(`${sign}${formatNumber(Math.round(numUzs))} UZS`);
   }
   if (hasDiffUsd) {
-    const sign = numUsd > 0 ? "+$" : "-$";
-    parts.push(`${sign}${Math.abs(numUsd).toFixed(2)}`);
+    parts.push(`${numUsd > 0 ? "+" : "-"}${formatUSD(Math.abs(numUsd))}`);
   }
 
   const isDeficit = numUzs < -0.01 || numUsd < -0.01;

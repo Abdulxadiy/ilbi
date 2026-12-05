@@ -8,6 +8,7 @@ import { useTenant } from '../../context/TenantContext';
 import TenantSwitcher from './TenantSwitcher';
 import SyncCenter from '../sync/SyncCenter';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { formatTimeSeconds } from '../../utils/displayFormat';
 const WorkspaceNavbar = React.lazy(() => import('./WorkspaceNavbar'));
 
 export default function Header({
@@ -377,11 +378,7 @@ export default function Header({
         >
           <Clock size={14} color="var(--primary)" />
           <span>
-            {time.toLocaleTimeString('uz-UZ', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })}
+            {formatTimeSeconds(time)}
           </span>
         </div>
       </div>

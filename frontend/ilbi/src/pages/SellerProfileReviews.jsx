@@ -7,6 +7,7 @@ import Pagination from '../components/common/Pagination';
 import CustomSelect from '../components/common/CustomSelect';
 import CustomDatePicker from '../components/common/CustomDatePicker';
 import { useToast } from '../context/ToastContext';
+import { formatDateTime } from '../utils/displayFormat';
 
 const PAGE_SIZE = 20;
 const STATUS_OPTIONS = [
@@ -16,14 +17,6 @@ const STATUS_OPTIONS = [
   { value: 'expired', label: 'Muddati o‘tgan' },
   { value: 'all', label: 'Barcha holatlar' },
 ];
-
-function formatDate(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'medium', timeStyle: 'short' });
-}
 
 function statusColor(status) {
   if (status === 'approved') return 'var(--accent-emerald)';
@@ -194,7 +187,7 @@ export default function SellerProfileReviews() {
                         {profile.status_display || profile.status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>{formatDate(profile.submitted_at)}</td>
+                    <td style={{ padding: '12px 16px' }}>{formatDateTime(profile.submitted_at)}</td>
                     <td style={{ padding: '12px 16px' }}>{profile.tenant_count ?? 0} ta</td>
                     <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                       <button type="button" className="btn btn-secondary" onClick={() => openReview(profile, 'approved')}>
@@ -222,7 +215,7 @@ export default function SellerProfileReviews() {
               <div><strong>Faoliyat:</strong> {selected.permitted_activity || 'Ko‘rsatilmagan'}</div>
               <div><strong>Fiskal provayder:</strong> {selected.fiscal_provider || 'Ko‘rsatilmagan'}</div>
               <div><strong>Oldingi qaror:</strong> {selected.status_display || selected.status} {selected.review_reason ? `— ${selected.review_reason}` : ''}</div>
-              {selected.expires_at && <div><strong>Oldingi muddat:</strong> {formatDate(selected.expires_at)}</div>}
+              {selected.expires_at && <div><strong>Oldingi muddat:</strong> {formatDateTime(selected.expires_at)}</div>}
             </div>
             <div style={{ padding: 12, borderRadius: 8, background: 'var(--bg-chip)', color: 'var(--text-secondary)', fontSize: 12 }}>
               Profil qarori rasmiy fiskal provayder ulanishi o‘rnini bosmaydi. Tasdiqlashdan oldin taqdim etilgan ma’lumotlarni tekshiring.

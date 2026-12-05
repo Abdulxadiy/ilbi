@@ -44,6 +44,7 @@ import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useAccountDraftFile } from '../hooks/useAccountDraftFile';
 import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
+import { formatNumber, formatUSD } from '../utils/displayFormat';
 
 const defaultProductForm = {
   name: '',
@@ -569,8 +570,8 @@ export default function Catalog() {
   const formatPrice = (val, cur = 'UZS') => {
     const n = Number(val || 0);
     return cur === 'USD'
-      ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : `${n.toLocaleString('uz-UZ')} UZS`;
+      ? formatUSD(n)
+      : `${formatNumber(n)} UZS`;
   };
 
 
@@ -1911,7 +1912,7 @@ export default function Catalog() {
                         >
                           <span style={{ color: 'var(--text-secondary)' }}>Jami kirim tovar partiyasi qiymati:</span>
                           <strong style={{ color: 'var(--primary)', fontSize: 13 }}>
-                            {(parseFloat(productForm.intake_quantity) * parseFloat(productForm.intake_cost_price)).toLocaleString()} {cur}
+                            {formatNumber(parseFloat(productForm.intake_quantity) * parseFloat(productForm.intake_cost_price))} {cur}
                           </strong>
                         </div>
                       )}

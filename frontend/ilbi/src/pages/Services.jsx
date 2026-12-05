@@ -29,6 +29,7 @@ import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
 function TenantServices() {
   const { user, isAdmin } = useAuth();
@@ -86,7 +87,7 @@ function TenantServices() {
   const calcUsd = calculatorInput.currency === 'USD' ? calculatorInput.value
     : canCalculate ? (calculatorAmount / effectiveUsdRate).toFixed(2) : '';
   const calcUzs = calculatorInput.currency === 'UZS' ? calculatorInput.value
-    : canCalculate ? (calculatorAmount * effectiveUsdRate).toLocaleString('uz-UZ') : '';
+    : canCalculate ? formatNumber(calculatorAmount * effectiveUsdRate) : '';
 
   // Load current tenant settings
   const loadTenantData = useCallback(async () => {
@@ -388,7 +389,7 @@ function TenantServices() {
                   background: 'var(--primary-light)',
                 }}
               >
-                1 $ = {effectiveUsdRate > 0 ? effectiveUsdRate.toLocaleString('uz-UZ') : '—'} UZS
+                1 $ = {effectiveUsdRate > 0 ? formatNumber(effectiveUsdRate) : '—'} UZS
               </div>
             </div>
 
@@ -411,12 +412,12 @@ function TenantServices() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
               {['USD', 'EUR', 'RUB'].map(code => (
                 <div key={code} style={{ padding: 12, borderRadius: 10, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                  <strong>1 {code} = {cbuRates[code] ? Number(cbuRates[code].rate).toLocaleString('uz-UZ', { maximumFractionDigits: 6 }) : '—'} UZS</strong>
+                  <strong>1 {code} = {cbuRates[code] ? formatNumber(Number(cbuRates[code].rate), 6) : '—'} UZS</strong>
                   <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--text-muted)' }}>
                     {cbuRates[code] ? `Amal qilish sanasi: ${cbuRates[code].date}` : 'CBU kursi kutilmoqda'}
                   </div>
                   {cbuRates[code] && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                    Tekshirilgan: {new Date(cbuRates[code].checked_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}
+                    Tekshirilgan: {formatDateTime(cbuRates[code].checked_at)}
                   </div>}
                 </div>
               ))}
@@ -465,7 +466,7 @@ function TenantServices() {
                       className="btn btn-secondary"
                       style={{ padding: '4px 10px', fontSize: 12, borderRadius: 8 }}
                     >
-                      {preset.toLocaleString('uz-UZ')}
+                      {formatNumber(preset)}
                     </button>
                   ))}
                 </div>

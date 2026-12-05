@@ -35,6 +35,7 @@ import { useTenant } from '../context/TenantContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
 const NO_FILTERS = {};
 const DEFAULT_INVENTORY_FILTERS = {
@@ -314,13 +315,7 @@ export default function Inventory() {
     }
   };
 
-  const formatQuantity = (qty, unit = 'dona') => {
-    const num = Number(qty || 0);
-    if (unit === 'dona' || num % 1 === 0) {
-      return `${Math.round(num)}`;
-    }
-    return `${parseFloat(num.toFixed(3))}`;
-  };
+  const formatQuantity = (qty, unit = 'dona') => formatNumber(qty, unit === 'dona' ? 0 : 3);
 
   const filteredStock = stockList;
   const paginatedStock = stockList;
@@ -726,7 +721,7 @@ export default function Inventory() {
                 whiteSpace: 'nowrap',
               }}
             >
-              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{stockCount}</strong> ta tovar
+              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{formatNumber(stockCount)}</strong> ta tovar
             </div>
         </div>
       )}
@@ -949,7 +944,7 @@ export default function Inventory() {
             })}
 
             <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
-              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{movementCount}</strong> ta harakat
+              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{formatNumber(movementCount)}</strong> ta harakat
             </div>
           </div>
         </div>
@@ -1031,7 +1026,7 @@ export default function Inventory() {
                         </td>
                       )}
                       <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                        {item.last_cost_price ? `${Number(item.last_cost_price).toLocaleString()} ${item.currency || 'UZS'}` : '—'}
+                        {item.last_cost_price ? `${formatNumber(Number(item.last_cost_price))} ${item.currency || 'UZS'}` : '—'}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                         <span
@@ -1282,7 +1277,7 @@ export default function Inventory() {
                         {isIn ? `+${formatQuantity(m.quantity, m.unit)}` : `-${formatQuantity(m.quantity, m.unit)}`} {m.unit || 'dona'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
-                        {m.cost_price ? `${Number(m.cost_price).toLocaleString()} ${m.currency || 'UZS'}` : '—'}
+                        {m.cost_price ? `${formatNumber(Number(m.cost_price))} ${m.currency || 'UZS'}` : '—'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 13 }}>
                         {canViewSupplier && m.supplier && (
@@ -1308,7 +1303,7 @@ export default function Inventory() {
                         {m.note || m.reason || (!m.supplier ? '—' : '')}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right', color: 'var(--text-secondary)', fontSize: 12 }}>
-                        {new Date(m.created_at).toLocaleString('uz-UZ')}
+                        {formatDateTime(m.created_at)}
                       </td>
                     </tr>
                   );
@@ -1709,7 +1704,7 @@ export default function Inventory() {
               <div style={{ padding: '14px 16px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Oxirgi Tan Narxi</div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {selectedStockDetail.last_cost_price ? `${Number(selectedStockDetail.last_cost_price).toLocaleString()} UZS` : 'Kiritilmagan'}
+                  {selectedStockDetail.last_cost_price ? `${formatNumber(Number(selectedStockDetail.last_cost_price))} UZS` : 'Kiritilmagan'}
                 </div>
               </div>
               <div style={{ padding: '14px 16px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>
