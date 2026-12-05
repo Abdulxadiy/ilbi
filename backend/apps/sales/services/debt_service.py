@@ -287,14 +287,12 @@ class DebtService:
 
         text = cls.format_telegram_debt_warning(counterparty, currency, balance)
 
-        try:
-            from apps.sales.tasks import send_async_telegram_message_task
-            transaction.on_commit(
-                lambda: send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode="HTML"), robust=True
-            )
-        except Exception:
-            from apps.tg_bot.services import send_telegram_message
-            send_telegram_message(contact.chat_id, text, parse_mode="HTML")
+        from apps.sales.tasks import send_async_telegram_message_task
+        # Queued once the sale commits, never sent from inside its transaction; robust=True logs a
+        # queue failure instead of failing a sale that is already saved.
+        transaction.on_commit(
+            lambda: send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode="HTML"), robust=True
+        )
 
     @classmethod
     def check_threshold_and_notify(cls, counterparty: Counterparty):

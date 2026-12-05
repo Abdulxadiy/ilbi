@@ -237,6 +237,31 @@ class TestDebtThresholdNotifications:
         assert "Valijon" in args[1]
         assert "$1,500.00" in args[1]
 
+    def test_debt_warning_waits_for_the_commit_and_is_never_sent_inline(self, tenant, owner, django_capture_on_commit_callbacks):
+        # The warning is queued after the sale commits, never sent from inside its transaction;
+        # a queue that is down is logged and does not fail a sale that is already saved.
+        TelegramContact.objects.create(phone_number=owner.phone_number, chat_id="chat_owner_123")
+        cp = CounterpartyFactory(tenant=tenant, debt_balance_uzs=Decimal("12000000.00"), last_notified_debt_step_uzs=0)
+        with (
+            patch("apps.sales.tasks.send_async_telegram_message_task.delay") as queue,
+            patch("apps.tg_bot.services.send_telegram_message") as send_now,
+        ):
+            with django_capture_on_commit_callbacks(execute=False) as callbacks:
+                DebtService.check_threshold_and_notify(cp)
+            assert len(callbacks) == 1
+            queue.assert_not_called()
+            callbacks[0]()
+            queue.assert_called_once()
+            send_now.assert_not_called()
+        with (
+            patch("apps.sales.tasks.send_async_telegram_message_task.delay", side_effect=ConnectionError("broker down")) as queue,
+            patch("apps.tg_bot.services.send_telegram_message") as send_now,
+        ):
+            with django_capture_on_commit_callbacks(execute=True):
+                DebtService._notify_owner_telegram(cp, currency="UZS", balance=cp.debt_balance_uzs)
+            queue.assert_called_once()
+            send_now.assert_not_called()
+
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_notify_on_debt_disabled_does_not_send_telegram(self, mock_delay, tenant, owner):
         tenant.notify_on_debt = False
