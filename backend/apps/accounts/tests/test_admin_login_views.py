@@ -91,6 +91,8 @@ class TestAdminLoginPasswordStep:
 
         assert response.status_code == 401
         assert response.data["detail"] == "Login yoki parol noto‘g‘ri"
+        # The mobile app relies on the code, not on the sentence.
+        assert response.data["error"] == "invalid_credentials"
 
     def test_nonexistent_username_rejected_identically(self, api_client, staff_with_credentials):
         # The response for a wrong password on a REAL username must be

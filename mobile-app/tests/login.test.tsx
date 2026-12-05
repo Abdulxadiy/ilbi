@@ -213,6 +213,30 @@ describe('Telegram login interface', () => {
     expect(screen.getByLabelText('Yangi parol').props.value).toBe('');
   });
 
+  test('a wrong login or password is recognised by its code, whatever the server says in words', async () => {
+    mockStep = 'credentials';
+    mockLogin.mockRejectedValueOnce(new ApiError('Kirish ma’lumotlari mos kelmadi.', 401, { error: 'invalid_credentials', detail: 'Kirish ma’lumotlari mos kelmadi.' }));
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await fireEvent.changeText(screen.getByLabelText('Foydalanuvchi nomi yoki telefon'), 'synthetic-login-test');
+    await fireEvent.changeText(screen.getByLabelText('Parol'), 'Synthetic-Test-Password-Only!');
+    await fireEvent.press(screen.getByText('Kirish'));
+    await waitFor(() => expect(screen.getByText('Login yoki parol noto‘g‘ri')).toBeTruthy());
+    expect(screen.getAllByText('Login yoki parol noto‘g‘ri')).toHaveLength(1);
+    expect(screen.queryByText('Kirish ma’lumotlari mos kelmadi.')).toBeNull();
+    expect(screen.getByLabelText('Foydalanuvchi nomi yoki telefon').props['aria-invalid']).toBe(false);
+    expect(screen.getByLabelText('Parol').props['aria-invalid']).toBe(true);
+  });
+  test('a sign-in failure without that code keeps its own message instead of blaming the password', async () => {
+    mockStep = 'credentials';
+    mockLogin.mockRejectedValueOnce(new ApiError('Sessiya muddati tugadi. Qayta kiring.', 401));
+    const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
+    await fireEvent.changeText(screen.getByLabelText('Foydalanuvchi nomi yoki telefon'), 'synthetic-login-test');
+    await fireEvent.changeText(screen.getByLabelText('Parol'), 'Synthetic-Test-Password-Only!');
+    await fireEvent.press(screen.getByText('Kirish'));
+    expect(await screen.findByText('Sessiya muddati tugadi. Qayta kiring.')).toBeTruthy();
+    expect(screen.queryByText('Login yoki parol noto‘g‘ri')).toBeNull();
+  });
+  // The server that is live today predates the code and answers with this English sentence.
   test('incorrect credentials display a single error message under the password field', async () => {
     mockStep = 'credentials';
     mockLogin.mockRejectedValueOnce(Object.assign(new Error('Username or password incorrect!'), { status: 401 }));

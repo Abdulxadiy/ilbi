@@ -37,8 +37,10 @@ User = get_user_model()
 
 
 def _bad_credentials():
+    # Apps recognise a wrong login or password by this code, never by the sentence,
+    # so the wording can change. An unknown login gets exactly the same answer.
     return Response(
-        {"detail": "Login yoki parol noto‘g‘ri"},
+        {"error": "invalid_credentials", "detail": "Login yoki parol noto‘g‘ri"},
         status=status.HTTP_401_UNAUTHORIZED,
     )
 

@@ -23,6 +23,13 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { LoginHero } from './LoginHero';
 import { safeDisplayText } from '../../security/presentation';
 
+// The server marks a wrong login or password with the code invalid_credentials, so its wording can change
+// without breaking this check. Servers released before that code answered with an English sentence instead.
+function wrongCredentials(err: any): boolean {
+  if (err?.status !== 401) return false;
+  return err.data?.error === 'invalid_credentials' || /username or password incorrect/i.test(err.message || '');
+}
+
 export const LoginScreen: React.FC = () => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -119,10 +126,11 @@ export const LoginScreen: React.FC = () => {
     try {
       await login(username.trim(), password);
     } catch (err: any) {
-      if ([400, 401].includes(err.status)) {
-        const msg = (err.message && !/username or password incorrect/i.test(err.message))
-          ? err.message
-          : 'Login yoki parol noto‘g‘ri';
+      if (wrongCredentials(err)) {
+        form.setErrors({ password: 'Login yoki parol noto‘g‘ri' });
+        setError(null);
+      } else if ([400, 401].includes(err.status)) {
+        const msg = err.message || 'Login yoki parol noto‘g‘ri';
         if (err.status === 400) form.capture(err, { password: msg });
         else form.setErrors({ password: msg });
         setError(null);
