@@ -231,6 +231,9 @@ SPECTACULAR_SETTINGS = {
         'ReportTargetEnum': 'apps.tenants.models.Tenant.TARGET_CHOICES',
         'WarehouseDocumentKindEnum': 'apps.inventory.models.WarehouseDocument.KIND_CHOICES',
         'WarehouseDocumentStatusEnum': 'apps.inventory.models.WarehouseDocument.STATUS_CHOICES',
+        # Stock movements keep their old enum name next to the supplier payment's direction.
+        'DirectionEnum': 'apps.inventory.models.StockMovement.DIRECTION_CHOICES',
+        'SupplierPaymentDirectionEnum': 'api.v1.inventory.supplier_ledger_serializers.DIRECTION_CHOICES',
     },
 }
 

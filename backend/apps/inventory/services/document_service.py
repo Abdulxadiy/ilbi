@@ -10,6 +10,7 @@ from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, StockBatch, WarehouseDocument, WarehouseDocumentLine
 
 from .stock_service import StockService, StockServiceError, whole_pieces_error
+from .supplier_ledger_service import SupplierLedgerService
 
 MAX_LINES = 500
 KIND_PERMISSIONS = {
@@ -125,11 +126,22 @@ class WarehouseDocumentService:
     @classmethod
     @transaction.atomic
     def create_draft(
-        cls, *, tenant, kind, created_by, supplier=None, invoice_number="", invoice_date=None, note="", lines=()
+        cls,
+        *,
+        tenant,
+        kind,
+        created_by,
+        supplier=None,
+        invoice_number="",
+        invoice_date=None,
+        payment_due_on=None,
+        note="",
+        lines=(),
     ):
         cls.required_permission(kind)
         lines = list(lines)
         cls._check_supplier(tenant, kind, supplier)
+        cls._check_due_date(kind, payment_due_on)
         cls._check_lines(kind, lines)
         from apps.tenants.models import Tenant
 
@@ -143,11 +155,17 @@ class WarehouseDocumentService:
             supplier=supplier,
             invoice_number=(invoice_number or "").strip(),
             invoice_date=invoice_date,
+            payment_due_on=payment_due_on,
             note=(note or "").strip(),
             created_by=created_by,
         )
         cls._replace_lines(document, lines)
         return document
+
+    @staticmethod
+    def _check_due_date(kind, payment_due_on):
+        if payment_due_on is not None and kind != WarehouseDocument.KIND_INTAKE:
+            raise WarehouseDocumentError("To‘lov muddati faqat kirim hujjatida yoziladi.")
 
     @staticmethod
     def _locked(document):
@@ -170,6 +188,9 @@ class WarehouseDocumentService:
                 setattr(document, name, (fields[name] or "").strip())
         if "invoice_date" in fields:
             document.invoice_date = fields["invoice_date"]
+        if "payment_due_on" in fields:
+            cls._check_due_date(document.kind, fields["payment_due_on"])
+            document.payment_due_on = fields["payment_due_on"]
         if lines is not None:
             lines = list(lines)
             cls._check_lines(document.kind, lines)
@@ -274,6 +295,8 @@ class WarehouseDocumentService:
         document.completed_at = timezone.now()
         document.save()
         totals = document_cost_totals(lines)
+        # An intake adds its value to what the shop owes the supplier; a return takes it off.
+        SupplierLedgerService.record_document(document, totals, user)
         AuditService.log(
             action=AuditAction.WAREHOUSE_DOCUMENT_COMPLETE,
             actor=user,
@@ -336,5 +359,11 @@ def document_cost_totals(lines, stock_costs=None):
         if cost is None:
             continue
         currency = line.product_variant.currency
-        totals[currency] = totals.get(currency, Decimal("0")) + (line.quantity * cost).quantize(Decimal("0.01"))
+        totals[currency] = totals.get(currency, Decimal("0")) + line_cost(line.quantity, cost)
     return totals
+
+
+def line_cost(quantity, unit_cost):
+    """A line's value in cents, rounded half up like PostgreSQL's ROUND, so a list
+    summed in SQL, the document and the supplier's balance all show the same sum."""
+    return (quantity * unit_cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

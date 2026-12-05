@@ -326,6 +326,11 @@ def test_warehouse_documents_and_supplier_cards_are_live_only():
         "inventory/documents/5/export/",
         "inventory/supplier-directory/",
         "inventory/supplier-directory/3/active/",
+        # Supplier money: the ledger and its cash rows are written in the cloud only.
+        "inventory/supplier-directory/summary/",
+        "inventory/supplier-directory/3/ledger/",
+        "inventory/supplier-directory/3/payments/",
+        "inventory/supplier-directory/3/corrections/",
     ]:
         assert path.startswith(LIVE_ONLY_PREFIXES)
         for method in ("POST", "PATCH"):

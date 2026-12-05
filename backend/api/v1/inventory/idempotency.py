@@ -10,14 +10,20 @@ from django.db.models import Q
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
-from apps.inventory.models import InventoryMutationReceipt, StockMovement, TenantTransfer, WarehouseDocument
+from apps.inventory.models import (
+    InventoryMutationReceipt,
+    StockMovement,
+    SupplierLedgerEntry,
+    TenantTransfer,
+    WarehouseDocument,
+)
 
 PROTOCOL = 'ilbi-inventory-idempotency-v1'
 OPERATIONS = [
     'stock.intake', 'stock.batch_intake', 'stock.adjust', 'stock.customer_return',
     'stock.supplier_return', 'stock.write_off', 'transfer.dispatch', 'transfer.receive',
     'transfer.return', 'transfer.close_discrepancy', 'document.create', 'document.complete',
-    'document.cancel',
+    'document.cancel', 'supplier.payment', 'supplier.correction',
 ]
 
 
@@ -51,6 +57,13 @@ def _resources(receipt, tenant, request):
         if document is None or len(receipt.resource_ids) != 1:
             raise InventoryReplayConflict()
         return render_document(document, request, tenant)
+    if receipt.resource_kind == 'supplier_entry':
+        from api.v1.inventory.views.supplier_views import render_ledger_entry
+
+        entry = SupplierLedgerEntry.objects.filter(tenant=tenant, pk__in=receipt.resource_ids).first()
+        if entry is None or len(receipt.resource_ids) != 1:
+            raise InventoryReplayConflict()
+        return render_ledger_entry(entry, request, tenant)
     resource = TenantTransfer.objects.filter(
         Q(source_tenant=tenant) | Q(destination_tenant=tenant), pk__in=receipt.resource_ids,
     ).first()

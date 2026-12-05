@@ -2,7 +2,9 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Prefetch, Q, Sum
+from django.db.models.functions import Round
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -22,6 +24,7 @@ from apps.accounts.services.permission_service import PermissionService
 from apps.core.spreadsheets import MONEY_FORMAT, QUANTITY_FORMAT, excel_response
 from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
+from apps.inventory.services.supplier_ledger_service import document_payments
 
 from ._base import InventoryAPIView
 
@@ -42,7 +45,7 @@ def document_queryset(tenant):
 def render_document(document, request, tenant):
     """The detail payload, with current stock figures for the lines of a draft."""
     document = document_queryset(tenant).prefetch_related(Prefetch("lines", queryset=LINE_QUERYSET)).get(pk=document.pk)
-    context = {"request": request}
+    context = {"request": request, "document_payments": document_payments(tenant, [document])}
     if document.status == WarehouseDocument.STATUS_DRAFT:
         variant_ids = {line.product_variant_id for line in document.lines.all()}
         stock = Stock.objects.filter(tenant=tenant, product_variant_id__in=variant_ids).values_list(
@@ -105,6 +108,9 @@ class WarehouseDocumentListCreateView(_DocumentView):
             documents = documents.filter(created_at__date__gte=date_from)
         if date_to:
             documents = documents.filter(created_at__date__lte=date_to)
+        payment = params.get("payment")
+        if payment and payment != "all":
+            documents = self._filter_payment(documents, payment)
         search = (params.get("search") or "").strip()
         if search:
             match = Q(invoice_number__icontains=search) | Q(note__icontains=search)
@@ -118,8 +124,12 @@ class WarehouseDocumentListCreateView(_DocumentView):
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(documents, request)
         ids = [document.pk for document in page]
-        cost = ExpressionWrapper(
-            F("quantity") * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)
+        # Each line is rounded to cents first, exactly like the document and the supplier's balance.
+        cost = Round(
+            ExpressionWrapper(
+                F("quantity") * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)
+            ),
+            2,
         )
         totals = {}
         rows = (
@@ -130,10 +140,30 @@ class WarehouseDocumentListCreateView(_DocumentView):
         for row in rows:
             currency = row["product_variant__product__category__currency"]
             totals.setdefault(row["document_id"], {})[currency] = Decimal(row["total"]).quantize(Decimal("0.01"))
-        data = WarehouseDocumentListSerializer(
-            page, many=True, context={"request": request, "document_cost_totals": totals}
-        ).data
+        context = {
+            "request": request,
+            "document_cost_totals": totals,
+            "document_payments": document_payments(self.tenant, page),
+        }
+        data = WarehouseDocumentListSerializer(page, many=True, context=context).data
         return paginator.get_paginated_response(data)
+
+    def _filter_payment(self, documents, wanted):
+        """``open`` (unpaid or part paid), ``overdue`` (open and past its due date) or ``paid``."""
+        if wanted not in ("open", "overdue", "paid"):
+            raise ValidationError({"payment": "Qiymat open, overdue yoki paid bo‘lsin."})
+        if not _allowed(self.request, self, "inventory.view_supplier"):
+            raise PermissionDenied("To‘lov holati bo‘yicha saralash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
+        intakes = documents.filter(
+            kind=WarehouseDocument.KIND_INTAKE, status=WarehouseDocument.STATUS_COMPLETED, supplier__isnull=False
+        )
+        if wanted == "overdue":
+            intakes = intakes.filter(payment_due_on__lt=timezone.localdate())
+        known = document_payments(
+            self.tenant, intakes.select_related(None).only("pk", "kind", "status", "supplier_id")
+        )
+        ids = [pk for pk, info in known.items() if (info["status"] == "paid") == (wanted == "paid")]
+        return documents.filter(pk__in=ids)
 
     @extend_schema(request=WarehouseDocumentWriteSerializer, responses={201: WarehouseDocumentDetailSerializer})
     @keyed_inventory_mutation("document", "document.create")
@@ -156,6 +186,7 @@ class WarehouseDocumentListCreateView(_DocumentView):
                 supplier=data.get("supplier"),
                 invoice_number=data.get("invoice_number", ""),
                 invoice_date=data.get("invoice_date"),
+                payment_due_on=data.get("payment_due_on"),
                 note=data.get("note", ""),
                 lines=data.get("lines", []),
             )
@@ -184,7 +215,11 @@ class WarehouseDocumentDetailView(_DocumentView):
         if data.get("kind") and data["kind"] != document.kind:
             raise ValidationError({"kind": "Hujjat turini o‘zgartirib bo‘lmaydi."})
         self.require_supplier_access(data)
-        fields = {name: data[name] for name in ("supplier", "invoice_number", "invoice_date", "note") if name in data}
+        fields = {
+            name: data[name]
+            for name in ("supplier", "invoice_number", "invoice_date", "payment_due_on", "note")
+            if name in data
+        }
         try:
             document = WarehouseDocumentService.update_draft(document, fields=fields, lines=data.get("lines"))
         except WarehouseDocumentError as exc:

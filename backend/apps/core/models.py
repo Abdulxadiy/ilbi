@@ -78,6 +78,8 @@ class AuditAction(models.TextChoices):
     WAREHOUSE_DOCUMENT_COMPLETE = "warehouse_document_complete", "Ombor hujjati yakunlandi"
     WAREHOUSE_DOCUMENT_CANCEL = "warehouse_document_cancel", "Ombor hujjati bekor qilindi"
     SUPPLIER_CHANGE = "supplier_change", "Ta’minotchi kartasi o‘zgartirildi"
+    SUPPLIER_PAYMENT = "supplier_payment", "Ta’minotchi bilan hisob-kitob"
+    SUPPLIER_BALANCE_CORRECTION = "supplier_balance_correction", "Ta’minotchi balansi tuzatildi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):

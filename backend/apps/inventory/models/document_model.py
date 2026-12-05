@@ -43,6 +43,8 @@ class WarehouseDocument(BaseModel):
     supplier_name = models.CharField(max_length=255, blank=True)
     invoice_number = models.CharField(max_length=64, blank=True)
     invoice_date = models.DateField(null=True, blank=True)
+    # When an intake is to be paid for ("to‘lov muddati"); shown as overdue after it.
+    payment_due_on = models.DateField(null=True, blank=True)
     note = models.TextField(blank=True)
     created_by = models.ForeignKey(
         "accounts.User", on_delete=models.PROTECT, related_name="created_warehouse_documents"

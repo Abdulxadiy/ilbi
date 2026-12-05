@@ -1,11 +1,13 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
 from apps.catalog.models import ProductVariant
 from apps.inventory.models import StockBatch, Supplier, WarehouseDocument, WarehouseDocumentLine
-from apps.inventory.services.document_service import MAX_LINES, document_cost_totals, line_unit_cost
+from apps.inventory.services.document_service import MAX_LINES, document_cost_totals, line_cost, line_unit_cost
+from apps.inventory.services.supplier_ledger_service import balances as supplier_balances
 
 from .serializers import InventoryIdempotencyInputSerializer
 
@@ -16,12 +18,21 @@ def _user_name(user):
     return user.get_full_name() or user.username
 
 
-def _money(totals):
-    return {currency: str(amount.quantize(Decimal("0.01"))) for currency, amount in sorted(totals.items())}
+def money_map(totals):
+    """{currency: "123.45"} in a fixed order, for totals and balances."""
+    return {
+        currency: str(Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        for currency, amount in sorted(totals.items())
+    }
 
 
-class SupplierSerializer(serializers.ModelSerializer):
+class SupplierSerializer(SensitiveCostSerializerMixin, serializers.ModelSerializer):
+    """A supplier card. ``balances`` is what the shop owes the supplier per currency
+    (negative: an advance the supplier holds); it needs ``catalog.view_cost_price``."""
+
+    cost_fields = ("balances",)
     created_by_name = serializers.SerializerMethodField()
+    balances = serializers.SerializerMethodField()
 
     class Meta:
         model = Supplier
@@ -39,11 +50,18 @@ class SupplierSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "created_by_name",
+            "balances",
         ]
         read_only_fields = fields
 
     def get_created_by_name(self, obj) -> str:
         return _user_name(obj.created_by)
+
+    def get_balances(self, obj) -> dict:
+        known = self.context.get("supplier_balances")
+        if known is None:
+            known = supplier_balances(obj.tenant_id, [obj.pk]) if self.context.get("request") else {}
+        return money_map(known.get(obj.pk, {}))
 
 
 class SupplierWriteSerializer(serializers.Serializer):
@@ -96,6 +114,9 @@ class WarehouseDocumentWriteSerializer(InventoryIdempotencyInputSerializer):
     )
     invoice_number = serializers.CharField(max_length=64, required=False, allow_blank=True)
     invoice_date = serializers.DateField(required=False, allow_null=True)
+    payment_due_on = serializers.DateField(
+        required=False, allow_null=True, error_messages={"invalid": "Sanani YYYY-MM-DD ko‘rinishida kiriting."}
+    )
     note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     lines = WarehouseDocumentLineInputSerializer(many=True, required=False)
 
@@ -172,7 +193,7 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
 
     def get_cost_total(self, obj) -> str | None:
         cost = self._cost(obj)
-        return None if cost is None else str((obj.quantity * cost).quantize(Decimal("0.01")))
+        return None if cost is None else str(line_cost(obj.quantity, cost))
 
     def get_batch_label(self, obj) -> str:
         batch = obj.batch
@@ -194,14 +215,17 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
 class WarehouseDocumentListSerializer(
     SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin, serializers.ModelSerializer
 ):
-    cost_fields = ("cost_totals",)
-    supplier_fields = ("supplier", "supplier_name")
+    cost_fields = ("cost_totals", "paid_totals")
+    supplier_fields = ("supplier", "supplier_name", "payment_status", "payment_overdue")
     display_number = serializers.CharField(read_only=True)
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     supplier_name = serializers.SerializerMethodField()
     lines_count = serializers.SerializerMethodField()
     cost_totals = serializers.SerializerMethodField()
+    payment_status = serializers.SerializerMethodField()
+    payment_overdue = serializers.SerializerMethodField()
+    paid_totals = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     completed_by_name = serializers.SerializerMethodField()
 
@@ -219,9 +243,13 @@ class WarehouseDocumentListSerializer(
             "supplier_name",
             "invoice_number",
             "invoice_date",
+            "payment_due_on",
             "note",
             "lines_count",
             "cost_totals",
+            "payment_status",
+            "payment_overdue",
+            "paid_totals",
             "created_by_name",
             "created_at",
             "completed_by_name",
@@ -251,8 +279,31 @@ class WarehouseDocumentListSerializer(
     def get_cost_totals(self, obj) -> dict:
         page_totals = self.context.get("document_cost_totals")
         if page_totals is not None:
-            return _money(page_totals.get(obj.pk, {}))
-        return _money(document_cost_totals(self._lines(obj), self.context.get("stock_costs")))
+            return money_map(page_totals.get(obj.pk, {}))
+        return money_map(document_cost_totals(self._lines(obj), self.context.get("stock_costs")))
+
+    def _payment(self, obj):
+        # Filled by the view from SupplierLedgerService's document_payments(); only a
+        # completed intake with a supplier has one.
+        return (self.context.get("document_payments") or {}).get(obj.pk)
+
+    def get_payment_status(self, obj) -> str | None:
+        """``paid``, ``partial`` or ``unpaid``; null when the document is not a supplier's intake."""
+        payment = self._payment(obj)
+        return payment["status"] if payment else None
+
+    def get_payment_overdue(self, obj) -> bool:
+        payment = self._payment(obj)
+        return bool(
+            payment
+            and payment["status"] != "paid"
+            and obj.payment_due_on
+            and obj.payment_due_on < timezone.localdate()
+        )
+
+    def get_paid_totals(self, obj) -> dict | None:
+        payment = self._payment(obj)
+        return money_map(payment["paid"]) if payment else None
 
     def get_created_by_name(self, obj) -> str:
         return _user_name(obj.created_by)
@@ -262,7 +313,7 @@ class WarehouseDocumentListSerializer(
 
 
 class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
-    cost_fields = ("cost_totals", "expected_profit")
+    cost_fields = ("cost_totals", "paid_totals", "expected_profit")
     lines = serializers.SerializerMethodField()
     sale_totals = serializers.SerializerMethodField()
     expected_profit = serializers.SerializerMethodField()
@@ -279,7 +330,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
         ]
         read_only_fields = fields
 
-    supplier_fields = ("supplier", "supplier_name", "supplier_tax_id")
+    supplier_fields = ("supplier", "supplier_name", "supplier_tax_id", "payment_status", "payment_overdue")
 
     def get_lines(self, obj) -> list:
         return WarehouseDocumentLineOutputSerializer(self._lines(obj), many=True, context=self.context).data
@@ -291,7 +342,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
             totals[currency] = (
                 totals.get(currency, Decimal("0")) + line.quantity * line.product_variant.price_recommended
             )
-        return _money(totals)
+        return money_map(totals)
 
     def get_expected_profit(self, obj) -> dict | None:
         if obj.kind != WarehouseDocument.KIND_INTAKE:
@@ -303,7 +354,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
             currency = line.product_variant.currency
             sale[currency] = sale.get(currency, Decimal("0")) + line.quantity * line.product_variant.price_recommended
             cost[currency] = cost.get(currency, Decimal("0")) + line.quantity * line.cost_price
-        return _money({currency: sale[currency] - cost[currency] for currency in sale})
+        return money_map({currency: sale[currency] - cost[currency] for currency in sale})
 
     def get_cancelled_by_name(self, obj) -> str:
         return _user_name(obj.cancelled_by)

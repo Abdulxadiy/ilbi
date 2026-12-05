@@ -21,10 +21,15 @@ from .views.document_views import (
 )
 from .views.stock_views import DeficitStockListView, StockDetailView, StockListView
 from .views.supplier_views import (
+    SupplierBalanceSummaryView,
+    SupplierCorrectionView,
     SupplierDirectoryActiveView,
     SupplierDirectoryDetailView,
     SupplierDirectoryListCreateView,
     SupplierHistoryView,
+    SupplierLedgerExportView,
+    SupplierLedgerView,
+    SupplierPaymentView,
 )
 from .views.transfer_views import (
     TenantTransferCloseDiscrepancyView,
@@ -43,6 +48,11 @@ urlpatterns = [
     path("supplier-directory/history/", SupplierHistoryView.as_view(), name="supplier-directory-history"),
     path("supplier-directory/<int:supplier_id>/", SupplierDirectoryDetailView.as_view(), name="supplier-directory-detail"),
     path("supplier-directory/<int:supplier_id>/active/", SupplierDirectoryActiveView.as_view(), name="supplier-directory-active"),
+    path("supplier-directory/summary/", SupplierBalanceSummaryView.as_view(), name="supplier-directory-summary"),
+    path("supplier-directory/<int:supplier_id>/ledger/", SupplierLedgerView.as_view(), name="supplier-ledger"),
+    path("supplier-directory/<int:supplier_id>/ledger/export/", SupplierLedgerExportView.as_view(), name="supplier-ledger-export"),
+    path("supplier-directory/<int:supplier_id>/payments/", SupplierPaymentView.as_view(), name="supplier-payments"),
+    path("supplier-directory/<int:supplier_id>/corrections/", SupplierCorrectionView.as_view(), name="supplier-corrections"),
     path("documents/", WarehouseDocumentListCreateView.as_view(), name="warehouse-documents"),
     path("documents/<int:document_id>/", WarehouseDocumentDetailView.as_view(), name="warehouse-document-detail"),
     path("documents/<int:document_id>/complete/", WarehouseDocumentCompleteView.as_view(), name="warehouse-document-complete"),
