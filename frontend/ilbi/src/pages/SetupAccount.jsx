@@ -465,7 +465,7 @@ export default function SetupAccount() {
               <Clock size={32} />
             </div>
             <h1 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 10px 0' }}>
-              Havola Muddati Tugagan
+              Havola muddati tugagan
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: 13.5, lineHeight: 1.6, margin: '0 0 24px 0' }}>
               {errorMsg || (purpose === 'reset_password'

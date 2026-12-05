@@ -70,7 +70,7 @@ try {
   // in flight, so "settled" alone could pass while the dialog was still shut; wait for the dialog itself.
   const openCheckout = async () => {
     await click('To‘lovga O‘tish');
-    await wait('[...document.querySelectorAll("dialog[open]")].some(node=>node.textContent.includes("To‘lovni Qabul Qilish"))'); await settled();
+    await wait('[...document.querySelectorAll("dialog[open]")].some(node=>node.textContent.includes("To‘lovni qabul qilish"))'); await settled();
   };
   const shot = async name => writeFile(join(artifacts, name + '.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const toggle = async fast => {
@@ -240,7 +240,7 @@ try {
   await openCheckout();
   assert.equal(await browser.evaluate('document.querySelector("input[name=debt_due_date]").value'), '2035-03-15');
   await click('Sotuvni Tasdiqlash'); await settled();
-  await wait('document.querySelector("dialog[open]")?.textContent.includes("Sotuv Muvaffaqiyatli")'); await close();
+  await wait('document.querySelector("dialog[open]")?.textContent.includes("Sotuv muvaffaqiyatli")'); await close();
   await browser.evaluate('(async()=>{window.debtQAApi=(await import("/src/api/client.js")).salesApi;return true})()');
   assert.equal(await browser.evaluate(`debtQAApi.getCounterparty(${seed.customer_id}).then(cp=>cp.debt_due_date)`), '2035-03-15');
 

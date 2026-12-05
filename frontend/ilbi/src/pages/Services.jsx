@@ -374,7 +374,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Ichki Valyuta Kursi (1 USD / UZS)
+                  Ichki valyuta kursi (1 USD / UZS)
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Faqat ichki ma’lumot va alohida kalkulyator uchun. POS narxi va to‘lovi UZS’da yuritiladi.
@@ -578,7 +578,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Telegram Guruh yoki Kanal Integratsiyasi
+                  Telegram guruh yoki kanal integratsiyasi
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Kunlik savdo va smena Z-hisobotlarini avtomatik qabul qiluvchi guruh yoki kanal ID si
@@ -740,7 +740,7 @@ function TenantServices() {
           <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Hisobotlar Yuborilish Manzili
+                Hisobotlar yuborilish manzili
               </h3>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                 Kunlik avtomatik hisobot va kassa smenasi yopilgandagi Z-hisobot qayerga yuborilishini belgilang
@@ -922,7 +922,7 @@ function TenantServices() {
           {/* Card: Web Interfeys va Qo'shimcha Signallar */}
           <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Web Interfeys va Qo‘shimcha Signallar
+              Web interfeys va qo‘shimcha signallar
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1077,7 +1077,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Avtomatik Kunlik Hisobot Vaqti
+                  Avtomatik kunlik hisobot vaqti
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Celery Beat orqali do‘konning kunlik umumiy balansi va savdo natijalari avtomatik yuboriladigan reja vaqti
@@ -1342,7 +1342,7 @@ function TenantServices() {
           <div className="glass-card" style={{ padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ maxWidth: 650 }}>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Qo‘lda Tezkor Hisobot Yuborish (Instant Trigger)
+                Qo‘lda tezkor hisobot yuborish (Instant Trigger)
               </h3>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                 Rejadagi kechki soatni kutmasdan, bugungi ayni paytgacha bo‘lgan barcha savdolar va kassa holatini Telegramdagi belgilangan manzilga darhol yuborish.

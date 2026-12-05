@@ -144,7 +144,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
       <div>
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Do‘konning Umumiy Holati & Balansi
+            Do‘konning umumiy holati va balansi
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' }}>
             Do‘kon kapitali, umumiy nasiyalar qarzi, ombor qiymati va barcha davrlardagi umumiy natijalar
@@ -223,7 +223,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
       <div>
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Davriy Moliyaviy Tahlil
+            Davriy moliyaviy tahlil
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' }}>
             Tanlangan davr bo‘yicha tushum, berilgan nasiyalar, sof foyda va chiqimlar
@@ -350,7 +350,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <CreditCard size={18} />
-              To‘lov Turlari Taqsimoti
+              To‘lov turlari taqsimoti
             </h2>
             <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Naqd pul, bank kartasi va nasiya xaridlari
@@ -442,7 +442,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Award size={18} />
-              Kassirlar Peshqadamligi
+              Kassirlar peshqadamligi
             </h2>
             <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Xodimlar bo‘yicha cheklar soni va umumiy savdo natijalari
@@ -507,7 +507,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
         <div style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <ShoppingBag size={18} />
-            Eng Ko‘p Sotilgan Tovar (Top-10)
+            Eng ko‘p sotilgan tovar (Top-10)
           </h2>
           <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
             Tanlangan davrda eng xaridorgir mahsulotlar va ularning aylanmasi

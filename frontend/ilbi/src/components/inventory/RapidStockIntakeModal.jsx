@@ -528,7 +528,7 @@ export default function RapidStockIntakeModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} title="Tovar Kirimi (Tezkor Partiya Oqimi)" maxWidth={1120}>
+      <Modal isOpen={isOpen} onClose={onClose} title="Tovar kirimi (tezkor partiya oqimi)" maxWidth={1120}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* Top Header with Title and Auto-Saved Draft status */}
         <div

@@ -1372,7 +1372,7 @@ export default function Inventory() {
       />
 
       {/* Modal 2: Qoldiqni To‘g‘rilash (Stock Adjust) */}
-      <Modal isOpen={adjustModalOpen} onClose={() => setAdjustModalOpen(false)} title="Ombor Qoldig‘ini Tuzatish" maxWidth={760}>
+      <Modal isOpen={adjustModalOpen} onClose={() => setAdjustModalOpen(false)} title="Ombor qoldig‘ini tuzatish" maxWidth={760}>
         <form onSubmit={handleAdjustSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={formDirection === 'in'} />
           <div>
@@ -1458,7 +1458,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 3: Mijoz Qaytardi (Customer Return) */}
-      <Modal isOpen={customerReturnModalOpen} onClose={() => setCustomerReturnModalOpen(false)} title="Mijozdan Tovarni Qaytarib Olish (Cheksiz)" maxWidth={760}>
+      <Modal isOpen={customerReturnModalOpen} onClose={() => setCustomerReturnModalOpen(false)} title="Mijozdan tovarni qaytarib olish (cheksiz)" maxWidth={760}>
         <form onSubmit={handleCustomerReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={true} />
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 'var(--radius-sm)', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', color: 'var(--accent-blue)', fontSize: 13 }}>
@@ -1536,7 +1536,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 4: Ta’minotchiga Qaytarish (Supplier Return) */}
-      <Modal isOpen={supplierReturnModalOpen} onClose={() => setSupplierReturnModalOpen(false)} title="Ta’minotchiga Tovarni Qaytarish" maxWidth={760}>
+      <Modal isOpen={supplierReturnModalOpen} onClose={() => setSupplierReturnModalOpen(false)} title="Ta’minotchiga tovarni qaytarish" maxWidth={760}>
         <form onSubmit={handleSupplierReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={false} />
           <div>
@@ -1605,7 +1605,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 5: Write-off / Hisobdan chiqarish */}
-      <Modal isOpen={writeOffModalOpen} onClose={() => setWriteOffModalOpen(false)} title="Hisobdan Chiqarish (Isrofgarchilik)" maxWidth={760}>
+      <Modal isOpen={writeOffModalOpen} onClose={() => setWriteOffModalOpen(false)} title="Hisobdan chiqarish (isrofgarchilik)" maxWidth={760}>
         <form onSubmit={handleWriteOffSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={false} />
           <div style={{ padding: 12, borderRadius: 'var(--radius-xs)', background: 'rgba(var(--danger-rgb), 0.1)', border: '1px solid rgba(var(--danger-rgb), 0.2)', color: 'var(--accent-rose)', fontSize: 13 }}>
@@ -1679,7 +1679,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 6: Variant Stock Detail */}
-      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Ombor Qoldig‘i Tafsilotlari" maxWidth={500}>
+      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Ombor qoldig‘i tafsilotlari" maxWidth={500}>
         {selectedStockDetail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div

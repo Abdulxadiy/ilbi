@@ -144,7 +144,7 @@ try{
  await browser.resize(390,740);await delay(150);assert.equal(await menuFits(),true);assert.equal(await contentFits(),true,'The new product form must fit on mobile');
  await escape();await escape();await wait('!document.querySelector("dialog[open]")');
  await browser.resize(1280,900);
- await click('Kategoriyalarni Boshqarish');await wait('Boolean(document.querySelector("dialog[open]"))');
+ await click('Kategoriyalarni boshqarish');await wait('Boolean(document.querySelector("dialog[open]"))');
  await browser.resize(390,740);await delay(150);assert.equal(await contentFits(),true,'The category manager must fit on mobile');
  await browser.resize(1280,900);
  await click('Yangi Kategoriya');await wait('Boolean(document.querySelector("dialog[open] [aria-haspopup=listbox]"))');await delay(250);

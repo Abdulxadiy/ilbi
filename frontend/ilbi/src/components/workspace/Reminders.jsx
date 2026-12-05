@@ -74,7 +74,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
     return (
       <section className={`workspace-card workspace-reminders ${compact ? 'compact' : ''}`} style={{ padding: '4px 0' }}>
         <div className="workspace-card-heading" style={{ paddingBottom: 12, marginBottom: 8, borderBottom: '1px solid var(--border-subtle)' }}>
-          <h2><BellRing size={18} /> Yangi topshiriq / Eslatma</h2>
+          <h2><BellRing size={18} /> Yangi topshiriq / eslatma</h2>
           <button
             type="button"
             className="workspace-text-button"
@@ -135,7 +135,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
   return (
     <section className={`workspace-card workspace-reminders ${compact ? 'compact' : ''}`}>
       <div className="workspace-card-heading">
-        <h2><BellRing size={18} /> Eslatmalar & Topshiriqlar</h2>
+        <h2><BellRing size={18} /> Eslatmalar va topshiriqlar</h2>
         <button className="workspace-text-button" onClick={() => setCreating(true)} type="button">
           <Plus size={15} /> Topshiriq biriktirish
         </button>

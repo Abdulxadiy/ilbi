@@ -56,7 +56,7 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ImageIcon size={18} color="var(--primary)" />
                 <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Mahsulot Rasmlari ({galleryImages.length}/3)
+                  Mahsulot rasmlari ({galleryImages.length}/3)
                 </h4>
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Maksimal 3 ta rasm</span>
@@ -201,7 +201,7 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Layers size={18} color="var(--primary)" />
                 <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Yangi Variant Qo‘shish
+                  Yangi variant qo‘shish
                 </h4>
               </div>
               <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>

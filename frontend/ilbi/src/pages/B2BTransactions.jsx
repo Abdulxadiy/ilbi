@@ -940,7 +940,7 @@ export default function B2BTransactions() {
       </Modal>
 
       {/* Modal: Reject B2B Transfer */}
-      <Modal isOpen={b2bRejectModalOpen} onClose={() => setB2BRejectModalOpen(false)} title="B2B Fakturasini Rad Etish">
+      <Modal isOpen={b2bRejectModalOpen} onClose={() => setB2BRejectModalOpen(false)} title="B2B fakturasini rad etish">
         <form onSubmit={handleConfirmRejectB2B} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <label htmlFor="b2b-transactions-rad-etish-sababi-majburiy" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>

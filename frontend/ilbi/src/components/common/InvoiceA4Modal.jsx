@@ -530,7 +530,7 @@ export default function InvoiceA4Modal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Rasmiy Hisob-Faktura (A4 format)"
+      title="Rasmiy hisob-faktura (A4 format)"
       maxWidth={900}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

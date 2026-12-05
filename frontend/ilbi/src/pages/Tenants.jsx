@@ -507,7 +507,7 @@ export default function Tenants() {
       <Modal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Yangi Do‘kon (Tenant) Qo‘shish"
+        title="Yangi do‘kon (Tenant) qo‘shish"
       >
         <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>

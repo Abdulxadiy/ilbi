@@ -261,7 +261,7 @@ export default function Audit() {
       </div>
 
       {/* Changes Diff Modal */}
-      <Modal isOpen={Boolean(viewLog)} onClose={() => setViewLog(null)} title="Amal O‘zgarishlari Tafsiloti">
+      <Modal isOpen={Boolean(viewLog)} onClose={() => setViewLog(null)} title="Amal o‘zgarishlari tafsiloti">
         {viewLog && (
           <div>
             <div style={{ marginBottom: 14, fontSize: 13, color: 'var(--text-secondary)' }}>

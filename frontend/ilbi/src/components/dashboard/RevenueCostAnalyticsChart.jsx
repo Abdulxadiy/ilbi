@@ -466,7 +466,7 @@ export default function RevenueCostAnalyticsChart({
                 color: 'var(--text-primary)',
               }}
             >
-              Tushum va Xarajatlar (Revenue and costs)
+              Tushum va xarajatlar (Revenue and costs)
             </h3>
             {pointsData.every((point) => point.isEmpty) && (
               <span

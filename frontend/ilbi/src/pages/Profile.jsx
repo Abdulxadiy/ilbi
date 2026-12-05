@@ -403,7 +403,7 @@ export default function Profile() {
       {/* Edit Form */}
       <form onSubmit={handleSaveProfile} className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
-          Shaxsiy Ma’lumotlarni Tahrirlash
+          Shaxsiy ma’lumotlarni tahrirlash
         </h4>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
@@ -674,7 +674,7 @@ export default function Profile() {
       {/* Security & Password Section */}
       <div className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
-          Xavfsizlik & Parol Boshqaruvi
+          Xavfsizlik va parol boshqaruvi
         </h4>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
@@ -695,7 +695,7 @@ export default function Profile() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <Lock size={16} style={{ color: 'var(--primary)' }} />
                 <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Parolni O‘zgartirish
+                  Parolni o‘zgartirish
                 </span>
               </div>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
@@ -723,7 +723,7 @@ export default function Profile() {
               }}
             >
               <KeyRound size={15} />
-              <span>Parolni O‘zgartirish</span>
+              <span>Parolni o‘zgartirish</span>
             </button>
           </div>
 
@@ -782,7 +782,7 @@ export default function Profile() {
       <Modal
         isOpen={showPasswordModal}
         onClose={closePasswordModal}
-        title="Parolni O‘zgartirish"
+        title="Parolni o‘zgartirish"
         maxWidth={440}
       >
         <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -961,7 +961,7 @@ export default function Profile() {
       <Modal
         isOpen={showResetInfoModal}
         onClose={() => setShowResetInfoModal(false)}
-        title="Parolni Qayta Tiklash Havolasi"
+        title="Parolni qayta tiklash havolasi"
         maxWidth={480}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

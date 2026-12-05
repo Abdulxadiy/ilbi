@@ -254,7 +254,7 @@ export default function Documentation() {
                 margin: '0 0 6px',
               }}
             >
-              Foydalanish Qo‘llanmasi va Huquqiy Hujjatlar
+              Foydalanish qo‘llanmasi va huquqiy hujjatlar
             </h1>
             <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, maxWidth: 750, lineHeight: 1.5 }}>
               {isAdmin && 'Siz Platform Administratorisiz: barcha qo‘llanmalarni ko‘rishingiz va to‘g‘ridan-to‘g‘ri tahrirlashingiz mumkin.'}
@@ -450,7 +450,7 @@ export default function Documentation() {
                 letterSpacing: '-0.02em',
               }}
             >
-              Ommaviy Oferta va Maxfiylik Shartlariga Rozilik Sertifikati
+              Ommaviy oferta va maxfiylik shartlariga rozilik sertifikati
             </h2>
             <p
               style={{

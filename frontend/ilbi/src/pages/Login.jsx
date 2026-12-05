@@ -990,7 +990,7 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Tiklash Havolasi Yuborildi
+                      Tiklash havolasi yuborildi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Elektron pochtangizni tekshiring
@@ -1090,7 +1090,7 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Emailga Yuborib Bo‘lmadi
+                      Emailga yuborib bo‘lmadi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Email biriktirilmagan yoki login noto‘g‘ri

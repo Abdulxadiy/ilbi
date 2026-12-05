@@ -55,8 +55,8 @@ export default function WorkspaceTools({ tool, onClose, navItems = [], favorites
     favorites: 'Sevimli bo‘limlar',
     shortcuts: 'Klaviatura yordamchisi',
     imports: 'XLSX orqali yuklash',
-    reminders: 'Eslatmalar & Topshiriqlar',
-    new_reminder: 'Yangi topshiriq / Eslatma biriktirish',
+    reminders: 'Eslatmalar va topshiriqlar',
+    new_reminder: 'Yangi topshiriq / eslatma biriktirish',
     debt_payment: 'Qarz to‘lovini qabul qilish'
   };
   const isReminder = tool?.includes('reminder');

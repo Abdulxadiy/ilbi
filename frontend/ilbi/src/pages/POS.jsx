@@ -1557,7 +1557,7 @@ export default function POS() {
       <Modal
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
-        title="To‘lovni Qabul Qilish"
+        title="To‘lovni qabul qilish"
         maxWidth={isSplitCheckout ? 840 : 540}
       >
         <form onSubmit={handleConfirmSale} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2232,12 +2232,12 @@ export default function POS() {
       </Modal>
 
       {/* Receipt Print Modal */}
-      <Modal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} title="Chek Kvitansiyasi" maxWidth={440}>
+      <Modal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} title="Chek kvitansiyasi" maxWidth={440}>
         <div style={{ textAlign: 'center', padding: '10px 0' }}>
           <div className="no-print">
             <CheckCircle size={36} color="var(--accent-emerald)" style={{ margin: '0 auto 8px' }} />
             <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 2px', color: 'var(--text-primary)' }}>
-              Sotuv Muvaffaqiyatli Yakunlandi!
+              Sotuv muvaffaqiyatli yakunlandi!
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: 12, margin: '0 0 16px' }}>
               {completedSales.length > 1

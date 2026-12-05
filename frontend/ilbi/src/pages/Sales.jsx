@@ -894,7 +894,7 @@ export default function Sales() {
       </div>
 
       {/* Modal 1: Sale Detail / Printable Thermal Receipt */}
-      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Sotuv Cheki Tafsilotlari">
+      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Sotuv cheki tafsilotlari">
         {loadingDetail ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}><IlbiLoader label="Yuklanmoqda..." /></div>
         ) : selectedSaleDetail ? (
@@ -1204,7 +1204,7 @@ export default function Sales() {
       </Modal>
 
       {/* Modal 3: Void Item in Sale */}
-      <Modal isOpen={voidItemModalOpen} onClose={() => setVoidItemModalOpen(false)} title="Pozitsiyani Bekor Qilish">
+      <Modal isOpen={voidItemModalOpen} onClose={() => setVoidItemModalOpen(false)} title="Pozitsiyani bekor qilish">
         <form onSubmit={handleConfirmVoidItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {selectedItemToVoid && (
             <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
@@ -1294,7 +1294,7 @@ export default function Sales() {
                 cursor: 'pointer',
               }}
             >
-              {submittingItemVoid ? 'Bekor qilinmoqda...' : 'Pozitsiyani Bekor Qilish'}
+              {submittingItemVoid ? 'Bekor qilinmoqda...' : 'Pozitsiyani bekor qilish'}
             </button>
           </div>
         </form>

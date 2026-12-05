@@ -1054,7 +1054,7 @@ export default function Catalog() {
       >
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>
-            Mahsulotlar & Tovar Nomenklaturasi
+            Mahsulotlar va tovar nomenklaturasi
           </h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
             Narxlar, shtrix-kodlar, rasmlar va qoldiqlar nazorati
@@ -1069,7 +1069,7 @@ export default function Catalog() {
             title="Kategoriyalarni ko‘rish, tahrirlash va o‘chirish"
           >
             <FolderTree size={16} />
-            <span>Kategoriyalarni Boshqarish</span>
+            <span>Kategoriyalarni boshqarish</span>
           </button>
 
           <button
@@ -1501,7 +1501,7 @@ export default function Catalog() {
       <Modal
         isOpen={productModalOpen}
         onClose={() => setProductModalOpen(false)}
-        title="Yangi Mahsulot Qo‘shish"
+        title="Yangi mahsulot qo‘shish"
         maxWidth={800}
       >
         <form onSubmit={handleProductSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2032,7 +2032,7 @@ export default function Catalog() {
       <Modal
         isOpen={categoryModalOpen}
         onClose={() => setCategoryModalOpen(false)}
-        title="Yangi Kategoriya Qo‘shish"
+        title="Yangi kategoriya qo‘shish"
         maxWidth={680}
       >
         <form onSubmit={handleCategorySubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2240,7 +2240,7 @@ export default function Catalog() {
           setManageCategoriesModalOpen(false);
           setEditingCategory(null);
         }}
-        title="Kategoriyalarni Boshqarish"
+        title="Kategoriyalarni boshqarish"
         maxWidth={800}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

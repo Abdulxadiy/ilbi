@@ -361,7 +361,7 @@ export default function Shifts() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <h3 style={{ fontSize: 19, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  Joriy Kassa Smenasi ({isShiftOpen ? 'Jonli Holat' : 'Yopiq'})
+                  Joriy kassa smenasi ({isShiftOpen ? 'jonli holat' : 'yopiq'})
                 </h3>
                 <span
                   style={{
@@ -792,7 +792,7 @@ export default function Shifts() {
           <button className="btn btn-primary" disabled={openingShift || !canManageShift}>{openingShift ? 'Ochilmoqda...' : 'Smenani ochish'}</button>
         </form>
       </Modal>
-      <Modal isOpen={closeShiftModalOpen} onClose={() => setCloseShiftModalOpen(false)} title="Smenani Yopish & Z-Hisobot">
+      <Modal isOpen={closeShiftModalOpen} onClose={() => setCloseShiftModalOpen(false)} title="Smenani yopish va Z-hisobot">
         <form onSubmit={handleCloseShiftSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ padding: 14, background: 'var(--bg-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-card)' }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Tizim bo‘yicha kutilayotgan naqd pul:</div>
@@ -881,14 +881,14 @@ export default function Shifts() {
               disabled={submittingClose}
               style={{ padding: '10px 22px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--primary)', color: 'var(--primary-foreground)', fontWeight: 800, cursor: 'pointer' }}
             >
-              {submittingClose ? 'Yopilmoqda...' : 'Smenani Yopish & Z-Chek'}
+              {submittingClose ? 'Yopilmoqda...' : 'Smenani yopish va Z-chek'}
             </button>
           </div>
         </form>
       </Modal>
 
       {/* Modal 2: Expense Modal */}
-      <Modal isOpen={expenseModalOpen} onClose={() => setExpenseModalOpen(false)} title="Kassadan Chiqim Qilish">
+      <Modal isOpen={expenseModalOpen} onClose={() => setExpenseModalOpen(false)} title="Kassadan chiqim qilish">
         <form onSubmit={handleExpenseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -1073,7 +1073,7 @@ export default function Shifts() {
       </Modal>
 
       {/* Modal 3: Income Modal */}
-      <Modal isOpen={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Kassaga Qo‘shimcha Kirim">
+      <Modal isOpen={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Kassaga qo‘shimcha kirim">
         <form onSubmit={handleIncomeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>

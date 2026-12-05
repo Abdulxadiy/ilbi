@@ -254,7 +254,7 @@ function TenantDashboard() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-              Platforma Administratori Boshqaruv Markazi
+              Platforma administratori boshqaruv markazi
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Do‘konlar, xodimlar, sotuvchi profillari va audit amallarini boshqarish
@@ -407,7 +407,7 @@ function TenantDashboard() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>
-                Do‘konlar (Tenants) Ro‘yxati va Tezkor Holati
+                Do‘konlar (Tenants) ro‘yxati va tezkor holati
               </h3>
               <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>
                 Tizimda ro‘yxatdan o‘tgan barcha savdo nuqtalari
@@ -559,7 +559,7 @@ function TenantDashboard() {
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>
-                  Xavfsizlik: Foydalanuvchini Blokdan Chiqarish (Unban)
+                  Xavfsizlik: foydalanuvchini blokdan chiqarish (Unban)
                 </h3>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
                   Parolni ko‘p marta xato kiritib cheklangan hisoblar
@@ -629,7 +629,7 @@ function TenantDashboard() {
         <Modal
           isOpen={createModalOpen}
           onClose={() => setCreateModalOpen(false)}
-          title="Yangi Do‘kon (Tenant) Yaratish"
+          title="Yangi do‘kon (Tenant) yaratish"
         >
           <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
@@ -777,7 +777,7 @@ function TenantDashboard() {
       <div>
         <div style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Do‘konning Umumiy Holati & Balansi
+            Do‘konning umumiy holati va balansi
           </h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
             Do‘koningizning jami kapitali, mijozlar qarzi, ombor qiymati va barcha davrlardagi umumiy natijalari
@@ -1026,7 +1026,7 @@ function TenantDashboard() {
         >
           <div>
             <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Davriy Moliyaviy Tahlil
+              Davriy moliyaviy tahlil
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Tanlangan davr bo‘yicha tushum, xarajat, yangi berilgan nasiya va sof foyda
@@ -1341,7 +1341,7 @@ function TenantDashboard() {
         {/* Payment Methods Breakdown */}
         <div className="glass-card" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 4px' }}>
-            To‘lov Turlari Taqsimoti
+            To‘lov turlari taqsimoti
           </h3>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 20px' }}>
             Naqd pul, bank kartasi va nasiya xaridlari
@@ -1432,7 +1432,7 @@ function TenantDashboard() {
         {/* Cashier Leaderboard */}
         <div className="glass-card" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px' }}>
-            Kassirlar Peshqadamligi
+            Kassirlar peshqadamligi
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {data?.cashiers_leaderboard && data.cashiers_leaderboard.length > 0 ? (
@@ -1514,7 +1514,7 @@ function TenantDashboard() {
 
         <div className="glass-card" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px' }}>
-            Eng Ko‘p Sotilgan Tovar (Top-10)
+            Eng ko‘p sotilgan tovar (Top-10)
           </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {data?.top_products && data.top_products.length > 0 ? (

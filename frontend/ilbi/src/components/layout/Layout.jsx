@@ -310,7 +310,7 @@ function LayoutContent({ children }) {
       <Modal
         isOpen={shiftModalOpen}
         onClose={() => setShiftModalOpen(false)}
-        title="Kassa Smenasini Yopish & Z-Hisobot"
+        title="Kassa smenasini yopish va Z-hisobot"
       >
         <form onSubmit={handleCloseShift} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Expected Cash Box */}
@@ -435,7 +435,7 @@ function LayoutContent({ children }) {
               disabled={closing}
               className="btn btn-primary"
             >
-              {closing ? 'Yopilmoqda...' : 'Smenani Yopish & Z-Hisobot'}
+              {closing ? 'Yopilmoqda...' : 'Smenani yopish va Z-hisobot'}
             </button>
           </div>
         </form>
@@ -458,7 +458,7 @@ function LayoutContent({ children }) {
       <Modal
         isOpen={notifModalOpen}
         onClose={() => setNotifModalOpen(false)}
-        title="Xabarnomalar va B2B Bildirishnomalar"
+        title="Xabarnomalar va B2B bildirishnomalar"
         maxWidth={720}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -584,7 +584,7 @@ function LayoutContent({ children }) {
         <Modal
           isOpen
           onClose={() => { setRemindersModalOpen(false); setInitiallyCreatingReminder(false); }}
-          title="Eslatmalar va Xodimlarga topshiriqlar"
+          title="Eslatmalar va xodimlarga topshiriqlar"
           maxWidth={760}
           overflow="visible"
         >
