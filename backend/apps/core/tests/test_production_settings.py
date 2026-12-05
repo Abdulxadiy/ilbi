@@ -102,6 +102,22 @@ def test_invalid_production_configuration_fails_before_startup(overrides, field)
     assert "synthetic-private-value" not in result.stderr
 
 
+def test_the_production_server_application_starts():
+    # Gunicorn imports config.wsgi, which loads every middleware before the
+    # first request and without the checks runserver makes first. An import
+    # cycle there (api.exceptions and api.renderers, 2026-12-05) stopped the
+    # whole site from starting while every in-process test still passed.
+    result = run("""
+from unittest.mock import patch
+with patch('dotenv.load_dotenv', return_value=False):
+    from config.wsgi import application
+from django.urls import resolve
+print(application._middleware_chain is not None, resolve('/api/v1/auth/profile/').url_name is not None)
+""")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["True", "True"]
+
+
 def test_https_is_not_redirected_and_private_internal_http_remains_usable():
     result = run("""
 import django, json

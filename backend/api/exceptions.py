@@ -23,7 +23,6 @@ from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
-from rest_framework.views import exception_handler
 
 VALIDATION_SUMMARY = "Kiritilgan ma'lumotlarda xatolik bor."
 CODE = re.compile(r"[a-z][a-z0-9_]*")
@@ -162,6 +161,12 @@ def exception_code(exc, data):
 
 
 def custom_exception_handler(exc, context):
+    # Imported here, not at the top: rest_framework.views reads the renderer
+    # setting while it loads, and that renderer (api.renderers) imports this
+    # module. The middleware imports this module first when the production
+    # server starts, so a top-level import would stop it with a circular import.
+    from rest_framework.views import exception_handler
+
     response = exception_handler(exc, context)
 
     if response is None:
