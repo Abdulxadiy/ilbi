@@ -1,5 +1,7 @@
 # ILBI — loyiha auditi, vazifalar va muhokamalar
 
+> **Eskirgan hujjat.** Bu fayl 2026-10-16 holatini aks ettiradi va endi yangilanmaydi. Undan keyin kod ancha o‘zgargan, shuning uchun bu yerdagi holatlar (masalan, “Muhokama kutilmoqda”) joriy kodga mos kelmasligi mumkin. 2026-12-04 da loyiha qayta to‘liq audit qilindi; yangi ro‘yxat tuzatishlar tugagach `docs/` ga qo‘shiladi. Ish rejasini bu faylga qarab tuzmang: u tarix uchun saqlanadi.
+
 **Dastlabki audit sanasi:** 2026-10-12. **So‘nggi yangilanish:** 2026-10-16.  
 **Holat:** 1, 2.1, 3, 4, 5, 7, 8, 9, 10, 11, 12, kengaytirilgan 13, 14 va 15-qadamlarning qayd etilgan lokal ishlari bajarilgan. Production Nginx cheklovlari 18 TLS/Compose/rate-limit testidan o‘tgan. 15-qadamda production demo login/sessiya/link/notification chegaralari yopildi; 802 backend testi va alohida bitta slow test — jami 803 test o‘tdi. Haqiqiy serverga deploy qilinmagan. Fiskal integratsiya, 6-qadam va Cloudflare WAF/DDoS ulanishi keyinga qoldirilgan.
 **Joriy ko‘rsatma:** foydalanuvchi demo xavfini “yopa hammasini” deb tuzatishni va uch himoyani birinchi o‘ringa qo‘yishni topshirdi. Aniqlashtirishda `ilbi.uz` hali sotib olinmagani (bron), Cloudflarega ulanmagani va production server yo‘qligini bildirdi; WAF/DDoS ulanishini hozircha keyinga qoldirishni ma’qulladi. Lokal demo himoyasi yakunlanadi; domen/server/DNS o‘zgartirilmaydi.
