@@ -32,6 +32,7 @@ from api.permissions import (
     IsTenantMember,
     IsTenantOwnerOrPlatformAdmin,
 )
+from apps.core.formatting import format_money
 from apps.accounts.models import Employee
 from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.password_reset_service import request_password_reset_for_user
@@ -640,7 +641,7 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         effective_rate = tenant.effective_usd_rate
-        rate_text = f"{effective_rate:,.2f} UZS" if effective_rate is not None else "Kurs mavjud emas"
+        rate_text = format_money(effective_rate, "UZS") if effective_rate is not None else "Kurs mavjud emas"
         test_msg = (
             "🔔 *ILBI Test Bildirishnomasi*\n\n"
             f"🏢 *Do'kon:* {escape_markdown(tenant.name)}\n"

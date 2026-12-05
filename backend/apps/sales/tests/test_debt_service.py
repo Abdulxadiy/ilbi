@@ -194,6 +194,7 @@ class TestDebtThresholdNotifications:
         )
         assert notifs.count() == 1
         assert "USD" in notifs.first().title
+        assert notifs.first().message == f"{cp.name} ning qarzi $1,500.00 ga yetdi!"
 
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_crossing_uzs_threshold_sends_telegram_to_owner(self, mock_delay, tenant, owner, django_capture_on_commit_callbacks):
@@ -214,7 +215,7 @@ class TestDebtThresholdNotifications:
         assert args[0] == "chat_owner_123"
         assert "QARZ CHEGARASI OGOHLANTIRISHI" in args[1]
         assert "Alijon" in args[1]
-        assert "12,000,000.00 UZS" in args[1]
+        assert "12\u00a0000\u00a0000 UZS" in args[1]
 
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_crossing_usd_threshold_sends_telegram_to_owner(self, mock_delay, tenant, owner, django_capture_on_commit_callbacks):

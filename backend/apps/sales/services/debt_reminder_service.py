@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.core.formatting import format_money
 from apps.sales.models import Counterparty, Notification
 from apps.tenants.models import Tenant
 
@@ -41,7 +42,7 @@ def notify_due_debts(*, tenant_id=None):
             cp = due.select_for_update(of=('self',)).filter(pk=pk).first()
             if cp is None:
                 continue
-            balances = [f'{amount:,.2f} {currency}' for amount, currency in (
+            balances = [format_money(amount, currency) for amount, currency in (
                 (cp.debt_balance_uzs, 'UZS'), (cp.debt_balance_usd, 'USD'),
             ) if amount > 0]
             Notification.objects.create(

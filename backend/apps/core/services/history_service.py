@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from django.db.models import CharField, F, Q, Value
 
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
+from apps.core.formatting import format_money, format_quantity
 from apps.core.models import AuditAction, AuditLog
 from apps.core.audit_privacy import safe_audit_data, safe_audit_text
 from apps.inventory.models import StockMovement
@@ -302,6 +303,10 @@ def history_details(source, obj):
         if value is not None and value != "":
             fields.append({"label": label, "value": str(value)})
 
+    def money(label, value, currency):
+        if value is not None:
+            field(label, format_money(value, currency))
+
     changes, snapshot = {}, {}
     if source == "stock":
         variant = obj.product_variant
@@ -309,12 +314,12 @@ def history_details(source, obj):
         field("Variant", variant.name)
         field("Harakat turi", obj.get_type_display())
         field("Yo‘nalish", obj.get_direction_display())
-        field("Miqdor", f"{obj.quantity} {variant.unit}")
+        field("Miqdor", format_quantity(obj.quantity, variant.unit))
         field("Tovar kodi", variant.code)
         field("Valyuta", variant.currency)
         if obj.cost_price is not None:
-            field("Birlik tannarxi", obj.cost_price)
-            field("Jami tannarx", obj.cost_price * obj.quantity)
+            money("Birlik tannarxi", obj.cost_price, variant.currency)
+            money("Jami tannarx", obj.cost_price * obj.quantity, variant.currency)
     elif source == "audit":
         changes = safe_audit_data(obj.changes or {})
         snapshot = changes.get("snapshot", {})
@@ -335,17 +340,17 @@ def history_details(source, obj):
             }.get(obj.target_model, obj.target_model),
         )
     elif source in ("debt", "income", "expense"):
-        field("Summa", f"{obj.amount} {obj.currency}")
+        money("Summa", obj.amount, obj.currency)
         if source == "debt":
             field("Mijoz", obj.counterparty.name)
             field("To‘lov turi", obj.get_payment_type_display())
-            field("Hisobda ishlatilgan kurs", obj.exchange_rate)
-            field("So‘mga aylantirilgan summa", obj.converted_amount_uzs)
+            money("Hisobda ishlatilgan kurs", obj.exchange_rate, "UZS")
+            money("So‘mga aylantirilgan summa", obj.converted_amount_uzs, "UZS")
         else:
             field("Manba" if source == "income" else "Chiqim turi", obj.source if source == "income" else obj.category)
     elif source == "shift_open":
-        field("Boshlang‘ich qoldiq (UZS)", obj.opening_cash_uzs)
-        field("Boshlang‘ich qoldiq (USD)", obj.opening_cash_usd)
+        money("Boshlang‘ich qoldiq (UZS)", obj.opening_cash_uzs, "UZS")
+        money("Boshlang‘ich qoldiq (USD)", obj.opening_cash_usd, "USD")
     elif source == "shift_close":
         for label, attr in (
             ("Kutilgan qoldiq", "expected_cash"),
@@ -353,7 +358,7 @@ def history_details(source, obj):
             ("Tafovut", "discrepancy"),
         ):
             for currency in ("uzs", "usd"):
-                field(f"{label} ({currency.upper()})", getattr(obj, f"{attr}_{currency}"))
+                money(f"{label} ({currency.upper()})", getattr(obj, f"{attr}_{currency}"), currency.upper())
     return {
         "fields": fields,
         "changes": changes,

@@ -1,5 +1,6 @@
 import logging
 from celery import shared_task
+from apps.core.formatting import format_money
 from apps.sales.services.b2b_transfer_service import B2BTransferService
 from apps.tg_bot.services import send_telegram_message
 
@@ -50,6 +51,6 @@ def notify_sale_task(sale_id):
     contact = TelegramContact.objects.filter(phone_number=sale.tenant.owner.phone_number).first()
     if contact is None:
         return False
-    text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {sale.total_amount:,.2f} {sale.currency}\nTo‘lov: {sale.get_payment_type_display()}"
+    text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {sale.get_payment_type_display()}"
     send_async_telegram_message_task.delay(contact.chat_id, text)
     return True

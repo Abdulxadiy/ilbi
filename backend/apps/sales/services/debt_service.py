@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from apps.core.formatting import format_money, format_number, format_usd
 from apps.sales.models import Counterparty, DebtPayment, Notification
 
 
@@ -48,7 +49,10 @@ class DebtService:
                     raise DebtServiceError(str(exc)) from exc
                 converted = (remaining_usd * rate).quantize(Decimal("0.01"))
                 uzs -= converted
-                conversion_note = f"(Kurs: 1 USD = {rate:,.2f} UZS → {converted:,.2f} UZS so‘m qarzidan ayirildi)"
+                conversion_note = (
+                    f"(Kurs: 1 USD = {format_number(rate)} UZS → "
+                    f"{format_number(converted)} UZS so‘m qarzidan ayirildi)"
+                )
         return {
             "uzs": uzs,
             "usd": usd,
@@ -245,11 +249,11 @@ class DebtService:
         cp_name = counterparty.name
         phone = counterparty.phone_number if counterparty.phone_number else "Kiritilmagan"
         if currency == "UZS":
-            balance_str = f"{balance:,.2f} UZS"
-            limit_str = f"{cls.THRESHOLD_UZS:,.2f} UZS"
+            balance_str = format_money(balance, "UZS")
+            limit_str = format_money(cls.THRESHOLD_UZS, "UZS")
         else:
-            balance_str = f"${balance:,.2f}"
-            limit_str = f"${cls.THRESHOLD_USD:,.2f}"
+            balance_str = format_usd(balance)
+            limit_str = format_usd(cls.THRESHOLD_USD)
 
         lines = [
             "⚠️ *QARZ CHEGARASI OGOHLANTIRISHI!*",
@@ -300,7 +304,7 @@ class DebtService:
                     recipient=counterparty.tenant.owner,
                     type=Notification.TYPE_DEBT_WARNING,
                     title="Qarz chegarasi ogohlantirishi (UZS)",
-                    message=f"{counterparty.name} ning qarzi {counterparty.debt_balance_uzs:,.2f} UZS ga yetdi!",
+                    message=f"{counterparty.name} ning qarzi {format_money(counterparty.debt_balance_uzs, 'UZS')} ga yetdi!",
                     link=f"/sales/counterparties/{counterparty.id}/",
                 )
                 cls._notify_owner_telegram(counterparty, currency="UZS", balance=counterparty.debt_balance_uzs)
@@ -319,7 +323,7 @@ class DebtService:
                     recipient=counterparty.tenant.owner,
                     type=Notification.TYPE_DEBT_WARNING,
                     title="Qarz chegarasi ogohlantirishi (USD)",
-                    message=f"{counterparty.name} ning qarzi {counterparty.debt_balance_usd:,.2f} USD ga yetdi!",
+                    message=f"{counterparty.name} ning qarzi {format_usd(counterparty.debt_balance_usd)} ga yetdi!",
                     link=f"/sales/counterparties/{counterparty.id}/",
                 )
                 cls._notify_owner_telegram(counterparty, currency="USD", balance=counterparty.debt_balance_usd)

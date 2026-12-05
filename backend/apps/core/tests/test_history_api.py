@@ -150,8 +150,33 @@ def test_stock_detail_shows_actual_intake_quantity_and_cost(tenant, owner):
     assert response.status_code == 200
     assert response.data["event"]["quantity"] == "5.000"
     fields = {row["label"]: row["value"] for row in response.data["details"]["fields"]}
-    assert Decimal(fields["Jami tannarx"]) == Decimal("5000")
+    # People read these lines as written: the same notation as the pages, not a raw "5000.000000".
+    assert fields["Miqdor"] == f"5 {stock.product_variant.unit}"
+    assert fields["Birlik tannarxi"] == f"1\u00a0000 {stock.product_variant.currency}"
+    assert fields["Jami tannarx"] == f"5\u00a0000 {stock.product_variant.currency}"
     assert response.data["details"]["note"] == "Faktura #123"
+
+
+def test_money_in_details_reads_as_on_the_pages(tenant, owner):
+    payment = DebtPaymentFactory(
+        counterparty=CounterpartyFactory(tenant=tenant),
+        recorded_by=owner,
+        amount=Decimal("120.00"),
+        currency="USD",
+        exchange_rate=Decimal("12834.560000"),
+        converted_amount_uzs=Decimal("1540147.20"),
+    )
+    response = client_for(owner).get(f"{URL}debt/{payment.pk}/")
+    assert response.status_code == 200
+    fields = {row["label"]: row["value"] for row in response.data["details"]["fields"]}
+    assert fields["Summa"] == "$120.00"
+    assert fields["Hisobda ishlatilgan kurs"] == "12\u00a0834,56 UZS"
+    assert fields["So‘mga aylantirilgan summa"] == "1\u00a0540\u00a0147,2 UZS"
+
+    # A payment without a conversion has no rate line; it is not shown as "0 UZS".
+    plain = DebtPaymentFactory(counterparty=CounterpartyFactory(tenant=tenant), recorded_by=owner)
+    labels = [row["label"] for row in client_for(owner).get(f"{URL}debt/{plain.pk}/").data["details"]["fields"]]
+    assert "Summa" in labels and "Hisobda ishlatilgan kurs" not in labels
 
 
 def test_audit_references_never_expose_another_tenants_receipt(tenant, owner):

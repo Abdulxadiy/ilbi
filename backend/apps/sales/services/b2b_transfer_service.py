@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts.models import Employee
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.services import ProductService
+from apps.core.formatting import format_money
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.services import StockService
@@ -765,7 +766,7 @@ class B2BTransferService:
             type=Notification.TYPE_B2B_REJECTED,
             title="B2B qaytish tafovuti yopildi",
             message=(
-                f"{sale.receipt_number} bo‘yicha {amount_total} {sale.currency} moliyaviy tuzatish qilindi. "
+                f"{sale.receipt_number} bo‘yicha {format_money(amount_total, sale.currency)} moliyaviy tuzatish qilindi. "
                 "Ombor qoldig‘i o‘zgartirilmadi."
             ),
             link=f"/sales/{sale.id}/",

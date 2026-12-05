@@ -95,6 +95,8 @@ def test_global_search_is_bounded_and_does_not_leak_across_tenants(client, tenan
     assert len(result.data["results"]) == 18
     assert {row["type"] for row in result.data["results"]} == {"product", "customer", "sale"}
     assert not any("FOREIGN" in row["title"] for row in result.data["results"])
+    sale = next(row for row in result.data["results"] if row["type"] == "sale")
+    assert sale["subtitle"].endswith(" UZS") and ".00" not in sale["subtitle"]
     assert client.get(ROOT + "search/?q=L").data["results"] == []
     assert client.get(ROOT + "search/?q=%20%20").data["results"] == []
 

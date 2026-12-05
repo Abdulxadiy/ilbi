@@ -14,6 +14,7 @@ from apps.accounts.models import Employee
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
+from apps.core.formatting import format_money
 from apps.core.models import WorkspaceReminder
 from apps.core.services.workspace_notifications import notify_assignment, mark_reminder_notifications_read
 from apps.inventory.services import DeficitService
@@ -232,7 +233,7 @@ class WorkspaceSearchView(WorkspaceView):
                     "id": row.pk,
                     "type": "sale",
                     "title": row.receipt_number,
-                    "subtitle": f"{row.total_amount} {row.currency}",
+                    "subtitle": format_money(row.total_amount, row.currency),
                     "url": "/sales",
                     "search": row.receipt_number,
                 }

@@ -9,6 +9,7 @@ from django.db import transaction
 
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
+from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
@@ -323,7 +324,7 @@ class SaleService:
                     recipient=target_owner,
                     type=Notification.TYPE_B2B_REQUEST,
                     title="Yangi B2B tovar o'tkazmasi",
-                    message=f"{tenant.name} dan {total_amount:,.2f} {currency} qiymatida tovarlar yuborildi.",
+                    message=f"{tenant.name} dan {format_money(total_amount, currency)} qiymatida tovarlar yuborildi.",
                     link="/b2b",
                 )
 
