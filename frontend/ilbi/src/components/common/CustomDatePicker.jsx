@@ -60,6 +60,10 @@ function parseDate(val) {
   return isNaN(fallback.getTime()) ? null : fallback;
 }
 
+// Ten years ahead, worked out once when the app loads. A fixed year such as
+// 2030 would quietly start refusing ordinary expiry and reminder dates.
+const LATEST_DATE = `${new Date().getFullYear() + 10}-12-31`;
+
 /**
  * Universal Glassmorphic CustomDatePicker Component
  * Replaces native browser <input type="date"> with a sleek Uzbek-localized calendar.
@@ -70,7 +74,7 @@ export default function CustomDatePicker({
   onChange,
   placeholder = 'Sanani tanlang...',
   min = '1920-01-01',
-  max = '2030-12-31',
+  max = LATEST_DATE,
   disabled = false,
   className = '',
   style = {},
@@ -144,7 +148,7 @@ export default function CustomDatePicker({
   }, [isOpen]);
 
   const minDate = parseDate(min) || new Date(1920, 0, 1);
-  const maxDate = parseDate(max) || new Date(2030, 11, 31);
+  const maxDate = parseDate(max) || parseDate(LATEST_DATE);
 
   const minYear = minDate.getFullYear();
   const maxYear = maxDate.getFullYear();

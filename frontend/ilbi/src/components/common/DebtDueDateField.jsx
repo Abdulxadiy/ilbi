@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import CustomDatePicker from './CustomDatePicker';
 
-// The picker's own limit is 2030-12-31, which already ruled out a five-year term; allow ten years ahead.
+// A debt term may run for years, so the ten-year limit is spelled out here rather than left to the picker's default.
 // Worked out once when the app loads, so rendering stays pure.
 const LATEST_DUE_DATE = `${new Date().getFullYear() + 10}-12-31`;
 

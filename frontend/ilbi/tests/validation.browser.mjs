@@ -109,6 +109,16 @@ try {
   await form.evaluate('window.dispatchEvent(new Event("tenant_changed"))');
   assert.equal(await form.evaluate('document.querySelectorAll(".field-error").length'), 0);
   console.log('PASS source/request boundaries: HTML is plain text, edited fields ignore late errors, latest submission wins, unrelated writes cannot mark a form, tenant changes clear old errors.');
+
+  // The calendar's year list follows today's date instead of stopping at a fixed 2030.
+  await form.evaluate('document.getElementById(document.querySelector("input[data-api-field=date_of_birth]").dataset.validationTarget).click()');
+  await wait(form, '[...document.querySelectorAll("select")].some(select => select.options.length > 50)');
+  const years = JSON.parse(await form.evaluate('JSON.stringify([...[...document.querySelectorAll("select")].find(select => select.options.length > 50).options].map(option => Number(option.value)).filter(Boolean))'));
+  assert.equal(years[0], new Date().getFullYear() + 10);
+  assert.equal(years.at(-1), 1920);
+  await form.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))');
+  await wait(form, '![...document.querySelectorAll("select")].some(select => select.options.length > 50)');
+  console.log('PASS date picker: years run from 1920 to ten years ahead.');
   await release(form);
 
   for (const desktop of [false, true]) {
