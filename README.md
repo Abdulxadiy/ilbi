@@ -238,6 +238,24 @@ with the same displayed version while refusing older releases. Downloads accept
 only immutable package paths at the official HTTPS origin, without credentials
 or redirects. Interrupted downloads can be retried. The first upgrade from an
 older app without this mechanism still requires downloading a package manually.
+
+The SHA-256 in `releases.json` comes from the same server as the package, so it
+proves only that the download was complete. Update entries can also carry an
+Ed25519 signature made away from that server; an app that trusts a key installs
+only entries signed by it. Switching this on, in this order:
+
+1. `node desktop/ilbi/sign-update-feed.cjs new-key <file>` on a trusted computer.
+   It writes the private key to `<file>` only and prints the public key.
+2. Store the whole private key file text as the `DESKTOP_UPDATE_SIGNING_KEY`
+   secret of the `production` GitHub environment, and keep an offline copy.
+   From then on every deployment signs the Windows and Linux entries.
+3. Add the printed public key to `UPDATE_SIGNING_KEYS` in
+   `desktop/ilbi/updater.cjs` and release. Apps that install that release
+   refuse unsigned or altered entries from the next update on; deployment
+   fails instead of publishing a feed those apps would refuse.
+
+Losing the key after step 3 stops automatic updates for those apps until a
+package with a new key is installed by hand, so keep the offline copy safe.
 Native package acceptance downloads a real artifact through the actual UI,
 installs it while ILBI is running, and verifies automatic relaunch plus preservation
 of a durable outbox row, the encrypted vault and browser storage in an isolated
