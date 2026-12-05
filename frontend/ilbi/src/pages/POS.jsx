@@ -967,8 +967,10 @@ export default function POS() {
           })}
         </div>
 
-        {/* Product Cards Grid */}
+        {/* Product Cards Grid. Each card is a button, so Tab walks the list and scrolls it. */}
         <div
+          role="region"
+          aria-label="Tovarlar"
           style={{
             flex: 1,
             overflowY: 'auto',
@@ -993,8 +995,17 @@ export default function POS() {
               return (
                 <div
                   key={v.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={!(inStock && sellableAtPos) || undefined}
                   onClick={() => addToCart(v)}
-                  className={`glass-card ${inStock && sellableAtPos ? 'interactive' : ''}`}
+                  onKeyDown={(event) => {
+                    // A card that cannot be sold still answers, so the cashier hears why (same toast as a click).
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    addToCart(v);
+                  }}
+                  className={`glass-card pos-product-card ${inStock && sellableAtPos ? 'interactive' : ''}`}
                   style={{
                     padding: 14,
                     display: 'flex',

@@ -1093,7 +1093,16 @@ input[type="number"] {
   box-shadow: var(--shadow-md);
 }
 
-/* Chart Legend Pills (Theme-adaptive for both Day and Night modes) */
+/* POS product cards are reached with Tab; show which one Enter would add. */
+.pos-product-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Chart Legend Pills (Theme-adaptive for both Day and Night modes).
+   The text of a pill that is on sits on a tint of its own colour, so it is one shade darker (day)
+   or lighter (night) than the line it names; the line's colour gave only 4.25-4.35:1, under the 4.5:1
+   that small text needs. The square beside the text keeps the line's own colour. */
 .chart-pill-btn {
   display: inline-flex;
   align-items: center;
@@ -1113,7 +1122,7 @@ input[type="number"] {
 .chart-pill-btn.pill-revenue.active {
   border-color: rgba(21, 128, 61, 0.45);
   background: rgba(21, 128, 61, 0.12);
-  color: #15803d;
+  color: #166534;
 }
 [data-theme="dark"] .chart-pill-btn.pill-revenue.active {
   border-color: rgba(21, 128, 61, 0.50);
@@ -1129,7 +1138,7 @@ input[type="number"] {
 [data-theme="dark"] .chart-pill-btn.pill-costs.active {
   border-color: rgba(185, 28, 28, 0.50);
   background: rgba(185, 28, 28, 0.20);
-  color: #ef4444;
+  color: #f87171;
 }
 
 .chart-pill-btn.pill-profit.active {
@@ -1140,13 +1149,13 @@ input[type="number"] {
 [data-theme="dark"] .chart-pill-btn.pill-profit.active {
   border-color: rgba(29, 78, 216, 0.50);
   background: rgba(29, 78, 216, 0.20);
-  color: #3b82f6;
+  color: #60a5fa;
 }
 
 .chart-pill-btn.pill-debt.active {
   border-color: rgba(180, 83, 9, 0.45);
   background: rgba(180, 83, 9, 0.12);
-  color: #b45309;
+  color: #92400e;
 }
 [data-theme="dark"] .chart-pill-btn.pill-debt.active {
   border-color: rgba(180, 83, 9, 0.50);

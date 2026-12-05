@@ -435,10 +435,11 @@ function LayoutContent({ children }) {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+            <label htmlFor="shift-close-cash" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
               Kassada sanab olingan haqiqiy naqd pul (UZS) <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <PriceInput
+              id="shift-close-cash"
               className="input-field"
               placeholder="Masalan: 1 200 000"
               value={cashCounted}
@@ -449,10 +450,11 @@ function LayoutContent({ children }) {
 
           {expectedUsd > 0 && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="shift-close-cash-usd" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
                 Kassada sanab olingan haqiqiy naqd pul (USD) <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <PriceInput
+                id="shift-close-cash-usd"
                 className="input-field"
                 placeholder="0.00"
                 value={cashCountedUsd}
@@ -489,10 +491,11 @@ function LayoutContent({ children }) {
 
           {hasDiff && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--accent-rose)', marginBottom: 5 }}>
+              <label htmlFor="shift-close-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--accent-rose)', marginBottom: 5 }}>
                 Tafovut sababi (ixtiyoriy)
               </label>
               <input
+                id="shift-close-reason"
                 type="text"
                 className="input-field"
                 placeholder="Masalan: Qaytim berishda adashilgan..."
@@ -503,10 +506,11 @@ function LayoutContent({ children }) {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+            <label htmlFor="shift-close-notes" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
               Smena bo‘yicha qo‘shimcha xodim izohi (ixtiyoriy)
             </label>
             <textarea
+              id="shift-close-notes"
               className="input-field"
               rows={2}
               placeholder="Eslatmalar..."

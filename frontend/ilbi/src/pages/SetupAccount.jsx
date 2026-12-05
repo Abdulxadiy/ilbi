@@ -563,7 +563,7 @@ export default function SetupAccount() {
                 {/* Username field: ONLY shown for onboarding purposes (new_owner, new_employee, transfer_owner), HIDDEN for reset_password! */}
                 {config.showUsernameField && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    <label htmlFor="username" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       Login (ixtiyoriy)
                     </label>
                     <div style={{ position: 'relative' }}>
@@ -591,7 +591,7 @@ export default function SetupAccount() {
                 )}
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label htmlFor="new-password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Yangi Parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -616,6 +616,9 @@ export default function SetupAccount() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                      title={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                      aria-controls="new-password confirm-password"
                       style={{
                         position: 'absolute',
                         right: 14,
@@ -632,7 +635,7 @@ export default function SetupAccount() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label htmlFor="confirm-password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Parolni Qayta Kiriting <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -717,7 +720,7 @@ export default function SetupAccount() {
 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="otp-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Telegram Tasdiqlash Kodi (6 xonali) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                     </label>
                     <span style={{ fontSize: 12, fontWeight: 700, color: otpTimeLeft > 30 ? 'var(--primary)' : 'var(--accent-rose)' }}>

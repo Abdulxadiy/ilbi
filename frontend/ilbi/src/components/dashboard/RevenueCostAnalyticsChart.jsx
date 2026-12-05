@@ -1119,6 +1119,7 @@ export default function RevenueCostAnalyticsChart({
           <button
             type="button"
             onClick={() => setShowRevenue(!showRevenue)}
+            aria-pressed={showRevenue}
             className={`chart-pill-btn pill-revenue ${showRevenue ? 'active' : ''}`}
           >
             <div
@@ -1142,6 +1143,7 @@ export default function RevenueCostAnalyticsChart({
           <button
             type="button"
             onClick={() => setShowDebt(!showDebt)}
+            aria-pressed={showDebt}
             className={`chart-pill-btn pill-debt ${showDebt ? 'active' : ''}`}
           >
             <div
@@ -1165,6 +1167,7 @@ export default function RevenueCostAnalyticsChart({
           <button
             type="button"
             onClick={() => setShowCosts(!showCosts)}
+            aria-pressed={showCosts}
             className={`chart-pill-btn pill-costs ${showCosts ? 'active' : ''}`}
           >
             <div
@@ -1188,6 +1191,7 @@ export default function RevenueCostAnalyticsChart({
           <button
             type="button"
             onClick={() => setShowProfit(!showProfit)}
+            aria-pressed={showProfit}
             className={`chart-pill-btn pill-profit ${showProfit ? 'active' : ''}`}
           >
             <div

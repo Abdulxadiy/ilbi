@@ -408,7 +408,7 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="first-name" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Ism
             </label>
             <input data-api-field="first_name"
@@ -434,7 +434,7 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="last-name" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Familiya
             </label>
             <input data-api-field="last_name"
@@ -462,7 +462,7 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="email" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Email Manzil
             </label>
             <input data-api-field="email"
@@ -489,11 +489,12 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label id="bday-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Tug‘ilgan Sana
             </label>
             <CustomDatePicker data-api-field="date_of_birth"
               id="bday"
+              aria-labelledby="bday-label"
               name="bday"
               value={formData.date_of_birth}
               onChange={(val) => {
@@ -514,10 +515,11 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="primary-phone" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
               Asosiy Raqam (Login & Telegram 2FA)
             </label>
             <input
+              id="primary-phone"
               type="text"
               disabled
               value={formatPhoneUz(user?.phone_number) || user?.phone_number || ''}
@@ -539,7 +541,7 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="contact-phone" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Doimiy Aloqa Raqami (Qo‘ng‘iroqlar uchun)
             </label>
             <div style={{ position: 'relative' }}>
@@ -620,10 +622,11 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="profile-login" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
               Login
             </label>
             <input
+              id="profile-login"
               type="text"
               disabled
               value={user?.username || 'Belgilanmagan'}
@@ -785,7 +788,7 @@ export default function Profile() {
         <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Old Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="current-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Joriy Parol
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -813,6 +816,9 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setShowOldPassword(!showOldPassword)}
+                    aria-label={showOldPassword ? 'Joriy parolni yashirish' : 'Joriy parolni ko‘rsatish'}
+                    title={showOldPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                    aria-controls="current-password"
                     style={{
                       position: 'absolute',
                       right: 10,
@@ -832,7 +838,7 @@ export default function Profile() {
 
               {/* New Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="new-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Yangi Parol (kamida 8 ta belgi)
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -861,6 +867,9 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Yangi parolni yashirish' : 'Yangi parolni ko‘rsatish'}
+                    title={showNewPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                    aria-controls="new-password"
                     style={{
                       position: 'absolute',
                       right: 10,
@@ -880,7 +889,7 @@ export default function Profile() {
 
               {/* Confirm Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="confirm-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Yangi Parolni Tasdiqlang
                 </label>
                 <input data-api-field="confirm_password"

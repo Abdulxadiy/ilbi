@@ -527,7 +527,7 @@ export default function Login() {
         {step === 1 ? (
           <form id="login-form" autoComplete={rememberMe ? 'on' : 'off'} onSubmit={handleStep1} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="username" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Foydalanuvchi nomi, telefon raqam yoki email
               </label>
               <div style={{ position: 'relative' }}>
@@ -558,7 +558,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Maxfiy parol
               </label>
               <div style={{ position: 'relative' }}>
@@ -586,6 +586,9 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  title={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="password"
                   style={{
                     position: 'absolute',
                     right: 14,
@@ -721,7 +724,7 @@ export default function Login() {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label htmlFor="otp-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                   Tasdiqlash kodi (OTP)
                 </label>
                 <span style={{ fontSize: 12, fontWeight: 700, color: otpTimeLeft > 30 ? 'var(--primary)' : 'var(--accent-rose)' }}>
@@ -913,12 +916,13 @@ export default function Login() {
             </p>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="reset-identifier" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Foydalanuvchi nomi, telefon yoki email <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <User size={18} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: 14 }} />
                 <input
+                  id="reset-identifier"
                   type="text"
                   placeholder="admin, +998901234567 yoki email"
                   value={resetIdentifier}
@@ -1114,10 +1118,11 @@ export default function Login() {
             </p>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-login" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Foydalanuvchi nomi / Login
               </label>
               <input
+                id="change-password-login"
                 type="text"
                 value={resetIdentifier || username}
                 data-api-field="login"
@@ -1128,11 +1133,12 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-old" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Eski (joriy) parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
+                  id="change-password-old"
                   type={showOldPassword ? 'text' : 'password'}
                   placeholder="Hozirgi parolingiz"
                   value={oldPassword}
@@ -1145,6 +1151,9 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowOldPassword(!showOldPassword)}
+                  aria-label={showOldPassword ? 'Eski parolni yashirish' : 'Eski parolni ko‘rsatish'}
+                  title={showOldPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="change-password-old"
                   style={{
                     position: 'absolute',
                     right: 12,
@@ -1161,11 +1170,12 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-new" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Yangi parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
+                  id="change-password-new"
                   type={showNewPassword ? 'text' : 'password'}
                   placeholder="Kamida 8 ta belgi"
                   value={newPassword}
@@ -1178,6 +1188,9 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
+                  aria-label={showNewPassword ? 'Yangi parolni yashirish' : 'Yangi parolni ko‘rsatish'}
+                  title={showNewPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="change-password-new"
                   style={{
                     position: 'absolute',
                     right: 12,
@@ -1194,10 +1207,11 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-confirm" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Yangi parolni takrorlang <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <input
+                id="change-password-confirm"
                 type="password"
                 placeholder="Yangi parolni qayta kiriting"
                 value={confirmPassword}

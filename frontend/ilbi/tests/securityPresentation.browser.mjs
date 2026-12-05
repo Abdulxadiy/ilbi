@@ -34,10 +34,15 @@ try {
   await click('Hisobni xavfsiz boshqarish'); await wait("document.querySelector('#route').textContent === '/accounts'");
   assert.equal(await browser.evaluate('securityQA.patches.length'), 1);
   await visit('profile'); await wait("[...document.querySelectorAll('button')].some(node => node.innerText.trim()==='Parolni O‘zgartirish')");
+  // Every profile field is named by its visible label, the date picker included (audit UI-16).
+  assert.deepEqual(await browser.evaluate("['first-name','last-name','email','primary-phone','contact-phone','profile-login'].filter(id => document.getElementById(id)?.labels?.length !== 1)"), []);
+  assert.equal(await browser.evaluate("document.getElementById(document.querySelector('#bday-container [role=button]').getAttribute('aria-labelledby').split(' ')[0]).innerText.trim()"), 'Tug‘ilgan Sana');
   await click('Parolni O‘zgartirish'); await wait('document.querySelector("#current-password")?.closest("dialog").open');
   await fill('old_password', 'SyntheticOldSecret!12'); await fill('new_password', 'SyntheticNewSecret!23');
+  assert.deepEqual(await browser.evaluate('["#current-password","#new-password"].map(id => document.querySelector(id).nextElementSibling.getAttribute("aria-label"))'), ['Joriy parolni ko‘rsatish', 'Yangi parolni ko‘rsatish']);
   await browser.evaluate('document.querySelector("#current-password").nextElementSibling.click();document.querySelector("#new-password").nextElementSibling.click()');
   await wait('document.querySelector("#current-password").type === "text" && document.querySelector("#new-password").type === "text"');
+  assert.deepEqual(await browser.evaluate('["#current-password","#new-password"].map(id => document.querySelector(id).nextElementSibling.getAttribute("aria-label"))'), ['Joriy parolni yashirish', 'Yangi parolni yashirish']);
   await click('Bekor qilish'); await wait('!document.querySelector("#current-password").closest("dialog").open');
   await click('Parolni O‘zgartirish'); await wait('document.querySelector("#current-password").closest("dialog").open');
   assert.equal(await browser.evaluate('[...document.querySelectorAll("#current-password,#new-password,#confirm-password")].every(node=>node.value===""&&node.type==="password")'), true);

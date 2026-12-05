@@ -169,6 +169,11 @@ try {
   await wait('[...document.querySelectorAll(".glass-card.interactive")].some(node=>node.textContent.includes("Anvar un"))');
   await browser.evaluate('[...document.querySelectorAll(".glass-card.interactive")].find(node=>node.textContent.includes("Anvar un")).click()');
   await wait('Boolean(document.querySelector("input[title=\\\"Soni (qo‘lda kiritish mumkin)\\\"]"))');
+  // A product card is a button: with focus on it, Enter adds one more, as a click does (audit UI-16).
+  assert.equal(await browser.evaluate('(()=>{const card=[...document.querySelectorAll(".glass-card.interactive")].find(node=>node.textContent.includes("Anvar un"));card.focus();return document.activeElement===card&&card.getAttribute("role")==="button"&&card.closest("[role=region]")?.getAttribute("aria-label")})()'), 'Tovarlar');
+  await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await wait('document.querySelector("input[title^=Soni]")?.value==="2"');
   await setInput('input[title="Soni (qo‘lda kiritish mumkin)"]', '3');
   await browser.evaluate('void(window.keptPos=document.querySelector("input[placeholder^=\\\"Shtrix-kod,\\\"]"))');
   await toggle(false); await toggle(true);

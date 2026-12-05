@@ -189,6 +189,7 @@ export default function Sidebar({
           <input
             type="text"
             placeholder="Bo‘lim qidirish..."
+            aria-label="Bo‘lim qidirish"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
           />

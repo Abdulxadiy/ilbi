@@ -32,6 +32,7 @@ export default function CustomDatePicker({
   title = '',
   includeTime = false,
   'data-api-field': apiField,
+  'aria-labelledby': labelledBy,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
@@ -336,7 +337,17 @@ export default function CustomDatePicker({
         id={validationId}
         role="button"
         tabIndex={disabled ? -1 : 0}
+        aria-labelledby={labelledBy ? `${labelledBy} ${validationId}` : undefined}
+        aria-expanded={isOpen}
+        aria-disabled={disabled || undefined}
         onClick={() => !disabled && setIsOpen(!isOpen)}
+        onKeyDown={(event) => {
+          // Enter or Space opens the calendar from the keyboard, as a click does. Keys that land on the
+          // clear button inside are that button's own.
+          if (disabled || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          setIsOpen(!isOpen);
+        }}
         style={{
           display: 'flex',
           alignItems: 'center',
