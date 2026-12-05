@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import F, Sum
 from apps.core import event_clock as timezone
@@ -133,6 +133,20 @@ class BatchService:
             from apps.inventory.services.stock_service import StockServiceError
 
             raise StockServiceError("Partiya miqdorlari harakat miqdoriga mos emas.")
+
+    @staticmethod
+    def consumed_cost(movement, fallback):
+        """Unit cost of what an outgoing movement took: the average of its batches' costs,
+        weighted by quantity. A batch without a cost counts at ``fallback`` (the last intake
+        price), and so does a movement without batch records."""
+        quantity = cost = Decimal("0")
+        for allocation in movement.batch_allocations.select_related("batch"):
+            price = allocation.batch.cost_price if allocation.batch.cost_price is not None else fallback
+            quantity += allocation.quantity
+            cost += allocation.quantity * price
+        if not quantity:
+            return fallback
+        return (cost / quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @staticmethod
     def _consume(movement, batch_id):

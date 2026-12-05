@@ -41,7 +41,7 @@ def assert_balance(variant):
     )
 
 
-def test_fefo_uses_expired_stock_without_blocking_and_preserves_cost_snapshot_rule(tenant, owner):
+def test_fefo_uses_expired_stock_without_blocking_and_costs_the_sale_by_its_batches(tenant, owner):
     variant = ProductVariantFactory(tenant=tenant)
     today = timezone.localdate()
     intake(tenant, owner, variant, "10", "9000", "LATE", today + timedelta(days=60))
@@ -50,7 +50,8 @@ def test_fefo_uses_expired_stock_without_blocking_and_preserves_cost_snapshot_ru
     sale = SaleService.create_sale(
         tenant=tenant, user=owner, items_data=[{"product_variant_id": variant.pk, "quantity": "4"}], payment_type="cash"
     )[0]
-    assert sale.items.get().cost_price == Decimal("2000.00")
+    # The line's cost snapshot is what it took (2 x 1 000 + 2 x 2 000), not the last intake price.
+    assert sale.items.get().cost_price == Decimal("1500.00")
     assert StockBatch.objects.get(product_variant=variant, batch_code="EXPIRED").quantity == 0
     assert StockBatch.objects.get(product_variant=variant, batch_code="SOON").quantity == 1
     assert StockBatch.objects.get(product_variant=variant, batch_code="LATE").quantity == 10

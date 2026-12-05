@@ -12,6 +12,7 @@ from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError
+from apps.inventory.services.batch_service import BatchService
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
@@ -256,7 +257,7 @@ class SaleService:
 
                 # Reduce stock & link to sale
                 try:
-                    StockService.apply_movement(
+                    movement = StockService.apply_movement(
                         tenant=tenant,
                         product_variant=variant,
                         type='sotuv',
@@ -282,7 +283,9 @@ class SaleService:
                         f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {stock_qty}, so'ralgan: {qty}. (Not enough stock)"
                     ) from err
 
-                cost_price = (st_rec.last_cost_price if st_rec else None) or (variant.stock.last_cost_price if variant.stock else None) or Decimal('0.00')
+                last_cost = (st_rec.last_cost_price if st_rec else None) or (variant.stock.last_cost_price if variant.stock else None) or Decimal('0.00')
+                # Profit counts what was sold: the batches this line took, not the latest intake price.
+                cost_price = BatchService.consumed_cost(movement, fallback=last_cost)
 
                 SaleItem.objects.create(
                     tenant=tenant,

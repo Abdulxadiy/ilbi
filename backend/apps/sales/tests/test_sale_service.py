@@ -106,6 +106,36 @@ class TestSaleServiceCreation:
                 payment_type="cash",
             )
 
+    def test_sale_cost_is_the_cost_of_the_batches_it_took(self, tenant, staff, owner):
+        from apps.inventory.models import StockBatch
+
+        cat = CategoryFactory(tenant=tenant, currency="UZS")
+        var = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat))
+
+        def intake(quantity, cost):
+            StockService.intake(
+                tenant=tenant, product_variant=var, quantity=Decimal(quantity), cost_price=Decimal(cost), created_by=owner
+            )
+
+        def sell(quantity):
+            sale = SaleService.create_sale(
+                tenant=tenant, user=staff, items_data=[{"product_variant_id": var.id, "quantity": quantity}],
+                payment_type="cash",
+            )[0]
+            return sale.items.get().cost_price
+
+        intake("10", "7000")
+        intake("10", "9000")
+        assert sell("5") == Decimal("7000.00")  # the older batch, not the latest price
+        assert sell("8") == Decimal("7750.00")  # 5 x 7 000 + 3 x 9 000
+        assert sell("5") == Decimal("9000.00")
+        intake("1", "7000")
+        assert sell("3") == Decimal("8333.33")  # 2 x 9 000 + 1 x 7 000, rounded to the tiyin
+        intake("5", "9500")
+        # A batch without a cost (for example from an old adjustment) counts at the last intake price.
+        StockBatch.objects.filter(product_variant=var, quantity__gt=0).update(cost_price=None)
+        assert sell("2") == Decimal("9500.00")
+
     def test_single_currency_sale_creates_one_receipt(self, tenant, staff, uzs_variant):
         sales = SaleService.create_sale(
             tenant=tenant,
