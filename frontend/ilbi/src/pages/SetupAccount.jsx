@@ -149,7 +149,7 @@ export default function SetupAccount() {
           badgeLabel: 'Hisob:',
           badgeValue: verifiedUserHint || (accountUsername ? `@${accountUsername}` : phoneHint || null),
           showUsernameField: false,
-          submitText: 'Parolni Yangilash va Davom Etish',
+          submitText: 'Parolni yangilash va davom etish',
           step2Title: 'Xavfsizlik Tasdig‘i (Telegram 2FA)',
           step2Subtitle: 'Parolni yangilashni yakunlash uchun Telegram orqali yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Parol muvaffaqiyatli yangilandi! Tizimga xush kelibsiz.',
@@ -166,7 +166,7 @@ export default function SetupAccount() {
           badgeValue: position ? `${position}${tenantName ? ` • ${tenantName}` : ''}` : (tenantName || null),
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_kassir',
-          submitText: 'Hisobni Faollashtirish (2FA)',
+          submitText: 'Hisobni faollashtirish (2FA)',
           step2Title: 'Xodim Hisobini Tasdiqlash (2FA)',
           step2Subtitle: 'Ishni boshlash uchun Telegram botingizga yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Xush kelibsiz! Jamoa tizimiga muvaffaqiyatli kirdingiz.',
@@ -183,7 +183,7 @@ export default function SetupAccount() {
           badgeValue: tenantName || null,
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_owner',
-          submitText: 'Boshqaruvni Faollashtirish (2FA)',
+          submitText: 'Boshqaruvni faollashtirish (2FA)',
           step2Title: 'Boshqaruvni Tasdiqlash (Telegram 2FA)',
           step2Subtitle: 'Do‘kon boshqaruvini qabul qilish uchun Telegram orqali yuborilgan 6 xonali kodni kiriting',
           step2SuccessMsg: 'Do‘kon boshqaruvi muvaffaqiyatli qabul qilindi!',
@@ -201,7 +201,7 @@ export default function SetupAccount() {
           badgeValue: tenantName || null,
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_owner',
-          submitText: 'Do‘konni Faollashtirish (2FA)',
+          submitText: 'Do‘konni faollashtirish (2FA)',
           step2Title: 'Do‘konni Faollashtirish (Telegram 2FA)',
           step2Subtitle: 'Do‘kon boshqaruv paneliga kirish uchun Telegram orqali yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Do‘koningizga xush kelibsiz! Tizimga muvaffaqiyatli kirdingiz.',
@@ -663,7 +663,7 @@ export default function SetupAccount() {
                   className="btn btn-primary"
                   style={{ marginTop: 8, padding: '13px' }}
                 >
-                  <span>{loading ? 'Saqlanmoqda...' : `${config.submitText} →`}</span>
+                  <span>{loading ? 'Saqlanmoqda...' : config.submitText}</span>
                   <ArrowRight size={18} />
                 </button>
 

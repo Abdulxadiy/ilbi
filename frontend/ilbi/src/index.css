@@ -2331,3 +2331,30 @@ dialog.doc-image-dialog .doc-image-scroll img.is-zoomed {
 }
 .dashboard-amount__number { white-space: nowrap; }
 .dashboard-amount__unit { font-size: 0.55em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); }
+
+/* A row that scrolls sideways fades at the edge that still hides something (useScrollHint). */
+.scroll-hint[data-more-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.scroll-hint[data-more-left="true"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+}
+.scroll-hint[data-more-left="true"][data-more-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* Staff "more" dialog: each risky action says what it does under its name. */
+.employee-risky-action {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+}
+.employee-risky-action > span { display: grid; gap: 2px; }
+.employee-risky-action small { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.employee-risky-action--danger,
+.employee-risky-action--danger b { color: var(--accent-rose); }

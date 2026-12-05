@@ -1,6 +1,7 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import { localStore } from '../utils/brandStorage.js';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useScrollHint } from '../hooks/useScrollHint';
 import {
   Search,
   Plus,
@@ -56,6 +57,7 @@ export default function POS() {
   const confirm = useConfirm();
   const { activeTenant } = useTenant();
   const searchInputRef = useRef(null);
+  const categoryStripRef = useScrollHint();
   const { user } = useAuth();
   const checkoutStorageKey = `ilbi_checkout:${user?.id}:${activeTenant?.id}`;
 
@@ -912,8 +914,12 @@ export default function POS() {
           );
         })()}
 
-        {/* Category Pills Bar */}
+        {/* Category Pills Bar: the edge that hides more categories fades (scroll-hint). */}
         <div
+          ref={categoryStripRef}
+          className="scroll-hint"
+          role="group"
+          aria-label="Kategoriyalar"
           style={{
             display: 'flex',
             gap: 8,
@@ -1016,8 +1022,11 @@ export default function POS() {
                         {!sellableAtPos ? 'POS uchun UZS narxi kerak' : inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
                       </span>
                       {v.code && (
-                        <span style={{ fontSize: 10, color: 'var(--primary)', fontFamily: 'monospace', fontWeight: 700 }}>
-                          {v.code}
+                        <span
+                          title="3 bosqichli kod (kategoriya va narx bo‘yicha). Qidiruvda ham yozish mumkin."
+                          style={{ fontSize: 10, color: 'var(--primary)', fontFamily: 'monospace', fontWeight: 700 }}
+                        >
+                          Kod: {v.code}
                         </span>
                       )}
                     </div>
@@ -1032,26 +1041,30 @@ export default function POS() {
                   </div>
 
                   <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {/* Price details: Tavsiya, Min, 1-Narx */}
+                    {/* The other prices. The one this sale uses is the big figure below and is not repeated here. */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, color: 'var(--text-muted)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Tavsiya:</span>
-                        <span style={{ fontWeight: 600, color: !isPartnerSale ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                          {formatPrice(v.price_recommended, v.currency)}
-                        </span>
-                      </div>
+                      {isPartnerSale && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Tavsiya:</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            {formatPrice(v.price_recommended, v.currency)}
+                          </span>
+                        </div>
+                      )}
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Min narx:</span>
                         <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
                           {formatPrice(v.price_min, v.currency)}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>1-Narx:</span>
-                        <span style={{ fontWeight: isPartnerSale ? 700 : 500, color: isPartnerSale ? 'var(--accent-emerald)' : 'var(--text-muted)' }}>
-                          {formatPrice(v.price_partner, v.currency)}
-                        </span>
-                      </div>
+                      {!isPartnerSale && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>1-Narx:</span>
+                          <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+                            {formatPrice(v.price_partner, v.currency)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Main Price & Add Button */}

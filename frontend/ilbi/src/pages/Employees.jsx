@@ -1,7 +1,7 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteTenantSelect from '../components/common/RemoteTenantSelect';
 import React, { useEffect, useState } from 'react';
-import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound } from 'lucide-react';
+import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound, MoreHorizontal } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { tenantApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
@@ -16,6 +16,8 @@ import IdentityRecoveryModal from '../components/common/IdentityRecoveryModal';
 import { formatNumber } from '../utils/displayFormat';
 
 const PAGE_SIZE = 50;
+
+const canFire = employee => Boolean(employee.is_active && !employee.is_owner && !employee.archived_at);
 
 function employeeName(employee) {
   return [employee.first_name, employee.last_name].filter(Boolean).join(' ')
@@ -68,6 +70,8 @@ export default function Employees() {
   const [editing, setEditing] = useState(false);
   const [identityUser, setIdentityUser] = useState(null);
   const [accountAction, setAccountAction] = useState(null);
+  // Blocking, firing and removing live behind one "more" button, away from the everyday actions.
+  const [riskyTarget, setRiskyTarget] = useState(null);
   const [actionReason, setActionReason] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
   const [hireForm, setHireForm] = useState({
@@ -255,10 +259,10 @@ export default function Employees() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
         <div>
-          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Xodimlar va jamoa</h2>
+          {/* The page title is in the header; this names whose team is shown. */}
+          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{isAdmin ? 'Tanlangan do‘kon jamoasi' : (activeTenant?.name || 'Do‘kon') + ' jamoasi'}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            {isAdmin ? 'Tanlangan do‘kon xodimlari va hisoblar holati'
-              : (activeTenant?.name || 'Do‘kon') + ' jamoasi va kirish huquqlari'}
+            {isAdmin ? 'Xodimlar va hisoblar holati' : 'Lavozimlar va kirish huquqlari'}
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -347,7 +351,7 @@ export default function Employees() {
                     </td>
                     <td style={{ padding: '14px 20px', fontSize: 12, fontWeight: 700, color: state.color }}>{state.label}</td>
                     <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 6, minWidth: 290 }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 6 }}>
                       {!employee.archived_at && <>
                         <button className="btn btn-secondary" onClick={() => handleInvite(employee)} disabled={actionLoadingId === employee.id || !employee.actions?.invite}
                           title={!employee.email ? 'Avval email kiriting' : !employee.account_active ? 'Avval hisobni blokdan chiqaring' : employee.password_set ? 'Parol/kirish havolasini emailga yuborish' : 'Faollashtirish havolasini emailga yuborish'}>
@@ -355,20 +359,13 @@ export default function Employees() {
                         </button>
                         <button className="btn btn-secondary" onClick={() => openEdit(employee)} disabled={!employee.actions?.edit || actionLoadingId === employee.id} title="Ma’lumotlarni tahrirlash" aria-label={`${name}: tahrirlash`}><Pencil size={15} /></button>
                         {isAdmin && <button className="btn btn-secondary" title="Login va Telegramni boshqarish" aria-label={`${name}: login va Telegram`} onClick={() => setIdentityUser(employee.user)}><KeyRound size={15} /></button>}
-                        <button className="btn btn-secondary" onClick={() => openAccountAction(employee, employee.account_active ? 'block' : 'unblock')} disabled={!employee.actions?.block || actionLoadingId === employee.id}
-                          title={employee.account_active ? 'Hisobni bloklash' : 'Hisobni blokdan chiqarish'} aria-label={`${name}: ${employee.account_active ? 'bloklash' : 'blokdan chiqarish'}`}>
-                          {employee.account_active ? <Ban size={15} /> : <ShieldCheck size={15} />}
+                        <button className="btn btn-secondary" onClick={() => setRiskyTarget(employee)}
+                          disabled={actionLoadingId === employee.id || !(employee.actions?.block || employee.actions?.archive || canFire(employee))}
+                          title="Bloklash, ishdan bo‘shatish yoki o‘chirish" aria-label={`${name}: boshqa amallar`} aria-haspopup="dialog">
+                          <MoreHorizontal size={15} />
                         </button>
-                        <button className="btn btn-secondary" onClick={() => openAccountAction(employee, 'archive')} disabled={!employee.actions?.archive || actionLoadingId === employee.id}
-                          style={{ color: 'var(--accent-rose)' }} title={employee.is_owner ? 'Avval Tenants sahifasida egalikni boshqa hisobga o‘tkazing' : 'Xodimni o‘chirish (tarix saqlanadi)'} aria-label={`${name}: o‘chirish`}><Trash2 size={15} /></button>
                       </>}
                       {employee.actions?.restore && <button className="btn btn-secondary" onClick={() => openAccountAction(employee, 'restore')}><RotateCcw size={15} /> Tiklash</button>}
-                      {employee.is_active && !employee.is_owner && !employee.archived_at ? (
-                        <button className="btn btn-secondary" onClick={() => handleFireEmployee(employee)}
-                          disabled={actionLoadingId === employee.id} title="Xodimni ishdan bo‘shatish">
-                          <UserX size={15} /> Ishdan bo‘shatish
-                        </button>
-                      ) : null}
                       </div>
                     </td>
                   </tr>
@@ -498,6 +495,28 @@ export default function Employees() {
             <button type="submit" className="btn btn-primary" disabled={editing}>{editing ? 'Saqlanmoqda...' : 'Saqlash'}</button>
           </div>
         </form>}
+      </Modal>
+
+      <Modal isOpen={Boolean(riskyTarget)} onClose={() => setRiskyTarget(null)} title="Hisob bilan boshqa amallar" maxWidth={480}>
+        {riskyTarget && <div style={{ display: 'grid', gap: 10 }}>
+          <strong>{employeeName(riskyTarget)}</strong>
+          <button type="button" className="btn btn-secondary employee-risky-action" disabled={!riskyTarget.actions?.block}
+            onClick={() => { const employee = riskyTarget; setRiskyTarget(null); openAccountAction(employee, employee.account_active ? 'block' : 'unblock'); }}>
+            {riskyTarget.account_active ? <Ban size={16} /> : <ShieldCheck size={16} />}
+            <span><b>{riskyTarget.account_active ? 'Hisobni bloklash' : 'Hisobni blokdan chiqarish'}</b>
+              <small>{riskyTarget.account_active ? 'Tizimga kirishi darhol to‘xtatiladi; keyin blokdan chiqarish mumkin.' : 'Hisob yana tizimga kira oladi.'}</small></span>
+          </button>
+          {canFire(riskyTarget) && <button type="button" className="btn btn-secondary employee-risky-action"
+            onClick={() => { const employee = riskyTarget; setRiskyTarget(null); handleFireEmployee(employee); }}>
+            <UserX size={16} />
+            <span><b>Ishdan bo‘shatish</b><small>Shu do‘kondagi ishi tugaydi va kirish huquqi to‘xtatiladi.</small></span>
+          </button>}
+          <button type="button" className="btn btn-secondary employee-risky-action employee-risky-action--danger" disabled={!riskyTarget.actions?.archive}
+            onClick={() => { const employee = riskyTarget; setRiskyTarget(null); openAccountAction(employee, 'archive'); }}>
+            <Trash2 size={16} />
+            <span><b>Xodimni o‘chirish</b><small>{riskyTarget.is_owner ? 'Do‘kon egasini o‘chirishdan oldin egalikni “Do‘konlar” sahifasida boshqa hisobga o‘tkazing.' : 'Ro‘yxatdan olinadi; savdo va audit tarixi saqlanadi.'}</small></span>
+          </button>
+        </div>}
       </Modal>
 
       <Modal isOpen={Boolean(accountAction)} onClose={() => { if (!actionSubmitting) setAccountAction(null); }}

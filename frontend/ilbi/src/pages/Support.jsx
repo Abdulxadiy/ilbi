@@ -21,7 +21,6 @@ import {
   Mic,
   Smile,
   CornerUpLeft,
-  Sparkles,
   Plus,
   Filter,
 } from 'lucide-react';
@@ -487,10 +486,6 @@ function SupportCenter({ user, authenticated, operator }) {
           </section>
         </div>
       ) : <>
-        <div className="support-ai-banner">
-          <Sparkles size={16} className="support-ai-icon" />
-          <span>{t.ai}</span>
-        </div>
         <div className="support-workspace">
           <aside className="support-list" aria-label={operator ? t.inbox : t.chat}>
             {operator ? (
