@@ -10,10 +10,10 @@ security requirements.
 
 from apps.accounts.services import login_throttle, login_ticket_service, otp_services, password_reset_service
 from apps.accounts.services.demo_access_service import DemoAccessService
+from apps.accounts.services.login_lookup import find_login_user, spend_password_check_time
 from apps.accounts.services.phone_utils import mask_phone_number
 from apps.core.utils.client_ip import client_ip
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -94,11 +94,13 @@ class AdminLoginView(APIView):
         locked, remining = login_throttle.is_locked(username, address)
         if locked:
             return _blocked(remining)
-        user = User.objects.filter(
-            Q(username=username) | Q(phone_number=username) | Q(email=username)
-        ).first()
+        user = find_login_user(username)
 
-        if user is None or not user.check_password(password):
+        if user is None:
+            spend_password_check_time(password)
+            login_throttle.register_failure(username, address)
+            return _bad_credentials()
+        if not user.check_password(password):
             login_throttle.register_failure(username, address)
             return _bad_credentials()
 

@@ -42,8 +42,9 @@ import hashlib
 import redis
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import F, Q
+from django.db.models import F
 
+from apps.accounts.services.login_lookup import find_login_user
 from apps.core.utils.client_ip import client_bucket
 
 User = get_user_model()
@@ -76,12 +77,10 @@ _CLIENT_INDEX_TTL = _STRIKE_COUNTER_TTL + 86400
 
 def _subject(identifier: str) -> str:
     identifier = identifier.strip()
-    phone = User.objects.normalize_phone_number(identifier)
-    user_id = User.objects.filter(
-        Q(username=identifier) | Q(phone_number=phone) | Q(email__iexact=identifier)
-    ).values_list('id', flat=True).first()
-    if user_id is not None:
-        return f'user:{user_id}'
+    # The same account sign-in finds, so every spelling of it shares one count.
+    user = find_login_user(identifier)
+    if user is not None:
+        return f'user:{user.pk}'
     return 'unknown:' + hashlib.sha256(identifier.casefold().encode()).hexdigest()
 
 

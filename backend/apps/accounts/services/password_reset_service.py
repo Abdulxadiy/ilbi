@@ -15,13 +15,13 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.utils.html import escape
 
 from apps.accounts.models import Employee
 from apps.accounts.services import login_throttle
 from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.email_utils import mask_email
+from apps.accounts.services.login_lookup import find_login_user
 from apps.core.branding import send_branded_email as send_mail
 
 logger = logging.getLogger(__name__)
@@ -634,9 +634,7 @@ def request_password_reset(
     if client and _count(_client_requests_key(client), _HOUR) > HOURLY_REQUESTS_PER_CLIENT:
         return (False, "client_limit", None) if return_hint else (False, "client_limit")
 
-    user = User.objects.filter(
-        Q(email__iexact=ident) | Q(username__iexact=ident) | Q(phone_number=ident)
-    ).first()
+    user = find_login_user(ident)
     if user is None:
         if return_hint:
             return True, "sent", None
@@ -686,10 +684,8 @@ def _check_old_password(
         return False, "Yangi parol joriy paroldan farq qilishi kerak.", None
 
     ident = login.strip()
-    users = User.objects.select_for_update() if lock else User.objects
-    user = users.filter(
-        Q(username__iexact=ident) | Q(phone_number=ident) | Q(email__iexact=ident)
-    ).first()
+    users = User.objects.select_for_update() if lock else User.objects.all()
+    user = find_login_user(ident, users)
 
     if (
         user is None
