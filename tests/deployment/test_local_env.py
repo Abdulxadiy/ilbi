@@ -47,6 +47,14 @@ class LocalEnvTests(unittest.TestCase):
                     self.assertTrue(values[key], key)
                     self.assertFalse(any(mark in values[key] for mark in PLACEHOLDERS), key)
 
+    def test_dev_minio_has_no_built_in_password_and_stays_on_this_computer(self):
+        # A password written in the repository is known to everyone (audit SEC-20).
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}", compose)
+        self.assertNotIn("minio_secret_2026", compose)
+        for port in ("9000", "9001"):
+            self.assertIn(f'"${{MINIO_BIND_ADDRESS:-127.0.0.1}}:{port}:{port}"', compose)
+
     def test_every_other_line_of_the_example_is_kept(self):
         local_env.create(self.root)
 

@@ -95,12 +95,16 @@ services:
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ilbi_minio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_2026}
+      # No built-in password (audit SEC-20): scripts/create_local_env.py
+      # writes a fresh one into .env; without it MinIO does not start.
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
     volumes:
       - minio_data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      # This computer only, like the phone preview; set MINIO_BIND_ADDRESS
+      # to reach it from another device.
+      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:9000:9000"
+      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:9001:9001"
     networks:
       - ilbi_net
 

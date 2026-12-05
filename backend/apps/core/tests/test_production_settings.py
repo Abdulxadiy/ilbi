@@ -92,6 +92,10 @@ def test_production_security_and_no_local_dotenv_fallback():
         ({"REDIS_URL": "redis://redis:wrong/0"}, "REDIS_URL"),
         ({"REDIS_URL": "redis://redis:0/0"}, "REDIS_URL"),
         ({"REDIS_URL": "redis://synthetic-user:synthetic-private-value@redis:wrong/0"}, "REDIS_URL"),
+        ({"USE_MINIO": "True"}, "MINIO_ROOT_PASSWORD"),
+        ({"USE_MINIO": "True", "MINIO_ROOT_PASSWORD": ""}, "MINIO_ROOT_PASSWORD"),
+        ({"USE_MINIO": "True", "MINIO_ROOT_PASSWORD": "minio_secret_2026"}, "MINIO_ROOT_PASSWORD"),
+        ({"USE_MINIO": "True", "MINIO_ROOT_PASSWORD": "minio_secret_change_in_prod"}, "MINIO_ROOT_PASSWORD"),
     ],
 )
 def test_invalid_production_configuration_fails_before_startup(overrides, field):
@@ -100,6 +104,16 @@ def test_invalid_production_configuration_fails_before_startup(overrides, field)
     assert "ImproperlyConfigured" in result.stderr
     assert field in result.stderr
     assert "synthetic-private-value" not in result.stderr
+
+
+def test_minio_media_uses_the_password_it_is_given():
+    result = run(
+        "from django.conf import settings; print(settings.AWS_SECRET_ACCESS_KEY == 'synthetic-own-minio-value')",
+        USE_MINIO="True",
+        MINIO_ROOT_PASSWORD="synthetic-own-minio-value",
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
 
 
 def test_the_production_server_application_starts():

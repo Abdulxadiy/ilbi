@@ -293,9 +293,15 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout"
 
 # MinIO / S3 media settings
 USE_MINIO = os.environ.get('USE_MINIO', 'False').lower() in ('true', '1')
+# Written in this repository, so known to everyone (audit SEC-20).
+PUBLIC_MINIO_PASSWORDS = {'minio_secret_2026', 'minio_secret_change_in_prod'}
 if USE_MINIO:
     AWS_ACCESS_KEY_ID = os.environ.get('MINIO_ROOT_USER', 'ilbi_minio')
-    AWS_SECRET_ACCESS_KEY = os.environ.get('MINIO_ROOT_PASSWORD', 'minio_secret_2026')
+    # No built-in password: without one of its own the media store would open
+    # with a password anyone can read here.
+    AWS_SECRET_ACCESS_KEY = os.environ.get('MINIO_ROOT_PASSWORD', '')
+    if not AWS_SECRET_ACCESS_KEY or (not DEBUG and AWS_SECRET_ACCESS_KEY in PUBLIC_MINIO_PASSWORDS):
+        raise ImproperlyConfigured('USE_MINIO=True requires a MINIO_ROOT_PASSWORD of your own.')
     AWS_STORAGE_BUCKET_NAME = os.environ.get('MINIO_BUCKET_NAME', 'ilbi-media')
     AWS_S3_ENDPOINT_URL = os.environ.get('MINIO_ENDPOINT', 'http://minio:9000')
     AWS_S3_FILE_OVERWRITE = False
