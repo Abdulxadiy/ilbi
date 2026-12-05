@@ -298,7 +298,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
             </details>
 
             <details className="workspace-dropdown" name="workspace-menu">
-              <summary className="workspace-profile-trigger" title={`${displayName} (${roleLabel})`}>
+              <summary className="workspace-profile-trigger" title={`${displayName} (${roleLabel})`} aria-label={`${displayName}, ${roleLabel}: profil va chiqish`}>
                 <div className="workspace-avatar" style={{ margin: 0 }}>
                   {avatar && avatar !== brokenAvatar ? (
                     <img src={avatar} alt="" onError={() => setBrokenAvatar(avatar)} />

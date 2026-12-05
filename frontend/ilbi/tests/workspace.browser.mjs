@@ -144,7 +144,8 @@ try {
     await click('To‘liq ekrandan chiqish');
     await wait('!document.fullscreenElement');
   }
-  await browser.evaluate(`document.querySelector('summary[aria-label="Profil va chiqish"]').click()`); await click('Chiqish');
+  // The account menu is named after the person and ends in "profil va chiqish" (it lost its name in fd8a5f3).
+  await browser.evaluate(`document.querySelector('summary.workspace-profile-trigger[aria-label$="profil va chiqish"]').click()`); await click('Chiqish');
   await wait('Boolean(document.querySelector("dialog[open]"))'); await click('Bekor qilish');
   assert.equal(await browser.evaluate('Boolean(workspaceQA.loggedOut)'), false, 'Cancelling logout keeps the account active');
   await browser.evaluate(`document.querySelector('.workspace-shift-control [role="button"]').click()`);
