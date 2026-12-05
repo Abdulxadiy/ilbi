@@ -48,7 +48,7 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
     if dest_chat_ids:
         msg = DeficitService.format_telegram_deficit_report(tenant, deficit_items)
         for chat_id in dest_chat_ids:
-            send_async_telegram_message_task.delay(chat_id, msg)
+            send_async_telegram_message_task.delay(chat_id, msg, parse_mode="HTML")
 
     # 2. In-app Web Notification
     if notify_web and deficit_items:
@@ -89,7 +89,6 @@ def check_and_send_low_stock_reports_task():
     match the current time window, and dispatches send_low_stock_report_for_tenant_task.
     """
     now = timezone.localtime()
-    current_time = now.time()
     today = now.date()
 
     tenants = Tenant.objects.filter(is_active=True)

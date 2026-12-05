@@ -18,6 +18,7 @@ import ReceiptSlip, { printReceiptSlip } from '../components/common/ReceiptSlip'
 import InvoiceA4Modal from '../components/common/InvoiceA4Modal';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import './History.css';
+import { formatNumber, formatDate, formatTime, formatDateTime, shopDayKey, formatLongDate } from '../utils/displayFormat';
 
 const categories = [
   { id: 'all', label: 'Barcha amallar', icon: Layers3, tone: 'neutral' },
@@ -29,10 +30,10 @@ const categories = [
   { id: 'settings', label: 'Sozlamalar', icon: Settings2, tone: 'neutral' },
 ];
 const categoryFor = value => categories.find(item => item.id === value) || categories[0];
-const number = value => Number(value).toLocaleString('uz-UZ', { maximumFractionDigits: 3 });
-const dateKey = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date(value));
-const timeLabel = value => new Date(value).toLocaleTimeString('uz-UZ', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit' });
-const fullDate = value => new Date(value).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'long', timeStyle: 'short' });
+const number = value => formatNumber(Number(value), 3);
+const dateKey = shopDayKey;
+const timeLabel = formatTime;
+const fullDate = formatDateTime;
 function shiftDay(day, offset) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + offset);
@@ -50,7 +51,7 @@ function dayLabel(day) {
   const today = dateKey(Date.now());
   if (day === today) return 'Bugun';
   if (day === shiftDay(today, -1)) return 'Kecha';
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', year: 'numeric' });
+  return formatLongDate(day);
 }
 
 const fieldLabels = {
@@ -177,7 +178,7 @@ export default function History() {
       {list.error ? <div className="glass-card history-empty" role="alert"><HistoryIcon size={32} /><h3>Tarixni yuklab bo‘lmadi</h3><p>{list.error.message}</p><RetryButton onClick={refresh} loading={list.loading}>Qayta urinish</RetryButton></div>
       : list.loading ? <div className="glass-card history-detail-state"><IlbiLoader label="Tarix yuklanmoqda..." /></div>
       : groups.length === 0 ? <div className="glass-card history-empty"><span className="history-empty-icon"><HistoryIcon size={32} /></span><h3>{hasFilters ? 'Mos amallar topilmadi' : 'Tarix shu yerdan boshlanadi'}</h3><p>{hasFilters ? 'Boshqa so‘z yoki davr bilan qidirib ko‘ring.' : 'Sotuvlar, tovar kirimlari va yangi o‘zgarishlar shu yerda ko‘rinadi.'}</p>{hasFilters && <button className="btn btn-secondary" onClick={clearFilters}>Filtrlarni tozalash</button>}</div>
-      : groups.map(group => <div className="history-day" key={group.day}><div className="history-day-heading"><span className="history-day-dot" /><h4>{dayLabel(group.day)}</h4><span>{new Date(`${group.day}T12:00:00Z`).toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span></div><div className="history-day-events">{group.events.map(item => {
+      : groups.map(group => <div className="history-day" key={group.day}><div className="history-day-heading"><span className="history-day-dot" /><h4>{dayLabel(group.day)}</h4><span>{formatDate(`${group.day}T12:00:00Z`)}</span></div><div className="history-day-events">{group.events.map(item => {
         const meta = categoryFor(item.category);
         const Icon = item.source === 'stock' ? item.direction === 'in' ? ArrowDownLeft : ArrowUpRight : meta.icon;
         return <button key={item.id} className="glass-card history-event" onClick={() => setSelection({ scope, event: item })} aria-label={`${item.title}: ${item.subtitle || item.reference}`}>

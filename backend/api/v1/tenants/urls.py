@@ -13,6 +13,7 @@ from api.v1.accounts.views.employee_views import EmployeeFireView, EmployeeHireV
 
 from .views import (
     CurrentTenantView,
+    MyPausedTenantsView,
     MyTenantSellerProfileView,
     MyTenantsView,
     SellerProfileListCreateView,
@@ -34,6 +35,7 @@ from .views import (
 urlpatterns = [
     path("", TenantListCreateView.as_view(), name="tenant-list-create"),
     path("my/", MyTenantsView.as_view(), name="tenant-my-list-create"),
+    path("my/paused/", MyPausedTenantsView.as_view(), name="tenant-my-paused"),
     path("my/<int:tenant_id>/seller-profile/", MyTenantSellerProfileView.as_view(), name="tenant-my-seller-profile"),
     path("seller-profiles/", SellerProfileListCreateView.as_view(), name="seller-profile-list-create"),
     path("seller-profiles/review/", SellerProfileReviewQueueView.as_view(), name="seller-profile-review-queue"),

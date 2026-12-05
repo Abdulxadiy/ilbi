@@ -11,6 +11,7 @@ import {
   Save,
 } from 'lucide-react';
 import { safeDisplayText } from '../../utils/safePresentation.js';
+import { formatDateTime } from '../../utils/displayFormat';
 
 export default function CustomerProfileModal({ conversationId, api, onClose, onCustomerUpdated }) {
   const navigate = useNavigate();
@@ -87,20 +88,7 @@ export default function CustomerProfileModal({ conversationId, api, onClose, onC
   const openAccounts = () => { onClose(); navigate('/accounts?' + new URLSearchParams({ search: profile?.user?.phone_number || profile?.user?.username || '' })); };
   const openStores = () => { onClose(); navigate('/tenants'); };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'Mavjud emas';
-    try {
-      return new Date(dateStr).toLocaleString('uz-UZ', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDate = (dateStr) => formatDateTime(dateStr, 'Mavjud emas');
 
   return (
     <div className="customer-profile-backdrop" onClick={onClose}>

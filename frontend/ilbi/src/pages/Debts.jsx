@@ -35,6 +35,7 @@ import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { showFormErrors } from '../utils/formValidation.js';
+import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
 
 export default function Debts() {
   const { activeTenant, tenants } = useTenant();
@@ -262,7 +263,7 @@ export default function Debts() {
             Jami Nasiya (UZS)
           </div>
           <div style={{ fontSize: 20, fontWeight: 800, color: totalDebtUzs > 0 ? 'var(--accent-rose)' : 'var(--text-primary)', marginTop: 4 }}>
-            {totalDebtUzs.toLocaleString()} UZS
+            {formatNumber(totalDebtUzs)} UZS
           </div>
           <div style={{ fontSize: 12, color: totalDebtUzs > 0 ? 'var(--accent-rose)' : 'var(--accent-amber)', marginTop: 4, fontWeight: 600 }}>
             {debtorsCount} nafar qarzdor mijoz
@@ -274,7 +275,7 @@ export default function Debts() {
             Jami Nasiya (USD)
           </div>
           <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>
-            ${totalDebtUsd.toFixed(2)}
+            {formatUSD(totalDebtUsd)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
             Valyuta hisobidagi qarzlar
@@ -286,7 +287,7 @@ export default function Debts() {
             Mijoz Haqqi (Ortiqcha to‘lov)
           </div>
           <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent-emerald)', marginTop: 4 }}>
-            +{totalCreditUzs.toLocaleString()} UZS
+            +{formatNumber(totalCreditUzs)} UZS
           </div>
           <div style={{ fontSize: 12, color: 'var(--accent-emerald)', marginTop: 4, fontWeight: 600 }}>
             {creditCount} nafar mijoz haqqi bor
@@ -450,7 +451,7 @@ export default function Debts() {
       {/* Counterparties Table */}
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
-          <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+          <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
             <thead>
               <tr
                 style={{
@@ -463,11 +464,11 @@ export default function Debts() {
                 }}
               >
                 <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Mijoz / Hamkor Nomi</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Telefon Raqami</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>B2B Do‘kon Bog‘lanmasi</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Nasiya Qarz (UZS)</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Nasiya Qarz (USD)</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi To‘lov</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Telefon Raqami</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>B2B Do‘kon Bog‘lanmasi</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Nasiya Qarz (UZS)</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Nasiya Qarz (USD)</th>
+                <th style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>Oxirgi To‘lov</th>
                 <th style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Amallar</th>
               </tr>
             </thead>
@@ -563,12 +564,12 @@ export default function Debts() {
                       </td>
 
                       {/* Phone */}
-                      <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                      <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                         {cp.phone_number || '—'}
                       </td>
 
                       {/* B2B target */}
-                      <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
+                      <td style={{ padding: '14px 12px', color: 'var(--text-secondary)' }}>
                         {cp.target_tenant_name ? (
                           <span
                             style={{
@@ -591,18 +592,18 @@ export default function Debts() {
                       </td>
 
                       {/* Debt UZS */}
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '14px 12px' }}>
                         {debtUzs > 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-rose)', fontSize: 13.5 }}>
-                              {debtUzs.toLocaleString()} UZS
+                              {formatNumber(debtUzs)} UZS
                             </div>
                             <div style={{ fontSize: 10, color: 'var(--accent-rose)', opacity: 0.85, fontWeight: 600 }}>Mijoz qarzi</div>
                           </div>
                         ) : debtUzs < 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                              +{Math.abs(debtUzs).toLocaleString()} UZS
+                              +{formatNumber(Math.abs(debtUzs))} UZS
                             </div>
                             <div style={{ fontSize: 10.5, color: 'var(--accent-emerald)', fontWeight: 600 }}>Mijoz haqqi bor</div>
                           </div>
@@ -612,18 +613,18 @@ export default function Debts() {
                       </td>
 
                       {/* Debt USD */}
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '14px 12px' }}>
                         {debtUsd > 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-rose)', fontSize: 13.5 }}>
-                              ${debtUsd.toFixed(2)}
+                              {formatUSD(debtUsd)}
                             </div>
                             <div style={{ fontSize: 10, color: 'var(--accent-rose)', opacity: 0.85, fontWeight: 600 }}>Mijoz qarzi</div>
                           </div>
                         ) : debtUsd < 0 ? (
                           <div>
                             <div style={{ fontWeight: 800, color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                              +${Math.abs(debtUsd).toFixed(2)}
+                              +{formatUSD(Math.abs(debtUsd))}
                             </div>
                             <div style={{ fontSize: 10.5, color: 'var(--accent-emerald)', fontWeight: 600 }}>Mijoz haqqi bor</div>
                           </div>
@@ -633,12 +634,12 @@ export default function Debts() {
                       </td>
 
                       {/* Last Payment */}
-                      <td style={{ padding: '14px 16px', minWidth: 170 }}>
+                      <td style={{ padding: '14px 12px', minWidth: 170 }}>
                         {cp.last_payment ? (
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                               <span style={{ fontWeight: 800, color: 'var(--accent-emerald)', fontSize: 13.5 }}>
-                                {cp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{Number(cp.last_payment.amount).toLocaleString()} {cp.last_payment.currency}
+                                {cp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(cp.last_payment.amount))} {cp.last_payment.currency}
                               </span>
                               {cp.last_payment.currency === 'USD' && (
                                 <span
@@ -685,13 +686,13 @@ export default function Debts() {
                                   fontStyle: 'italic',
                                 }}
                               >
-                                (Kurs: 1 USD = {Number(cp.last_payment.exchange_rate).toLocaleString()} UZS → {Number(cp.last_payment.converted_amount_uzs).toLocaleString()} UZS so‘m qarzidan ayirildi)
+                                (Kurs: 1 USD = {formatNumber(Number(cp.last_payment.exchange_rate))} UZS → {formatNumber(Number(cp.last_payment.converted_amount_uzs))} UZS so‘m qarzidan ayirildi)
                               </div>
                             ) : null}
 
                             <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <Clock size={10} />
-                              <span>{new Date(cp.last_payment.paid_at).toLocaleString('uz-UZ', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                              <span>{formatDateTime(cp.last_payment.paid_at)}</span>
                               {cp.last_payment.branch_name && (
                                 <span style={{ color: 'var(--primary)', fontWeight: 600 }}>
                                   · {cp.last_payment.branch_name}
@@ -706,12 +707,12 @@ export default function Debts() {
 
                       {/* Actions */}
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <div className="table-actions-wrap">
                           {canManageCp && <>
-                            <button className="btn btn-secondary" onClick={() => {
+                            <button type="button" className="table-action-btn" onClick={() => {
                               setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number); setNewCpNote(cp.note || ''); setNewCpDueDate(cp.debt_due_date || ''); setNewCpModalOpen(true);
                             }}>Tahrirlash</button>
-                            {isSettled && <button className="btn btn-secondary" onClick={async () => {
+                            {isSettled && <button type="button" className="table-action-btn" onClick={async () => {
                               if (!await confirm({ title: 'Kontragentni arxivlash', message: `${cp.name} arxivlansinmi? Xarid va to‘lov tarixi saqlanadi.`, confirmText: 'Arxivlash', cancelText: 'Bekor qilish' })) return;
                               try { await salesApi.deleteCounterparty(cp.id); await loadCounterparties(); toast.success('Kontragent arxivlandi'); }
                               catch (error) { toast.error(error.message); }
@@ -806,10 +807,11 @@ export default function Debts() {
       <Modal isOpen={newCpModalOpen} onClose={() => setNewCpModalOpen(false)} title={editingCp ? "Kontragentni tahrirlash" : "Yangi Mijoz / Kontragent Qo‘shish"}>
         <form onSubmit={handleCreateCounterparty} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Mijoz / Do‘kon Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input
+              id="debts-name"
               type="text"
               placeholder="Masalan: Sardor aka yoki Smartfon Savdo MCHJ"
               data-api-field="name" value={newCpName}
@@ -822,12 +824,13 @@ export default function Debts() {
           {!editingCp && (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label htmlFor="debts-target-tenant-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                   B2B Hamkor Do‘kon Kodi
                 </label>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>(ixtiyoriy)</span>
               </div>
               <input
+                id="debts-target-tenant-code"
                 type="text"
                 className="input-field"
                 data-api-field="target_tenant_code" value={newCpCode}
@@ -842,10 +845,11 @@ export default function Debts() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Telefon Raqami
             </label>
             <PhoneInput
+              id="debts-phone-number"
               placeholder="+998 90 123 45 67"
               disabled={Boolean(editingCp)}
               data-api-field="phone_number" value={newCpPhone}
@@ -855,10 +859,11 @@ export default function Debts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-note" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qo‘shimcha Izoh
             </label>
             <input
+              id="debts-note"
               type="text"
               placeholder="Masalan: Doimiy ulgurji hamkor, Abu Saxiy 3-qator"
               data-api-field="note" value={newCpNote}
@@ -910,10 +915,10 @@ export default function Debts() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-emerald)' }}>
-                  {selectedCp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{Number(selectedCp.last_payment.amount).toLocaleString()} {selectedCp.last_payment.currency}
+                  {selectedCp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(selectedCp.last_payment.amount))} {selectedCp.last_payment.currency}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {new Date(selectedCp.last_payment.paid_at).toLocaleString('uz-UZ')}
+                  {formatDateTime(selectedCp.last_payment.paid_at)}
                 </div>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
@@ -932,7 +937,7 @@ export default function Debts() {
                 )}
                 {selectedCp.last_payment.exchange_rate != null && selectedCp.last_payment.converted_amount_uzs != null && !selectedCp.last_payment.note?.includes('Kurs:') && (
                   <div style={{ width: '100%', fontSize: 11.5, color: 'var(--primary)', background: 'rgba(59, 130, 246, 0.08)', padding: '5px 8px', borderRadius: 4, marginTop: 4 }}>
-                    💱 <strong>Valyuta hisobi:</strong> (Kurs: 1 USD = {Number(selectedCp.last_payment.exchange_rate).toLocaleString()} UZS → {Number(selectedCp.last_payment.converted_amount_uzs).toLocaleString()} UZS so‘m qarzidan ayirilgan)
+                    💱 <strong>Valyuta hisobi:</strong> (Kurs: 1 USD = {formatNumber(Number(selectedCp.last_payment.exchange_rate))} UZS → {formatNumber(Number(selectedCp.last_payment.converted_amount_uzs))} UZS so‘m qarzidan ayirilgan)
                   </div>
                 )}
               </div>
@@ -958,10 +963,11 @@ export default function Debts() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="debts-amount" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 To‘lov Summasi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <PriceInput
+                id="debts-amount"
                 placeholder="Masalan: 500 000"
                 data-api-field="amount" value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
@@ -970,10 +976,11 @@ export default function Debts() {
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-currency-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Valyuta <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <CustomSelect
+                aria-labelledby="debts-currency-label"
                 data-api-field="currency" value={paymentCurrency}
                 onChange={(val) => setPaymentCurrency(val)}
                 options={[
@@ -985,10 +992,11 @@ export default function Debts() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-payment-type-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 To‘lov Turi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <CustomSelect
+                aria-labelledby="debts-payment-type-label"
                 data-api-field="payment_type" value={paymentType}
                 onChange={setPaymentType}
                 options={[
@@ -1000,10 +1008,11 @@ export default function Debts() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="debts-branch-id-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Qaysi Filialga *
               </label>
               <CustomSelect
+                aria-labelledby="debts-branch-id-label"
                 data-api-field="branch_id" value={paymentBranchId}
                 onChange={(val) => setPaymentBranchId(val)}
                 options={branchOptions}
@@ -1031,22 +1040,23 @@ export default function Debts() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span>💱</span>
                 <span>
-                  Do‘kon kursi (1 USD = <strong>{paymentUsdRate > 0 ? paymentUsdRate.toLocaleString() : '—'} UZS</strong>)
+                  Do‘kon kursi (1 USD = <strong>{paymentUsdRate > 0 ? formatNumber(paymentUsdRate) : '—'} UZS</strong>)
                 </span>
               </span>
               <span style={{ fontWeight: 800, color: 'var(--accent-rose)' }}>
                 {paymentUsdRate > 0
-                  ? `~${(remainingPaymentUsd * paymentUsdRate).toLocaleString()} UZS so‘m qarzidan ayiriladi`
+                  ? `~${formatNumber(remainingPaymentUsd * paymentUsdRate)} UZS so‘m qarzidan ayiriladi`
                   : 'Kursni olishning imkoni bo‘lmadi. Qayta urinib ko‘ring.'}
               </span>
             </div>
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="debts-note-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh / Kassa kvitansiyasi
             </label>
             <input
+              id="debts-note-2"
               type="text"
               className="input-field"
               placeholder="Masalan: Kassa orqali naqd berildi"
@@ -1140,8 +1150,8 @@ export default function Debts() {
                 }}
               >
                 {Number(selectedCpDetail?.debt_balance_uzs || 0) < 0
-                  ? `+${Math.abs(Number(selectedCpDetail?.debt_balance_uzs || 0)).toLocaleString()} UZS`
-                  : `${Number(selectedCpDetail?.debt_balance_uzs || 0).toLocaleString()} UZS`}
+                  ? `+${formatNumber(Math.abs(Number(selectedCpDetail?.debt_balance_uzs || 0)))} UZS`
+                  : `${formatNumber(Number(selectedCpDetail?.debt_balance_uzs || 0))} UZS`}
               </div>
               <div style={{ fontSize: 11, color: Number(selectedCpDetail?.debt_balance_uzs || 0) < 0 ? 'var(--accent-emerald)' : Number(selectedCpDetail?.debt_balance_uzs || 0) > 0 ? 'var(--accent-rose)' : 'var(--text-muted)', marginTop: 2, fontWeight: Number(selectedCpDetail?.debt_balance_uzs || 0) !== 0 ? 600 : 400 }}>
                 {Number(selectedCpDetail?.debt_balance_uzs || 0) < 0 ? 'Mijoz haqqi (ortiqcha to‘lov)' : Number(selectedCpDetail?.debt_balance_uzs || 0) > 0 ? 'Mijoz qarzi' : 'Joriy so‘m balansi'}
@@ -1161,8 +1171,8 @@ export default function Debts() {
                 }}
               >
                 {Number(selectedCpDetail?.debt_balance_usd || 0) < 0
-                  ? `+$${Math.abs(Number(selectedCpDetail?.debt_balance_usd || 0)).toFixed(2)}`
-                  : `$${Number(selectedCpDetail?.debt_balance_usd || 0).toFixed(2)}`}
+                  ? `+${formatUSD(Math.abs(Number(selectedCpDetail?.debt_balance_usd || 0)))}`
+                  : formatUSD(selectedCpDetail?.debt_balance_usd)}
               </div>
               <div style={{ fontSize: 11, color: Number(selectedCpDetail?.debt_balance_usd || 0) < 0 ? 'var(--accent-emerald)' : Number(selectedCpDetail?.debt_balance_usd || 0) > 0 ? 'var(--accent-rose)' : 'var(--text-muted)', marginTop: 2, fontWeight: Number(selectedCpDetail?.debt_balance_usd || 0) !== 0 ? 600 : 400 }}>
                 {Number(selectedCpDetail?.debt_balance_usd || 0) < 0 ? 'Mijoz haqqi (ortiqcha to‘lov)' : Number(selectedCpDetail?.debt_balance_usd || 0) > 0 ? 'Mijoz qarzi' : 'Joriy dollar balansi'}
@@ -1177,10 +1187,10 @@ export default function Debts() {
               {selectedCpDetail?.last_payment ? (
                 <>
                   <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-emerald)', marginTop: 3 }}>
-                    {selectedCpDetail.last_payment.is_correction ? 'Tuzatish: ' : '+'}{Number(selectedCpDetail.last_payment.amount).toLocaleString()} {selectedCpDetail.last_payment.currency}
+                    {selectedCpDetail.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(selectedCpDetail.last_payment.amount))} {selectedCpDetail.last_payment.currency}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {new Date(selectedCpDetail.last_payment.paid_at).toLocaleDateString('uz-UZ')}
+                    {formatDate(selectedCpDetail.last_payment.paid_at)}
                     {selectedCpDetail.last_payment.branch_name ? ` · ${selectedCpDetail.last_payment.branch_name}` : ''}
                   </div>
                 </>
@@ -1378,7 +1388,7 @@ export default function Debts() {
                               #{sale.receipt_number}
                             </span>
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {new Date(sale.created_at).toLocaleString('uz-UZ')}
+                              {formatDateTime(sale.created_at)}
                             </span>
                             {sale.payment_type === 'debt' && (
                               <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--accent-amber)' }}>
@@ -1389,7 +1399,7 @@ export default function Debts() {
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>
-                              {Number(sale.total_amount).toLocaleString()} {sale.currency}
+                              {formatNumber(Number(sale.total_amount))} {sale.currency}
                             </div>
                             <button
                               type="button"
@@ -1435,10 +1445,10 @@ export default function Debts() {
                                     {Number(it.quantity)} {it.unit || 'dona'}
                                   </td>
                                   <td style={{ padding: '6px 8px', textAlign: 'right', color: 'var(--text-secondary)' }}>
-                                    {Number(it.unit_price).toLocaleString()} {sale.currency}
+                                    {formatNumber(Number(it.unit_price))} {sale.currency}
                                   </td>
                                   <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700 }}>
-                                    {Number(it.total_price).toLocaleString()} {sale.currency}
+                                    {formatNumber(Number(it.total_price))} {sale.currency}
                                   </td>
                                 </tr>
                               ))}
@@ -1479,7 +1489,7 @@ export default function Debts() {
                       {cpDetailPayments.map((p) => (
                         <tr key={p.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                           <td style={{ padding: '10px 14px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                            {new Date(p.paid_at).toLocaleString('uz-UZ')}
+                            {formatDateTime(p.paid_at)}
                           </td>
                           <td style={{ padding: '10px 14px', color: 'var(--text-primary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -1492,7 +1502,7 @@ export default function Debts() {
                           </td>
                           <td style={{ padding: '10px 14px', color: 'var(--text-muted)' }}>{p.note || '—'}</td>
                           <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: 'var(--accent-emerald)', whiteSpace: 'nowrap' }}>
-                            {p.is_correction ? 'Tuzatish: ' : '+'}{Number(p.amount).toLocaleString()} {p.currency}
+                            {p.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(p.amount))} {p.currency}
                           </td>
                         </tr>
                       ))}

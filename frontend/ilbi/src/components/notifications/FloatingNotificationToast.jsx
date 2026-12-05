@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useEffectEvent, useRef } from 'react';
 import {
   Bell,
   Receipt,
@@ -18,7 +18,8 @@ export default function FloatingNotificationToast({
 }) {
   const [isExiting, setIsExiting] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const startTimeRef = useRef(Date.now());
+  // Set when the countdown starts (on mount and after the pointer leaves).
+  const startTimeRef = useRef(0);
   const remainingTimeRef = useRef(duration);
   const timerRef = useRef(null);
 
@@ -45,8 +46,10 @@ export default function FloatingNotificationToast({
     }
   };
 
+  // The countdown starts once, when the toast appears; hovering pauses it.
+  const startOnShow = useEffectEvent(() => startTimer());
   useEffect(() => {
-    startTimer();
+    startOnShow();
     return () => clearCurrentTimer();
   }, []);
 

@@ -16,6 +16,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { parseTaxSettings, taxLine } from '../../domain/tax';
 import { saveStoreSection, sendStoreAction, storeActions, type StoreAction } from './storeCommands';
 import { convertStoreCurrency, parseStoreSettings, sectionSupported, settingsDraft, storeFields, storeSections, type StoreDraft, type StoreSection, type StoreSettings } from './storeModel';
+import { failureDetails } from '../../api/errors';
 
 export function StoreSettingsScreen() {
   const { user, activeTenant } = useAuth();
@@ -34,7 +35,7 @@ function StoreSettingsBody() {
       const result = parseStoreSettings(await request('/tenants/current/')); assertAuthScope(scope);
       if (result.id !== tenantId) throw Error('Server boshqa do‘kon sozlamalarini qaytardi.');
       if (sequence.current === current) { setData(result); return true; }
-    } catch (failure: any) { if (sequence.current === current) setError(failure.message || 'Sozlamalar yuklanmadi.'); return false; }
+    } catch (failure) { if (sequence.current === current) setError(failureDetails(failure).message || 'Sozlamalar yuklanmadi.'); return false; }
     finally { if (sequence.current === current) setLoading(false); }
   }, [permitted, tenantId]);
   useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) return load(); }); return () => { active = false; cancel(); }; }, [cancel, load]);
@@ -64,7 +65,7 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
       setBaselines(previous => ({ ...previous, [section]: saved })); setSnapshot(saved);
       setDraft(previous => ({ ...previous, ...Object.fromEntries(storeSections[section].fields.map(field => [field, values[field]])) }));
       setMessage('Ushbu bo‘lim sozlamalari serverda tasdiqlandi.');
-    } catch (failure: any) { try { assertAuthScope(scope); fields.capture(failure); setError(failure.message || 'Sozlamalar saqlanmadi.'); } catch {} }
+    } catch (failure) { try { assertAuthScope(scope); fields.capture(failure); setError(failureDetails(failure).message || 'Sozlamalar saqlanmadi.'); } catch {} }
     finally { lock.current = false; setBusy(false); }
   };
   const perform = async () => {
@@ -75,11 +76,12 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
       if (action === 'reload') await onReload();
       else { const detail = await sendStoreAction(action, user, activeTenant); assertAuthScope(scope); setMessage(detail); }
       setConfirm(null);
-    } catch (failure: any) {
+    } catch (failure) {
+      const details = failureDetails(failure);
       try {
         assertAuthScope(scope);
-        if (action !== 'reload' && (!failure.status || failure.status >= 500)) setUncertain(action);
-        setError(failure.message || 'Amal tasdiqlanmadi.'); setConfirm(null);
+        if (action !== 'reload' && (!details.status || details.status >= 500)) setUncertain(action);
+        setError(details.message || 'Amal tasdiqlanmadi.'); setConfirm(null);
       } catch {}
     } finally { lock.current = false; setBusy(false); }
   };

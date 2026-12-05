@@ -27,6 +27,7 @@ import ZReportModernView from '../components/common/ZReportModernView';
 import { printReceiptSlip } from '../components/common/ReceiptSlip';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import usePersistedState from '../hooks/usePersistedState';
+import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
 
 const expenseStorageKey = (tenantId) => `ilbi_custom_expense_categories:${tenantId || 'pending'}`;
 const incomeStorageKey = (tenantId) => `ilbi_custom_income_sources:${tenantId || 'pending'}`;
@@ -360,7 +361,7 @@ export default function Shifts() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <h3 style={{ fontSize: 19, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  Joriy Kassa Smenasi ({isShiftOpen ? 'Jonli Holat' : 'Yopiq'})
+                  Joriy kassa smenasi ({isShiftOpen ? 'jonli holat' : 'yopiq'})
                 </h3>
                 <span
                   style={{
@@ -378,7 +379,7 @@ export default function Shifts() {
               <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
                 {isShiftOpen
                   ? (shiftStatus?.shift_start
-                      ? `Boshlangan vaqti: ${new Date(shiftStatus.shift_start).toLocaleString('uz-UZ')}`
+                      ? `Boshlangan vaqti: ${formatDateTime(shiftStatus.shift_start)}`
                       : 'Smena faol')
                   : 'Smena yopilgan. Savdodan oldin boshlang‘ich qoldiqni kiritib smenani oching.'}
               </p>
@@ -463,7 +464,7 @@ export default function Shifts() {
                 }}
               >
                 <Lock size={15} />
-                <span>Smenani Yopish (Z-Report)</span>
+                <span>Smenani yopish (Z-hisobot)</span>
               </button>
             ) : (
               <button
@@ -502,7 +503,7 @@ export default function Shifts() {
               <span>Kutilgan Naqd Pul</span>
             </div>
             <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--primary)' }}>
-              {expectedUzs.toLocaleString()} UZS
+              {formatNumber(expectedUzs)} UZS
             </div>
           </div>
 
@@ -512,7 +513,7 @@ export default function Shifts() {
               <span>Naqd Sotuv Tushumi</span>
             </div>
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-              {Number(shiftStatus?.total_sale_cash_uzs || 0).toLocaleString()} UZS
+              {formatNumber(Number(shiftStatus?.total_sale_cash_uzs || 0))} UZS
             </div>
           </div>
 
@@ -522,8 +523,28 @@ export default function Shifts() {
               <span>Karta Tushumi</span>
             </div>
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-sky)' }}>
-              {Number(shiftStatus?.total_sale_card_uzs || 0).toLocaleString()} UZS
+              {formatNumber(Number(shiftStatus?.total_sale_card_uzs || 0))} UZS
             </div>
+            {Number(shiftStatus?.refund_card_uzs || 0) > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Qaytarilgan: -{formatNumber(Number(shiftStatus.refund_card_uzs))} UZS
+              </div>
+            )}
+          </div>
+
+          <div style={{ padding: 14, borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
+              <FileText size={14} color="var(--accent-amber)" />
+              <span>Nasiya Savdo</span>
+            </div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-amber)' }}>
+              {formatNumber(Number(shiftStatus?.total_sale_debt_uzs || 0))} UZS
+            </div>
+            {Number(shiftStatus?.voided_debt_uzs || 0) > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Bekor qilingan: -{formatNumber(Number(shiftStatus.voided_debt_uzs))} UZS
+              </div>
+            )}
           </div>
 
           <div style={{ padding: 14, borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
@@ -532,14 +553,18 @@ export default function Shifts() {
               <span>Kassadan Chiqimlar</span>
             </div>
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-rose)' }}>
-              -{Number(shiftStatus?.total_expenses_uzs || 0).toLocaleString()} UZS
+              {formatNumber(-Number(shiftStatus?.total_expenses_uzs || 0))} UZS
             </div>
           </div>
         </div>
       </div>
 
       {/* Tabs Bar */}
-      <div style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', width: 'fit-content' }}>
+      <div
+        className="tab-strip"
+        onClick={(event) => event.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+        style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', width: 'fit-content' }}
+      >
         <button
           onClick={() => setActiveTab('reports')}
           style={{
@@ -595,7 +620,7 @@ export default function Shifts() {
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
           {activeTab === 'reports' && (
-            <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                   <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Hisobot ID</th>
@@ -619,10 +644,10 @@ export default function Shifts() {
                   const isExact = dUzs === 0 && dUsd === 0;
                   const parts = [];
                   if (dUzs !== 0) {
-                    parts.push(`${dUzs > 0 ? `+${dUzs.toLocaleString()}` : dUzs.toLocaleString()} UZS`);
+                    parts.push(`${dUzs > 0 ? `+${formatNumber(dUzs)}` : formatNumber(dUzs)} UZS`);
                   }
                   if (dUsd !== 0) {
-                    parts.push(`${dUsd > 0 ? `+$${dUsd.toFixed(2)}` : `-$${Math.abs(dUsd).toFixed(2)}`}`);
+                    parts.push(`${dUsd > 0 ? '+' : '-'}${formatUSD(Math.abs(dUsd))}`);
                   }
                   const diffText = isExact ? 'Aniq (0)' : parts.join(' / ');
 
@@ -630,15 +655,15 @@ export default function Shifts() {
                     <tr key={r.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                       <td style={{ padding: '14px 20px', fontWeight: 700, color: 'var(--text-primary)' }}>Z-#{r.id}</td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
-                        {new Date(r.closed_at || r.date).toLocaleDateString('uz-UZ')}
+                        {formatDate(r.closed_at || r.date)}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-primary)' }}>
-                        {Number(r.expected_cash_uzs || 0).toLocaleString()} UZS
-                        {Number(r.expected_cash_usd || 0) > 0 && ` / $${Number(r.expected_cash_usd).toFixed(2)}`}
+                        {formatNumber(Number(r.expected_cash_uzs || 0))} UZS
+                        {Number(r.expected_cash_usd || 0) > 0 && ` / ${formatUSD(r.expected_cash_usd)}`}
                       </td>
                       <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {Number(r.actual_cash_uzs || 0).toLocaleString()} UZS
-                        {Number(r.actual_cash_usd || 0) > 0 && ` / $${Number(r.actual_cash_usd).toFixed(2)}`}
+                        {formatNumber(Number(r.actual_cash_uzs || 0))} UZS
+                        {Number(r.actual_cash_usd || 0) > 0 && ` / ${formatUSD(r.actual_cash_usd)}`}
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         <span
@@ -714,12 +739,12 @@ export default function Shifts() {
                       </span>
                     </td>
                     <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--accent-rose)' }}>
-                      -{Number(ex.amount).toLocaleString()} {ex.currency || 'UZS'}
+                      -{formatNumber(Number(ex.amount))} {ex.currency || 'UZS'}
                     </td>
                     <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{ex.note || '—'}</td>
                     <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{ex.recorded_by_name || 'Xodim'}</td>
                     <td style={{ padding: '14px 20px', textAlign: 'right', color: 'var(--text-muted)', fontSize: 12 }}>
-                      {new Date(ex.created_at || ex.date).toLocaleString('uz-UZ')}
+                      {formatDateTime(ex.created_at || ex.date)}
                     </td>
                   </tr>
                 ))
@@ -757,12 +782,12 @@ export default function Shifts() {
                       </span>
                     </td>
                     <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--accent-emerald)', whiteSpace: 'nowrap' }}>
-                      +{Number(inc.amount).toLocaleString()} {inc.currency || 'UZS'}
+                      +{formatNumber(Number(inc.amount))} {inc.currency || 'UZS'}
                     </td>
                     <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{inc.note || '—'}</td>
                     <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{inc.recorded_by_name || 'Xodim'}</td>
                     <td style={{ padding: '14px 20px', textAlign: 'right', color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
-                      {new Date(inc.created_at || inc.date).toLocaleString('uz-UZ')}
+                      {formatDateTime(inc.created_at || inc.date)}
                     </td>
                   </tr>
                 ))
@@ -787,27 +812,28 @@ export default function Shifts() {
           <button className="btn btn-primary" disabled={openingShift || !canManageShift}>{openingShift ? 'Ochilmoqda...' : 'Smenani ochish'}</button>
         </form>
       </Modal>
-      <Modal isOpen={closeShiftModalOpen} onClose={() => setCloseShiftModalOpen(false)} title="Smenani Yopish & Z-Hisobot">
+      <Modal isOpen={closeShiftModalOpen} onClose={() => setCloseShiftModalOpen(false)} title="Smenani yopish va Z-hisobot">
         <form onSubmit={handleCloseShiftSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ padding: 14, background: 'var(--bg-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-card)' }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Tizim bo‘yicha kutilayotgan naqd pul:</div>
             <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap' }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>
-                {expectedUzs.toLocaleString()} UZS
+                {formatNumber(expectedUzs)} UZS
               </div>
               {expectedUsd > 0 && (
                 <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                  / ${expectedUsd.toFixed(2)}
+                  / {formatUSD(expectedUsd)}
                 </div>
               )}
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-kassadagi-haqiqiy-sanalgan-naqd" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Kassadagi haqiqiy sanalgan naqd pul (UZS) *
             </label>
             <PriceInput
+              id="shifts-kassadagi-haqiqiy-sanalgan-naqd"
               value={actualCashUzs}
               onChange={(e) => setActualCashUzs(e.target.value)}
               placeholder="0"
@@ -818,10 +844,11 @@ export default function Shifts() {
 
           {expectedUsd > 0 && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="shifts-kassadagi-haqiqiy-sanalgan-naqd-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Kassadagi haqiqiy sanalgan naqd pul (USD) *
               </label>
               <PriceInput
+                id="shifts-kassadagi-haqiqiy-sanalgan-naqd-2"
                 value={actualCashUsd}
                 onChange={(e) => setActualCashUsd(e.target.value)}
                 placeholder="0"
@@ -833,10 +860,11 @@ export default function Shifts() {
 
           {((actualCashUzs && parseFloat(actualCashUzs) !== expectedUzs) || (actualCashUsd && parseFloat(actualCashUsd) !== expectedUsd)) && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--accent-amber)', marginBottom: 6 }}>
-                Tafovut sababi {parseFloat(actualCashUzs || 0) !== expectedUzs && `(UZS farq: ${(parseFloat(actualCashUzs || 0) - expectedUzs).toLocaleString()} UZS)`} {parseFloat(actualCashUsd || 0) !== expectedUsd && `(USD farq: $${(parseFloat(actualCashUsd || 0) - expectedUsd).toFixed(2)})`}
+              <label htmlFor="shifts-tafovut-sababi" style={{ display: 'block', fontSize: 13, color: 'var(--accent-amber)', marginBottom: 6 }}>
+                Tafovut sababi {parseFloat(actualCashUzs || 0) !== expectedUzs && `(UZS farq: ${formatNumber(parseFloat(actualCashUzs || 0) - expectedUzs)} UZS)`} {parseFloat(actualCashUsd || 0) !== expectedUsd && `(USD farq: ${formatUSD(parseFloat(actualCashUsd || 0) - expectedUsd)})`}
               </label>
               <input
+                id="shifts-tafovut-sababi"
                 type="text"
                 placeholder="Nima sababdan naqd pul kam yoki ortiqcha chiqdi..."
                 value={discrepancyReason}
@@ -847,10 +875,11 @@ export default function Shifts() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-smena-boyicha-xodim-izohi" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Smena bo‘yicha xodim izohi
             </label>
             <input
+              id="shifts-smena-boyicha-xodim-izohi"
               type="text"
               placeholder="Ixtiyoriy eslatma..."
               value={staffNotes}
@@ -872,18 +901,18 @@ export default function Shifts() {
               disabled={submittingClose}
               style={{ padding: '10px 22px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--primary)', color: 'var(--primary-foreground)', fontWeight: 800, cursor: 'pointer' }}
             >
-              {submittingClose ? 'Yopilmoqda...' : 'Smenani Yopish & Z-Chek'}
+              {submittingClose ? 'Yopilmoqda...' : 'Smenani yopish va Z-chek'}
             </button>
           </div>
         </form>
       </Modal>
 
       {/* Modal 2: Expense Modal */}
-      <Modal isOpen={expenseModalOpen} onClose={() => setExpenseModalOpen(false)} title="Kassadan Chiqim Qilish">
+      <Modal isOpen={expenseModalOpen} onClose={() => setExpenseModalOpen(false)} title="Kassadan chiqim qilish">
         <form onSubmit={handleExpenseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-chiqim-summasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Chiqim Summasi *
               </label>
               <div style={{ display: 'flex', gap: 4 }}>
@@ -911,6 +940,7 @@ export default function Shifts() {
             </div>
             <div style={{ position: 'relative' }}>
               <PriceInput
+                id="shifts-chiqim-summasi"
                 placeholder={expenseCurrency === 'USD' ? 'Masalan: 50.00' : 'Masalan: 50 000'}
                 value={expenseAmount}
                 onChange={(e) => setExpenseAmount(e.target.value)}
@@ -947,7 +977,7 @@ export default function Shifts() {
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-chiqim-toifasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Chiqim Toifasi *
               </label>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -955,6 +985,7 @@ export default function Shifts() {
               </span>
             </div>
             <input
+              id="shifts-chiqim-toifasi"
               type="text"
               list="expense-categories-datalist"
               placeholder="Masalan: Ijara, Dastavka, Bojxona..."
@@ -1029,10 +1060,11 @@ export default function Shifts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-izoh" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh
             </label>
             <input
+              id="shifts-izoh"
               type="text"
               placeholder="Masalan: Elektr energiyasi to‘lovi"
               value={expenseNote}
@@ -1061,11 +1093,11 @@ export default function Shifts() {
       </Modal>
 
       {/* Modal 3: Income Modal */}
-      <Modal isOpen={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Kassaga Qo‘shimcha Kirim">
+      <Modal isOpen={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Kassaga qo‘shimcha kirim">
         <form onSubmit={handleIncomeSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-kirim-summasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Kirim Summasi *
               </label>
               <div style={{ display: 'flex', gap: 4 }}>
@@ -1093,6 +1125,7 @@ export default function Shifts() {
             </div>
             <div style={{ position: 'relative' }}>
               <PriceInput
+                id="shifts-kirim-summasi"
                 placeholder={incomeCurrency === 'USD' ? 'Masalan: 100.00' : 'Masalan: 100 000'}
                 value={incomeAmount}
                 onChange={(e) => setIncomeAmount(e.target.value)}
@@ -1129,7 +1162,7 @@ export default function Shifts() {
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              <label htmlFor="shifts-kirim-manbasi" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 Kirim Manbasi *
               </label>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -1137,6 +1170,7 @@ export default function Shifts() {
               </span>
             </div>
             <input
+              id="shifts-kirim-manbasi"
               type="text"
               list="income-sources-datalist"
               placeholder="Masalan: Qo‘shimcha xizmat, Dastavka to‘lovi..."
@@ -1211,10 +1245,11 @@ export default function Shifts() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="shifts-izoh-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh
             </label>
             <input
+              id="shifts-izoh-2"
               type="text"
               placeholder="Masalan: Kserokopiya qog‘oz xizmati"
               value={incomeNote}

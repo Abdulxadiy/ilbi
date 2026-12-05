@@ -1,8 +1,9 @@
 import { localStore } from '../../utils/brandStorage.js';
-import React from 'react';
+import React, { useState } from 'react';
 import IlbiLogo from './IlbiLogo';
 import { ReceiptBarcode } from './ReceiptSlip';
 import { useAuth } from '../../hooks/useAuth';
+import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
 
 /**
  * Authentic 58mm/80mm Thermal Z-Report Slip Component (Smena / Kassa Z-Hisoboti)
@@ -14,6 +15,9 @@ export default function ShiftReportSlip({
   paperWidth = null,
 }) {
   const { user } = useAuth();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [printedAt] = useState(() => new Date());
 
   const effectivePaperWidth =
     paperWidth ||
@@ -29,21 +33,13 @@ export default function ShiftReportSlip({
   const formatMoney = (val, cur = 'UZS') => {
     const num = Number(val || 0);
     if (cur === 'USD') {
-      return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      return formatUSD(num);
     }
-    return `${Math.round(num).toLocaleString('uz-UZ')} UZS`;
+    return `${formatNumber(Math.round(num))} UZS`;
   };
 
   const formatDate = (dateStr) => {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return formatDateTimeSeconds(dateStr || printedAt);
   };
 
   const cashSalesUzs = Number(report.total_sale_cash_uzs || 0);
@@ -77,10 +73,10 @@ export default function ShiftReportSlip({
   const formatDual = (uzsVal, usdVal, { prefix = '', forceUsd = false } = {}) => {
     const uzs = Number(uzsVal || 0);
     const usd = Number(usdVal || 0);
-    const uzsText = `${prefix}${Math.round(uzs).toLocaleString('uz-UZ')} UZS`;
+    const uzsText = `${prefix}${formatNumber(Math.round(uzs))} UZS`;
     if (usd !== 0 || forceUsd) {
       const usdSign = usd < 0 ? '-' : prefix;
-      const usdText = `${usdSign}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const usdText = `${usdSign}${formatUSD(Math.abs(usd))}`;
       return `${uzsText} / ${usdText}`;
     }
     return uzsText;
@@ -92,16 +88,16 @@ export default function ShiftReportSlip({
   if (!isDiscrepancyZero) {
     const parts = [];
     if (dUzs !== 0) {
-      parts.push(`${dUzs > 0 ? '+' : ''}${Math.round(dUzs).toLocaleString('uz-UZ')} UZS`);
+      parts.push(`${dUzs > 0 ? '+' : ''}${formatNumber(Math.round(dUzs))} UZS`);
     }
     if (dUsd !== 0) {
-      parts.push(`${dUsd > 0 ? '+$' : '-$'}${Math.abs(dUsd).toFixed(2)}`);
+      parts.push(`${dUsd > 0 ? '+' : '-'}${formatUSD(Math.abs(dUsd))}`);
     }
     const isKamomad = dUzs < 0 || dUsd < 0;
     diffText = `${parts.join(' / ')} (${isKamomad ? 'Kamomad' : 'Ortiqcha'})`;
   }
 
-  const barcodeVal = `Z-${String(report.id || Date.now()).padStart(5, '0')}`;
+  const barcodeVal = `Z-${String(report.id || printedAt.getTime()).padStart(5, '0')}`;
 
   return (
     <div
@@ -226,6 +222,8 @@ export default function ShiftReportSlip({
         <div>Boshlang‘ich naqd: {formatDual(report.opening_cash_uzs, report.opening_cash_usd)}</div>
         <div>Qarzdan naqd kirim: {formatDual(report.collected_debt_cash_uzs, report.collected_debt_cash_usd, { prefix: '+' })}</div>
         <div>Naqd qaytarish: {formatDual(-Number(report.refund_cash_uzs || 0), -Number(report.refund_cash_usd || 0))}</div>
+        <div>Karta qaytarish: {formatDual(-Number(report.refund_card_uzs || 0), -Number(report.refund_card_usd || 0))}</div>
+        <div>Bekor qilingan nasiya: {formatDual(-Number(report.voided_debt_uzs || 0), -Number(report.voided_debt_usd || 0))}</div>
       </div>
 
       {(extraIncomeUzs > 0 || extraIncomeUsd > 0 || (report.incomes && report.incomes.length > 0)) && (

@@ -69,6 +69,12 @@ jobs:
         env:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: python3 desktop/verify_linux_downloads.py desktop-release "$RELEASE_SHA"
+      # Without the secret this passes only while the app trusts no signing key (UPDATE_SIGNING_KEYS in
+      # desktop/ilbi/updater.cjs); once it trusts one, an unsigned feed would stop every installed app updating.
+      - name: Sign the desktop update entries
+        env:
+          ILBI_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
+        run: node desktop/ilbi/sign-update-feed.cjs ci desktop-release/downloads/releases.json
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io

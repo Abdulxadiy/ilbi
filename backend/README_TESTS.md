@@ -171,7 +171,7 @@ Repo ildizidan:
 python3 -m unittest discover -s tests/deployment -p 'test_nginx_rate_limits.py' -v
 ```
 
-Docker, OpenSSL va oldindan mavjud `nginx:alpine`, `python:3.12-slim` image’lari kerak. Testlar haqiqiy production shablonini ikki Nginx worker bilan, yangi vaqtinchalik tarmoq va TLS sertifikatida ishga tushiradi. Alohida sun’iy klientlar turli haqiqiy peer IP beradi; backend faqat echo/counter fixture. Ilova, haqiqiy DB/Redis/env yoki Telegram ishlatilmaydi, yakunda konteyner/tarmoq/sertifikatlar tozalanadi.
+Docker, OpenSSL va oldindan mavjud `nginx:1.31-alpine`, `python:3.12-slim` image’lari kerak. Testlar haqiqiy production shablonini ikki Nginx worker bilan, yangi vaqtinchalik tarmoq va TLS sertifikatida ishga tushiradi. Alohida sun’iy klientlar turli haqiqiy peer IP beradi; backend faqat echo/counter fixture. Ilova, haqiqiy DB/Redis/env yoki Telegram ishlatilmaydi, yakunda konteyner/tarmoq/sertifikatlar tozalanadi.
 
 9 test login/kod/parol URLlarining umumiy limiti, query/slash/URL encoding bilan uni chetlab o‘tolmaslik, soxta IP headerlari, ikki workerning bitta hisoblagichi, boshqa IP va savdo API mustaqilligi, qisqa ko‘p kassirli so‘rovlar, ortiqcha API flood, kutgandan keyin tiklanish, JSON/`Retry-After`/xavfsizlik headerlari, rad etilgan so‘rovning backendga bormasligi va upstream `429` saqlanishini tekshiradi. HTTP redirect/ichki URLni yopish/TLS regressiyasi yuqoridagi 9 HTTPS/Compose testida qoladi. Bu sinov haqiqiy POS savdosi yoki internet miqyosidagi DDoS yuklama testi emas.
 

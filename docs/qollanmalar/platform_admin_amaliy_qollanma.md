@@ -4,7 +4,7 @@ Yangilangan: **2026-10-16**. Rasmlar avvalgi asosiy oqimlardan, faqat sun’iy d
 
 ## 1. Kirish
 
-![Login — identifikator va parol](../rasmlar/focused/login_fields.png)
+![Login — identifikator va parol](../rasmlar/focused/login_fields.webp)
 
 1. Shaxsiy username, telefon yoki emailni kiriting.
 2. Parol va Telegramdan kelgan OTP’ni kiriting. Admin ham umumiy kirish himoyalariga bo‘ysunadi.
@@ -21,11 +21,11 @@ Bitta egada bir nechta do‘kon bo‘lishi mumkin. Tasdiqlangan sotuvchi profili
 
 **Yordam: Murojaatlar**ni oching. Holat filtri bilan kutilayotgan murojaatlarni tanlang; **Menga biriktirilgan** orqali o‘zingiz olganlarini ko‘ring.
 
-![Operator paneli — suhbatni qabul qilish](../rasmlar/focused/support_operator.png)
+![Operator paneli — suhbatni qabul qilish](../rasmlar/focused/support_operator.webp)
 
 1. Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
 
-![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.png)
+![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.webp)
 
 1. Javobni yozib **Yuborish**ni bosing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
 2. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
@@ -35,7 +35,7 @@ Telegramdagi havola faqat panelga olib keladi; javob shu yerda yoziladi. Operato
 
 ## 4. Xodimni boshqarish
 
-![Xodimlar paneli — qo‘shish va taklif havolasi](../rasmlar/focused/employees_actions.png)
+![Xodimlar paneli — qo‘shish va taklif havolasi](../rasmlar/focused/employees_actions.webp)
 
 1. **Xodim qo‘shish**ni tegishli do‘kon va vakolat doirasida ishlating.
 2. Hisob emaili to‘g‘ri bo‘lsa taklif havolasini yuboring. Bloklash, arxivlash, tiklash va bo‘shatish turli amallar; tarixni saqlagan holda keraklisini tanlang.
@@ -44,7 +44,7 @@ Bloklangan hisobni ochishdan oldin shaxs va murojaatni tekshiring. Mehmon chatid
 
 ## 5. Qo‘llanmani yangilash
 
-1. **Qo‘llanma & Hujjatlar**dan kerakli rol qo‘llanmasini oching.
+1. **Qo‘llanma va hujjatlar**dan kerakli rol qo‘llanmasini oching.
 2. **Qo‘llanmani Tahrirlash**ni bosing; faqat amaldagi jarayonni yozing.
 3. Matnni saqlang va oddiy o‘quvchi ko‘rinishida tekshiring. Rasmga bosilganda kattalashtirish ochilishini tekshiring.
 
@@ -54,7 +54,7 @@ Bitta rasm bitta vazifani tushuntirsin. Kichik tugma uchun butun ekran tasvirini
 
 **Boshqaruv paneli** platformaning umumiy holatini ko‘rsatadi: hisoblar, faol/bloklangan do‘konlar, kutayotgan yordam murojaatlari va sotuvchi tekshiruvlari. Kartaga bosib tegishli bo‘limga o‘ting. So‘nggi ma’muriy amallar auditdan olinadi.
 
-**Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar (Jamoa)** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
+**Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
 
 Hisobni bloklash barcha do‘konlardagi kirishga ta’sir qiladi. Sabab va o‘z admin parolingiz talab qilinadi; tarix o‘chmaydi. Administrator hisobini bu oynadan bloklash mumkin emas. Jamoaning a’zoligi, ruxsatlari, arxivlash va ishdan bo‘shatish o‘z amallari bilan boshqariladi.
 
@@ -74,7 +74,7 @@ Tiklash amali sabab va admin bilan platforma auditida qayd etiladi. O‘zgartiri
 
 ## 8. Yordam xabarlarini Telegramda olish
 
-1. **Xizmatlar & Sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
+1. **Xizmatlar va sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
 2. **Telegram orqali xabardor qilish**ni yoqing.
 3. Shaxsiy chat, guruh yoki ikkalasini tanlang. Shaxsiy chat uchun adminning login raqami botga ulangan bo‘lishi kerak. Guruh uchun botni qo‘shib, yozish ruxsatini bering va manfiy raqamli guruh chat ID sini kiriting.
 4. Sozlamalarni saqlang. **Sinov xabari**ni bosib, Telegramdan kelganini tekshiring. “Navbatga qo‘yildi” tasdiq xabarni yetkazib bo‘ldi degani emas.

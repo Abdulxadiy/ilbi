@@ -47,7 +47,7 @@ describe('Native invitation/reset links', () => {
     expect(request).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Taklif yoki tiklash havolasi').props.secureTextEntry).toBe(true);
     await fireEvent.press(screen.getByText('Havolani tekshirish'));
-    expect(request).toHaveBeenCalledWith('/auth/password-reset/verify/?token=' + token, expect.objectContaining({ skipTenant: true, expectedServerScope: 'https://ilbi.uz/api/v1' }));
+    expect(request).toHaveBeenCalledWith('/auth/password-reset/verify/', expect.objectContaining({ method: 'POST', body: { token }, skipTenant: true, expectedServerScope: 'https://ilbi.uz/api/v1' }));
     expect(await screen.findByText('Jamoaga xush kelibsiz · Contract store · Kassir')).toBeTruthy();
   });
   test('incoming link is inspected once without consuming a token or sending OTP/password', async () => {
@@ -65,6 +65,15 @@ describe('Native invitation/reset links', () => {
     await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'Long-password-123');
     await fireEvent.press(screen.getByText('Parolni saqlash va davom etish'));
     expect(screen.getByLabelText('Yangi parolni takrorlang').props['aria-invalid']).toBe(true);
+    expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('/confirm/'))).toBe(false);
+  });
+  test.each(['998901234567', 'boss@example.com', 'ab', 'ali kassir'])('a sign-in name that reads as a phone, an e-mail or free text (%s) never reaches confirm', async name => {
+    const screen = await openWithToken(); await screen.findByLabelText('Yangi parol');
+    await fireEvent.changeText(screen.getByLabelText('Yangi foydalanuvchi nomi'), name);
+    await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'Long-password-123');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parolni takrorlang'), 'Long-password-123');
+    await fireEvent.press(screen.getByText('Parolni saqlash va davom etish'));
+    expect(screen.getByLabelText('Yangi foydalanuvchi nomi').props['aria-invalid']).toBe(true);
     expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('/confirm/'))).toBe(false);
   });
   test('first-time confirmation adopts only the server ticket and continues existing Telegram/OTP login', async () => {
@@ -125,7 +134,7 @@ describe('Native invitation/reset links', () => {
   });
   test('late verification from an old link cannot populate the replacement account screen', async () => {
     let finish!: (value: any) => void;
-    jest.mocked(request).mockImplementation(path => path.endsWith(token) ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(info({ tenant_name: 'Second' })));
+    jest.mocked(request).mockImplementation((_path, options) => options?.body?.token === token ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(info({ tenant_name: 'Second' })));
     const screen = await openWithToken(); await waitFor(() => expect(finish).toBeDefined());
     mockParams = { token: 'different-invitation-abcdef123456789' };
     await screen.rerender(<ThemeProvider><SetupAccountScreen /></ThemeProvider>);

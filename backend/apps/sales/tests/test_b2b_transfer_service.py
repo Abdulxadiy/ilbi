@@ -660,3 +660,82 @@ class TestB2BRejectTransfer:
                 rejecting_user=owner_b,
                 reason="   ",
             )
+
+
+class TestB2BDonaMovesInWholePieces:
+    def test_dona_is_accepted_returned_and_closed_in_whole_pieces(self, b2b_setup):
+        sale, item = b2b_setup["b2b_sale"], b2b_setup["b2b_sale"].items.get()
+        with pytest.raises(B2BTransferServiceError, match="“dona” tovar miqdori butun son"):
+            B2BTransferService.accept_transfer(
+                sale=sale,
+                tenant=b2b_setup["tenant_b"],
+                accepting_user=b2b_setup["owner_b"],
+                items_payload=[
+                    {
+                        "sale_item_id": item.id,
+                        "accepted_quantity": Decimal("2.5"),
+                        "target_category_id": b2b_setup["category_b"].id,
+                    }
+                ],
+            )
+        sale = B2BTransferService.reject_transfer(
+            sale=sale, tenant=b2b_setup["tenant_b"], rejecting_user=b2b_setup["owner_b"], reason="Qaytarish"
+        )
+        half = {
+            "sale": sale,
+            "tenant": b2b_setup["tenant_a"],
+            "reason": "Qaytdi",
+            "items_payload": [{"sale_item_id": item.id, "quantity": Decimal("0.5")}],
+        }
+        with pytest.raises(B2BTransferServiceError, match="butun son"):
+            B2BTransferService.receive_return(**half, receiving_user=b2b_setup["owner_a"], idempotency_key="half-in")
+        with pytest.raises(B2BTransferServiceError, match="butun son"):
+            B2BTransferService.close_return_discrepancy(
+                **half, closing_user=b2b_setup["owner_a"], idempotency_key="half-closed"
+            )
+        item.refresh_from_db()
+        assert (item.b2b_accepted_quantity, item.b2b_return_pending_quantity) == (Decimal("0"), Decimal("10"))
+
+    def test_a_fractional_line_sent_before_the_rule_can_still_be_closed(self, b2b_setup):
+        tenant, owner = b2b_setup["tenant_a"], b2b_setup["owner_a"]
+        variant = ProductVariantFactory(
+            tenant=tenant,
+            unit="kg",
+            price_partner=Decimal("1000.00"),
+            product=ProductFactory(tenant=tenant, category=CategoryFactory(tenant=tenant, currency="UZS")),
+        )
+        StockService.intake(
+            tenant=tenant, product_variant=variant, quantity=Decimal("5"), cost_price=Decimal("500"), created_by=owner
+        )
+        sale = SaleService.create_sale(
+            tenant=tenant,
+            user=owner,
+            payment_type="debt",
+            counterparty=b2b_setup["counterparty"],
+            items_data=[{"product_variant_id": variant.id, "quantity": "2.5", "unit_price": "1000.00"}],
+        )[0]
+        ProductVariant.objects.filter(pk=variant.pk).update(unit="dona")
+        item = sale.items.get()
+        sale = B2BTransferService.reject_transfer(
+            sale=sale, tenant=b2b_setup["tenant_b"], rejecting_user=b2b_setup["owner_b"], reason="Qaytarish"
+        )
+        B2BTransferService.receive_return(
+            sale=sale,
+            tenant=tenant,
+            receiving_user=owner,
+            reason="Qaytdi",
+            idempotency_key="old-in",
+            items_payload=[{"sale_item_id": item.id, "quantity": Decimal("2")}],
+        )
+        B2BTransferService.close_return_discrepancy(
+            sale=sale,
+            tenant=tenant,
+            closing_user=owner,
+            reason="Yo‘qoldi",
+            idempotency_key="old-closed",
+            items_payload=[{"sale_item_id": item.id, "quantity": Decimal("0.5")}],
+        )
+        item.refresh_from_db()
+        assert item.b2b_return_pending_quantity == Decimal("0")
+        variant.stock.refresh_from_db()
+        assert variant.stock.quantity == Decimal("4.500")

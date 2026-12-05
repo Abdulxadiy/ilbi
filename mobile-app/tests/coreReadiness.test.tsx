@@ -8,6 +8,7 @@ import { InventoryScreen } from '../src/features/inventory/InventoryScreen';
 import { DocumentsScreen } from '../src/features/documents/DocumentsScreen';
 import { HistoryScreen } from '../src/features/history/HistoryScreen';
 import { request } from '../src/api/client';
+import { ApiError } from '../src/api/errors';
 import { cashReportHtml, parseDashboard } from '../src/features/reports/model';
 import * as ImagePicker from 'expo-image-picker';
 let mockTenant = { id: 1, name: 'Store', is_owner: true, permissions: [] as string[] };
@@ -39,6 +40,12 @@ describe('Real core API screen contracts', () => {
     expect(() => cashReportHtml({ id: 3, date: '2026-10-27', is_closed: true })).toThrow();
     const html = cashReportHtml({ ...fields, id: 3, date: '2026-10-27', is_closed: true, tenant_name: '<script>alert(1)</script>', actual_cash_uzs: '50.25' });
     expect(html).toContain('&lt;script&gt;'); expect(html).not.toContain('<script>'); expect(html).toContain('50,25');
+    expect(html).not.toContain('Karta qaytarish');
+    const voids = { refund_card_uzs: '12000.00', refund_card_usd: '0.00', voided_debt_uzs: '7500.00', voided_debt_usd: '0.00' };
+    const withVoids = cashReportHtml({ ...fields, ...voids, id: 4, date: '2026-10-27', is_closed: true });
+    expect(withVoids).toMatch(/<td>Karta qaytarish<\/td><td>12\s000<\/td>/);
+    expect(withVoids).toMatch(/<td>Bekor qilingan nasiya<\/td><td>7\s500<\/td>/);
+    expect(() => cashReportHtml({ ...fields, ...voids, voided_debt_usd: 'bad', id: 4, date: '2026-10-27', is_closed: true })).toThrow();
   });
   test('profile sends editable fields only and marks invalid email inline', async () => {
     jest.mocked(request).mockResolvedValue(profile);
@@ -63,6 +70,22 @@ describe('Real core API screen contracts', () => {
     await fireEvent.press(screen.getByText('Parolni yangilash'));
     expect(jest.mocked(request)).toHaveBeenCalledWith('/auth/change-password/', { method: 'POST', body: { old_password: 'old-password', new_password: 'new-password' } });
     expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+  test('a wrong current password is marked on its field by the server code, whatever the words', async () => {
+    jest.mocked(request).mockImplementation(async path => {
+      if (path === '/auth/profile/') return profile;
+      throw new ApiError('Kiritilgan qiymat mos kelmadi.', 400, { detail: 'Kiritilgan qiymat mos kelmadi.', code: 'wrong_current_password' });
+    });
+    const screen = await render(<ThemeProvider><ProfileScreen /></ThemeProvider>);
+    await screen.findByText('Shaxsiy ma’lumotlar');
+    await fireEvent.changeText(screen.getByLabelText('Joriy parol'), 'wrong-password');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'new-password');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parolni takrorlang'), 'new-password');
+    await fireEvent.press(screen.getByText('Parolni yangilash'));
+    await waitFor(() => expect(screen.getByLabelText('Joriy parol').props['aria-invalid']).toBe(true));
+    expect(screen.getByText('Kiritilgan qiymat mos kelmadi.')).toBeTruthy();
+    expect(screen.getByLabelText('Yangi parol').props['aria-invalid']).toBe(false);
+    expect(mockLogout).not.toHaveBeenCalled();
   });
   test('profile avatar upload sends only the selected file and refreshes the account', async () => {
     jest.mocked(request).mockResolvedValue(profile);

@@ -3,6 +3,7 @@ import { assertAuthScope, captureAuthScope } from '../api/client';
 import { useAuth } from '../features/auth/AuthContext';
 import { usePermissions } from '../features/auth/usePermissions';
 import { useFormErrors } from './useFormErrors';
+import { failureDetails } from '../api/errors';
 /** Non-financial catalog/account/settings mutations. Financial and stock writes use durable domain methods. */
 export function useApiAction(permission?: string) {
   const { user } = useAuth(), { requirePermission } = usePermissions();
@@ -17,9 +18,10 @@ export function useApiAction(permission?: string) {
       if (!user) throw Error('Avval hisobga kiring.');
       if (permission) requirePermission(permission);
       const result = await action(); assertAuthScope(scope); return result;
-    } catch (failure: any) {
+    } catch (failure) {
+      const details = failureDetails(failure);
       validation.capture(failure);
-      setError((failure.message || 'Amal bajarilmadi.') + (['NETWORK', 'TIMEOUT'].includes(failure.code) ? ' Qayta yaratishdan oldin ro‘yxatdan amal natijasini tekshiring.' : ''));
+      setError((details.message || 'Amal bajarilmadi.') + (['NETWORK', 'TIMEOUT'].includes(details.code) ? ' Qayta yaratishdan oldin ro‘yxatdan amal natijasini tekshiring.' : ''));
       return undefined;
     } finally { lock.current = false; setBusy(false); }
   };

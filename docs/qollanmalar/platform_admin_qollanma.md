@@ -38,7 +38,7 @@ Telegram bildirishnomasi faqat yangi yordam xabari va admin panelidagi havolani 
 
 ## 5. Hujjatlar, audit va xizmatlar
 
-**Qo‘llanma & Hujjatlar**da matnni tahrirlash admin vakolati. Fayllar serverdagi Markdown hujjatlariga yoziladi. Matnni o‘zgartirishdan oldin amaldagi interfeysni tekshiring; hali yo‘q funksiyani mavjud deb yozmang.
+**Qo‘llanma va hujjatlar**da matnni tahrirlash admin vakolati. Fayllar serverdagi Markdown hujjatlariga yoziladi. Matnni o‘zgartirishdan oldin amaldagi interfeysni tekshiring; hali yo‘q funksiyani mavjud deb yozmang.
 
 Rasmli qo‘llanmalar uchun faqat demo ma’lumotli, kerakli qismga yaqinlashtirilgan tasvirlardan foydalaning. Strelka va raqamlar matndagi qadamga mos kelsin. To‘liq sahifa skrinshotini bitta kichik tugmani tushuntirish uchun qo‘ymang.
 

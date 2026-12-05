@@ -22,6 +22,13 @@
   --shadow: var(--shadow-md);
   --shadow-sidebar: var(--shadow-lg);
   --shadow-glow-emerald: 0 4px 16px rgba(var(--success-rgb), 0.18);
+  /* Corner radii. Pages and components asked for these long before they were defined, so every
+     such field, tab and button was drawn square beside rounded cards and pill buttons. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
 }
 
 :root,
@@ -590,7 +597,7 @@ input[type="number"] {
 .sidebar .actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
@@ -602,9 +609,17 @@ input[type="number"] {
   gap: 6px;
 }
 
+.sidebar.collapsed .actions .action-btn {
+  flex: 0 0 42px;
+}
+
 .sidebar .actions .action-btn {
   width: 42px;
   height: 42px;
+  /* Owners and staff have six tools here: they share the row instead of
+     pushing "Chiqish" out of the panel. */
+  flex: 0 1 42px;
+  min-width: 30px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -613,7 +628,6 @@ input[type="number"] {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  flex-shrink: 0;
   transition: all 0.2s ease;
   position: relative;
 }
@@ -660,8 +674,10 @@ input[type="number"] {
   z-index: 80;
   padding: 16px 24px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  row-gap: 12px;
   background: var(--bg-card);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -670,6 +686,27 @@ input[type="number"] {
   box-shadow: var(--shadow-sm);
   transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   width: 100%;
+}
+
+/* When the controls do not fit beside the page name (tablets, small laptops,
+   long shop names) they move to a row of their own instead of squeezing the
+   name to nothing and running past the edge of the header. */
+.header-title-block {
+  flex: 1 1 180px;
+}
+
+.header-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .header-clock {
+    display: none !important;
+  }
 }
 
 .mobile-menu-trigger {
@@ -781,6 +818,7 @@ input[type="number"] {
   .sidebar .actions .action-btn {
     width: 44px;
     height: 44px;
+    flex-basis: 44px;
     border-radius: 12px;
   }
 
@@ -811,22 +849,126 @@ input[type="number"] {
     width: 100% !important;
   }
 
+  /* Phone header: two short rows instead of five. The first holds the menu
+     button, the page name and the two quick actions as icons; the second holds
+     the shop and the shift. The page description and the clock are left out
+     (a phone shows the time itself). */
   .app-header {
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-radius: 16px;
-    flex-wrap: wrap;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  /* 104px = the two 40px icon buttons with their gaps (96px) and 8px more:
+     the buttons fit beside the page name, and whatever comes next has to
+     start the second row. */
+  .header-title-block {
+    flex: 1 1 calc(100% - 104px);
+    gap: 10px !important;
+  }
+
+  .header-title-block > div {
+    flex: 1 1 auto;
   }
 
   .header-page-title {
     font-size: 17px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-page-subtitle,
+  .app-header .header-chip-label {
+    display: none !important;
   }
 
   .header-actions-row {
-    width: 100%;
+    display: contents;
+  }
+
+  .header-actions-row > * {
+    order: 3;
+  }
+
+  .header-actions-row > .workspace-dropdown {
+    order: 1;
+  }
+
+  .header-actions-row > .header-reminders-chip {
+    order: 2;
+  }
+
+  .app-header .header-create-button,
+  .app-header .header-reminders-chip {
+    position: relative;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
+    justify-content: center;
+    border-radius: 12px !important;
+  }
+
+  .app-header .header-chip-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    border: 2px solid var(--bg-card);
+  }
+
+  /* The quick-action menu opens under the "+" button, which is no longer at
+     the right edge: line it up with the header's edge so it stays on screen. */
+  .app-header .workspace-dropdown-panel {
+    right: -48px !important;
+    max-width: calc(100vw - 48px);
+  }
+
+  /* The shop name gives way (with "…") before the shift is pushed to a
+     third row; 96px keeps it from joining the first row. */
+  .app-header .header-shop {
+    flex: 1 1 96px;
     min-width: 0;
-    flex-wrap: wrap;
-    justify-content: flex-start;
+    max-width: fit-content !important;
+  }
+
+  .app-header .header-shift-chip {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  /* A page's tabs and its row of action buttons stay on one line each and
+     scroll sideways, instead of wrapping into several rows above the data.
+     The main action comes first so it is on screen without scrolling. */
+  .tab-strip,
+  .action-strip {
+    flex-wrap: nowrap !important;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tab-strip::-webkit-scrollbar,
+  .action-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-strip > *,
+  .action-strip > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .tab-strip > button {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .action-strip > .action-strip-primary {
+    order: -1;
   }
 }
 
@@ -840,6 +982,75 @@ input[type="number"] {
   scrollbar-width: thin;
   scrollbar-color: var(--border-medium) transparent;
   display: block;
+}
+
+/* A table whose last column holds the row's actions keeps that column in
+   view: it stays at the right edge while the other columns scroll under it.
+   Not on phones and small tablets, where a pinned column would leave too
+   little room for the rest of the table. */
+@media (min-width: 1024px) {
+  .table-actions th:last-child,
+  .table-actions td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--bg-card);
+    box-shadow: -1px 0 0 var(--border-subtle);
+  }
+
+  /* A header row with its own colour passes it on to the pinned cell. */
+  .table-actions thead tr[style*="background:"] th:last-child {
+    background: inherit;
+  }
+
+  .table-actions td[colspan]:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* Several actions share a narrow column by wrapping onto a second line. */
+.table-actions-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 200px;
+}
+
+.table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-action-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
+}
+
+/* Below a wide screen the secondary actions keep their icon and tooltip only. */
+@media (max-width: 1599px) {
+  .table-actions .action-label-wide {
+    display: none;
+  }
+}
+
+@media (min-width: 1600px) {
+  .table-actions-wrap {
+    flex-wrap: nowrap;
+    max-width: none;
+  }
 }
 
 .table-responsive::-webkit-scrollbar {
@@ -882,7 +1093,16 @@ input[type="number"] {
   box-shadow: var(--shadow-md);
 }
 
-/* Chart Legend Pills (Theme-adaptive for both Day and Night modes) */
+/* POS product cards are reached with Tab; show which one Enter would add. */
+.pos-product-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Chart Legend Pills (Theme-adaptive for both Day and Night modes).
+   The text of a pill that is on sits on a tint of its own colour, so it is one shade darker (day)
+   or lighter (night) than the line it names; the line's colour gave only 4.25-4.35:1, under the 4.5:1
+   that small text needs. The square beside the text keeps the line's own colour. */
 .chart-pill-btn {
   display: inline-flex;
   align-items: center;
@@ -902,7 +1122,7 @@ input[type="number"] {
 .chart-pill-btn.pill-revenue.active {
   border-color: rgba(21, 128, 61, 0.45);
   background: rgba(21, 128, 61, 0.12);
-  color: #15803d;
+  color: #166534;
 }
 [data-theme="dark"] .chart-pill-btn.pill-revenue.active {
   border-color: rgba(21, 128, 61, 0.50);
@@ -918,7 +1138,7 @@ input[type="number"] {
 [data-theme="dark"] .chart-pill-btn.pill-costs.active {
   border-color: rgba(185, 28, 28, 0.50);
   background: rgba(185, 28, 28, 0.20);
-  color: #ef4444;
+  color: #f87171;
 }
 
 .chart-pill-btn.pill-profit.active {
@@ -929,13 +1149,13 @@ input[type="number"] {
 [data-theme="dark"] .chart-pill-btn.pill-profit.active {
   border-color: rgba(29, 78, 216, 0.50);
   background: rgba(29, 78, 216, 0.20);
-  color: #3b82f6;
+  color: #60a5fa;
 }
 
 .chart-pill-btn.pill-debt.active {
   border-color: rgba(180, 83, 9, 0.45);
   background: rgba(180, 83, 9, 0.12);
-  color: #b45309;
+  color: #92400e;
 }
 [data-theme="dark"] .chart-pill-btn.pill-debt.active {
   border-color: rgba(180, 83, 9, 0.50);
@@ -2093,3 +2313,57 @@ dialog.doc-image-dialog .doc-image-scroll img.is-zoomed {
     --chart-debt: #92400e;
   }
 }
+
+/* Owner dashboard: five figure cards. They fill whole rows at every width (5, 3 + 2, 2 + 2 + 1, 1),
+   so the fifth card is never left alone, and they follow the room the page really has, not the screen. */
+.dashboard-page { container: dashboard / inline-size; }
+.dashboard-five { display: grid; gap: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dashboard-five > * { min-width: 0; container-type: inline-size; }
+@container dashboard (max-width: 1239px) {
+  .dashboard-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dashboard-five > * { grid-column: span 2; }
+  .dashboard-five > :nth-child(n + 4) { grid-column: span 3; }
+}
+@container dashboard (max-width: 719px) {
+  .dashboard-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-five > *, .dashboard-five > :nth-child(n + 4) { grid-column: span 1; }
+  .dashboard-five > :last-child { grid-column: 1 / -1; }
+}
+@container dashboard (max-width: 459px) {
+  .dashboard-five { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-five > *, .dashboard-five > :nth-child(n + 4), .dashboard-five > :last-child { grid-column: auto; }
+}
+/* The figure shrinks with its card before it would have to break. */
+.dashboard-amount {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px;
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(17px, 10.5cqi, 24px); line-height: 1.25;
+}
+.dashboard-amount__number { white-space: nowrap; }
+.dashboard-amount__unit { font-size: 0.55em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); }
+
+/* A row that scrolls sideways fades at the edge that still hides something (useScrollHint). */
+.scroll-hint[data-more-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.scroll-hint[data-more-left="true"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+}
+.scroll-hint[data-more-left="true"][data-more-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* Staff "more" dialog: each risky action says what it does under its name. */
+.employee-risky-action {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+}
+.employee-risky-action > span { display: grid; gap: 2px; }
+.employee-risky-action small { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.employee-risky-action--danger,
+.employee-risky-action--danger b { color: var(--accent-rose); }

@@ -153,6 +153,26 @@ def test_discard_code_clears_everything():
     assert reason == "Expired"
 
 
+
+def test_redis_keeps_a_keyed_hash_and_never_the_code():
+    # Anyone who can read Redis must not read a live login code (audit SEC-27).
+    otp.store_code(PHONE, "123456")
+
+    stored = otp.redis_client.get(otp._otp_key(PHONE))
+    assert "123456" not in stored
+    assert len(stored) == 64
+    assert otp.verify_code(PHONE, "123456") == (True, "")
+
+
+def test_the_stored_hash_needs_the_secret_key_and_names_the_number(settings):
+    # A million codes are quick to try, so the hash is keyed with SECRET_KEY;
+    # and one code sent to two numbers must not look alike in Redis.
+    digest = otp._code_digest(PHONE, "123456")
+    assert otp._code_digest("+998901111111", "123456") != digest
+
+    settings.SECRET_KEY = "another-secret-key-used-only-by-this-test"
+    assert otp._code_digest(PHONE, "123456") != digest
+
 @pytest.mark.slow
 def test_code_expires_after_ttl(monkeypatch):
     """Uses a monkeypatched short TTL instead of sleeping the real 180s."""

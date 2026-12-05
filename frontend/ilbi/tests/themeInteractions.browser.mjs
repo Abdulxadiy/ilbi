@@ -39,7 +39,7 @@ try{
   await open('/inventory');
   for(const label of ['Transferlar','Kamchiliklar','Harakatlar','Partiyalar va yaroqlilik']){await click(label);await check('inventory-'+label+'-'+theme);}
   await open('/debts');await click('Haqqi Borlar');await check('credit-filter-'+theme);
-  for(const label of ['+ Kassaga Kirim','- Kassadan Chiqim','Smenani Yopish (Z-Report)']){await open('/shifts');await click(label);await check('cashbox-'+label+'-'+theme);}
+  for(const label of ['+ Kassaga Kirim','- Kassadan Chiqim','Smenani yopish (Z-hisobot)']){await open('/shifts');await click(label);await check('cashbox-'+label+'-'+theme);}
  }
  const live=process.env.ILBI_THEME_LIVE_URL;
  let liveResult;

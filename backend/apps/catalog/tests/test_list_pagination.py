@@ -155,3 +155,25 @@ def test_staff_cost_permission_checked_once_per_request(client, rows, tenant):
     employee.permissions.add(Permission.objects.get(category='catalog', codename='view_cost_price'))
     response = client.get(STOCK, {'page': 1})
     assert 'last_cost_price' in response.data['results'][0]  # no authorization cache across requests
+
+
+@pytest.mark.parametrize("url", ["/api/v1/catalog/categories/", "/api/v1/catalog/products/"])
+def test_category_and_product_pages_keep_a_stable_order(client, tenant, url, recwarn):
+    from apps.catalog.models import Category, Product
+
+    category = CategoryFactory(tenant=tenant)
+    for index in range(24):
+        CategoryFactory(tenant=tenant, name=f"Turkum {index:02}")
+        ProductFactory(tenant=tenant, category=category, name=f"Tovar {index:02}")
+    # PostgreSQL writes an updated row to a new place, so without ORDER BY it moves.
+    model = Category if "categories" in url else Product
+    first = model.objects.filter(tenant=tenant).order_by("id").first()
+    first.name = first.name + " (tahrir)"
+    first.save(update_fields=["name"])
+    seen = []
+    for page in (1, 2):
+        response = client.get(url, {"page": page, "page_size": 20})
+        assert response.status_code == 200
+        seen += [row["id"] for row in response.data["results"]]
+    assert seen == sorted(model.objects.filter(tenant=tenant, is_active=True).values_list("id", flat=True))
+    assert not [w for w in recwarn if "UnorderedObjectListWarning" in str(w.category)]

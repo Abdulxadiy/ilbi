@@ -17,6 +17,7 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { installedApp } from '../updates/installed';
 import appConfig from '../../../app.json';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { failureDetails } from '../../api/errors';
 
 export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -37,7 +38,7 @@ export const SettingsScreen: React.FC = () => {
       await logout();
       await setApiBaseUrl(normalized);
       setToastMessage('Server ushbu sessiya uchun o‘zgardi. Qayta kiring.');
-    } catch (error: any) { validation.setErrors({ api_url: error.message || 'Server manzilini tekshiring.' }); setToastMessage(error.message || 'Server manzili o‘zgarmadi', 'error'); }
+    } catch (error) { const details = failureDetails(error); validation.setErrors({ api_url: details.message || 'Server manzilini tekshiring.' }); setToastMessage(details.message || 'Server manzili o‘zgarmadi', 'error'); }
   };
 
   const handleTestConnection = async () => {
@@ -56,8 +57,8 @@ export const SettingsScreen: React.FC = () => {
       } else {
         setToastMessage(`Server javobi: ${res.status}`);
       }
-    } catch (failure: any) {
-      validation.setErrors({ api_url: failure.message || 'Serverga ulanib bo‘lmadi' });
+    } catch (failure) {
+      validation.setErrors({ api_url: failureDetails(failure).message || 'Serverga ulanib bo‘lmadi' });
       setToastMessage('Serverga ulanib bo‘lmadi', 'error');
     } finally {
       setTestingConnection(false);

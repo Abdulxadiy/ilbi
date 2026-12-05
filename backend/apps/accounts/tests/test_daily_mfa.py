@@ -10,10 +10,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.accounts.services import daily_mfa, login_throttle, otp_services
+from apps.accounts.services import daily_mfa, login_throttle
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import StaffFactory
+from tests.otp_codes import sent_code
 
 pytestmark = pytest.mark.django_db
 LOGIN = "/api/v1/auth/admin-login/"
@@ -31,7 +32,7 @@ def daily_browser(settings):
     with patch("api.v1.accounts.views.misc.send_telegram_message", return_value=True) as send:
         first = client.post(LOGIN, {"username": user.username, "password": PASSWORD}).data
         assert client.post(LOGIN + "send-otp/", {"login_ticket": first["login_ticket"]}).status_code == 200
-        code = otp_services.redis_client.get(otp_services._otp_key(user.phone_number))
+        code = sent_code(user.phone_number)
         verified = client.post(
             LOGIN + "verify-otp/", {"login_ticket": first["login_ticket"], "verification_code": code}
         )

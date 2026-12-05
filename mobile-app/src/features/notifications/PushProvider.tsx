@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useNotifications } from './NotificationsContext';
 import { defaultPushCategories, pushInstallationState, registerPushToken, retryPushRevocations, revokePushInstallation, type PushCategories } from './pushRegistration';
 import { parsePushTarget, type PushTarget } from './pushTarget';
+import { failureDetails } from '../../api/errors';
 
 type PushState = { supported: boolean; enabled: boolean; busy: boolean; denied: boolean; error: boolean; message: string; categories: PushCategories; enable: () => Promise<void>; disable: () => Promise<void>; changeCategory: (key: keyof PushCategories, enabled: boolean) => Promise<void>; openSettings: () => Promise<void> };
 const Context = createContext<PushState>({ supported: false, enabled: false, busy: false, denied: false, error: false, message: '', categories: defaultPushCategories, enable: async () => {}, disable: async () => {}, changeCategory: async () => {}, openSettings: async () => {} });
@@ -45,7 +46,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
       const saved = await pushInstallationState(server), chosen = preferred || saved?.categories || defaultPushCategories;
       const deliveryEnabled = await registerPushToken(userId, token, chosen, scope, server);
       if (valid()) { setEnabled(true); setDenied(false); setCategories(chosen); setMessage(deliveryEnabled ? 'Telefon bildirishnomalari yoqildi.' : 'Qurilma ulandi. Serverda bildirishnoma jo‘natilishi hali faollashtirilmagan.'); }
-    } catch (error: any) { if (valid()) { setFailed(true); setMessage(error.message || 'Telefon bildirishnomalarini ulab bo‘lmadi. Qayta urining.'); } }
+    } catch (error) { if (valid()) { setFailed(true); setMessage(failureDetails(error).message || 'Telefon bildirishnomalarini ulab bo‘lmadi. Qayta urining.'); } }
     finally { lock.current = false; if (valid()) setBusy(false); }
   }, [server, supported, userId, accepted]);
   useEffect(() => {

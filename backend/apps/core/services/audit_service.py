@@ -2,17 +2,13 @@
 Service layer for recording immutable audit logs across ILBI.
 """
 from typing import Any
-from apps.core.models import AuditLog, AuditAction
+from apps.core.models import AuditLog
+from apps.core.utils.client_ip import stored_client_ip
 
 
 def get_client_ip(request) -> str | None:
-    """Extract genuine client IP from request headers or remote address."""
-    if not request:
-        return None
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    """The address our proxy saw (``apps.core.utils.client_ip``), never a client-written one."""
+    return stored_client_ip(request)
 
 
 def get_user_agent(request) -> str:

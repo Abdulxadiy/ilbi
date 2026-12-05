@@ -6,20 +6,21 @@ Roadmap reference: Phase 7 (Password reset / setup via email).
 import hashlib
 import json
 import logging
+import re
 import secrets
 
 import redis
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.utils.html import escape
 
 from apps.accounts.models import Employee
 from apps.accounts.services import login_throttle
 from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.email_utils import mask_email
+from apps.accounts.services.login_lookup import find_login_user
+from apps.accounts.services.password_rules import password_problems
 from apps.core.branding import send_branded_email as send_mail
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,18 @@ redis_client = (
 
 TOKEN_TTL_SECONDS = 86400  # 24 hours
 COOLDOWN_SECONDS = 60      # Minimum interval between email dispatch requests
+
+
+USERNAME_RULE = (
+    "Foydalanuvchi nomi 3–100 belgidan iborat bo‘lsin: lotin harflari, raqamlar, nuqta, "
+    "chiziqcha yoki pastki chiziq, kamida bitta harf bilan."
+)
+_USERNAME = re.compile(r"(?=.*[A-Za-z])[A-Za-z0-9_.-]{3,100}")
+
+
+def is_valid_username(value: str) -> bool:
+    """A sign-in name that can never be mistaken for a phone number or an e-mail address."""
+    return _USERNAME.fullmatch(value) is not None
 
 
 def _token_key(token: str) -> str:
@@ -57,6 +70,32 @@ def _cooldown_key(user_id: int) -> str:
     return f"pwd_reset_cooldown:{user_id}"
 
 
+# The public "forgot password" form needs no sign-in, so it is bounded twice:
+# one account cannot be flooded with letters, one client cannot probe at volume.
+DAILY_LINKS_PER_ACCOUNT = 5
+HOURLY_REQUESTS_PER_CLIENT = 20
+_DAY, _HOUR = 86400, 3600
+
+
+def _daily_links_key(user_id: int) -> str:
+    return f"pwd_reset_daily:{user_id}"
+
+
+def _client_requests_key(client: str) -> str:
+    return f"pwd_reset_client:{hashlib.sha256(client.encode()).hexdigest()[:32]}"
+
+
+def _count(key: str, ttl: int) -> int:
+    """Count one more event in a window that starts with the first one."""
+    if not redis_client:
+        return 0
+    redis_client.set(key, 0, ex=ttl, nx=True)
+    count = redis_client.incr(key)
+    if redis_client.ttl(key) < 0:
+        redis_client.expire(key, ttl)
+    return count
+
+
 def generate_reset_token() -> str:
     """Generate a cryptographically secure 32-byte URL-safe token."""
     return secrets.token_urlsafe(32)
@@ -64,6 +103,8 @@ def generate_reset_token() -> str:
 
 def is_in_cooldown(user_id: int) -> bool:
     """Check if the user is currently throttled from requesting another reset email."""
+    if not redis_client:
+        return False
     return redis_client.exists(_cooldown_key(user_id)) == 1
 
 
@@ -116,6 +157,9 @@ def _parse_token_raw(raw_val: str | None) -> dict | None:
 
 def _read_token(token: str) -> tuple[str, dict | None]:
     key = _token_key(token)
+    if not redis_client:
+        # Links are kept in Redis only, so without it no link can be valid.
+        return key, None
     raw = redis_client.get(key)
     if raw is None:
         key = _legacy_token_key(token)
@@ -141,7 +185,7 @@ def consume_reset_token(token: str) -> int | None:
     Retrieve user_id associated with token and immediately delete it
     to enforce single-use semantics. Returns user_id or None if invalid/expired.
     """
-    if not token:
+    if not token or not redis_client:
         return None
     key, _ = _read_token(token)
     parsed = _parse_token_raw(redis_client.getdel(key))
@@ -228,6 +272,8 @@ def invitation_ttl(token: str) -> int:
 
 def complete_pending_invitations(user_id: int) -> None:
     """Successful Telegram 2FA login terminates every outstanding invite for this account."""
+    if not redis_client:
+        return
     index_key = _invitation_index_key(user_id)
     while key := redis_client.spop(index_key):
         parsed = _parse_token_raw(redis_client.get(key))
@@ -237,6 +283,8 @@ def complete_pending_invitations(user_id: int) -> None:
 
 def invalidate_password_links(user_id: int) -> None:
     """Revoke all setup/reset links, including legacy keys, after an account edit."""
+    if not redis_client:
+        return
     for key in redis_client.scan_iter(match="pwd_reset:*"):
         parsed = _parse_token_raw(redis_client.get(key))
         if parsed and parsed.get("user_id") == user_id:
@@ -259,9 +307,13 @@ def _resolve_email_copy(
     ctx = extra_context or {}
     tenant_name = ctx.get("tenant_name", "")
     position = ctx.get("position", "")
+    # Shop names and positions are written by users; inside the HTML body they
+    # must stay text, or an invitation could carry a link of the sender's choosing.
+    tenant_html = escape(tenant_name)
+    position_html = escape(position)
 
     if purpose == "new_owner":
-        tenant_badge = f" (Do‘kon: <strong>{tenant_name}</strong>)" if tenant_name else ""
+        tenant_badge = f" (Do‘kon: <strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Yangi do‘koningiz yaratildi! Hisobingizni faollashtiring",
             "title": "Do‘koningizga xush kelibsiz! 🎉",
@@ -281,12 +333,13 @@ def _resolve_email_copy(
 
     elif purpose == "new_employee":
         pos_str = f" ({position})" if position else ""
-        tenant_badge = f" (Do‘kon: <strong>{tenant_name}</strong>)" if tenant_name else ""
+        pos_html = f" ({position_html})" if position else ""
+        tenant_badge = f" (Do‘kon: <strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Siz jamoaga taklif qilindingiz",
             "title": "ILBI jamoasiga xush kelibsiz! 👋",
             "message_html": (
-                f"Assalomu alaykum! Siz ILBI tizimiga do‘kon xodimi{pos_str} sifatida taklif qilindingiz{tenant_badge}. "
+                f"Assalomu alaykum! Siz ILBI tizimiga do‘kon xodimi{pos_html} sifatida taklif qilindingiz{tenant_badge}. "
                 "Tizimda ishlashni boshlash uchun shaxsiy parolingizni belgilang va hisobingizni faollashtiring."
             ),
             "plain_intro": (
@@ -300,7 +353,7 @@ def _resolve_email_copy(
         }
 
     elif purpose == "transfer_owner":
-        tenant_badge = f" (<strong>{tenant_name}</strong>)" if tenant_name else ""
+        tenant_badge = f" (<strong>{tenant_html}</strong>)" if tenant_name else ""
         return {
             "subject": "ILBI — Do‘kon egaligi sizga topshirildi",
             "title": "Do‘kon boshqaruvi topshirildi 🏢",
@@ -487,6 +540,9 @@ def _request_password_reset_for_user(
     user, purpose: str, extra_context: dict | None = None,
 ) -> tuple[bool, str, str | None]:
     """Send a setup link to this exact account, without an ambiguous e-mail lookup."""
+    if not redis_client:
+        # A link that cannot be stored could never be opened; do not send one.
+        return False, "service_unavailable", None
     user = User.objects.select_for_update().get(pk=user.pk)
     if user.role not in ("staff", "owner", "platform_admin"):
         return False, "invalid_user", None
@@ -556,23 +612,39 @@ def request_password_reset(
     return_hint: bool = False,
     purpose: str = "auto",
     extra_context: dict | None = None,
+    client: str | None = None,
 ) -> tuple[bool, str] | tuple[bool, str, str | None]:
-    """Public reset lookup; unknown accounts get a generic success response."""
+    """Public reset lookup; unknown accounts get a generic success response.
+
+    ``client`` is the caller's address bucket. When given, that client may ask
+    only HOURLY_REQUESTS_PER_CLIENT times an hour, whatever logins it names.
+    One account receives at most DAILY_LINKS_PER_ACCOUNT letters a day.
+    """
     ident = (identifier or email or "").strip()
     if not ident:
         if return_hint:
             return False, "identifier_required", None
         return False, "email_required"
 
-    user = User.objects.filter(
-        Q(email__iexact=ident) | Q(username__iexact=ident) | Q(phone_number=ident)
-    ).first()
+    if not redis_client:
+        # Answered before the account lookup, so it says nothing about which logins exist.
+        return (False, "service_unavailable", None) if return_hint else (False, "service_unavailable")
+
+    if client and _count(_client_requests_key(client), _HOUR) > HOURLY_REQUESTS_PER_CLIENT:
+        return (False, "client_limit", None) if return_hint else (False, "client_limit")
+
+    user = find_login_user(ident)
     if user is None:
         if return_hint:
             return True, "sent", None
         return True, "sent"
 
+    if int(redis_client.get(_daily_links_key(user.id)) or 0) >= DAILY_LINKS_PER_ACCOUNT:
+        return (False, "daily_limit", None) if return_hint else (False, "daily_limit")
+
     ok, reason, email_hint = _request_password_reset_for_user(user, purpose, extra_context)
+    if ok and reason == "sent":
+        _count(_daily_links_key(user.id), _DAY)
     # Preserve the generic public response for accounts without an active role.
     if reason in ("invalid_user", "inactive_user"):
         ok, reason, email_hint = True, "sent", None
@@ -585,6 +657,7 @@ def request_password_reset_with_hint(
     identifier: str,
     purpose: str = "reset_password",
     extra_context: dict | None = None,
+    client: str | None = None,
 ) -> tuple[bool, str, str | None]:
     """Helper returning (ok, reason, email_hint) for API views."""
     return request_password_reset(
@@ -592,16 +665,14 @@ def request_password_reset_with_hint(
         return_hint=True,
         purpose=purpose,
         extra_context=extra_context,
+        client=client,
     )
 
 
-@transaction.atomic
-def change_password_with_old(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
-    """
-    Change password by providing valid old_password when email reset is not accessible.
-    Validates user credentials, new password policy, updates password and token_version,
-    and logs audit trail.
-    """
+def _check_old_password(
+    login: str, old_password: str, new_password: str, *, lock: bool
+) -> tuple[bool, str, User | None]:
+    """Everything the old-password change requires, without changing anything."""
     if not login or not old_password or not new_password:
         return False, "Barcha maydonlar to‘ldirilishi shart.", None
 
@@ -612,9 +683,8 @@ def change_password_with_old(login: str, old_password: str, new_password: str) -
         return False, "Yangi parol joriy paroldan farq qilishi kerak.", None
 
     ident = login.strip()
-    user = User.objects.select_for_update().filter(
-        Q(username__iexact=ident) | Q(phone_number=ident) | Q(email__iexact=ident)
-    ).first()
+    users = User.objects.select_for_update() if lock else User.objects.all()
+    user = find_login_user(ident, users)
 
     if (
         user is None
@@ -632,28 +702,49 @@ def change_password_with_old(login: str, old_password: str, new_password: str) -
     ).exists():
         return False, "Foydalanuvchi faol emas.", None
 
-    try:
-        validate_password(new_password, user)
-    except ValidationError as exc:
-        return False, " ".join(exc.messages), None
+    problems = password_problems(new_password, user)
+    if problems:
+        return False, " ".join(problems), None
+    return True, "", user
+
+
+def verify_old_password(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
+    """The checks of ``change_password_with_old`` alone: nothing is written.
+
+    The public endpoint runs them first, so that the second factor is asked
+    only of somebody who already knows the password.
+    """
+    return _check_old_password(login, old_password, new_password, lock=False)
+
+
+@transaction.atomic
+def change_password_with_old(login: str, old_password: str, new_password: str) -> tuple[bool, str, User | None]:
+    """
+    Change password by providing valid old_password when email reset is not accessible.
+    Validates user credentials, new password policy, updates password and token_version,
+    and logs audit trail.
+
+    The caller is responsible for the second factor (see ChangePasswordWithOldView).
+    """
+    ok, message, user = _check_old_password(login, old_password, new_password, lock=True)
+    if not ok:
+        return False, message, None
     user.set_password(new_password)
     user.token_version = getattr(user, 'token_version', 1) + 1
     user.save(update_fields=["password", "token_version"])
 
-    try:
-        from apps.core.models import AuditAction
-        from apps.core.services.audit_service import AuditService
-        AuditService.log(
-            action=AuditAction.PASSWORD_RESET,
-            actor=user,
-            tenant=getattr(user, 'tenant', None),
-            target_model="User",
-            target_id=str(user.id),
-            changes={"token_version": user.token_version},
-            description=f"User {user.username or user.phone_number} changed password via old password verification",
-        )
-    except Exception:
-        pass
+    # The change and its audit entry are saved together or not at all, as in
+    # the token reset below: a password must not change without a record.
+    from apps.core.models import AuditAction
+    from apps.core.services.audit_service import AuditService
+    AuditService.log(
+        action=AuditAction.PASSWORD_RESET,
+        actor=user,
+        target_model="User",
+        target_id=str(user.id),
+        changes={"token_version": user.token_version},
+        description=f"User {user.username or user.phone_number} changed password via old password verification",
+    )
 
     return True, "Parolingiz muvaffaqiyatli yangilandi! Endi yangi parol bilan kirishingiz mumkin.", user
 
@@ -668,6 +759,8 @@ def confirm_password_reset(
     """
     if not token or not new_password:
         return False, "missing_fields", None
+    if not redis_client:
+        return False, "invalid_or_expired_token", None
 
     lock_key = f"pwd_reset_lock:{hashlib.sha256(token.encode()).hexdigest()}"
     with redis_client.lock(lock_key, timeout=30, blocking_timeout=5):
@@ -686,17 +779,19 @@ def confirm_password_reset(
             return False, "invalid_or_expired_token", None
 
         cleaned_username = username.strip() if username else ""
-        if cleaned_username and User.objects.filter(
-            username__iexact=cleaned_username
-        ).exclude(id=user.id).exists():
-            return False, "username_taken", None
-
-        if cleaned_username:
+        if payload.get("purpose") not in INVITE_PURPOSES:
+            # A reset link proves control of the mailbox; it is not a request
+            # to rename the account, so only an invitation may set the name.
+            cleaned_username = ""
+        if cleaned_username and cleaned_username != user.username:
+            if not is_valid_username(cleaned_username):
+                return False, USERNAME_RULE, None
+            if User.objects.filter(username__iexact=cleaned_username).exclude(id=user.id).exists():
+                return False, "username_taken", None
             user.username = cleaned_username
-        try:
-            validate_password(new_password, user)
-        except ValidationError as exc:
-            return False, " ".join(exc.messages), None
+        problems = password_problems(new_password, user)
+        if problems:
+            return False, " ".join(problems), None
         user.set_password(new_password)
         user.token_version = getattr(user, "token_version", 1) + 1
         try:
@@ -727,7 +822,6 @@ def confirm_password_reset(
     AuditService.log(
         action=AuditAction.PASSWORD_RESET,
         actor=user,
-        tenant=getattr(user, "tenant", None),
         target_model="User",
         target_id=str(user.id),
         changes={"token_version": user.token_version},

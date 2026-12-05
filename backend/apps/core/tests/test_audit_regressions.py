@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 from decimal import Decimal as D
 from threading import Barrier
 from unittest.mock import patch
@@ -291,7 +290,8 @@ def test_cash_b2b_split_return_rounding_matches_receipt_and_cashbox():
     target = TenantFactory()
     EmployeeFactory(user=target.owner, tenant=target, is_owner=True)
     cp = CounterpartyFactory(tenant=tenant, target_tenant=target)
-    variant = ProductVariantFactory(product=ProductFactory(category=CategoryFactory(tenant=tenant)))
+    # Returned in halves, so sold by weight: “dona” moves in whole pieces.
+    variant = ProductVariantFactory(product=ProductFactory(category=CategoryFactory(tenant=tenant)), unit="kg")
     Stock.objects.create(tenant=tenant, product_variant=variant, quantity=D("1"), last_cost_price=D("0"))
     with override_settings(DEBUG=True):
         sale = SaleService.create_sale(tenant=tenant, user=owner, counterparty=cp, payment_type="cash", items_data=[{"product_variant_id": variant.pk, "quantity": "1", "unit_price": "0.03"}])[0]

@@ -9,9 +9,11 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
+from api.parsers import ObjectJSONParser
 from api.query_params import positive_id, nonnegative_price
 from api.permissions import HasEmployeePermission
 from api.schema import ImageUploadInputSerializer, optional_pagination
@@ -56,7 +58,7 @@ class ProductListCreateView(CatalogAPIView):
     POST /api/v1/catalog/products/ -- creates the Product AND its
     mandatory first ProductVariant in one call."""
 
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
     history_model = Product
     permission_classes = [HasEmployeePermission]
     permission_map = {"GET": "catalog.view_product", "POST": "catalog.add_product"}
@@ -79,6 +81,8 @@ class ProductListCreateView(CatalogAPIView):
             Product.objects.filter(tenant=self.tenant, is_active=not is_archived)
             .select_related("category")
             .prefetch_related(variant_prefetch, "gallery_images")
+            # A stable order: pages must not repeat or skip a row, and an edited row keeps its place.
+            .order_by("id")
         )
         search = request.query_params.get("search")
         if search:
@@ -104,7 +108,7 @@ class ProductListCreateView(CatalogAPIView):
             )
 
         return Response(
-            ProductOutputSerializer(qs, many=True, context={"request": request}).data
+            ProductOutputSerializer(unpaginated(qs), many=True, context={"request": request}).data
         )
 
     @extend_schema(request=ProductCreateSerializer, responses={201: ProductOutputSerializer})
@@ -181,7 +185,7 @@ class ProductDetailView(CatalogAPIView):
         "PATCH": "catalog.change_product",
         "DELETE": "catalog.archive_product",
     }
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=None, responses={200: ProductOutputSerializer})
     def get(self, request, pk):
@@ -281,7 +285,7 @@ class ProductVariantCreateView(CatalogAPIView):
     history_model = ProductVariant
     permission_classes = [HasEmployeePermission]
     required_permission = "catalog.change_product"
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=ProductVariantCreateSerializer, responses={201: ProductVariantOutputSerializer})
     def post(self, request, product_id):
@@ -310,7 +314,7 @@ class ProductVariantDetailView(CatalogAPIView):
         "PATCH": "catalog.change_product",
         "DELETE": "catalog.archive_product",
     }
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, ObjectJSONParser]
 
     @extend_schema(request=ProductVariantUpdateSerializer, responses={200: ProductVariantOutputSerializer})
     @transaction.atomic
@@ -568,6 +572,6 @@ class ProductVariantListView(CatalogAPIView):
             )
 
         return Response(
-            ProductVariantOutputSerializer(ordered_qs, many=True, context={"request": request}).data,
+            ProductVariantOutputSerializer(unpaginated(ordered_qs), many=True, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )

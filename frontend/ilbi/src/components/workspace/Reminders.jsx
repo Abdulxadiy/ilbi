@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useAuth } from '../../hooks/useAuth';
 import { workspaceApi } from '../../api/workspace';
+import { formatShortDateTime } from '../../utils/displayFormat';
 
 export default function Reminders({ compact = false, initiallyCreating = false }) {
   const { reminders, refreshReminders } = useWorkspace();
@@ -73,7 +74,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
     return (
       <section className={`workspace-card workspace-reminders ${compact ? 'compact' : ''}`} style={{ padding: '4px 0' }}>
         <div className="workspace-card-heading" style={{ paddingBottom: 12, marginBottom: 8, borderBottom: '1px solid var(--border-subtle)' }}>
-          <h2><BellRing size={18} /> Yangi topshiriq / Eslatma</h2>
+          <h2><BellRing size={18} /> Yangi topshiriq / eslatma</h2>
           <button
             type="button"
             className="workspace-text-button"
@@ -96,8 +97,8 @@ export default function Reminders({ compact = false, initiallyCreating = false }
             />
           </label>
           <div style={{ position: 'relative' }}>
-            <label style={{ display: 'block', marginBottom: 6 }}>Bajarish muddati (Sana va vaqt)</label>
-            <CustomDatePicker includeTime fullWidth value={due} onChange={setDue} placeholder="Sana va vaqtni tanlang..." />
+            <label id="reminders-bajarish-muddati-sana-va-label" style={{ display: 'block', marginBottom: 6 }}>Bajarish muddati (Sana va vaqt)</label>
+            <CustomDatePicker aria-labelledby="reminders-bajarish-muddati-sana-va-label" includeTime fullWidth value={due} onChange={setDue} placeholder="Sana va vaqtni tanlang..." />
             <input
               type="datetime-local"
               value={due ? due.slice(0, 16) : ''}
@@ -109,8 +110,9 @@ export default function Reminders({ compact = false, initiallyCreating = false }
           </div>
           {canAssignStaff && members.length > 0 && (
             <div>
-              <label style={{ display: 'block', marginBottom: 6 }}>Mas’ul xodim (Topshiriq biriktiriladigan xodim)</label>
+              <label id="reminders-masul-xodim-topshiriq-biriktiriladigan-label" style={{ display: 'block', marginBottom: 6 }}>Mas’ul xodim (Topshiriq biriktiriladigan xodim)</label>
               <CustomSelect
+                aria-labelledby="reminders-masul-xodim-topshiriq-biriktiriladigan-label"
                 value={assigned}
                 onChange={value => setAssigned(String(value))}
                 options={members.map(member => ({
@@ -133,7 +135,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
   return (
     <section className={`workspace-card workspace-reminders ${compact ? 'compact' : ''}`}>
       <div className="workspace-card-heading">
-        <h2><BellRing size={18} /> Eslatmalar & Topshiriqlar</h2>
+        <h2><BellRing size={18} /> Eslatmalar va topshiriqlar</h2>
         <button className="workspace-text-button" onClick={() => setCreating(true)} type="button">
           <Plus size={15} /> Topshiriq biriktirish
         </button>
@@ -162,7 +164,7 @@ export default function Reminders({ compact = false, initiallyCreating = false }
               </div>
             </div>
             <time className={row.overdue ? 'overdue' : ''} dateTime={row.due_at}>
-              {new Date(row.due_at).toLocaleString('uz-UZ', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              {formatShortDateTime(row.due_at)}
             </time>
             {!compact && (
               <button

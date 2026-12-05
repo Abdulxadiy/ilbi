@@ -23,6 +23,8 @@ try {
       if(path==='/downloads/releases.json'){
         if(downloadsQA.mode==='offline')throw new TypeError('Offline');
         if(downloadsQA.mode==='missing')return new Response('',{status:404});
+        if(downloadsQA.mode==='html')return new Response('<!doctype html><title>ILBI</title>',{status:200,headers:{'Content-Type':'text/html'}});
+        if(downloadsQA.mode==='garbled')return new Response('{"schema":',{status:200,headers:{'Content-Type':'application/json'}});
         if(downloadsQA.delay)await new Promise(resolve=>setTimeout(resolve,downloadsQA.delay));
         if(downloadsQA.mode==='legacy')await new Promise(resolve=>setTimeout(resolve,${legacyFeedDelay}));
         return new Response(JSON.stringify({schema:1,windows:{version:'1.2.0',url:'/downloads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-Setup-1.2.0-x64.exe',bytes:196124625,channel:'preview',sha256:'a'.repeat(64)},linux:downloadsQA.mode==='legacy'?null:{version:'1.2.0',url:'/downloads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.2.0-linux-x64.tar.gz',bytes:210000000,channel:'preview',sha256:'b'.repeat(64)},mobile:downloadsQA.mode==='legacy'?null:{android:{version:'1.0.0',buildNumber:'2',url:'/downloads/mobile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.0.0-android-2.apk',bytes:42000000,sha256:'c'.repeat(64),channel:'preview'},ios:downloadsQA.mode==='mobile'?{version:'1.0.0',buildNumber:'1',url:'https://apps.apple.com/uz/app/ilbi/id123456789',channel:'preview'}:null}}),{status:200,headers:{'Content-Type':'application/json'}});
@@ -91,12 +93,17 @@ try {
   await browser.evaluate('window.scrollTo(0,0)');
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
   await writeFile(join(artifacts, 'downloads-mobile.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  for (const mode of ['missing', 'offline']) {
+  // 'html' is a server that answers the manifest with the app's own page; 'garbled' is a cut-off manifest.
+  for (const mode of ['missing', 'html', 'garbled', 'offline']) {
     await browser.evaluate(`sessionStorage.setItem('download-mode',${JSON.stringify(mode)});window.downloadBeforeReload=true`);
     await browser.call('Page.reload');
     await wait('!window.downloadBeforeReload&&Boolean(document.querySelector(".downloads-grid"))');
-    await wait(mode === 'missing' ? 'document.querySelector(".downloads-card button")?.textContent.includes("hali ochilmagan")' : 'Boolean(document.querySelector(".downloads-notice button"))');
+    await wait(['missing', 'html'].includes(mode) ? 'document.querySelector(".downloads-card button")?.textContent.includes("hali ochilmagan")' : 'Boolean(document.querySelector(".downloads-notice button"))');
     assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-button[href]").length'), 0);
+    assert.equal(await browser.evaluate('Boolean(document.querySelector(".downloads-notice"))'), ['garbled', 'offline'].includes(mode));
+    // The parser's own words ("Unexpected token '<' ... is not valid JSON") must never reach the page.
+    assert.equal(await browser.evaluate('/Unexpected|JSON|doctype/i.test(document.body.innerText)'), false, mode);
+    if (mode === 'garbled') assert.equal(await browser.evaluate('document.querySelector(".downloads-notice").innerText.includes("Yuklamalar ro‘yxatini o‘qib bo‘lmadi")'), true);
   }
   for (const [width, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']]) {
     await browser.resize(width, 900);

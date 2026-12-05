@@ -7,6 +7,7 @@ import { auditApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import { useAuth } from '../hooks/useAuth';
 import { redactSensitiveData, safeDisplayText } from '../utils/safePresentation.js';
+import { formatDateTimeSeconds } from '../utils/displayFormat';
 
 export default function Audit() {
   const { isAdmin } = useAuth();
@@ -52,6 +53,7 @@ export default function Audit() {
     catalog_delete: 'Katalogdan o‘chirildi',
     account_identity_update: 'Login va Telegram yangilandi',
     support_telegram_settings: 'Yordam bildirishnomalari sozlandi',
+    document_update: 'Hujjat tahrirlandi',
     catalog_import: 'Katalog fayldan yuklandi',
     barcode_generate: 'Shtrix-kod yaratildi',
     price_change: 'Narx o‘zgarishi',
@@ -102,10 +104,10 @@ export default function Audit() {
         <ShieldCheck size={26} color="var(--primary)" />
         <div>
           <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-            Audit jurnali
+            Yozuvlar o‘zgartirilmaydi
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-            Amallar ilova darajasida append-only saqlanadi. Muhim o‘zgarishlar, ijrochi va vaqtini shu yerda kuzating.
+            Har bir muhim amal kim va qachon bajargani bilan saqlanadi; ilova orqali yozuvni tahrirlab ham, o‘chirib ham bo‘lmaydi.
           </p>
         </div>
       </div>
@@ -212,7 +214,7 @@ export default function Audit() {
                     {log.ip_address || '—'}
                   </td>
                   <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
-                    {new Date(log.created_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}
+                    {formatDateTimeSeconds(log.created_at)}
                   </td>
                   <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                     {log.changes && Object.keys(log.changes).length > 0 ? (
@@ -259,7 +261,7 @@ export default function Audit() {
       </div>
 
       {/* Changes Diff Modal */}
-      <Modal isOpen={Boolean(viewLog)} onClose={() => setViewLog(null)} title="Amal O‘zgarishlari Tafsiloti">
+      <Modal isOpen={Boolean(viewLog)} onClose={() => setViewLog(null)} title="Amal o‘zgarishlari tafsiloti">
         {viewLog && (
           <div>
             <div style={{ marginBottom: 14, fontSize: 13, color: 'var(--text-secondary)' }}>

@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import * as Linking from 'expo-linking';
-import { CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react-native';
+import { Check, CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react-native';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -22,6 +22,15 @@ import { isDesignPreview } from '../../dev/preview';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { LoginHero } from './LoginHero';
 import { safeDisplayText } from '../../security/presentation';
+import { readRememberedLogin } from './rememberedLogin';
+import { failureDetails } from '../../api/errors';
+
+// The server marks a wrong login or password with the code invalid_credentials, so its wording can change
+// without breaking this check. Servers released before that code answered with an English sentence instead.
+function wrongCredentials(err: any): boolean {
+  if (err?.status !== 401) return false;
+  return err.data?.code === 'invalid_credentials' || /username or password incorrect/i.test(err.message || '');
+}
 
 export const LoginScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -31,6 +40,7 @@ export const LoginScreen: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +59,10 @@ export const LoginScreen: React.FC = () => {
   const [forgotToken, setForgotToken] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotOldPassword, setForgotOldPassword] = useState('');
+  // Changing the password with the old one also needs the Telegram code.
+  // null: not asked for yet; a string: the note shown under the code field.
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotCodeNote, setForgotCodeNote] = useState<string | null>(null);
   const [forgotShowNewPass, setForgotShowNewPass] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
@@ -69,6 +83,8 @@ export const LoginScreen: React.FC = () => {
     setForgotToken('');
     setForgotNewPassword('');
     setForgotOldPassword('');
+    setForgotCode('');
+    setForgotCodeNote(null);
     setForgotShowNewPass(false);
     recoveryForm.clear();
   };
@@ -88,6 +104,17 @@ export const LoginScreen: React.FC = () => {
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void readRememberedLogin().then(saved => {
+      if (!active) return;
+      setRemember(saved.remember);
+      // A name the person already started typing is left as it is.
+      if (saved.username) setUsername(current => current || saved.username);
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -111,18 +138,20 @@ export const LoginScreen: React.FC = () => {
     authSubmission.current = true;
     setLoading(true);
     try {
-      await login(username.trim(), password);
-    } catch (err: any) {
-      if ([400, 401].includes(err.status)) {
-        const msg = (err.message && !/username or password incorrect/i.test(err.message))
-          ? err.message
-          : 'Login yoki parol noto‘g‘ri';
-        if (err.status === 400) form.capture(err, { password: msg });
+      await login(username.trim(), password, remember);
+    } catch (err) {
+      const details = failureDetails(err);
+      if (wrongCredentials(err)) {
+        form.setErrors({ password: 'Login yoki parol noto‘g‘ri' });
+        setError(null);
+      } else if ([400, 401].includes(details.status)) {
+        const msg = details.message || 'Login yoki parol noto‘g‘ri';
+        if (details.status === 400) form.capture(err, { password: msg });
         else form.setErrors({ password: msg });
         setError(null);
       } else {
         form.capture(err);
-        setError(err.message || 'Kirishda xatolik yuz berdi');
+        setError(details.message || 'Kirishda xatolik yuz berdi');
       }
     } finally {
       authSubmission.current = false;
@@ -142,10 +171,11 @@ export const LoginScreen: React.FC = () => {
     setLoading(true);
     try {
       await verifyOtp(code);
-    } catch (err: any) {
-      if (err.code === 'SESSION_CHANGED') return;
-      if (!['NETWORK', 'TIMEOUT'].includes(err.code) && (!err.status || [400, 401, 422].includes(err.status))) form.setErrors({ verification_code: err.message || 'Kod noto‘g‘ri yoki muddati tugagan' });
-      else setError(err.message || 'Tasdiqlash bajarilmadi. Qayta urinib ko‘ring.');
+    } catch (err) {
+      const details = failureDetails(err);
+      if (details.code === 'SESSION_CHANGED') return;
+      if (!['NETWORK', 'TIMEOUT'].includes(details.code) && (!details.status || [400, 401, 422].includes(details.status))) form.setErrors({ verification_code: details.message || 'Kod noto‘g‘ri yoki muddati tugagan' });
+      else setError(details.message || 'Tasdiqlash bajarilmadi. Qayta urinib ko‘ring.');
     } finally {
       authSubmission.current = false;
       setLoading(false);
@@ -171,8 +201,8 @@ export const LoginScreen: React.FC = () => {
     try {
       await sendOtp();
       setOtpCode(''); form.clear('verification_code'); lastAutoCode.current = null;
-    } catch (err: any) {
-      setError(err.message || 'Kodni yuborib bo‘lmadi');
+    } catch (err) {
+      setError(failureDetails(err).message || 'Kodni yuborib bo‘lmadi');
     } finally {
       authSubmission.current = false;
       setLoading(false);
@@ -199,10 +229,10 @@ export const LoginScreen: React.FC = () => {
       if (generation !== recoveryGeneration.current) return;
       if (res?.has_email === false) setForgotStep('old_password');
       setForgotSuccess(res?.detail || 'Parolni tiklash havolasi emailingizga yuborildi.');
-    } catch (err: any) {
+    } catch (err) {
       if (generation !== recoveryGeneration.current) return;
       recoveryForm.capture(err);
-      setForgotError(err?.message || 'Tiklash so‘rovini yuborib bo‘lmadi');
+      setForgotError(failureDetails(err).message || 'Tiklash so‘rovini yuborib bo‘lmadi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -234,10 +264,10 @@ export const LoginScreen: React.FC = () => {
       if (res?.username) setUsername(res.username);
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
-    } catch (err: any) {
+    } catch (err) {
       if (generation !== recoveryGeneration.current) return;
       recoveryForm.capture(err);
-      setForgotError(err?.message || 'Parolni yangilashda xatolik yuz berdi');
+      setForgotError(failureDetails(err).message || 'Parolni yangilashda xatolik yuz berdi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -254,6 +284,11 @@ export const LoginScreen: React.FC = () => {
       recoveryForm.setErrors({ new_password: 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak' });
       return;
     }
+    const codeAsked = forgotCodeNote !== null;
+    if (codeAsked && !/^\d{6}$/.test(forgotCode)) {
+      recoveryForm.setErrors({ verification_code: 'Telegramga yuborilgan 6 xonali kodni kiriting.' });
+      return;
+    }
     setForgotError(null);
     recoveryForm.clear();
     setForgotSuccess(null);
@@ -262,17 +297,31 @@ export const LoginScreen: React.FC = () => {
     try {
       const res = await request('/auth/password-reset/change-with-old/', {
         method: 'POST',
-        body: { login: forgotIdentifier.trim(), old_password: forgotOldPassword, new_password: forgotNewPassword },
+        body: { login: forgotIdentifier.trim(), old_password: forgotOldPassword, new_password: forgotNewPassword, ...(codeAsked ? { verification_code: forgotCode } : {}) },
       });
       if (generation !== recoveryGeneration.current) return;
       setForgotSuccess(res?.detail || 'Parol muvaffaqiyatli almashtirildi!');
+      setForgotCode('');
+      setForgotCodeNote(null);
       setUsername(forgotIdentifier.trim());
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
-    } catch (err: any) {
+    } catch (err) {
+      const details = failureDetails(err);
       if (generation !== recoveryGeneration.current) return;
-      recoveryForm.capture(err);
-      setForgotError(err?.message || 'Parolni almashtirishda xatolik yuz berdi');
+      if (details.status === 428 && details.data?.error === 'otp_required') {
+        // The password was right; nothing has changed yet. The server has
+        // sent (or very recently sent) the code this account signs in with.
+        const where = typeof details.data.phone_hint === 'string' && details.data.phone_hint ? ' (' + details.data.phone_hint + ')' : '';
+        setForgotCode('');
+        setForgotCodeNote(details.data.retry_after_seconds
+          ? 'Tasdiqlash kodi yaqinda Telegramga yuborilgan' + where + '. O‘sha kodni kiriting.'
+          : '6 xonali tasdiqlash kodi Telegramga yuborildi' + where + '.');
+        return;
+      }
+      if (details.data?.error === 'invalid_otp') recoveryForm.setErrors({ verification_code: details.message });
+      else recoveryForm.capture(err);
+      setForgotError(details.message || 'Parolni almashtirishda xatolik yuz berdi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -340,6 +389,22 @@ export const LoginScreen: React.FC = () => {
                   </TouchableOpacity>
                 }
               />
+
+              <TouchableOpacity
+                accessibilityRole="checkbox"
+                aria-checked={remember}
+                aria-disabled={loading}
+                accessibilityHint="Login va kirish shu telefonda himoyalangan holda saqlanadi, parol saqlanmaydi."
+                disabled={loading}
+                onPress={() => setRemember(value => !value)}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 8 }}
+                style={styles.rememberRow}
+              >
+                <View style={[styles.rememberBox, remember ? { backgroundColor: colors.primaryAction, borderColor: colors.primaryAction } : { borderColor: colors.textMuted }]}>
+                  {remember ? <Check size={14} strokeWidth={3} color={colors.primaryActionText} /> : null}
+                </View>
+                <Text style={[styles.rememberText, { color: colors.textSecondary }]}>Meni eslab qol</Text>
+              </TouchableOpacity>
 
               {error && !form.errors.password ? <Text style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
 
@@ -499,8 +564,8 @@ export const LoginScreen: React.FC = () => {
                     try {
                       await setApiBaseUrl(serverUrl);
                       setError(null);
-                    } catch (err: any) {
-                      setError(err.message);
+                    } catch (err) {
+                      setError(failureDetails(err).message);
                     }
                   }}
                 />
@@ -720,8 +785,28 @@ export const LoginScreen: React.FC = () => {
                 }
               />
 
+              {forgotCodeNote !== null && (
+                <>
+                  <Input
+                    label="Telegram tasdiqlash kodi"
+                    placeholder="000000"
+                    value={forgotCode}
+                    onChangeText={value => { setForgotCode(value.replace(/\D/g, '').slice(0, 6)); recoveryForm.clear('verification_code'); }}
+                    error={recoveryForm.errors.verification_code}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
+                    autoFocus
+                  />
+                  <Text style={[styles.instructionText, { color: colors.textSecondary }]}>
+                    {forgotCodeNote} Parol kod tasdiqlangandan keyingina almashadi.
+                  </Text>
+                </>
+              )}
+
               <Button
-                title="Parolni almashtirish"
+                title={forgotCodeNote !== null ? 'Kodni tasdiqlash va almashtirish' : 'Parolni almashtirish'}
                 loading={forgotLoading}
                 onPress={handleChangeWithOld}
                 fullWidth
@@ -784,6 +869,25 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     marginTop: spacing.md,
+  },
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.sm,
+    minHeight: 44,
+  },
+  rememberBox: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.xs,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rememberText: {
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.medium,
   },
   footerLinksRow: {
     flexDirection: 'row',

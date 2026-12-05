@@ -7,7 +7,9 @@ async function invoke(channel, ...args) {
   }
 }
 contextBridge.exposeInMainWorld('ilbiDesktop', Object.freeze({
-  version: '1.4.0',
+  // The sandboxed preload cannot read package.json. desktop/release_version.py sets this number together
+  // with every package.json, and CI runs its check on each change, so the two cannot drift apart.
+  version: '1.10.2',
   setup: () => invoke('ilbi:setup'),
   join: code => invoke('ilbi:join',code),
   getJoinState:()=>invoke('ilbi:join-state'),

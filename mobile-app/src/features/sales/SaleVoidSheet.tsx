@@ -12,6 +12,7 @@ import { quantityMilli } from '../../domain/quantity';
 import { formatAmount } from '../reports/model';
 import type { SavedSale, SaleLine, VoidDraft } from './model';
 import { acknowledgeVoid, submitVoid, type AcceptedVoid } from './void';
+import { failureDetails } from '../../api/errors';
 export type VoidTarget = { sale: SavedSale; line?: SaleLine };
 export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, activeTenant } = useAuth(), navigation = useAppNavigation(), fields = useFormErrors();
@@ -31,7 +32,7 @@ export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget;
       }
       completed.current = true;
       await onDone();
-    } catch (failure: any) { fields.capture(failure); setError(failure.message || 'Qaytarish tasdiqlanmadi. Asl amal jurnalida saqlandi.'); }
+    } catch (failure) { fields.capture(failure); setError(failureDetails(failure).message || 'Qaytarish tasdiqlanmadi. Asl amal jurnalida saqlandi.'); }
     finally { lock.current = false; setBusy(false); }
   };
   return <BottomSheet visible title={target.line ? 'Tovarni qisman qaytarish' : 'Savdoni to‘liq qaytarish'} scrollable onClose={() => { if (!busy) onClose(); }}>

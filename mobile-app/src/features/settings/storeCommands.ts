@@ -2,6 +2,7 @@ import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { conflictsWith, parseStoreSettings, sectionPatch, type StoreDraft, type StoreSection, type StoreSettings } from './storeModel';
+import { failureDetails } from '../../api/errors';
 
 export class StoreSettingsConflict extends Error {
   constructor() { super('Bu sozlamalar boshqa oynada o‘zgargan. Kiritgan matningiz saqlandi; qayta yuklashdan oldin o‘zgarishlarni ko‘rib chiqing.'); }
@@ -23,7 +24,7 @@ export async function saveStoreSection(section: StoreSection, draft: StoreDraft,
   if (!Object.keys(actualPatch).length) return latest;
   let raw;
   try { raw = await request('/tenants/current/', { method: 'PATCH', headers: { 'If-Match': '"' + latest.revision + '"' }, body: actualPatch }); }
-  catch (failure: any) { if (failure.status === 412) throw new StoreSettingsConflict(); throw failure; }
+  catch (failure) { if (failureDetails(failure).status === 412) throw new StoreSettingsConflict(); throw failure; }
   assertAuthScope(scope);
   const result = parseStoreSettings(raw);
   if (result.id !== tenant.id || !result.revision || Object.entries(actualPatch).some(([field, value]) => result.values[field] !== value)) throw Error('Server so‘ralgan sozlamalarni to‘liq tasdiqlamadi. Kiritilgan ma’lumot saqlandi; server holatini tekshiring.');

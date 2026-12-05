@@ -76,7 +76,9 @@ try {
   await delay(250);
   assert.equal(await logout.evaluate('document.body.innerText.includes("PRIVATE_HISTORY_SENTINEL")'), false, 'Logout must remove private chat history immediately');
   assert.equal(await logout.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || localStorage.getItem("inventra_access_token"))'), false);
-  console.log('PASS logout clears private chat and both token namespaces');
+  assert.equal(await logout.evaluate('authQA.endedSessions.length === 1 && authQA.endedSessions[0] === authQA.tokens.refresh'), true, 'Logout must end the sign-in on the server too');
+  assert.equal(await logout.evaluate('authQA.requests.some(item => item.path === "/api/v1/auth/logout/" && item.authorized)'), false);
+  console.log('PASS logout clears private chat and both token namespaces, and ends the server session once');
   await release(logout);
 
   const offline = await open('/support', { profileFailure: true });
@@ -112,6 +114,9 @@ try {
   await release(guest);
 
   const loginFlow = await open('/login', { saved: false });
+  await wait(loginFlow, 'Boolean(document.querySelector("#password"))');
+  // An empty password field must not look filled in ("••••••••" read as a saved password).
+  assert.equal(await loginFlow.evaluate('document.querySelector("#password").placeholder'), 'Parolingizni kiriting');
   await signIn(loginFlow);
   console.log('PASS normal login requires the OTP step before authenticated navigation');
 
@@ -121,6 +126,29 @@ try {
   assert.equal(await remembered.evaluate('JSON.stringify({...localStorage,...sessionStorage}).includes("synthetic-password")'),false);
   await remembered.evaluate('window.dispatchEvent(new Event("auth:logout"))');
   await wait(remembered, 'location.pathname==="/login" && document.querySelector("#username")?.value==="session_test" && document.querySelector("#password")?.value==="synthetic-password"');
+  // A saved password is never shown: no reveal button while it fills the field, and any edit starts a new one.
+  assert.equal(await remembered.evaluate('document.querySelector("#password").type'), 'password');
+  assert.equal(await remembered.evaluate('Boolean(document.querySelector("button[aria-controls=password]"))'), false, 'A saved password cannot be revealed');
+  await fill(remembered, '#password', 'synthetic-passwor');
+  await wait(remembered, 'document.querySelector("#password").value===""');
+  assert.equal(await remembered.evaluate('Boolean(document.querySelector("button[aria-controls=password]"))'), true, 'A typed password can be revealed');
+  await fill(remembered, '#password', 'typed');
+  await remembered.evaluate('document.querySelector("button[aria-controls=password]").click()');
+  await wait(remembered, 'document.querySelector("#password").type==="text"');
+  // Open the sign-in page again so the saved login fills it once more.
+  const refill = async () => {
+    await remembered.evaluate('history.pushState({}, "", "/support"); dispatchEvent(new PopStateEvent("popstate"))');
+    await wait(remembered, 'location.pathname==="/support"');
+    await remembered.evaluate('history.pushState({}, "", "/login"); dispatchEvent(new PopStateEvent("popstate"))');
+    await wait(remembered, 'document.querySelector("#username")?.value==="session_test" && document.querySelector("#password")?.value==="synthetic-password"');
+  };
+  await refill();
+  await fill(remembered, '#password', 'synthetic-password!');
+  await wait(remembered, 'document.querySelector("#password").value==="!"');
+  await refill();
+  await fill(remembered, '#username', 'another_login');
+  await wait(remembered, 'document.querySelector("#password").value===""');
+  console.log('PASS a saved password is never revealed; editing it or the login clears it');
   await remembered.evaluate('document.querySelector("#remember-me").click()');
   await wait(remembered,'window.ilbiDesktop.getSavedLogin("online").then(value=>value===null)');
   assert.equal(await remembered.evaluate('localStorage.getItem("ilbi_remember_me")'), 'false');
@@ -251,6 +279,245 @@ try {
   await wait(loginFlow, 'location.pathname === "/login"');
   assert.equal(await loginFlow.evaluate('Boolean(document.querySelector(".sidebar"))'), false);
   console.log('PASS logout in another tab hides private screens');
+
+  // Changing the password with the old one needs the Telegram code as well (audit SEC-09).
+  const change = await open('/login', { saved: false });
+  await wait(change, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
+  await fill(change, '#username', 'session_test');
+  await clickText(change, 'Unutdingizmi?');
+  await wait(change, 'document.body.innerText.includes("Emailga yuborib bo‘lmadi")');
+  await clickText(change, 'Eski Parol Bilan Yangilash');
+  await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
+  assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');
+  const submitChange = () => change.evaluate('document.querySelector("[data-api-field=old_password]").closest("form").requestSubmit()');
+  await fill(change, '[data-api-field=old_password]', 'synthetic-old-password');
+  await fill(change, '[data-api-field=new_password]', 'synthetic-new-password');
+  await fill(change, '[data-api-field=confirm_password]', 'synthetic-new-password');
+  await submitChange();
+  await wait(change, 'Boolean(document.querySelector("#change-password-code"))');
+  assert.equal(await change.evaluate('authQA.passwordChanges.length === 1 && !("verification_code" in authQA.passwordChanges[0])'), true);
+  assert.equal(await change.evaluate('document.body.innerText.includes("+998 ** *** ** 41")'), true, 'The form says where the code went');
+  assert.equal(await change.evaluate('document.activeElement?.id'), 'change-password-code');
+  await submitChange();
+  assert.equal(await change.evaluate('authQA.passwordChanges.length'), 1, 'An empty code is not sent');
+  await fill(change, '#change-password-code', '000000');
+  await submitChange();
+  await wait(change, 'authQA.passwordChanges.length === 2');
+  await wait(change, 'document.body.innerText.includes("Tasdiqlash kodi noto‘g‘ri")');
+  assert.equal(await change.evaluate('Boolean(document.querySelector("dialog[open] [data-api-field=old_password]"))'), true, 'A wrong code keeps the form open');
+  await fill(change, '#change-password-code', '12a34b56');
+  assert.equal(await change.evaluate('document.querySelector("#change-password-code").value'), '123456', 'Only six digits are kept');
+  await submitChange();
+  await wait(change, '!document.querySelector("dialog[open] [data-api-field=old_password]")');
+  assert.equal(await change.evaluate('authQA.passwordChanges.length === 3 && authQA.passwordChanges[2].verification_code === "123456" && authQA.passwordChanges[2].login === "session_test"'), true);
+  assert.equal(await change.evaluate('document.querySelector("#username").value'), 'session_test');
+  assert.equal(await change.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || sessionStorage.getItem("ilbi_access_token"))'), false, 'Changing the password does not sign in');
+  console.log('PASS changing the password with the old one asks for the Telegram code, rejects a wrong one and completes with the right one');
+  await release(change);
+
+  // An owner of several shops, on a browser that never worked in one, picks the shop in place (audit UI-02).
+  const chooser = await open('/pos', { role: 'owner', shopChosen: false });
+  await wait(chooser, 'document.querySelectorAll(".tenant-chooser__shop").length === 2');
+  assert.deepEqual(await chooser.evaluate('[...document.querySelectorAll(".tenant-chooser__shop")].map(node => node.innerText.trim())'), ['Birinchi do‘kon', 'Ikkinchi do‘kon']);
+  assert.equal(await chooser.evaluate('document.querySelector("#tenant-chooser-title").innerText'), 'Qaysi do‘konda ishlaysiz?');
+  assert.equal(await chooser.evaluate('authQA.requests.some(item => item.path.startsWith("/api/v1/catalog/"))'), false, 'No shop data is asked for before a shop is chosen');
+  assert.equal(await chooser.evaluate('localStorage.getItem("ilbi_active_tenant:41")'), null);
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/tenant-chooser.png', Buffer.from(data, 'base64'));
+  }
+  await chooser.resize(390, 800);
+  await delay(200);
+  assert.equal(await chooser.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'The chooser fits a phone screen');
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/tenant-chooser-phone.png', Buffer.from(data, 'base64'));
+  }
+  await chooser.resize(1280, 900);
+  await clickText(chooser, 'Ikkinchi do‘kon');
+  await wait(chooser, '!document.querySelector(".tenant-chooser") && Boolean(document.querySelector(".glass-card.interactive"))');
+  assert.equal(await chooser.evaluate('localStorage.getItem("ilbi_active_tenant:41")'), '8');
+  assert.equal(await chooser.evaluate('sessionStorage.getItem("ilbi_active_tenant:41")'), '8');
+  // With a shop selected the sidebar has six tools; none may leave the panel (audit UI-03).
+  const toolRow = () => chooser.evaluate(`(() => {
+    const row = document.querySelector('.sidebar .actions').getBoundingClientRect();
+    const panel = document.querySelector('.sidebar').getBoundingClientRect();
+    const tools = [...document.querySelectorAll('.sidebar .actions .action-btn')].filter(node => node.offsetParent !== null).map(node => node.getBoundingClientRect());
+    return {
+      count: tools.length,
+      inside: tools.every(tool => tool.left >= row.left - 0.5 && tool.right <= row.right + 0.5 && tool.right <= panel.right),
+      usable: tools.every(tool => tool.width >= 30 && tool.height >= 30),
+      exitLast: document.querySelector('.sidebar .actions .action-btn:last-child').getAttribute('aria-label'),
+    };
+  })()`);
+  assert.deepEqual(await toolRow(), { count: 6, inside: true, usable: true, exitLast: 'Chiqish' });
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    const { data } = await chooser.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/sidebar-tools.png', Buffer.from(data, 'base64'));
+  }
+  // Signed in, the help launcher is a small round button in the page margin (audit UI-05).
+  const launcher = () => chooser.evaluate(`(() => {
+    const node = document.querySelector('.support-launcher');
+    const rect = node.getBoundingClientRect();
+    const page = document.querySelector('.main-content');
+    const contentRight = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight);
+    return {
+      classes: ['compact', 'in-margin'].filter(name => node.classList.contains(name)).join(' '),
+      size: Math.round(rect.width) + 'x' + Math.round(rect.height),
+      overlap: Math.max(0, Math.round(contentRight - rect.left)),
+      labelShown: [...node.querySelectorAll('span:not(.support-badge)')].some(span => getComputedStyle(span).display !== 'none'),
+      name: node.getAttribute('aria-label'),
+      roomBelow: getComputedStyle(document.querySelector('.main-content main')).paddingBottom,
+    };
+  })()`);
+  // The POS keeps its own arrangement: the button above the checkout, no extra room below.
+  assert.deepEqual(await launcher(), { classes: 'compact', size: '46x46', overlap: 34, labelShown: false, name: 'Yordam markazi', roomBelow: '0px' });
+  await chooser.evaluate(`document.querySelector('.sidebar a[href="/profile"]').click()`);
+  await wait(chooser, 'location.pathname === "/profile" && document.querySelector(".support-launcher").classList.contains("in-margin")');
+  assert.deepEqual(await launcher(), { classes: 'compact in-margin', size: '40x40', overlap: 14, labelShown: false, name: 'Yordam markazi', roomBelow: '56px' });
+  await chooser.evaluate(`document.querySelector('.sidebar a[href="/pos"]').click()`);
+  await wait(chooser, 'location.pathname === "/pos" && Boolean(document.querySelector(".glass-card.interactive"))');
+  // The compact sidebar stacks the same tools at full size.
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ixchamlashtirish\\"]").click()');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("collapsed")');
+  await delay(450);
+  const stacked = await chooser.evaluate(`(() => {
+    const panel = document.querySelector('.sidebar').getBoundingClientRect();
+    const tools = [...document.querySelectorAll('.sidebar .actions .action-btn')].filter(node => node.offsetParent !== null).map(node => node.getBoundingClientRect());
+    return { count: tools.length, square: tools.every(tool => Math.round(tool.width) === 42 && Math.round(tool.height) === 42), inside: tools.every(tool => tool.left >= panel.left && tool.right <= panel.right), column: tools.every((tool, index) => index === 0 || tool.top > tools[index - 1].top) };
+  })()`);
+  assert.deepEqual(stacked, { count: 6, square: true, inside: true, column: true });
+  // On a phone the drawer shows five tools (the workspace switch is desktop-only).
+  await chooser.resize(360, 760);
+  await delay(250);
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ochish\\"]").click()');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("mobile-open")');
+  await delay(450);
+  assert.deepEqual(await toolRow(), { count: 5, inside: true, usable: true, exitLast: 'Chiqish' });
+  // On a phone the POS shows no floating help button; the menu that is open here has the help centre.
+  assert.equal(await chooser.evaluate('getComputedStyle(document.querySelector(".support-launcher")).display'), 'none');
+  assert.equal(await chooser.evaluate('Boolean(document.querySelector(".sidebar .sidebar-support-widget"))'), true);
+  // The open drawer holds the focus: its close button has it and the page behind takes none.
+  // Closed, the drawer sits off screen and the keyboard never lands in it (audit UI-17).
+  const press = async (key, keyCode, text) => {
+    await chooser.call('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: keyCode, ...(text ? { text } : {}) });
+    await chooser.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: keyCode });
+  };
+  const drawerState = () => chooser.evaluate(`(() => ({
+    open: document.querySelector('.sidebar').classList.contains('mobile-open'),
+    drawerInert: document.querySelector('.sidebar').inert,
+    pageInert: document.querySelector('.main-content').inert,
+    focus: document.activeElement.getAttribute('aria-label') || document.activeElement.tagName,
+  }))()`);
+  await wait(chooser, 'document.activeElement.getAttribute("aria-label") === "Menyuni yopish"');
+  assert.deepEqual(await drawerState(), { open: true, drawerInert: false, pageInert: true, focus: 'Menyuni yopish' });
+  await press('Escape', 27);
+  await wait(chooser, '!document.querySelector(".sidebar").classList.contains("mobile-open")');
+  assert.deepEqual({ ...await drawerState(), focus: '' }, { open: false, drawerInert: true, pageInert: false, focus: '' });
+  await chooser.evaluate('document.activeElement.blur()');
+  const stops = [];
+  for (let step = 0; step < 6; step++) {
+    await press('Tab', 9);
+    stops.push(await chooser.evaluate('document.activeElement.closest(".sidebar") ? "sidebar" : (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName)'));
+  }
+  assert.ok(!stops.includes('sidebar') && stops.includes('Menyuni ochish'), `Tab stops on a phone: ${stops.join(', ')}`);
+  // Enter on the menu button opens the drawer with the focus inside; Escape brings it back to the button.
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ochish\\"]").focus()');
+  await press('Enter', 13, '\r');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("mobile-open") && document.activeElement.getAttribute("aria-label") === "Menyuni yopish"');
+  // The keyboard stays in the open drawer: Shift+Tab past its first control goes to its last one
+  // (the logout button), Tab past the last one back to the first (the logo link).
+  const tab = async shift => {
+    for (const type of ['keyDown', 'keyUp']) await chooser.call('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: shift ? 8 : 0 });
+    return chooser.evaluate('document.activeElement.closest(".sidebar") ? (document.activeElement.getAttribute("aria-label") || document.activeElement.className) : "outside"');
+  };
+  assert.deepEqual([await tab(true), await tab(true), await tab(false)], ['sidebar-brand', 'Chiqish', 'sidebar-brand']);
+  await press('Escape', 27);
+  await wait(chooser, '!document.querySelector(".sidebar").classList.contains("mobile-open")');
+  assert.deepEqual(await drawerState(), { open: false, drawerInert: true, pageInert: false, focus: 'Menyuni ochish' });
+  await chooser.resize(1280, 900);
+  await delay(250);
+  assert.deepEqual(await drawerState().then(({ drawerInert, pageInert }) => ({ drawerInert, pageInert })), { drawerInert: false, pageInert: false });
+  console.log('PASS the phone drawer takes the focus only while open, closes on Escape and gives the focus back to the menu button; closed, Tab never lands in it');
+  console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone; the help launcher keeps to the page margin');
+  await release(chooser);
+
+  // On a phone the page header is two short rows, not five (audit UI-06).
+  const phone = await open('/profile', { role: 'owner', overdueReminders: 3 });
+  await wait(phone, 'Boolean(document.querySelector(".app-header .header-chip-count"))');
+  const header = () => phone.evaluate(`(() => {
+    const shown = node => Boolean(node) && node.getClientRects().length > 0;
+    const head = document.querySelector('.app-header').getBoundingClientRect();
+    const title = document.querySelector('.header-page-title');
+    const controls = [...document.querySelectorAll('.header-actions-row > *')].filter(shown).map(node => node.getBoundingClientRect());
+    const centers = [document.querySelector('.header-title-block').getBoundingClientRect(), ...controls].map(box => (box.top + box.bottom) / 2).sort((a, b) => a - b);
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    return {
+      height: Math.round(head.height),
+      rows: centers.reduce((count, center, index) => count + (index === 0 || center - centers[index - 1] > 12 ? 1 : 0), 0),
+      controls: controls.length,
+      inside: controls.every(box => box.left >= head.left - 0.5 && box.right <= head.right + 0.5 && box.right <= innerWidth),
+      titleLines: new Set([...text.getClientRects()].map(box => Math.round(box.top))).size,
+      titleWidth: Math.round(title.getBoundingClientRect().width),
+      description: shown(document.querySelector('.header-page-subtitle')),
+      clock: shown(document.querySelector('.header-clock')),
+      labels: [...document.querySelectorAll('.app-header .header-chip-label')].some(shown),
+      names: [document.querySelector('.header-create-button').getAttribute('aria-label'), document.querySelector('.header-reminders-chip').getAttribute('aria-label')].join(' | '),
+      overdue: document.querySelector('.header-chip-count').innerText,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+  const wide = await header();
+  assert.deepEqual({ ...wide, height: 0, titleWidth: 0 }, { height: 0, rows: 1, controls: 5, inside: true, titleLines: 1, titleWidth: 0, description: true, clock: true, labels: true, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true });
+  for (const [width, height] of [[390, 800], [320, 640]]) {
+    await phone.resize(width, height);
+    await delay(250);
+    const compact = await header();
+    assert.deepEqual({ ...compact, height: 0, titleWidth: 0 }, { height: 0, rows: 2, controls: 4, inside: true, titleLines: 1, titleWidth: 0, description: false, clock: false, labels: false, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true }, `Phone header at ${width}px`);
+    assert.ok(compact.height <= 110, `The phone header is ${compact.height}px tall at ${width}px`);
+    // Both icon buttons are finger-sized and their menu opens on screen.
+    assert.deepEqual(await phone.evaluate(`[...document.querySelectorAll('.app-header .header-create-button, .app-header .header-reminders-chip')].map(node => Math.round(node.getBoundingClientRect().width) + 'x' + Math.round(node.getBoundingClientRect().height))`), ['40x40', '40x40']);
+    await phone.evaluate('document.querySelector(".app-header .header-create-button").click()');
+    await wait(phone, 'document.querySelector(".app-header .workspace-dropdown").open');
+    assert.equal(await phone.evaluate(`(() => { const panel = document.querySelector('.app-header .workspace-dropdown-panel').getBoundingClientRect(); return panel.left >= 0 && panel.right <= innerWidth && panel.width >= 200; })()`), true, `The quick-action menu stays on a ${width}px screen`);
+    if (process.env.ILBI_AUTH_QA_DIR) {
+      const { data } = await phone.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      await (await import('node:fs/promises')).writeFile(`${process.env.ILBI_AUTH_QA_DIR}/phone-header-${width}.png`, Buffer.from(data, 'base64'));
+    }
+    await phone.evaluate('document.querySelector(".app-header .header-create-button").click()');
+    await wait(phone, '!document.querySelector(".app-header .workspace-dropdown").open');
+  }
+  // A tablet shows the page name in full and every control inside the header.
+  await phone.resize(1024, 768);
+  await delay(250);
+  const tablet = await header();
+  assert.deepEqual({ ...tablet, height: 0, titleWidth: 0 }, { height: 0, rows: 2, controls: 4, inside: true, titleLines: 1, titleWidth: 0, description: true, clock: false, labels: true, names: 'Yangi amal | Eslatmalar, 3 tasining muddati o‘tgan', overdue: '3', fits: true });
+  assert.ok(tablet.titleWidth >= 180, `The page name has ${tablet.titleWidth}px on a tablet`);
+  console.log('PASS the page header is two short rows on a phone, keeps every control inside it on a tablet and is unchanged on a wide screen');
+  await release(phone);
+
+  // The opening animation greets a browser once (audit UI-01); "Intro" replays it.
+  const intro = await open('/login', { saved: false });
+  // A guest still sees the launcher with its name spelled out.
+  await wait(intro, 'Boolean(document.querySelector(".support-launcher"))');
+  assert.equal(await intro.evaluate('document.querySelector(".support-launcher").classList.contains("compact")'), false);
+  assert.equal(await intro.evaluate('document.querySelector(".support-launcher").innerText.trim()'), 'Yordam markazi');
+  await wait(intro, 'localStorage.getItem("ilbi_intro_seen") === "1" && Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
+  await intro.call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__introNodes = 0; new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && (node.matches('.ilbi-intro') || node.querySelector('.ilbi-intro'))) window.__introNodes += 1; }).observe(document, { childList: true, subtree: true });` });
+  await intro.call('Page.reload', {});
+  await wait(intro, 'window.__introNodes === 0 && Boolean(document.querySelector("#username"))');
+  await delay(400);
+  assert.equal(await intro.evaluate('window.__introNodes'), 0, 'A returning visitor goes straight to the form');
+  assert.equal(await intro.evaluate('Boolean(document.querySelector(".ilbi-intro"))'), false);
+  await fill(intro, '#username', 'session_test');
+  assert.equal(await intro.evaluate('document.querySelector("#username").value'), 'session_test');
+  await intro.evaluate('document.querySelector("button[title=\\"Kirish animatsiyasini qayta ko‘rish\\"]").click()');
+  await wait(intro, 'window.__introNodes === 1');
+  await wait(intro, '!document.querySelector(".ilbi-intro")');
+  assert.equal(await intro.evaluate('document.querySelector("#username").value'), 'session_test', 'Replaying keeps what was typed');
+  console.log('PASS the opening animation is shown on the first visit only and can be replayed');
+  await release(intro);
 
   for (const browser of browsers) assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
 } finally {

@@ -10,7 +10,10 @@ export function captureAdjustmentSession(user, tenant) {
   const source = { origin: window.location.origin, actorId: user.id, tenantId: tenant.id }, generation = getAuthenticationGeneration();
   const assertCurrent = () => {
     const selected = sessionStore.getItem('ilbi_active_tenant:' + source.actorId) || localStore.getItem('ilbi_active_tenant:' + source.actorId);
-    if (window.location.origin !== source.origin || generation !== getAuthenticationGeneration() || parseJwt(getAccessToken())?.user_id !== source.actorId || String(selected) !== String(source.tenantId)) throw Error('Sessiya yoki do‘kon o‘zgardi. Asl qaytarish yozuvi saqlandi.');
+    // The server writes the account in the token as text ("9449") and in the profile as a number (9449).
+    // Compared strictly, every owner's refund stopped here and the Debts page warned on first open.
+    const tokenActor = parseJwt(getAccessToken())?.user_id;
+    if (window.location.origin !== source.origin || generation !== getAuthenticationGeneration() || tokenActor == null || String(tokenActor) !== String(source.actorId) || String(selected) !== String(source.tenantId)) throw Error('Sessiya yoki do‘kon o‘zgardi. Asl qaytarish yozuvi saqlandi.');
   };
   assertCurrent(); return { source, assertCurrent, user };
 }

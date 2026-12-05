@@ -50,7 +50,7 @@ try {
   assert.equal((await browser.evaluate('shareQA.copied[0]')).includes('127.0.0.1'), false);
   await click('PDF faylini saqlash'); await wait('shareQA.exports.length===1');
   const receipt = await browser.evaluate('shareQA.exports[0]');
-  assert.equal(receipt.widthMm,58); assert(receipt.heightMm>30); assert.match(receipt.html,/11[\s,]?500/);assert.match(receipt.html,/35[\s,]?000/);assert.match(receipt.html,/QQS/);assert.match(receipt.html,/data:image\/png;base64,/);assert.match(receipt.html,/<svg/);assert.doesNotMatch(receipt.html,/<button|<script|fonts\.googleapis/);
+  assert.equal(receipt.widthMm,58); assert(receipt.heightMm>30); assert.match(receipt.html,/11(&nbsp;|\u00a0)500/);assert.match(receipt.html,/35(&nbsp;|\u00a0)000/);assert.match(receipt.html,/QQS/);assert.match(receipt.html,/data:image\/png;base64,/);assert.match(receipt.html,/<svg/);assert.doesNotMatch(receipt.html,/<button|<script|fonts\.googleapis/);
   await close(); await browser.evaluate(`shareQA.setWidth('80mm')`); await wait(`document.querySelector('#share-qa-receipt').dataset.paperWidth==='80mm'`);
   await openReceipt(); await click('PDF faylini saqlash'); await wait('shareQA.exports.length===2');
   assert.equal(await browser.evaluate('shareQA.exports[1].widthMm'),80);
@@ -95,7 +95,7 @@ try {
   const longInvoiceInfo = await downloadedPDF(invoice.filename,'web-invoice-multiple-pages.pdf');
   assert.match(longInvoiceInfo,/Pages:\s+[3-9]/);
   const report = await browser.evaluate(`shareQA.prepareSharedDocument({elementId:'share-qa-z-report',title:'ILBI Z-Hisobot 7',paperWidth:'58mm'})`);
-  assert.match(report.html,/Z - HISOBOT/);assert.match(report.html,/35[\s,]?000/);
+  assert.match(report.html,/Z - HISOBOT/);assert.match(report.html,/35(&nbsp;|\u00a0)000/);
   await browser.evaluate(`shareQA.saveSharedDocument({elementId:'share-qa-z-report',title:'ILBI Z-Hisobot 7',paperWidth:'58mm'})`);
   assert.match(await downloadedPDF(report.filename,'web-z-report.pdf'),/Page size:\s+164\.4/);
   await browser.evaluate(`(()=>{const slip=document.createElement('div');slip.id='qa-short-receipt';slip.textContent='Qisqa chek';document.body.append(slip);return shareQA.saveSharedDocument({elementId:slip.id,title:'Qisqa chek',paperWidth:'80mm'});})()`);

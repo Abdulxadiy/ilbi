@@ -4,16 +4,14 @@ from datetime import timedelta
 from django.utils import timezone
 from django.test import override_settings
 
-from apps.catalog.models import Category, Product, ProductVariant
 from apps.inventory.services import StockService, StockServiceError
 from apps.inventory.models import StockMovement
-from apps.sales.models import Sale, SaleItem, Notification
+from apps.sales.models import Sale, Notification
 from apps.sales.services import SaleService, SaleServiceError
 from apps.tenants.models import SellerProfile
 from tests.factories import (
     TenantFactory,
     OwnerFactory,
-    StaffFactory,
     CategoryFactory,
     ProductFactory,
     ProductVariantFactory,
@@ -107,6 +105,62 @@ class TestSaleServiceCreation:
                 items_data=[{"product_variant_id": uzs_variant.id, "quantity": "1"}],
                 payment_type="cash",
             )
+
+    def test_sale_cost_is_the_cost_of_the_batches_it_took(self, tenant, staff, owner):
+        from apps.inventory.models import StockBatch
+
+        cat = CategoryFactory(tenant=tenant, currency="UZS")
+        var = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat))
+
+        def intake(quantity, cost):
+            StockService.intake(
+                tenant=tenant, product_variant=var, quantity=Decimal(quantity), cost_price=Decimal(cost), created_by=owner
+            )
+
+        def sell(quantity):
+            sale = SaleService.create_sale(
+                tenant=tenant, user=staff, items_data=[{"product_variant_id": var.id, "quantity": quantity}],
+                payment_type="cash",
+            )[0]
+            return sale.items.get().cost_price
+
+        intake("10", "7000")
+        intake("10", "9000")
+        assert sell("5") == Decimal("7000.00")  # the older batch, not the latest price
+        assert sell("8") == Decimal("7750.00")  # 5 x 7 000 + 3 x 9 000
+        assert sell("5") == Decimal("9000.00")
+        intake("1", "7000")
+        assert sell("3") == Decimal("8333.33")  # 2 x 9 000 + 1 x 7 000, rounded to the tiyin
+        intake("5", "9500")
+        # A batch without a cost (for example from an old adjustment) counts at the last intake price.
+        StockBatch.objects.filter(product_variant=var, quantity__gt=0).update(cost_price=None)
+        assert sell("2") == Decimal("9500.00")
+
+    def test_dona_goods_are_sold_in_whole_pieces(self, tenant, staff, owner):
+        cat = CategoryFactory(tenant=tenant, currency="UZS")
+        dona = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat))
+        kg = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat), unit="kg")
+        for variant in (dona, kg):
+            StockService.intake(
+                tenant=tenant, product_variant=variant, quantity=Decimal("3"), cost_price=Decimal("1000"), created_by=owner
+            )
+
+        def sell(dona_quantity):
+            return SaleService.create_sale(
+                tenant=tenant, user=staff, payment_type="cash",
+                items_data=[
+                    {"product_variant_id": kg.id, "quantity": "0.5"},
+                    {"product_variant_id": dona.id, "quantity": dona_quantity},
+                ],
+            )[0]
+
+        with pytest.raises(SaleServiceError, match="“dona” tovar miqdori butun son"):
+            sell("0.333")
+        assert not Sale.objects.filter(tenant=tenant).exists()
+        assert not StockMovement.objects.filter(tenant=tenant, type=StockMovement.TYPE_SOTUV).exists()
+
+        sale = sell("2.000")
+        assert sorted(sale.items.values_list("quantity", flat=True)) == [Decimal("0.500"), Decimal("2.000")]
 
     def test_single_currency_sale_creates_one_receipt(self, tenant, staff, uzs_variant):
         sales = SaleService.create_sale(

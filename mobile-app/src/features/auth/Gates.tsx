@@ -7,6 +7,7 @@ import { Page, Notice, Loading, Retry } from '../../components/ui/Page';
 import { Button } from '../../components/ui/Button';
 import { useTheme } from '../../theme/ThemeContext';
 import { request } from '../../api/client';
+import { failureDetails } from '../../api/errors';
 
 export function SessionRecovery() {
   const { sessionError, refreshProfile, logout } = useAuth();
@@ -18,7 +19,7 @@ export function TermsScreen() {
   const { acceptTerms, logout } = useAuth();
   const [checked, setChecked] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const { colors } = useTheme();
-  const accept = async () => { setBusy(true); try { await acceptTerms(); router.replace('/'); } catch (error: any) { setError(error.message); } finally { setBusy(false); } };
+  const accept = async () => { setBusy(true); try { await acceptTerms(); router.replace('/'); } catch (error) { setError(failureDetails(error).message); } finally { setBusy(false); } };
   return <Page title="Foydalanish shartlari"><Notice>Davom etishdan oldin amaldagi hujjatlarni o‘qing va roziligingizni tasdiqlang.</Notice>
     {[['ommaviy_oferta', 'Ommaviy oferta'], ['maxfiylik_siyosati', 'Maxfiylik siyosati'], ['foydalanish_qoidalari', 'Foydalanish qoidalari']].map(([doc, title]) => <Button key={doc} title={title} variant="secondary" onPress={() => router.push({ pathname: '/legal', params: { doc } })} />)}
     <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => setChecked(value => !value)} style={{ paddingVertical: 16 }}><Text style={{ color: colors.text }}>{checked ? '☑' : '☐'} Hujjatlarni o‘qidim va shartlarga roziman</Text></TouchableOpacity>
@@ -52,8 +53,8 @@ export function StoreSelection() {
               try {
                 await selectTenant(tenant.id);
                 router.replace('/');
-              } catch (err: any) {
-                setError(err.message);
+              } catch (err) {
+                setError(failureDetails(err).message);
               } finally {
                 setBusy(false);
               }

@@ -272,3 +272,6 @@ data-backup.passphrase
 /google-services.json
 **/*firebase-adminsdk*.json
 **/*service-account*.json
+
+# Earlier texts of documents edited through the admin panel (kept on the server).
+/docs/.versions/

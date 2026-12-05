@@ -10,6 +10,7 @@ import AppLoadingScreen, { AppLoadingProvider } from './components/common/AppLoa
 import SessionRecovery from './components/auth/SessionRecovery';
 import DesktopUpdateNotice from './components/sync/DesktopUpdateNotice';
 import DesktopSessionGuard from './components/sync/DesktopSessionGuard';
+import { documentTitle } from './components/layout/pageInfo.js';
 const Layout = lazy(() => import('./components/layout/Layout'));
 const HelpLauncher = lazy(() => import('./components/support/HelpLauncher'));
 const Landing = lazy(() => import('./pages/Landing'));
@@ -86,11 +87,12 @@ function SupportRoute() {
 
 function RoutePresentation() {
   const { pathname } = useLocation();
+  const { isAdmin } = useAuth();
   useEffect(() => {
     const isLanding = pathname === '/';
-    document.title = isLanding ? 'ILBI — Har bir savdo. Bir butun manzara.' : pathname === '/download' ? 'ILBI — Yuklab olish' : pathname === '/desktop-guide' ? 'ILBI — Ilovani sozlash' : 'ILBI — Savdo va boshqaruv tizimi';
+    document.title = documentTitle(pathname, isAdmin);
     document.querySelector('meta[name="robots"]')?.setAttribute('content', isLanding || pathname === '/download' ? 'index, follow' : 'noindex, nofollow');
-  }, [pathname]);
+  }, [pathname, isAdmin]);
   if (pathname === '/' || pathname === '/desktop-guide') return null;
   return <Suspense fallback={null}><HelpLauncher /></Suspense>;
 }

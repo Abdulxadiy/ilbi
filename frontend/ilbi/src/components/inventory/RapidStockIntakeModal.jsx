@@ -29,6 +29,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { useAccountDraft } from '../../hooks/useAccountDraft';
 import { useTenant } from '../../context/TenantContext';
 import { localStore } from '../../utils/brandStorage.js';
+import { formatNumber } from '../../utils/displayFormat';
 
 const supplierStorageKey = (tenantId) => `ilbi_saved_suppliers:${tenantId || 'pending'}`;
 
@@ -131,10 +132,11 @@ export default function RapidStockIntakeModal({
     return [];
   });
 
+  // A permission given while the window is open also brings the shop's suppliers in.
+  const canViewSuppliers = Boolean(activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier'));
   useEffect(() => {
     let live = true;
-    const canView = activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
-    if (canView) {
+    if (canViewSuppliers) {
       inventoryApi.getSuppliers().then((apiList) => {
         if (!live || !Array.isArray(apiList)) return;
         setSavedSuppliers((prev) => {
@@ -152,7 +154,7 @@ export default function RapidStockIntakeModal({
       }).catch(() => {});
     }
     return () => { live = false; };
-  }, [activeTenant?.id]);
+  }, [activeTenant?.id, canViewSuppliers]);
 
   const searchInputRef = useRef(null);
   const rowInputRefs = useRef({});
@@ -526,7 +528,7 @@ export default function RapidStockIntakeModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} title="Tovar Kirimi (Tezkor Partiya Oqimi)" maxWidth={1120}>
+      <Modal isOpen={isOpen} onClose={onClose} title="Tovar kirimi (tezkor partiya oqimi)" maxWidth={1120}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* Top Header with Title and Auto-Saved Draft status */}
         <div
@@ -639,11 +641,11 @@ export default function RapidStockIntakeModal({
           }}
         >
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-supplier" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <Truck size={13} style={{ color: 'var(--primary)' }} />
               Ta’minotchi
             </label>
-            <input data-api-field="supplier"
+            <input id="rapid-stock-intake-modal-supplier" data-api-field="supplier"
               type="text"
               list="rapid-intake-suppliers-list"
               placeholder="Yetkazib beruvchi nomi (ixtiyoriy)"
@@ -697,11 +699,11 @@ export default function RapidStockIntakeModal({
           </div>
 
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-invoice-number" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <FileText size={13} style={{ color: 'var(--primary)' }} />
               Faktura / Nakladnoy №
             </label>
-            <input data-api-field="invoiceNumber"
+            <input id="rapid-stock-intake-modal-invoice-number" data-api-field="invoiceNumber"
               type="text"
               placeholder="Masalan: FAK-2026-904"
               value={draft.invoiceNumber || ''}
@@ -721,11 +723,11 @@ export default function RapidStockIntakeModal({
           </div>
 
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label htmlFor="rapid-stock-intake-modal-note" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
               <MessageSquare size={13} style={{ color: 'var(--primary)' }} />
               Izoh
             </label>
-            <input data-api-field="note"
+            <input id="rapid-stock-intake-modal-note" data-api-field="note"
               type="text"
               placeholder="Qisqa izoh..."
               value={draft.note || ''}
@@ -961,7 +963,7 @@ export default function RapidStockIntakeModal({
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Oxirgi tan narxi</div>
                           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {Number(info.costPrice).toLocaleString()} {info.currency}
+                            {formatNumber(Number(info.costPrice))} {info.currency}
                           </div>
                         </div>
                       ) : null}
@@ -1325,7 +1327,7 @@ export default function RapidStockIntakeModal({
 
                         {/* 8. Jami Qiymat */}
                         <td style={{ padding: '10px 12px', fontWeight: 700, color: lineTotal > 0 ? 'var(--primary)' : 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          {lineTotal.toLocaleString()} {currency}
+                          {formatNumber(lineTotal)} {currency}
                         </td>
 
                         {/* 9. Amallar: Duplicate & Delete */}
@@ -1413,7 +1415,7 @@ export default function RapidStockIntakeModal({
             </div>
             <div>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Jami kirim miqdori: </span>
-              <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{summary.totalQuantity.toLocaleString()} dona</strong>
+              <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{formatNumber(summary.totalQuantity, 3)} dona</strong>
             </div>
           </div>
 
@@ -1422,12 +1424,12 @@ export default function RapidStockIntakeModal({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {summary.totalSumUZS > 0 && (
                 <strong style={{ fontSize: 16, color: 'var(--primary)', fontWeight: 800 }}>
-                  {summary.totalSumUZS.toLocaleString()} UZS
+                  {formatNumber(summary.totalSumUZS)} UZS
                 </strong>
               )}
               {summary.totalSumUSD > 0 && (
                 <strong style={{ fontSize: 16, color: 'var(--accent-emerald)', fontWeight: 800 }}>
-                  {summary.totalSumUSD.toLocaleString()} USD
+                  {formatNumber(summary.totalSumUSD)} USD
                 </strong>
               )}
               {summary.totalSumUZS === 0 && summary.totalSumUSD === 0 && (

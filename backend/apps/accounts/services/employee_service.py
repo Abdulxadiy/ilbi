@@ -4,6 +4,8 @@ from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from apps.accounts.models import User, Employee
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
+from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
+from apps.accounts.services.phone_utils import PHONE_RULE, canonical_phone_number
 from apps.accounts.services.membership_policy import (
     MembershipPolicyError,
     assert_can_be_hired_as_staff,
@@ -92,6 +94,10 @@ class EmployeeService:
             raise EmployeeServiceError("Faqat do‘kon egasiga tegishli ruxsatlarni xodimga berib bo‘lmaydi.")
 
         if phone_number:
+            # One account per number, however the number was typed.
+            phone_number = canonical_phone_number(phone_number)
+            if phone_number is None:
+                raise EmployeeServiceError(PHONE_RULE)
             defaults = {
                 "role": role,
                 "profile_completed": False,
@@ -100,6 +106,8 @@ class EmployeeService:
             }
             if email:
                 defaults["email"] = email
+                if email_taken_by_another(email, User.objects.filter(phone_number=phone_number).first()):
+                    raise EmployeeServiceError(EMAIL_TAKEN)
             target_user, created = User.objects.get_or_create(
                 phone_number=phone_number,
                 defaults=defaults,
@@ -120,6 +128,8 @@ class EmployeeService:
         elif email and target_user.email and target_user.email.casefold() != email.casefold():
             raise EmployeeServiceError("Bu hisobga boshqa email biriktirilgan.")
         elif email and not target_user.email:
+            if email_taken_by_another(email, target_user):
+                raise EmployeeServiceError(EMAIL_TAKEN)
             target_user.email = email
             target_user.save(update_fields=["email"])
 

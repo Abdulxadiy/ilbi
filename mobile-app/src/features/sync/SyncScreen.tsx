@@ -13,6 +13,7 @@ import { getServerScope } from '../../api/environment';
 import { outboxManager } from './outbox';
 import { reconcileFinancialIntent } from './reconcile';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
+import { failureDetails } from '../../api/errors';
 export function SyncScreen() {
   const { user, activeTenant } = useAuth();
   return <SyncBody key={[getServerScope(), user?.id, activeTenant?.id].join('|')} />;
@@ -32,7 +33,7 @@ function SyncBody() {
       try {
         const [rows, old] = await Promise.all([listFinancialIntents(user.id, activeTenant.id), outboxManager.getQueue()]);
         if (active) setState({ scope, rows: rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt)), legacy: old.filter(row => row.status !== 'completed').length, error: '', loading: false });
-      } catch (error: any) { if (active) setState({ scope, rows: [], legacy: 0, error: error.message, loading: false }); }
+      } catch (error) { if (active) setState({ scope, rows: [], legacy: 0, error: failureDetails(error).message, loading: false }); }
     })();
     return () => { active = false; };
   }, [user, activeTenant, scope, version]);
@@ -45,7 +46,7 @@ function SyncBody() {
       if (intent.operation === 'sale:' + cartId) clearCart();
       setMessage('Server amalni tasdiqladi. Asl qayta so‘rash kaliti saqlandi.');
       refresh(value => value + 1);
-    } catch (error: any) { setMessage(error.message || 'Natija hali aniqlanmadi. Asl yozuv saqlandi.'); }
+    } catch (error) { setMessage(failureDetails(error).message || 'Natija hali aniqlanmadi. Asl yozuv saqlandi.'); }
     finally { processing.current = false; setBusy(null); }
   };
   const acknowledge = async (intent: FinancialIntent) => {
@@ -59,7 +60,7 @@ function SyncBody() {
       await acknowledgeLegacySale(intent.key, cartId, user.id, activeTenant.id);
       assertAuthScope(authScope); clearCart(); refresh(value => value + 1);
       setMessage('Eski savdo ko‘rib chiqildi. Joriy savat nusxasi saqlanib, yangi savat ochildi.');
-    } catch (error: any) { setMessage(error.message); }
+    } catch (error) { setMessage(failureDetails(error).message); }
     finally { processing.current = false; setBusy(null); }
   };
   const current = state.scope === scope ? state : null;

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import datetime, date, timedelta
+from datetime import date
 import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -7,7 +7,7 @@ from rest_framework import status
 
 from apps.analytics.services.analytics_service import AnalyticsService, AnalyticsServiceError
 from apps.permissions.models import Permission
-from apps.sales.models import Sale, SaleItem, Counterparty
+from apps.sales.models import Sale, SaleItem
 from tests.factories import (
     TenantFactory,
     OwnerFactory,
@@ -74,6 +74,29 @@ def test_resolve_date_range():
 
     with pytest.raises(AnalyticsServiceError, match="Noto'g'ri period"):
         AnalyticsService.resolve_date_range("invalid_period")
+
+
+def test_custom_period_is_bounded():
+    # Two full years (731 days, one of them a leap year) is the longest period.
+    s_dt, e_dt = AnalyticsService.resolve_date_range("custom", "2024-01-01", "2025-12-31")
+    assert (e_dt.date() - s_dt.date()).days + 1 == 731
+    AnalyticsService.resolve_previous_date_range("custom", s_dt, e_dt)
+
+    with pytest.raises(AnalyticsServiceError, match="ko‘pi bilan 731 kun"):
+        AnalyticsService.resolve_date_range("custom", "2024-01-01", "2026-01-01")
+    # Before the limit these needed one in-memory row per day for thousands of years,
+    # and the first/last calendar years broke the previous-period arithmetic (HTTP 500).
+    for start, end in (("0001-01-01", "0001-01-02"), ("9999-12-30", "9999-12-31"), ("1999-12-31", "2000-01-01")):
+        with pytest.raises(AnalyticsServiceError, match="oralig‘ida bo‘lishi kerak"):
+            AnalyticsService.resolve_date_range("custom", start, end)
+
+
+@pytest.mark.parametrize("start,end", [("0001-01-01", "0001-01-02"), ("9999-12-30", "9999-12-31"), ("2000-01-01", "2026-12-05")])
+def test_dashboard_api_refuses_out_of_range_periods(api_client, tenant, owner, start, end):
+    api_client.force_authenticate(user=owner)
+    resp = api_client.get(f"{DASHBOARD_URL}?period=custom&start_date={start}&end_date={end}")
+    assert resp.status_code == status.HTTP_400_BAD_REQUEST
+    assert resp.data["error"]["code"] == "invalid_parameters"
 
 
 def test_dashboard_summary_calculations(tenant, owner, platform_admin):

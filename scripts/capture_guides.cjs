@@ -10,6 +10,9 @@ const out=path.join(root,'docs/rasmlar/focused'); const auth=JSON.parse(fs.readF
 const manifest=[];
 async function contextFor(browser, name){const c=await browser.newContext({viewport:{width:1440,height:1100},deviceScaleFactor:1.5});if(name) await c.addInitScript(d=>{localStorage.setItem('ilbi_access_token',d.tokens.access);localStorage.setItem('ilbi_refresh_token',d.tokens.refresh);localStorage.setItem('ilbi_user',JSON.stringify(d.user));localStorage.setItem(`ilbi_active_tenant:${d.user.id}`,'1');},auth[name]);return c;}
 async function open(page,route){await page.goto(baseUrl+route);await page.waitForTimeout(650);}
+// Guides are WebP (about a fifth of the PNG size). Playwright writes only PNG and JPEG,
+// so the PNG is re-encoded by Chromium's canvas in a separate blank page, at the same size.
+async function webp(page,png){const blank=await page.context().browser().newPage();try{const url=await blank.evaluate(async source=>{const image=new Image();image.src=source;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);return canvas.toDataURL('image/webp',0.85);},'data:image/png;base64,'+png.toString('base64'));if(!url.startsWith('data:image/webp;'))throw new Error('WebP encoding is not available in this browser');return Buffer.from(url.slice(url.indexOf(',')+1),'base64');}finally{await blank.close();}}
 async function capture(page,name,region,targets){
  await page.waitForTimeout(300);
  let r=typeof region==='object'&&'x'in region?region:await region.boundingBox(); if(!r)throw Error('No crop '+name);
@@ -40,8 +43,8 @@ async function capture(page,name,region,targets){
   // Native dialogs occupy the top layer, so their annotations belong there too.
   (document.querySelector('dialog[open]')||document.body).appendChild(svg);
  },{marks,clip});
- await page.screenshot({path:path.join(out,name+'.png'),clip});await page.evaluate(()=>document.querySelector('#docs-annotations')?.remove());
- manifest.push({file:name+'.png',route:new URL(page.url()).pathname,crop:clip,annotations:targets.map(t=>t[1]),captured:captureDate,data:'synthetic'});console.log('Captured '+name);
+ fs.writeFileSync(path.join(out,name+'.webp'),await webp(page,await page.screenshot({clip})));await page.evaluate(()=>document.querySelector('#docs-annotations')?.remove());
+ manifest.push({file:name+'.webp',route:new URL(page.url()).pathname,crop:clip,annotations:targets.map(t=>t[1]),captured:captureDate,data:'synthetic'});console.log('Captured '+name);
 }
 (async()=>{const browser=await chromium.launch({...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {}),args:['--no-sandbox']});const c=await contextFor(browser,'demo_owner');const p=await c.newPage();
  await open(p,'/catalog');

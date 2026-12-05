@@ -2,35 +2,19 @@ import { localStore } from './brandStorage.js';
 
 const preference = kind => kind === 'offline' ? 'ilbi_remember_offline_me' : 'ilbi_remember_me';
 const loginKey = kind => kind === 'offline' ? 'ilbi_remember_offline_login' : 'ilbi_remember_login';
-const passKey = kind => kind === 'offline' ? 'ilbi_remember_offline_pass_vault' : 'ilbi_remember_pass_vault';
-
-function encodeSecret(str) {
-  if (!str) return '';
-  try {
-    return 'v1:' + btoa(unescape(encodeURIComponent(str)));
-  } catch {
-    return 'v1:' + btoa(str);
-  }
-}
-
-function decodeSecret(str) {
-  if (!str) return '';
-  try {
-    const raw = str.startsWith('v1:') ? str.slice(3) : str;
-    return decodeURIComponent(escape(atob(raw)));
-  } catch {
-    try {
-      const raw = str.startsWith('v1:') ? str.slice(3) : str;
-      return atob(raw);
-    } catch {
-      return '';
-    }
-  }
-}
+// Earlier builds kept a Base64 copy of the password here. Browser storage is
+// readable by any script on the page, so the value is only ever deleted now.
+const retiredPasswordKey = kind => kind === 'offline' ? 'ilbi_remember_offline_pass_vault' : 'ilbi_remember_pass_vault';
 
 export function remembersLogin(kind = 'online') { return localStore.getItem(preference(kind)) !== 'false'; }
 
+/**
+ * A password is returned only from a store the operating system or the
+ * browser protects: the desktop bridge or the browser password manager.
+ * Everywhere else only the login name is remembered.
+ */
 export async function readRememberedLogin(kind = 'online', signal) {
+  localStore.removeItem(retiredPasswordKey(kind));
   if (!remembersLogin(kind)) return null;
   if (window.ilbiDesktop) return window.ilbiDesktop.getSavedLogin ? window.ilbiDesktop.getSavedLogin(kind) : null;
 
@@ -40,42 +24,32 @@ export async function readRememberedLogin(kind = 'online', signal) {
       if (value?.type === 'password') {
         return { username: value.id, password: value.password };
       }
-    } catch { /* Fallback to stored vault */ }
+    } catch { /* The password manager is unavailable; only the login name is known. */ }
   }
 
   const savedUser = localStore.getItem(loginKey(kind));
-  const encodedPass = localStore.getItem(passKey(kind));
-  const savedPass = decodeSecret(encodedPass);
-
-  if (savedUser || savedPass) {
-    return { username: savedUser || '', password: savedPass || '' };
-  }
-  return null;
+  return savedUser ? { username: savedUser, password: '' } : null;
 }
 
 export async function rememberLogin(kind, username, password) {
   localStore.setItem(preference(kind), 'true');
+  localStore.removeItem(retiredPasswordKey(kind));
   if (username) localStore.setItem(loginKey(kind), username.trim());
 
   if (window.ilbiDesktop) {
     if (!window.ilbiDesktop.saveLogin) throw Error('Login va parolni eslab qolish uchun ILBI ilovasini yangilang.');
     await window.ilbiDesktop.saveLogin(kind, { username: username.trim(), password });
-    localStore.removeItem(passKey(kind));
-  } else if (kind === 'online' && window.PasswordCredential && navigator.credentials?.store) {
+  } else if (kind === 'online' && password && window.PasswordCredential && navigator.credentials?.store) {
     try {
       await navigator.credentials.store(new window.PasswordCredential({ id: username.trim(), password }));
-    } catch {
-      if (password) localStore.setItem(passKey(kind), encodeSecret(password));
-    }
-  } else if (password) {
-    localStore.setItem(passKey(kind), encodeSecret(password));
+    } catch { /* Declined or unsupported: the password is simply not remembered. */ }
   }
 }
 
 export async function forgetRememberedLogin(kind = 'online') {
   localStore.setItem(preference(kind), 'false');
   localStore.removeItem(loginKey(kind));
-  localStore.removeItem(passKey(kind));
+  localStore.removeItem(retiredPasswordKey(kind));
   if (window.ilbiDesktop?.forgetLogin) await window.ilbiDesktop.forgetLogin(kind);
   else if (!window.ilbiDesktop && kind === 'online') await navigator.credentials?.preventSilentAccess?.();
 }

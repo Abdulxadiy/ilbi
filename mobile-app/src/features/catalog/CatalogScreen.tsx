@@ -19,6 +19,7 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 
 import { parseVariant, variantToCart, type CatalogVariant } from './model';
+import { failureDetails } from '../../api/errors';
 
 export const CatalogScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -43,7 +44,7 @@ export const CatalogScreen: React.FC = () => {
     if (product.currency !== 'UZS') { setToastMessage('USD tovar POS savdosiga qo‘shilmaydi.'); return; }
     if (!ready) { setToastMessage('Savat yuklanishini kuting yoki qoralamani qayta tiklang.'); return; }
     try { addItem(variantToCart(product, partner)); }
-    catch (error: any) { setToastMessage(error.message, 'error'); return; }
+    catch (error) { setToastMessage(failureDetails(error).message, 'error'); return; }
     setToastMessage(`"${product.product_name}" savatga qo'shildi`, 'success');
   };
 

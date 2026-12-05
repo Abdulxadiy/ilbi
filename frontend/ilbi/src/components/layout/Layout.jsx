@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import TenantChooser from './TenantChooser';
 import Modal from '../common/Modal';
 import PriceInput from '../common/PriceInput';
 import { cashboxApi, salesApi } from '../../api/client';
@@ -15,9 +16,12 @@ import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import NotificationCard from '../notifications/NotificationCard';
 import FloatingNotificationToast from '../notifications/FloatingNotificationToast';
 import { usePersistedState } from '../../hooks/usePersistedState';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { pageInfo } from './pageInfo.js';
 import { WorkspaceProvider, useWorkspace } from '../../context/WorkspaceContext';
 import '../../styles/workspace.css';
 import { platformApi } from '../../api/platform';
+import { formatNumber, formatUSD } from '../../utils/displayFormat';
 const Reminders = React.lazy(() => import('../workspace/Reminders'));
 
 function LayoutContent({ children }) {
@@ -40,13 +44,31 @@ function LayoutContent({ children }) {
   // Responsive Sidebar States
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState('ilbi_sidebar_collapsed', false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Up to 768 px the sidebar is a drawer (index.css). Closed, it sits off screen and takes no
+  // focus; open, it is the only part of the page that does (audit UI-17).
+  const drawerScreen = useMediaQuery('(max-width: 768px)');
+  const drawerOpen = drawerScreen && mobileMenuOpen;
+  const drawerOpener = useRef(null);
+  const openMobileMenu = () => {
+    drawerOpener.current = document.activeElement;
+    setMobileMenuOpen(true);
+  };
 
-  // Automatically close mobile menu on route change
+  // Close the drawer on a route change and when the screen grows past the drawer width
   useEffect(() => {
-    if (mobileMenuOpen) {
-      setMobileMenuOpen(false);
-    }
-  }, [location.pathname]);
+    setMobileMenuOpen(false);
+  }, [location.pathname, drawerScreen]);
+
+  // A closed drawer gives the focus back to the button that opened it, unless it went elsewhere
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const opener = drawerOpener.current;
+    return () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || Boolean(active.closest?.('.sidebar'));
+      if (lost && opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    };
+  }, [drawerOpen]);
 
   // Global Reminders & Tasks Listener
   const [initiallyCreatingReminder, setInitiallyCreatingReminder] = useState(false);
@@ -93,7 +115,7 @@ function LayoutContent({ children }) {
   };
 
   const notificationTenantRef = useRef(activeTenant?.id);
-  notificationTenantRef.current = activeTenant?.id;
+  useEffect(() => { notificationTenantRef.current = activeTenant?.id; }, [activeTenant?.id]);
   const notificationPollerRef = useRef(null);
   const historyCursorRef = useRef(null);
   const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
@@ -208,101 +230,7 @@ function LayoutContent({ children }) {
     }
   };
 
-  // Derive title from pathname
-  const getPageInfo = () => {
-    switch (location.pathname) {
-      case '/dashboard':
-        return {
-          title: isAdmin ? 'Platforma boshqaruvi' : 'Savdo Analitikasi & Dashboard',
-          subtitle: isAdmin ? 'Hisoblar, do‘konlar, murojaatlar va ma’muriy nazorat' : 'Biznesingizning jonli ko‘rsatkichlari, tushum va qoldiqlar',
-        };
-      case '/pos':
-        return {
-          title: 'Tezkor Kassa (POS) Sotuv',
-          subtitle: 'Shtrix-kod skaneri, savat va tezkor to‘lov qabuli',
-        };
-      case '/catalog':
-        return {
-          title: 'Mahsulotlar Katalogi',
-          subtitle: 'Barcha tovarlar, narxlar va MinIO rasmlari',
-        };
-      case '/inventory':
-        return {
-          title: 'Ombor & Harakatlar Tarixi',
-          subtitle: 'Tovar kirimi, qoldiqlar tahlili va spisanielar',
-        };
-      case '/sales':
-        return {
-          title: 'Savdolar Tarixi',
-          subtitle: 'Cheklar, sotuvlar jurnali, bekor qilishlar va kassa tushumlari',
-        };
-      case '/debts':
-        return {
-          title: 'Mijoz Nasiyalari & Qarzdorlik',
-          subtitle: 'Kontragentlar, qarz to‘lovlari, filial tanlovi va xaridlar tarixi',
-        };
-      case '/b2b':
-        return {
-          title: 'B2B Tranzaksiyalar & Hamkorlik',
-          subtitle: 'Kiruvchi B2B fakturalar, qabul qilish, rad etish va tovar qaytishlari',
-        };
-      case '/shifts':
-        return {
-          title: 'Kassa Smenalari & Z-Hisobotlar',
-          subtitle: 'Chiqim va kirimlar, smena yopish jurnali',
-        };
-      case '/my-tenants':
-        return {
-          title: 'Filiallar Boshqaruvi',
-          subtitle: 'Do‘konning barcha filiallari, manzillari va savdo nuqtalari',
-        };
-      case '/tenants':
-        return {
-          title: 'Do‘konlar boshqaruvi',
-          subtitle: 'Platformadagi barcha do‘konlar va ularning faolligi',
-        };
-      case '/employees':
-        return {
-          title: 'Xodimlar & Jamoa Boshqaruvi',
-          subtitle: 'Do‘kon xodimlari, lavozimlar, ishga olish va bo‘shatish',
-        };
-      case '/services':
-        return {
-          title: 'Xizmatlar & Sozlamalar',
-          subtitle: isAdmin ? 'Platforma bildirishnomalari, kirish xavfsizligi va do‘kon sozlamalari' : 'Valyuta kursi, Telegram guruhlar, kassa cheki va hisobotlar avtomatizatsiyasi',
-        };
-      case '/accounts':
-        return { title: 'Hisoblar & Kirish', subtitle: 'Barcha hisoblar, login va Telegram ulanishlarini boshqarish' };
-      case '/audit':
-        return {
-          title: 'O‘zgarmas Audit Jurnali',
-          subtitle: 'Barcha ma’muriy va moliyaviy amallar xavfsizlik nazorati',
-        };
-      case '/history':
-        return { title: 'Amallar tarixi', subtitle: 'Sotuv, kirim, tahrir va barcha muhim harakatlar bir joyda' };
-      case '/profile':
-        return {
-          title: 'Foydalanuvchi Profili',
-          subtitle: 'Shaxsiy ma’lumotlar, profilingiz rasmi va xavfsizlik sozlamalari',
-        };
-      case '/docs':
-        return {
-          title: 'Foydalanish Qo‘llanmasi & Hujjatlar',
-          subtitle: 'Tizimni boshqarish bo‘yicha qo‘llanmalar va rasmiy huquqiy kelishuvlar',
-        };
-      case '/support':
-        return {
-          title: isAdmin ? 'Yordam: Murojaatlar Boshqaruvi' : 'Yordam Markazi',
-          subtitle: isAdmin
-            ? 'Foydalanuvchilar va mehmonlarning murojaatlarini ko‘rib chiqish'
-            : 'Savollaringiz va takliflaringiz bo‘yicha qo‘llab-quvvatlash xizmati',
-        };
-      default:
-        return { title: 'ILBI', subtitle: '' };
-    }
-  };
-
-  const { title, subtitle } = getPageInfo();
+  const { title, subtitle } = pageInfo(location.pathname, isAdmin);
 
   useEffect(() => {
     if (shiftModalOpen && !isAdmin) {
@@ -352,7 +280,7 @@ function LayoutContent({ children }) {
   return (
     <div className={`app-layout workspace-${mode} ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
+      {drawerOpen && (
         <div
           className="mobile-drawer-backdrop"
           onClick={() => setMobileMenuOpen(false)}
@@ -368,29 +296,32 @@ function LayoutContent({ children }) {
           unreadCount={unreadCount}
           isCollapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-          mobileOpen={mobileMenuOpen}
+          drawer={drawerScreen}
+          mobileOpen={drawerOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Main Content Area */}
-      <div className="main-content">
+      <div className="main-content" inert={drawerOpen}>
         <Header
           title={title}
           subtitle={subtitle}
           onOpenShiftModal={() => setShiftModalOpen(true)}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenMobileMenu={openMobileMenu}
           onOpenNotifications={() => isAdmin ? navigate('/support') : setNotifModalOpen(true)}
           onOpenReminders={() => setRemindersModalOpen(true)}
           unreadCount={unreadCount}
           notifications={notifications}
         />
-        <main style={{ marginTop: 24, position: 'relative', zIndex: 1 }}>
+        {/* Room below the page so its last row can be scrolled clear of the help button.
+            The POS fills the window exactly and places the button above its checkout. */}
+        <main style={{ marginTop: 24, position: 'relative', zIndex: 1, paddingBottom: location.pathname === '/pos' ? 0 : 56 }}>
           {mode === 'fast' && location.pathname !== '/dashboard' && <div className="workspace-page-heading"><h1>{title}</h1><p>{subtitle}</p></div>}
           <React.Suspense fallback={null}>
             <div className="animate-fade-in" key={location.pathname}>
             {!isAdmin && !activeTenant && !['/my-tenants', '/profile', '/docs', '/support'].includes(location.pathname)
-              ? <div className="glass-card" style={{ padding: 24 }}>Yuqoridagi menyudan do‘konni tanlang.</div>
+              ? <TenantChooser />
               : (children || <Outlet key={`${user?.id}:${activeTenant?.id || 'platform'}`} />)}
             </div>
           </React.Suspense>
@@ -401,7 +332,7 @@ function LayoutContent({ children }) {
       <Modal
         isOpen={shiftModalOpen}
         onClose={() => setShiftModalOpen(false)}
-        title="Kassa Smenasini Yopish & Z-Hisobot"
+        title="Kassa smenasini yopish va Z-hisobot"
       >
         <form onSubmit={handleCloseShift} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Expected Cash Box */}
@@ -418,21 +349,22 @@ function LayoutContent({ children }) {
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--primary)' }}>
-                {expectedUzs.toLocaleString()} UZS
+                {formatNumber(expectedUzs)} UZS
               </div>
               {expectedUsd > 0 && (
                 <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                  / ${expectedUsd.toFixed(2)}
+                  / {formatUSD(expectedUsd)}
                 </div>
               )}
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+            <label htmlFor="shift-close-cash" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
               Kassada sanab olingan haqiqiy naqd pul (UZS) <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <PriceInput
+              id="shift-close-cash"
               className="input-field"
               placeholder="Masalan: 1 200 000"
               value={cashCounted}
@@ -443,10 +375,11 @@ function LayoutContent({ children }) {
 
           {expectedUsd > 0 && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="shift-close-cash-usd" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
                 Kassada sanab olingan haqiqiy naqd pul (USD) <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <PriceInput
+                id="shift-close-cash-usd"
                 className="input-field"
                 placeholder="0.00"
                 value={cashCountedUsd}
@@ -476,17 +409,18 @@ function LayoutContent({ children }) {
               <span>
                 {!hasDiff
                   ? '0 UZS (Tafovut yo‘q — Kassa to‘liq)'
-                  : `${diffUzs !== 0 ? `${diffUzs > 0 ? '+' : ''}${Math.round(diffUzs).toLocaleString()} UZS` : ''}${diffUsd !== 0 ? ` ${diffUsd > 0 ? '+$' : '-$'}${Math.abs(diffUsd).toFixed(2)}` : ''} (${diffUzs < 0 || diffUsd < 0 ? 'Kamomad' : 'Ortiqcha'})`}
+                  : `${diffUzs !== 0 ? `${diffUzs > 0 ? '+' : ''}${formatNumber(Math.round(diffUzs))} UZS` : ''}${diffUsd !== 0 ? ` ${diffUsd > 0 ? '+' : '-'}${formatUSD(Math.abs(diffUsd))}` : ''} (${diffUzs < 0 || diffUsd < 0 ? 'Kamomad' : 'Ortiqcha'})`}
               </span>
             </div>
           )}
 
           {hasDiff && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--accent-rose)', marginBottom: 5 }}>
+              <label htmlFor="shift-close-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--accent-rose)', marginBottom: 5 }}>
                 Tafovut sababi (ixtiyoriy)
               </label>
               <input
+                id="shift-close-reason"
                 type="text"
                 className="input-field"
                 placeholder="Masalan: Qaytim berishda adashilgan..."
@@ -497,10 +431,11 @@ function LayoutContent({ children }) {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
+            <label htmlFor="shift-close-notes" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 5 }}>
               Smena bo‘yicha qo‘shimcha xodim izohi (ixtiyoriy)
             </label>
             <textarea
+              id="shift-close-notes"
               className="input-field"
               rows={2}
               placeholder="Eslatmalar..."
@@ -522,7 +457,7 @@ function LayoutContent({ children }) {
               disabled={closing}
               className="btn btn-primary"
             >
-              {closing ? 'Yopilmoqda...' : 'Smenani Yopish & Z-Hisobot'}
+              {closing ? 'Yopilmoqda...' : 'Smenani yopish va Z-hisobot'}
             </button>
           </div>
         </form>
@@ -545,7 +480,7 @@ function LayoutContent({ children }) {
       <Modal
         isOpen={notifModalOpen}
         onClose={() => setNotifModalOpen(false)}
-        title="Xabarnomalar va B2B Bildirishnomalar"
+        title="Xabarnomalar va B2B bildirishnomalar"
         maxWidth={720}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -671,7 +606,7 @@ function LayoutContent({ children }) {
         <Modal
           isOpen
           onClose={() => { setRemindersModalOpen(false); setInitiallyCreatingReminder(false); }}
-          title="Eslatmalar va Xodimlarga topshiriqlar"
+          title="Eslatmalar va xodimlarga topshiriqlar"
           maxWidth={760}
           overflow="visible"
         >

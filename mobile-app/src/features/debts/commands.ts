@@ -7,6 +7,7 @@ import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { positiveId } from '../reports/model';
 import { DEBT_QUOTE_PROTOCOL, fetchDebtQuote } from './quote';
+import { failureDetails } from '../../api/errors';
 export type DebtPayload = { amount: string; currency: 'UZS' | 'USD'; payment_type: 'cash' | 'card'; branch_id?: number; note?: string; expected_quote?: string };
 export type AcceptedDebt = { operation: string; key: string; result: any; userId: number; tenantId: number; scope: ReturnType<typeof captureAuthScope> };
 export function debtCustomer(operation: string) {
@@ -62,10 +63,11 @@ export async function submitDebt(operation: string, raw: DebtPayload, user: User
   let response = previous?.status === 'confirmed' ? previous.result : null;
   if (!response) {
     try { response = await request('/sales/counterparties/' + customer + '/payments/', { method: 'POST', body }); assertAuthScope(scope); }
-    catch (failure: any) {
-      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(failure.status)) {
+    catch (failure) {
+      const details = failureDetails(failure);
+      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
         assertAuthScope(scope);
-        await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, failure.message); onRecorded?.(false, payload);
+        await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, details.message); onRecorded?.(false, payload);
       }
       throw failure;
     }

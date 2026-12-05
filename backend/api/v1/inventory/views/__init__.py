@@ -7,3 +7,14 @@ from .movement_views import (
     SupplierReturnCreateView,
     WriteOffCreateView,
 )
+
+__all__ = [
+    "StockListView",
+    "StockDetailView",
+    "StockMovementListView",
+    "StockIntakeCreateView",
+    "StockAdjustCreateView",
+    "CustomerReturnCreateView",
+    "SupplierReturnCreateView",
+    "WriteOffCreateView",
+]

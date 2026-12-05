@@ -21,6 +21,7 @@ import { fetchDebtQuote, type DebtQuote } from './quote';
 import { hasPermission } from '../auth/permissions';
 import { DebtAdjustmentSheet } from './DebtAdjustmentSheet';
 import { dueOptions, dueStatus, validateDebtPage, type DebtBalance, type DebtDue } from './filters';
+import { failureDetails } from '../../api/errors';
 
 export const DebtsScreen: React.FC = () => {
   const { user, activeTenant } = useAuth();
@@ -50,8 +51,8 @@ function DebtsBody() {
     try {
       const result = await fetchDebtQuote(selected.id, rawPayload(), user, activeTenant);
       if (currentDialog.current === draftId) setQuote(result);
-    } catch (failure: any) {
-      if (currentDialog.current === draftId) { fields.capture(failure); setError(failure.message || 'To‘lov hisobi olinmadi.'); }
+    } catch (failure) {
+      if (currentDialog.current === draftId) { fields.capture(failure); setError(failureDetails(failure).message || 'To‘lov hisobi olinmadi.'); }
     } finally { submitting.current = false; setPaying(false); }
   };
   const pay = async () => {
@@ -71,9 +72,9 @@ function DebtsBody() {
       completed.current = draftId;
       if (currentDialog.current === draftId) { setSelected(null); acceptedRecord.current = null; setAccepted(null); setQuote(null); setMessage('To‘lov serverda tasdiqlandi. Qoldiq serverdan yangilandi.'); }
       await debts.reload();
-    } catch (failure: any) {
+    } catch (failure) {
       fields.capture(failure);
-      setError(failure.message || 'To‘lov tasdiqlanmadi.');
+      setError(failureDetails(failure).message || 'To‘lov tasdiqlanmadi.');
       if (!frozen.current && !acceptedRecord.current) setQuote(null);
     } finally { submitting.current = false; setPaying(false); }
   };

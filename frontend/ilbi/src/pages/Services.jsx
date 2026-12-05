@@ -13,7 +13,6 @@ import {
   Clock,
   Sparkles,
   Store,
-  RefreshCw,
   Info,
   ArrowRight,
   Check,
@@ -29,6 +28,7 @@ import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
 function TenantServices() {
   const { user, isAdmin } = useAuth();
@@ -86,7 +86,7 @@ function TenantServices() {
   const calcUsd = calculatorInput.currency === 'USD' ? calculatorInput.value
     : canCalculate ? (calculatorAmount / effectiveUsdRate).toFixed(2) : '';
   const calcUzs = calculatorInput.currency === 'UZS' ? calculatorInput.value
-    : canCalculate ? (calculatorAmount * effectiveUsdRate).toLocaleString('uz-UZ') : '';
+    : canCalculate ? formatNumber(calculatorAmount * effectiveUsdRate) : '';
 
   // Load current tenant settings
   const loadTenantData = useCallback(async () => {
@@ -140,8 +140,10 @@ function TenantServices() {
   }, [isAdmin, selectedTenantId, activeTenantId]);
 
   useEffect(() => {
+    const generation = loadGeneration;
     loadTenantData();
-    return () => { loadGeneration.current++; };
+    // Answers to this load are dropped once the shop or the page changes.
+    return () => { generation.current++; };
   }, [loadTenantData]);
 
   // Handle Calculator Changes
@@ -227,10 +229,10 @@ function TenantServices() {
   };
 
   const tabs = [
-    { key: 'currency', label: 'Valyuta & Kurs', icon: Coins },
-    { key: 'telegram', label: 'Telegram & Bildirishnomalar', icon: Send },
+    { key: 'currency', label: 'Valyuta va kurs', icon: Coins },
+    { key: 'telegram', label: 'Telegram va bildirishnomalar', icon: Send },
     { key: 'receipt', label: 'Chek va soliqlar', icon: Receipt },
-    { key: 'automation', label: 'Avtomatlashtirish & Xizmatlar', icon: Cpu },
+    { key: 'automation', label: 'Avtomatlashtirish va xizmatlar', icon: Cpu },
   ];
 
   if (loading && !tenant) {
@@ -284,7 +286,7 @@ function TenantServices() {
           </div>
           <div>
             <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Xizmatlar & Do‘kon Sozlamalari
+              Sozlanayotgan do‘kon
             </h2>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
               {isAdmin ? 'Tanlangan do‘konning' : 'Do‘koningizning'} kurs kalkulyatori, Telegram va chek sozlamalari
@@ -316,7 +318,7 @@ function TenantServices() {
             }}
           >
             <Store size={15} color="var(--primary)" />
-            <span>{tenant?.name || 'Mening Do‘konim'}</span>
+            <span>{tenant?.name || 'Mening do‘konim'}</span>
           </div>
         )}
       </div>
@@ -372,7 +374,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Ichki Valyuta Kursi (1 USD / UZS)
+                  Ichki valyuta kursi (1 USD / UZS)
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Faqat ichki ma’lumot va alohida kalkulyator uchun. POS narxi va to‘lovi UZS’da yuritiladi.
@@ -388,7 +390,7 @@ function TenantServices() {
                   background: 'var(--primary-light)',
                 }}
               >
-                1 $ = {effectiveUsdRate > 0 ? effectiveUsdRate.toLocaleString('uz-UZ') : '—'} UZS
+                1 $ = {effectiveUsdRate > 0 ? formatNumber(effectiveUsdRate) : '—'} UZS
               </div>
             </div>
 
@@ -411,12 +413,12 @@ function TenantServices() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
               {['USD', 'EUR', 'RUB'].map(code => (
                 <div key={code} style={{ padding: 12, borderRadius: 10, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                  <strong>1 {code} = {cbuRates[code] ? Number(cbuRates[code].rate).toLocaleString('uz-UZ', { maximumFractionDigits: 6 }) : '—'} UZS</strong>
+                  <strong>1 {code} = {cbuRates[code] ? formatNumber(Number(cbuRates[code].rate), 6) : '—'} UZS</strong>
                   <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--text-muted)' }}>
                     {cbuRates[code] ? `Amal qilish sanasi: ${cbuRates[code].date}` : 'CBU kursi kutilmoqda'}
                   </div>
                   {cbuRates[code] && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                    Tekshirilgan: {new Date(cbuRates[code].checked_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}
+                    Tekshirilgan: {formatDateTime(cbuRates[code].checked_at)}
                   </div>}
                 </div>
               ))}
@@ -424,11 +426,11 @@ function TenantServices() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
               {!formData.auto_usd_rate && <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <label htmlFor="services-usd-rate" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                   Qo‘lda kiritilgan dollar kursi (so‘mda)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <PriceInput data-api-field="usd_rate"
+                  <PriceInput id="services-usd-rate" data-api-field="usd_rate"
                     aria-label="Qo‘lda kiritilgan dollar kursi"
                     value={formData.usd_rate}
                     disabled={formData.auto_usd_rate || saving}
@@ -465,7 +467,7 @@ function TenantServices() {
                       className="btn btn-secondary"
                       style={{ padding: '4px 10px', fontSize: 12, borderRadius: 8 }}
                     >
-                      {preset.toLocaleString('uz-UZ')}
+                      {formatNumber(preset)}
                     </button>
                   ))}
                 </div>
@@ -576,7 +578,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Telegram Guruh yoki Kanal Integratsiyasi
+                  Telegram guruh yoki kanal integratsiyasi
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Kunlik savdo va smena Z-hisobotlarini avtomatik qabul qiluvchi guruh yoki kanal ID si
@@ -596,10 +598,10 @@ function TenantServices() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              <label htmlFor="services-telegram-group-id" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                 Telegram Guruh / Kanal ID (yoki @kanal_nomi)
               </label>
-              <input data-api-field="telegram_group_id"
+              <input id="services-telegram-group-id" data-api-field="telegram_group_id"
                 type="text"
                 placeholder="Masalan: -1001928374650 yoki @mening_dokonim"
                 value={formData.telegram_group_id}
@@ -738,7 +740,7 @@ function TenantServices() {
           <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Hisobotlar Yuborilish Manzili
+                Hisobotlar yuborilish manzili
               </h3>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                 Kunlik avtomatik hisobot va kassa smenasi yopilgandagi Z-hisobot qayerga yuborilishini belgilang
@@ -747,10 +749,10 @@ function TenantServices() {
 
             {/* Kunlik Hisobot Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-1-kunlik-yigma-hisobot-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 1. Kunlik Yig‘ma Hisobot Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-1-kunlik-yigma-hisobot-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan guruhga jo‘natadi' },
@@ -804,10 +806,10 @@ function TenantServices() {
 
             {/* Smena Yopilgandagi Z-Hisobot Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-2-smena-yopilgandagi-z-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 2. Smena Yopilgandagi Z-Hisobot Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-2-smena-yopilgandagi-z-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Guruhga hamda egasining shaxsiy Telegramiga jo‘natadi' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Faqat do‘kon guruhiga yuboriladi' },
@@ -861,10 +863,10 @@ function TenantServices() {
 
             {/* Kamayib Qolgan Tovarlar Hisoboti Yo'nalishi */}
             <div>
-              <label style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+              <label id="services-3-kamayib-qolgan-tovarlar-label" style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                 3. Kamayib Qolgan Tovarlar (Kamchiliklar) Hisoboti Manzili
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-3-kamayib-qolgan-tovarlar-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan faqat guruhga jo‘natadi' },
@@ -920,7 +922,7 @@ function TenantServices() {
           {/* Card: Web Interfeys va Qo'shimcha Signallar */}
           <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Web Interfeys va Qo‘shimcha Signallar
+              Web interfeys va qo‘shimcha signallar
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1075,7 +1077,7 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Avtomatik Kunlik Hisobot Vaqti
+                  Avtomatik kunlik hisobot vaqti
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                   Celery Beat orqali do‘konning kunlik umumiy balansi va savdo natijalari avtomatik yuboriladigan reja vaqti
@@ -1100,10 +1102,11 @@ function TenantServices() {
             </div>
 
             <div style={{ maxWidth: 300 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="services-hisobot-yuborilish-soati" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Hisobot Yuborilish Soati
               </label>
               <input
+                id="services-hisobot-yuborilish-soati"
                 type="time"
                 step="60"
                 value={formData.daily_report_time.slice(0, 5)}
@@ -1172,10 +1175,10 @@ function TenantServices() {
 
             {/* Frequency Selection */}
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              <label id="services-yuborilish-davriyligi-chastotasi-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
                 Yuborilish Davriyligi (Chastotasi)
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div role="group" aria-labelledby="services-yuborilish-davriyligi-chastotasi-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                 {[
                   { value: 'daily', label: 'Har kuni', desc: 'Har kuni belgilangan vaqtda kamchiliklar tekshirilib yuboriladi' },
                   { value: 'weekly', label: 'Haftada bir marta', desc: 'Haftaning ma’lum bir belgilangan kunida yuboriladi' },
@@ -1229,10 +1232,10 @@ function TenantServices() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               {formData.low_stock_frequency === 'weekly' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label id="services-low-stock-weekday-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Haftaning Qaysi Kuni?
                   </label>
-                  <CustomSelect data-api-field="low_stock_weekday"
+                  <CustomSelect aria-labelledby="services-low-stock-weekday-label" data-api-field="low_stock_weekday"
                     value={formData.low_stock_weekday}
                     onChange={(val) => setFormData({ ...formData, low_stock_weekday: parseInt(val, 10) })}
                     options={[
@@ -1251,10 +1254,10 @@ function TenantServices() {
 
               {formData.low_stock_frequency === 'monthly' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label id="services-low-stock-day-of-month-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Oyning Qaysi Sanasida? (1 — 31)
                   </label>
-                  <CustomSelect data-api-field="low_stock_day_of_month"
+                  <CustomSelect aria-labelledby="services-low-stock-day-of-month-label" data-api-field="low_stock_day_of_month"
                     value={formData.low_stock_day_of_month}
                     onChange={(val) => setFormData({ ...formData, low_stock_day_of_month: parseInt(val, 10) })}
                     options={Array.from({ length: 31 }, (_, i) => ({
@@ -1268,10 +1271,11 @@ function TenantServices() {
 
               {/* Time Picker */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="services-yuborilish-soati" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Yuborilish Soati
                 </label>
                 <input
+                  id="services-yuborilish-soati"
                   type="time"
                   step="60"
                   value={formData.low_stock_report_time.slice(0, 5)}
@@ -1338,7 +1342,7 @@ function TenantServices() {
           <div className="glass-card" style={{ padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ maxWidth: 650 }}>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Qo‘lda Tezkor Hisobot Yuborish (Instant Trigger)
+                Qo‘lda tezkor hisobot yuborish (Instant Trigger)
               </h3>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                 Rejadagi kechki soatni kutmasdan, bugungi ayni paytgacha bo‘lgan barcha savdolar va kassa holatini Telegramdagi belgilangan manzilga darhol yuborish.

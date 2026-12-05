@@ -26,12 +26,14 @@ Covers
 """
 
 import json
+import re
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core import mail
 
-from apps.accounts.services import login_ticket_service, otp_services, password_reset_service
+from apps.accounts.services import login_ticket_service, password_reset_service
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import (
@@ -42,6 +44,7 @@ from tests.factories import (
     TenantFactory,
     UserFactory,
 )
+from tests.otp_codes import sent_code
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -173,6 +176,43 @@ class TestRequestPasswordReset:
         assert reason == "email_send_failed"
 
 
+
+
+class TestInvitationEmailBody:
+    """Shop names and positions are written by users (audit SEC-07)."""
+
+    HOSTILE = '<a href="https://evil.example/login">Sovg‘a</a>'
+
+    @pytest.mark.parametrize("purpose", ["new_owner", "new_employee", "transfer_owner"])
+    def test_user_written_text_cannot_add_markup(self, staff_with_email, purpose):
+        sent = password_reset_service.send_password_reset_email(
+            staff_with_email, "synthetic-token", purpose=purpose,
+            extra_context={"tenant_name": self.HOSTILE, "position": "<img src=x onerror=alert(1)>"},
+        )
+
+        assert sent is True
+        message = mail.outbox[-1]
+        html = message.alternatives[0][0]
+        assert "evil.example" in html  # the name is still shown ...
+        assert "<a href=\"https://evil.example" not in html  # ... as text, not as a link
+        assert "&lt;a href=&quot;https://evil.example/login&quot;&gt;" in html
+        assert "<img src=x" not in html
+        # Exactly one link target leaves the message: the setup page.
+        targets = set(re.findall(r'href="([^"]+)"', html))
+        assert all(target.startswith(settings.FRONTEND_URL) for target in targets), targets
+        # The plain-text part needs no escaping and must not show entities.
+        assert "&lt;" not in message.body and "&quot;" not in message.body
+
+    def test_ordinary_names_read_as_before(self, staff_with_email):
+        password_reset_service.send_password_reset_email(
+            staff_with_email, "synthetic-token", purpose="new_employee",
+            extra_context={"tenant_name": "Do‘kon №1 & Co", "position": "Katta sotuvchi"},
+        )
+
+        html = mail.outbox[-1].alternatives[0][0]
+        assert "<strong>Do‘kon №1 &amp; Co</strong>" in html
+        assert "(Katta sotuvchi)" in html
+
 # ---------------------------------------------------------------------------
 # confirm_password_reset() — service tests
 # ---------------------------------------------------------------------------
@@ -180,10 +220,10 @@ class TestRequestPasswordReset:
 class TestConfirmPasswordReset:
     """Unit-level tests for confirm_password_reset()."""
 
-    def _store_token_for(self, user) -> str:
+    def _store_token_for(self, user, purpose="reset_password") -> str:
         """Helper: store a fresh token for *user* and return it."""
         token = password_reset_service.generate_reset_token()
-        password_reset_service.store_reset_token(token, user.id)
+        password_reset_service.store_reset_token(token, user.id, purpose=purpose)
         return token
 
     def test_valid_token_sets_password(self, staff_with_email):
@@ -231,7 +271,7 @@ class TestConfirmPasswordReset:
         """When a username is supplied and the user has none yet, it should be saved."""
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._store_token_for(user)
+        token = self._store_token_for(user, purpose="new_employee")
 
         ok, _, returned_user = password_reset_service.confirm_password_reset(
             token=token,
@@ -242,6 +282,75 @@ class TestConfirmPasswordReset:
         user.refresh_from_db()
         assert user.username == "alice_new"
 
+    def test_reset_link_never_renames_the_account(self, staff_with_email):
+        """A reset link proves the mailbox, nothing more (audit SEC-11)."""
+        before = staff_with_email.username
+        token = self._store_token_for(staff_with_email)
+
+        ok, reason, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username="renamed_by_link",
+        )
+
+        assert (ok, reason) == (True, "success")
+        staff_with_email.refresh_from_db()
+        assert staff_with_email.username == before
+        assert staff_with_email.check_password("Pass12345!")
+
+    @pytest.mark.parametrize("name", [
+        "ab",                       # too short
+        "a" * 101,                  # longer than the column
+        "998901234567",             # reads as a phone number
+        "+998901234567",
+        "boss@example.com",         # reads as an e-mail address
+        "ali kassir",               # whitespace
+        "ali\nkassir",
+        "<b>ali</b>",
+        "алишер",                   # not Latin: a look-alike of another name
+        "ali/../admin",
+    ])
+    def test_invitation_refuses_a_malformed_username(self, db, name):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="new_employee")
+
+        ok, reason, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username=name,
+        )
+
+        assert ok is False
+        assert reason == password_reset_service.USERNAME_RULE
+        user.refresh_from_db()
+        assert user.username is None
+        assert not user.check_password("Pass12345!")
+        # The invitation is still usable with a proper name.
+        assert password_reset_service.peek_reset_token(token)["phase"] == "password_required"
+
+    @pytest.mark.parametrize("name", ["ali", "ali_kassir", "Ali.Kassir-2", "a" * 100, "9ali"])
+    def test_invitation_accepts_a_well_formed_username(self, db, name):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="new_owner")
+
+        ok, _, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username=name,
+        )
+
+        assert ok is True
+        user.refresh_from_db()
+        assert user.username == name
+
+    def test_invitation_keeps_an_unchanged_legacy_username(self, db):
+        """Names saved before the rule existed must not block their owners."""
+        user = StaffFactory(username="old name@shop")
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._store_token_for(user, purpose="transfer_owner")
+
+        ok, _, _ = password_reset_service.confirm_password_reset(
+            token=token, new_password="Pass12345!", username="old name@shop",
+        )
+
+        assert ok is True
+
     def test_username_collision_is_rejected(self, db):
         """If the desired username is already taken, confirm must return False."""
         # Another user already has this username.
@@ -249,7 +358,7 @@ class TestConfirmPasswordReset:
 
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._store_token_for(user)
+        token = self._store_token_for(user, purpose="new_employee")
 
         ok, reason, _ = password_reset_service.confirm_password_reset(
             token=token,
@@ -325,9 +434,9 @@ class TestPasswordResetConfirmView:
 
     CONFIRM_URL = "/api/v1/auth/password-reset/confirm/"
 
-    def _valid_token_for(self, user) -> str:
+    def _valid_token_for(self, user, purpose="reset_password") -> str:
         token = password_reset_service.generate_reset_token()
-        password_reset_service.store_reset_token(token, user.id)
+        password_reset_service.store_reset_token(token, user.id, purpose=purpose)
         return token
 
     def test_valid_token_returns_200(self, client, staff_with_email):
@@ -390,7 +499,7 @@ class TestPasswordResetConfirmView:
         StaffFactory(username="existing_user")
         user = StaffFactory(username=None)
         EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
-        token = self._valid_token_for(user)
+        token = self._valid_token_for(user, purpose="new_employee")
 
         response = client.post(
             self.CONFIRM_URL,
@@ -399,6 +508,20 @@ class TestPasswordResetConfirmView:
         )
         assert response.status_code == 400
         assert "username_taken" in response.json().get("detail", "")
+
+    def test_malformed_username_returns_the_rule(self, client, db):
+        user = StaffFactory(username=None)
+        EmployeeFactory(user=user, tenant=TenantFactory(), is_active=True)
+        token = self._valid_token_for(user, purpose="new_employee")
+
+        response = client.post(
+            self.CONFIRM_URL,
+            data={"token": token, "new_password": "ValidPass123!", "username": "+998901234567"},
+            content_type="application/json",
+        )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == password_reset_service.USERNAME_RULE
 
 
 @pytest.mark.django_db
@@ -430,18 +553,29 @@ class TestPasswordResetEnhancements:
         assert data.get("has_email") is True
         assert data.get("email_hint") == "al***ce@example.com"
 
-    def test_change_password_with_old_success(self, client, staff_with_email):
+    def test_change_password_with_old_success(self, client, staff_with_email, settings):
+        settings.TELEGRAM_BOT_TOKEN = "123456789:unit-test-token"
         staff_with_email.username = "old_pass_user"
         staff_with_email.set_password("OldSecretPass123!")
         staff_with_email.save()
 
+        TelegramContact.objects.create(
+            phone_number=staff_with_email.phone_number, chat_id="12345", bot_id=current_bot_id()
+        )
+        payload = {
+            "login": "old_pass_user",
+            "old_password": "OldSecretPass123!",
+            "new_password": "BrandNewSecret456!",
+        }
+        # The old password alone only sends the Telegram code (audit SEC-09).
+        with patch("api.v1.accounts.views.misc.send_telegram_message", return_value=True):
+            asked = client.post(self.CHANGE_WITH_OLD_URL, data=payload, content_type="application/json")
+        assert asked.status_code == 428
+        code = sent_code(staff_with_email.phone_number)
+
         response = client.post(
             self.CHANGE_WITH_OLD_URL,
-            data={
-                "login": "old_pass_user",
-                "old_password": "OldSecretPass123!",
-                "new_password": "BrandNewSecret456!",
-            },
+            data={**payload, "verification_code": code},
             content_type="application/json",
         )
         assert response.status_code == 200
@@ -502,6 +636,31 @@ class TestPasswordResetEnhancements:
         assert password_reset_service.peek_reset_token(token) is None
         res_after = client.get(VERIFY_URL + f"?token={token}")
         assert res_after.json()["valid"] is False
+
+    def test_verify_reads_the_token_from_the_body(self, client, staff_with_email):
+        """The link token stays out of URLs, and so out of access logs (audit SEC-10)."""
+        VERIFY_URL = "/api/v1/auth/password-reset/verify/"
+        token = password_reset_service.generate_reset_token()
+        password_reset_service.store_reset_token(
+            token, staff_with_email.id, purpose="new_employee",
+            extra_context={"tenant_name": "Test Supermarket", "position": "Kassir"},
+        )
+
+        posted = client.post(VERIFY_URL, {"token": token}, content_type="application/json")
+
+        assert posted.status_code == 200
+        assert posted.json()["valid"] is True
+        assert posted.json()["purpose"] == "new_employee"
+        assert posted.json()["tenant_name"] == "Test Supermarket"
+        # Same answer as the query-string form that installed apps still use.
+        assert posted.json() == client.get(VERIFY_URL, {"token": token}).json()
+        # Reading it twice consumed nothing.
+        assert password_reset_service.peek_reset_token(token) is not None
+
+        for body in ({}, {"token": ""}, {"token": 7}, {"token": ["x"]}, {"token": "unknown"}):
+            answer = client.post(VERIFY_URL, body, content_type="application/json")
+            assert answer.status_code in (200, 400), body
+            assert answer.json()["valid"] is False, body
 
 
 @pytest.mark.django_db
@@ -623,7 +782,7 @@ class TestInvitationResume:
             )
         assert sent.status_code == 200
         send.assert_called_once()
-        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+        code = sent_code(staff_with_email.phone_number)
         verified = client.post(
             "/api/v1/auth/admin-login/verify-otp/",
             {"login_ticket": ticket, "verification_code": code},
@@ -673,7 +832,7 @@ class TestInvitationResume:
                 "/api/v1/auth/admin-login/send-otp/", {"login_ticket": ticket},
                 content_type="application/json",
             ).status_code == 200
-        code = otp_services.redis_client.get(otp_services._otp_key(staff_with_email.phone_number))
+        code = sent_code(staff_with_email.phone_number)
         assert client.post(
             "/api/v1/auth/admin-login/verify-otp/",
             {"login_ticket": ticket, "verification_code": code},

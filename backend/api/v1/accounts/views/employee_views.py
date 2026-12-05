@@ -1,8 +1,8 @@
+"""Views for hiring and firing employees within a tenant."""
+
 from drf_spectacular.utils import extend_schema
 
 from api.schema import optional_pagination
-
-"""Views for hiring and firing employees within a tenant."""
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -20,7 +20,7 @@ from api.v1.accounts.serializers import (
     EmployeeListSerializer,
     EmployeeOutputSerializer,
 )
-from apps.accounts.models import Employee
+from apps.accounts.models import Employee, User
 from apps.accounts.services.employee_service import EmployeeService, EmployeeServiceError
 from apps.tenants.models import Tenant
 
@@ -82,6 +82,26 @@ class EmployeeHireView(TenantContextMixin, APIView):
     """POST /api/v1/tenants/{tenant_id}/employees/hire/"""
     permission_classes = [IsAuthenticated]
 
+    @staticmethod
+    def _person_named_by_id(actor, tenant, user_id):
+        """An ID may only name somebody the shop already knows.
+
+        Account IDs are consecutive numbers. Accepting any of them let an
+        owner find out which accounts exist and put a stranger on the staff
+        list without that person doing anything. So an ID now means "somebody
+        who works or worked in this shop" (taking a former employee back);
+        everybody else is added by a phone number, which the owner has to
+        know. An ID that names nobody and an ID of a stranger get one answer.
+        A platform administrator sees every account anyway.
+        """
+        people = User.objects.all() if actor.role == "platform_admin" else User.objects.filter(employments__tenant=tenant)
+        person = people.filter(pk=user_id).first()
+        if person is None:
+            raise ValidationError(
+                {"target_user_id": ["Bu ID bo‘yicha shu do‘konda ishlagan xodim topilmadi. Yangi xodimni telefon raqami orqali qo‘shing."]}
+            )
+        return person
+
     @extend_schema(request=EmployeeHireSerializer, responses={201: EmployeeOutputSerializer})
     def post(self, request, tenant_id):
         # Tenant authority + active-tenant check are centralized in
@@ -92,9 +112,13 @@ class EmployeeHireView(TenantContextMixin, APIView):
         serializer = EmployeeHireSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        target_user = None
+        if not serializer.validated_data.get('phone_number'):
+            target_user = self._person_named_by_id(request.user, tenant, serializer.validated_data['target_user_id'])
+
         try:
             employee = EmployeeService.hire(
-                target_user=serializer.validated_data.get('target_user'),
+                target_user=target_user,
                 phone_number=serializer.validated_data.get('phone_number'),
                 email=serializer.validated_data.get('email'),
                 first_name=serializer.validated_data.get('first_name', ''),

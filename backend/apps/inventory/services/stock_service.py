@@ -12,6 +12,23 @@ class StockServiceError(Exception):
     """
 
 
+def fractional_pieces(unit, quantity) -> bool:
+    """True for a fractional quantity of goods counted in pieces. “Dona” goods are
+    counted in whole pieces; kg, litr and metr may be fractional."""
+    quantity = quantity if isinstance(quantity, Decimal) else Decimal(str(quantity))
+    return unit == "dona" and quantity != quantity.to_integral_value()
+
+
+def whole_pieces_error(product_variant, quantity, *, remaining=None):
+    """The message for a fractional “dona” quantity, or None when the quantity is fine.
+
+    A quantity equal to `remaining` -- all that is left of a line recorded before
+    this rule -- passes, so an old fractional line can still be closed."""
+    if fractional_pieces(product_variant.unit, quantity) and quantity != remaining:
+        return f"{product_variant}: “dona” tovar miqdori butun son bo‘lishi kerak."
+    return None
+
+
 _FIXED_DIRECTION_BY_TYPE = {
     StockMovement.TYPE_KIRIM: StockMovement.DIRECTION_IN,
     StockMovement.TYPE_SOTUV: StockMovement.DIRECTION_OUT,
@@ -38,6 +55,22 @@ class StockService:
         # with select_for_update() to guarantee the lock either way.
         stock = Stock.objects.select_for_update().get(pk=stock.pk)
         return stock
+
+    @staticmethod
+    def _check_whole_pieces(product_variant, quantity, type, direction, sale, balance):
+        """A “dona” movement must be whole. Two kinds may still carry a fraction,
+        because they only undo or clear one recorded before this rule: a return
+        against a sale (its service bounds it by the sale line), and a stock
+        correction or write-off that leaves a whole balance."""
+        if sale is not None and direction == StockMovement.DIRECTION_IN:
+            return
+        if type in (StockMovement.TYPE_TUZATISH, StockMovement.TYPE_ISROFGARCHILIK) and not fractional_pieces(
+            product_variant.unit, balance
+        ):
+            return
+        message = whole_pieces_error(product_variant, quantity)
+        if message:
+            raise StockServiceError(message)
 
     @classmethod
     @transaction.atomic
@@ -75,6 +108,7 @@ class StockService:
             stock.quantity -= quantity
         else:
             stock.quantity += quantity
+        cls._check_whole_pieces(product_variant, quantity, type, direction, sale, stock.quantity)
 
         if type == StockMovement.TYPE_KIRIM or (direction == "in" and cost_price is not None):
             stock.last_cost_price = cost_price

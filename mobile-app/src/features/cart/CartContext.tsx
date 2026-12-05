@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview } from '../../dev/preview';
 import { useAuth } from '../auth/AuthContext';
 import { cartDraftKey, newDraft, readCartDraft, emptyPayment, type PaymentDraft } from './drafts';
+import { failureDetails } from '../../api/errors';
 
 export interface CartItem {
   variantId: number;
@@ -116,10 +117,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           customer: draft?.customer ?? (isDesignPreview ? { ...CANONICAL_CUSTOMER } : null),
         });
         setPersistenceError(null);
-      } catch (error: any) {
+      } catch (error) {
         if (active) {
           setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null });
-          setPersistenceError(error.message || 'Savat qoralamasi yuklanmadi. Qayta urinib ko‘ring.');
+          setPersistenceError(failureDetails(error).message || 'Savat qoralamasi yuklanmadi. Qayta urinib ko‘ring.');
         }
       }
     })();
@@ -135,8 +136,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await AsyncStorage.setItem(scope, snapshot);
         if (currentScope.current === scope) setPersistenceError(null);
-      } catch (error: any) {
-        if (currentScope.current === scope) setPersistenceError(error.message || 'Qoralama saqlanmadi.');
+      } catch (error) {
+        if (currentScope.current === scope) setPersistenceError(failureDetails(error).message || 'Qoralama saqlanmadi.');
         throw error;
       } finally { if (currentScope.current === scope) setSaving(false); }
     });

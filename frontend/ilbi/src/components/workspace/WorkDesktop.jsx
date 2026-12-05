@@ -22,6 +22,19 @@ import { workspaceApi } from '../../api/workspace';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../hooks/useAuth';
 import { canUse } from '../../utils/workspace';
+import { formatNumber, formatUSD, formatUZS, formatShortDateTime } from '../../utils/displayFormat';
+
+// The figure of a card: the digits stay on one line and the unit is a small label beside them
+// (or under them in a narrow card) instead of the number breaking in two.
+function Figure({ value, unit = 'UZS', loading }) {
+  if (loading) return <strong>…</strong>;
+  return (
+    <strong className="workspace-figure">
+      <span className="workspace-figure__number">{formatNumber(value)}</span>
+      <span className="workspace-figure__unit">{unit}</span>
+    </strong>
+  );
+}
 
 export default function WorkDesktop({ data, loading, period, setPeriod }) {
   const navigate = useNavigate();
@@ -55,9 +68,10 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
     ? Number(kpi.total_cost_usd)
     : Math.max(0, Number(kpi.total_sales_usd || kpi.total_revenue_usd || 0) - Number(kpi.net_profit_usd || 0));
 
-  const formatUZS = (val) => Number(val || 0).toLocaleString('uz-UZ') + ' UZS';
-  const formatUSD = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
-  const money = (val) => Number(val || 0).toLocaleString('uz-UZ', { maximumFractionDigits: 2 });
+  const money = (val) => formatNumber(Number(val || 0), 2);
+  // The small line under a figure: its dollar part is named only when the shop has dollars there.
+  const usd = (val) => (Math.abs(Number(val) || 0) >= 0.005 ? formatUSD(val) : '');
+  const line = (...parts) => parts.filter(Boolean).join(' · ');
 
   const periods = [
     { key: 'today', label: 'Bugun' },
@@ -130,14 +144,14 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
       <div>
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Do‘konning Umumiy Holati & Balansi
+            Do‘konning umumiy holati va balansi
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' }}>
             Do‘kon kapitali, umumiy nasiyalar qarzi, ombor qiymati va barcha davrlardagi umumiy natijalar
           </p>
         </div>
 
-        <div className="workspace-metrics-grid">
+        <div className="workspace-metrics-grid five">
           {/* Nasiyalar Qarzi */}
           <div className="workspace-metric debt" onClick={() => navigate('/debts')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
@@ -145,8 +159,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Nasiyalar Qarzi</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.total_debt_uzs)}</strong>
-              <small>{formatUSD(store.total_debt_usd)} · {store.debtors_count ? `${store.debtors_count} ta qarzdor` : 'Do‘kon haqi'}</small>
+              <Figure value={store.total_debt_uzs} loading={loading && !data} />
+              <small>{line(usd(store.total_debt_usd), store.debtors_count ? `${store.debtors_count} ta qarzdor` : 'Do‘kon haqi')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -158,8 +172,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Ombor Qoldig‘i (Tannarx)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.inventory_cost_value_uzs)}</strong>
-              <small>{store.inventory_total_qty ? `${store.inventory_total_qty} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
+              <Figure value={store.inventory_cost_value_uzs} loading={loading && !data} />
+              <small>{store.inventory_total_qty ? `${formatNumber(store.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -171,7 +185,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Kutilayotgan Tushum</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.inventory_retail_value_uzs)}</strong>
+              <Figure value={store.inventory_retail_value_uzs} loading={loading && !data} />
               <small>Ombordagi tovarlar sotuv bahosi</small>
             </div>
             <ArrowUpRight size={15} />
@@ -183,9 +197,9 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               <Award size={22} />
             </div>
             <div>
-              <span>Jami Sof Foyda (All-Time)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.all_time_profit_uzs)}</strong>
-              <small>{formatUSD(store.all_time_profit_usd)} · Jamg‘arilgan</small>
+              <span>Jami sof foyda (butun davr)</span>
+              <Figure value={store.all_time_profit_uzs} loading={loading && !data} />
+              <small>{line(usd(store.all_time_profit_usd), 'Jamg‘arilgan')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -196,9 +210,9 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               <TrendingUp size={22} />
             </div>
             <div>
-              <span>Umumiy Aylanma (All-Time)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.all_time_sales_uzs)}</strong>
-              <small>{formatUSD(store.all_time_sales_usd)} · {store.all_time_sales_count ? `${store.all_time_sales_count} ta chek` : 'Barcha davrlar'}</small>
+              <span>Umumiy aylanma (butun davr)</span>
+              <Figure value={store.all_time_sales_uzs} loading={loading && !data} />
+              <small>{line(usd(store.all_time_sales_usd), store.all_time_sales_count ? `${formatNumber(store.all_time_sales_count)} ta chek` : 'Barcha davrlar')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -209,14 +223,14 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
       <div>
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Davriy Moliyaviy Tahlil
+            Davriy moliyaviy tahlil
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' }}>
             Tanlangan davr bo‘yicha tushum, berilgan nasiyalar, sof foyda va chiqimlar
           </p>
         </div>
 
-        <div className="workspace-metrics-grid">
+        <div className={`workspace-metrics-grid ${canUse(activeTenant, 'inventory.view_stock') ? 'six' : 'five'}`}>
           {/* Haqiqiy Tushum */}
           <div className="workspace-metric" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
@@ -224,8 +238,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Haqiqiy Tushum</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.total_revenue_uzs)}</strong>
-              <small>Naqd & Karta · {formatUSD(kpi.total_revenue_usd)}</small>
+              <Figure value={kpi.total_revenue_uzs} loading={loading && !data} />
+              <small>{line('Naqd va karta', usd(kpi.total_revenue_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -237,8 +251,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Berilgan Nasiya</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.debt_sales_uzs)}</strong>
-              <small>{kpi.debt_sales_count ? `${kpi.debt_sales_count} ta nasiya cheki` : 'Ushbu davrda'} · {formatUSD(kpi.debt_sales_usd)}</small>
+              <Figure value={kpi.debt_sales_uzs} loading={loading && !data} />
+              <small>{line(kpi.debt_sales_count ? `${kpi.debt_sales_count} ta nasiya cheki` : 'Ushbu davrda', usd(kpi.debt_sales_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -250,8 +264,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Sof Foyda</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.net_profit_uzs)}</strong>
-              <small>Daromad marjasi · {formatUSD(kpi.net_profit_usd)}</small>
+              <Figure value={kpi.net_profit_uzs} loading={loading && !data} />
+              <small>{line('Daromad marjasi', usd(kpi.net_profit_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -263,8 +277,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Chiqim</span>
-              <strong>{loading && !data ? '…' : formatUZS(costUZS)}</strong>
-              <small>Tannarx & xarajatlar · {formatUSD(costUSD)}</small>
+              <Figure value={costUZS} loading={loading && !data} />
+              <small>{line('Tannarx va xarajatlar', usd(costUSD))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -276,8 +290,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Savdo / Cheklar</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.total_sales_uzs || kpi.total_revenue_uzs)}</strong>
-              <small>{kpi.sales_count || 0} ta chek yopilgan</small>
+              <Figure value={kpi.total_sales_uzs || kpi.total_revenue_uzs} loading={loading && !data} />
+              <small>{formatNumber(kpi.sales_count)} ta chek yopilgan</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -290,8 +304,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               </div>
               <div>
                 <span>Kam qolgan tovar</span>
-                <strong>{overview?.low_stock_count == null ? '…' : `${overview.low_stock_count} ta`}</strong>
-                <small>Qoldiq 5 birlik yoki kam</small>
+                <Figure value={overview?.low_stock_count} unit="ta" loading={overview?.low_stock_count == null} />
+                <small>Qoldiq {overview?.low_stock_threshold ?? 5} birlik yoki kam</small>
               </div>
               <ArrowUpRight size={15} />
             </div>
@@ -317,7 +331,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               Savdo dinamikasi
             </h2>
           </div>
-          <CompactSalesChart rows={data?.sales_chart || []} />
+          <CompactSalesChart rows={data?.sales_chart || []} period={period} />
         </section>
 
         <Reminders compact />
@@ -336,7 +350,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <CreditCard size={18} />
-              To‘lov Turlari Taqsimoti
+              To‘lov turlari taqsimoti
             </h2>
             <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Naqd pul, bank kartasi va nasiya xaridlari
@@ -428,7 +442,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Award size={18} />
-              Kassirlar Peshqadamligi
+              Kassirlar peshqadamligi
             </h2>
             <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Xodimlar bo‘yicha cheklar soni va umumiy savdo natijalari
@@ -493,7 +507,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
         <div style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <ShoppingBag size={18} />
-            Eng Ko‘p Sotilgan Tovar (Top-10)
+            Eng ko‘p sotilgan tovar (Top-10)
           </h2>
           <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0' }}>
             Tanlangan davrda eng xaridorgir mahsulotlar va ularning aylanmasi
@@ -537,10 +551,10 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
                       {p.name || p.product_name}
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                      {Number(p.quantity_sold || p.total_quantity || 0).toLocaleString()} dona
+                      {formatNumber(Number(p.quantity_sold || p.total_quantity || 0), 3)} dona
                       {Number(p.debt_quantity || 0) > 0 && (
                         <span style={{ color: 'var(--accent-amber)', marginLeft: 4, fontWeight: 600 }}>
-                          ({Number(p.debt_quantity).toLocaleString()} nasiya)
+                          ({formatNumber(Number(p.debt_quantity), 3)} nasiya)
                         </span>
                       )}
                     </div>
@@ -592,12 +606,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               {overview?.recent_sales?.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    {new Date(row.created_at).toLocaleString('uz-UZ', {
-                      month: '2-digit',
-                      day: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatShortDateTime(row.created_at)}
                   </td>
                   <td>
                     <button

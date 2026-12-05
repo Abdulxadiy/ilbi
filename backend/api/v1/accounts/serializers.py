@@ -2,6 +2,7 @@ from apps.core.media_urls import public_media_url
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from api.fields import PhoneNumberField
 from apps.accounts.models.employee_model import Employee
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
 from apps.permissions.models import Permission
@@ -106,14 +107,14 @@ class UserProfileUpdateSerializer(serializers.Serializer):
 class EmployeeHireSerializer(serializers.Serializer):
     """Validates input for hiring a new staff member."""
 
-    phone_number = serializers.CharField(max_length=20, required=False)
+    phone_number = PhoneNumberField(required=False)
     email = serializers.EmailField(required=False, allow_blank=True)
     first_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
-    target_user_id = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.all(), source="target_user", required=False
-    )
-    position = serializers.CharField(required=False, allow_blank=True, default="")
+    # Resolved by the view against the shop: an ID may only name somebody who
+    # works or worked there, and an unknown ID gets the same answer as a stranger's.
+    target_user_id = serializers.IntegerField(min_value=1, required=False)
+    position = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     permission_ids = serializers.PrimaryKeyRelatedField(
         queryset=Permission.objects.all(), many=True, required=False, source="permissions"
     )
@@ -125,7 +126,7 @@ class EmployeeHireSerializer(serializers.Serializer):
         return permissions
 
     def validate(self, attrs):
-        if not attrs.get("phone_number") and not attrs.get("target_user"):
+        if not attrs.get("phone_number") and attrs.get("target_user_id") is None:
             raise serializers.ValidationError(
                 "Either phone_number or target_user_id must be provided."
             )
@@ -291,6 +292,8 @@ class ChangePasswordWithOldSerializer(serializers.Serializer):
     login = serializers.CharField()
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=8)
+    # Sent on the second call: the code the first call delivered through Telegram.
+    verification_code = serializers.RegexField(r"^[0-9]{6}$", required=False, write_only=True)
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
@@ -300,9 +303,10 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     ------
     token       -- The opaque one-time token from the magic link URL.
     new_password -- The password the user wants to set.
-    username    -- Optional.  Only required when this is the *first* login and
-                   the user has not chosen a username yet (i.e. the User record
-                   has no username).  Ignored when a username is already set.
+    username    -- Optional.  The sign-in name chosen while accepting an
+                   invitation; it must follow the rule in
+                   ``password_reset_service.is_valid_username``.  Ignored for
+                   a plain password-reset link.
     """
 
     token = serializers.CharField()

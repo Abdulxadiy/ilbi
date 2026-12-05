@@ -399,23 +399,9 @@
   gap: 10px;
   font-size: 13px;
 }
-.support-ai-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: linear-gradient(90deg, rgba(var(--primary-rgb), 0.08) 0%, rgba(var(--success-rgb), 0.05) 100%);
-  border: 1px solid rgba(var(--primary-rgb), 0.2);
-  border-radius: 12px;
-  margin-bottom: 16px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-.support-ai-icon {
-  color: var(--primary);
-  flex-shrink: 0;
-}
 .support-mine-pill {
+  font-family: inherit;
+  line-height: inherit;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -699,6 +685,20 @@
 }
 .support-launcher.compact:hover {
   transform: scale(1.08);
+}
+/* Signed-in pages: the button sits in the page margin, clear of row actions. */
+.support-launcher.compact.in-margin {
+  width: 40px;
+  height: 40px;
+}
+/* The round button has no room beside its icon: unread replies show on its corner. */
+.support-launcher.compact .support-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: var(--accent-rose);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--bg-app);
 }
 .support-login-link {
   display: block;
@@ -1118,6 +1118,15 @@
     padding: 11px;
   }
   .support-launcher > span:not(.support-badge) {
+    display: none;
+  }
+  .support-launcher.compact.in-margin {
+    width: 44px;
+    height: 44px;
+  }
+  /* On a phone the POS has no free corner: the button would sit on the
+     products' "+" buttons. Help stays one tap away in the menu. */
+  .support-launcher.on-pos:not(.active-open) {
     display: none;
   }
   .support-tg-hint {

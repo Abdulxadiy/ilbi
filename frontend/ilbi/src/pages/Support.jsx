@@ -21,9 +21,7 @@ import {
   Mic,
   Smile,
   CornerUpLeft,
-  Sparkles,
   Plus,
-  Filter,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../context/TenantContext';
@@ -38,6 +36,7 @@ import StickerPicker, { StickerItem, STICKER_DICT } from '../components/support/
 import CustomerProfileModal from '../components/support/CustomerProfileModal';
 import CustomSelect from '../components/common/CustomSelect';
 import '../components/support/support.css';
+import { formatDateTime } from '../utils/displayFormat';
 
 function getDocIcon(key, category) {
   if (key.includes('admin')) return ShieldCheck;
@@ -486,10 +485,6 @@ function SupportCenter({ user, authenticated, operator }) {
           </section>
         </div>
       ) : <>
-        <div className="support-ai-banner">
-          <Sparkles size={16} className="support-ai-icon" />
-          <span>{t.ai}</span>
-        </div>
         <div className="support-workspace">
           <aside className="support-list" aria-label={operator ? t.inbox : t.chat}>
             {operator ? (
@@ -509,16 +504,18 @@ function SupportCenter({ user, authenticated, operator }) {
                   size="sm"
                   fullWidth
                 />
-                <label
+                <button
+                  type="button"
                   className={`support-mine-pill ${mine ? 'active' : ''}`}
+                  aria-pressed={mine}
                   onClick={() => {
                     setPage(1);
                     setMine(!mine);
                   }}
                 >
-                  <span className="support-mine-check">{mine ? '✓' : ''}</span>
+                  <span className="support-mine-check" aria-hidden="true">{mine ? '✓' : ''}</span>
                   <span>{t.mine}</span>
-                </label>
+                </button>
               </div>
             ) : (
               <button
@@ -730,7 +727,7 @@ function SupportCenter({ user, authenticated, operator }) {
                       {message.sticker && (
                         <StickerItem stickerId={message.sticker} showLabel={false} />
                       )}
-                      <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('uz-UZ')}</time>
+                      <time dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
                     </article>
                   </div>)}<div ref={endRef} />
               </div>

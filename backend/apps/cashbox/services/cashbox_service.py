@@ -1,18 +1,38 @@
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import DecimalField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
 from apps.core import event_clock as timezone
 from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
 from apps.tenants.models import Tenant
+from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.models import TelegramContact
 
 
 class CashboxServiceError(Exception):
     pass
+
+
+# Card refunds and voided debt shown beside a shift's sales. They are read from
+# SaleRefund, never stored on DailyCashReport: that table is synced to the desktop
+# app and keeps its columns.
+VOID_TOTALS = ("refund_card_uzs", "refund_card_usd", "voided_debt_uzs", "voided_debt_usd")
+_BEFORE_ANY_REPORT = datetime(2000, 1, 1, tzinfo=dt_timezone.utc)
+
+
+def _void_conditions(shift_id, since, until):
+    """A card refund belongs to the shift it was paid in. A debt void needs no open
+    shift, so it carries none and belongs to the first Z-report closed after it."""
+    card = Q(payment_type=Sale.PAYMENT_CARD, shift_id=shift_id)
+    debt = Q(payment_type=Sale.PAYMENT_DEBT, shift__isnull=True, created_at__gt=since)
+    if until is not None:
+        debt &= Q(created_at__lte=until)
+    return {"refund_card": card, "voided_debt": debt}
 
 
 class CashboxService:
@@ -111,10 +131,14 @@ class CashboxService:
             "total_sale_debt_uzs", "total_sale_debt_usd", "total_extra_income_uzs", "total_extra_income_usd",
             "total_expenses_uzs", "total_expenses_usd", "opening_cash_uzs", "opening_cash_usd",
             "collected_debt_cash_uzs", "collected_debt_cash_usd", "refund_cash_uzs", "refund_cash_usd",
+            *VOID_TOTALS,
         )}
+        last_report = DailyCashReport.objects.filter(tenant=tenant).order_by('-closed_at', '-pk').first()
         if shift is not None:
             values["opening_cash_uzs"] = shift.opening_cash_uzs
             values["opening_cash_usd"] = shift.opening_cash_usd
+            since = last_report.closed_at if last_report else _BEFORE_ANY_REPORT
+            values.update(cls._sum_voids(SaleRefund.objects.filter(tenant=tenant), _void_conditions(shift.pk, since, None)))
             sales = Sale.objects.filter(tenant=tenant).filter(
                 Q(shift=shift) | Q(shift__isnull=True, created_at__gte=shift.opened_at)
             )
@@ -145,7 +169,8 @@ class CashboxService:
                 + values[f"total_extra_income_{suffix}"] + values[f"collected_debt_cash_{suffix}"]
                 - values[f"total_expenses_{suffix}"] - values[f"refund_cash_{suffix}"]
             )
-        last_report = DailyCashReport.objects.filter(tenant=tenant).order_by('-closed_at', '-pk').first() if shift is None else None
+        if shift is not None:
+            last_report = None
         result = {**values, "last_report_id": last_report.pk if last_report else None, "suggested_opening_cash_uzs": last_report.actual_cash_uzs if last_report else Decimal("0"),
                 "suggested_opening_cash_usd": last_report.actual_cash_usd if last_report else Decimal("0"), "shift_id": shift.pk if shift else None,
                 "is_open": shift is not None, "status": "OPEN" if shift else "CLOSED",
@@ -154,6 +179,51 @@ class CashboxService:
             result["incomes"] = [{"source": row.source, "amount": str(row.amount), "currency": row.currency, "note": row.note} for row in incomes]
             result["expenses"] = [{"category": row.category, "amount": str(row.amount), "currency": row.currency, "note": row.note} for row in expenses]
         return result
+
+    @staticmethod
+    def _sum_voids(refunds, conditions):
+        totals = refunds.filter(conditions["refund_card"] | conditions["voided_debt"]).aggregate(**{
+            f"{name}_{currency.lower()}": Sum("amount", filter=condition & Q(currency=currency))
+            for name, condition in conditions.items()
+            for currency in ("UZS", "USD")
+        })
+        return {key: value or Decimal("0.00") for key, value in totals.items()}
+
+    @staticmethod
+    def with_void_totals(reports):
+        """Z-reports annotated with VOID_TOTALS: the card refunds paid in their shift and
+        the debt sales voided since the report before them."""
+        previous = DailyCashReport.objects.filter(
+            tenant=OuterRef("tenant"), closed_at__lt=OuterRef("closed_at"),
+        ).order_by("-closed_at", "-pk").values("closed_at")[:1]
+        reports = reports.annotate(void_window_start=Coalesce(Subquery(previous), Value(_BEFORE_ANY_REPORT)))
+        conditions = _void_conditions(OuterRef("shift_id"), OuterRef("void_window_start"), OuterRef("closed_at"))
+        money = DecimalField(max_digits=14, decimal_places=2)
+        annotations = {}
+        for name, condition in conditions.items():
+            for currency in ("UZS", "USD"):
+                total = SaleRefund.objects.filter(condition, tenant=OuterRef("tenant"), currency=currency).values(
+                    "tenant",
+                ).annotate(total=Sum("amount")).values("total")
+                annotations[f"{name}_{currency.lower()}"] = Coalesce(Subquery(total, output_field=money), Value(Decimal("0.00")), output_field=money)
+        return reports.annotate(**annotations)
+
+    @classmethod
+    def void_totals(cls, report) -> dict:
+        if all(hasattr(report, key) for key in VOID_TOTALS):
+            return {key: getattr(report, key) for key in VOID_TOTALS}
+        return cls.with_void_totals(DailyCashReport.objects.filter(pk=report.pk)).values(*VOID_TOTALS).get()
+
+    @staticmethod
+    def void_lines(voids, format_amounts) -> list:
+        """Telegram lines for the card refunds and voided debt, only where there are some."""
+        lines = []
+        for name, label in (("refund_card", "Karta qaytarish"), ("voided_debt", "Bekor qilingan nasiya")):
+            uzs = Decimal(str(voids.get(f"{name}_uzs") or 0))
+            usd = Decimal(str(voids.get(f"{name}_usd") or 0))
+            if uzs or usd:
+                lines.append(f"• {label}: <code>{format_amounts(uzs, usd)}</code>")
+        return lines
 
     @classmethod
     def close_shift(
@@ -284,7 +354,7 @@ class CashboxService:
                     telegram_msg = cls.format_daily_telegram_report(report)
                     for c_id in dest_chat_ids:
                         from apps.sales.tasks import send_async_telegram_message_task
-                        transaction.on_commit(lambda chat_id=c_id, text=telegram_msg: send_async_telegram_message_task.delay(chat_id, text), robust=True)
+                        transaction.on_commit(lambda chat_id=c_id, text=telegram_msg: send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML"), robust=True)
 
             return report
 
@@ -310,6 +380,7 @@ class CashboxService:
             return f"{v:,.2f} UZS"
 
         has_diff = report.discrepancy_uzs != 0 or report.discrepancy_usd != 0
+        voids = cls.void_totals(report)
 
         lines = [
             "📊 *KUNLIK Z-HISOBOT (SMENA YOPILDI)*",
@@ -348,6 +419,8 @@ class CashboxService:
             f"• Naqd: `{_fmt_uzs(report.total_sale_cash_uzs)}` | `{_fmt_usd(report.total_sale_cash_usd)}`",
             f"• Karta: `{_fmt_uzs(report.total_sale_card_uzs)}` | `{_fmt_usd(report.total_sale_card_usd)}`",
             f"• Nasiya: `{_fmt_uzs(report.total_sale_debt_uzs)}` | `{_fmt_usd(report.total_sale_debt_usd)}`",
+            f"• Karta qaytarish: `{_fmt_uzs(voids['refund_card_uzs'])}` | `{_fmt_usd(voids['refund_card_usd'])}`",
+            f"• Bekor qilingan nasiya: `{_fmt_uzs(voids['voided_debt_uzs'])}` | `{_fmt_usd(voids['voided_debt_usd'])}`",
             "",
         ])
 
@@ -417,60 +490,62 @@ class CashboxService:
             return " | ".join(parts)
 
         has_diff = report.discrepancy_uzs != 0 or report.discrepancy_usd != 0
+        voids = cls.void_totals(report)
 
         lines = [
-            "📊 *KUNLIK Z-HISOBOT (SMENA YOPILDI)*",
-            f"🏢 *Do'kon:* {report.tenant.name}",
-            f"📅 *Sana:* {report.date} | {timezone.localtime(report.closed_at).strftime('%H:%M')}",
-            f"👤 *Smenani yopdi:* {seller_name}",
+            "📊 <b>KUNLIK Z-HISOBOT (SMENA YOPILDI)</b>",
+            f"🏢 <b>Do'kon:</b> {escape_html(report.tenant.name)}",
+            f"📅 <b>Sana:</b> {report.date} | {timezone.localtime(report.closed_at).strftime('%H:%M')}",
+            f"👤 <b>Smenani yopdi:</b> {escape_html(seller_name)}",
             "",
-            "💵 *KASSA NAQD PULI:*",
-            f"• Boshlang‘ich: `{_fmt_uzs(report.opening_cash_uzs)}` | `{_fmt_usd(report.opening_cash_usd)}`",
-            f"• Qarzdan naqd kirim: `{_fmt_uzs(report.collected_debt_cash_uzs)}` | `{_fmt_usd(report.collected_debt_cash_usd)}`",
-            f"• Naqd qaytarish: `{_fmt_uzs(report.refund_cash_uzs)}` | `{_fmt_usd(report.refund_cash_usd)}`",
-            f"• Kutilgan: `{_fmt_line_amounts(report.expected_cash_uzs, report.expected_cash_usd)}`",
-            f"• Haqiqiy: `{_fmt_line_amounts(report.actual_cash_uzs, report.actual_cash_usd)}`",
+            "💵 <b>KASSA NAQD PULI:</b>",
+            f"• Boshlang‘ich: <code>{_fmt_uzs(report.opening_cash_uzs)}</code> | <code>{_fmt_usd(report.opening_cash_usd)}</code>",
+            f"• Qarzdan naqd kirim: <code>{_fmt_uzs(report.collected_debt_cash_uzs)}</code> | <code>{_fmt_usd(report.collected_debt_cash_usd)}</code>",
+            f"• Naqd qaytarish: <code>{_fmt_uzs(report.refund_cash_uzs)}</code> | <code>{_fmt_usd(report.refund_cash_usd)}</code>",
+            f"• Kutilgan: <code>{_fmt_line_amounts(report.expected_cash_uzs, report.expected_cash_usd)}</code>",
+            f"• Haqiqiy: <code>{_fmt_line_amounts(report.actual_cash_uzs, report.actual_cash_usd)}</code>",
         ]
 
         if not has_diff:
-            lines.append("• Tafovut: `0.00 UZS`")
-            lines.append("✅ *Tafovut holati:* Tafovut mavjud emas (Kassa to'liq)")
+            lines.append("• Tafovut: <code>0.00 UZS</code>")
+            lines.append("✅ <b>Tafovut holati:</b> Tafovut mavjud emas (Kassa to'liq)")
         else:
             diff_parts = []
             if report.discrepancy_uzs != 0:
                 diff_parts.append(_fmt_uzs(report.discrepancy_uzs))
             if report.discrepancy_usd != 0:
                 diff_parts.append(_fmt_usd(report.discrepancy_usd))
-            diff_str = " | ".join(f"`{p}`" for p in diff_parts)
+            diff_str = " | ".join(f"<code>{p}</code>" for p in diff_parts)
             is_kamomad = (report.discrepancy_uzs < 0 or report.discrepancy_usd < 0)
             status_text = "Kamomad aniqlandi" if is_kamomad else "Ortiqchalik aniqlandi"
             lines.append(f"• Tafovut: {diff_str} ({'Kamomad' if is_kamomad else 'Ortiqcha'})")
-            lines.append(f"⚠️ *Tafovut holati:* {status_text}")
+            lines.append(f"⚠️ <b>Tafovut holati:</b> {status_text}")
             if report.discrepancy_reason:
-                lines.append(f"⚠️ *Tafovut izohi:* {report.discrepancy_reason}")
+                lines.append(f"⚠️ <b>Tafovut izohi:</b> {escape_html(report.discrepancy_reason)}")
 
         # SAVDOLAR: Faqat o'sha kuni amalga oshirilgan (mavjud / > 0) to'lov turlari
         sales_lines = []
         c_uzs = Decimal(str(report.total_sale_cash_uzs or 0))
         c_usd = Decimal(str(report.total_sale_cash_usd or 0))
         if c_uzs != 0 or c_usd != 0:
-            sales_lines.append(f"• Naqd: `{_fmt_line_amounts(c_uzs, c_usd)}`")
+            sales_lines.append(f"• Naqd: <code>{_fmt_line_amounts(c_uzs, c_usd)}</code>")
 
         card_uzs = Decimal(str(report.total_sale_card_uzs or 0))
         card_usd = Decimal(str(report.total_sale_card_usd or 0))
         if card_uzs != 0 or card_usd != 0:
-            sales_lines.append(f"• Karta: `{_fmt_line_amounts(card_uzs, card_usd)}`")
+            sales_lines.append(f"• Karta: <code>{_fmt_line_amounts(card_uzs, card_usd)}</code>")
 
         debt_uzs = Decimal(str(report.total_sale_debt_uzs or 0))
         debt_usd = Decimal(str(report.total_sale_debt_usd or 0))
         if debt_uzs != 0 or debt_usd != 0:
-            sales_lines.append(f"• Nasiya: `{_fmt_line_amounts(debt_uzs, debt_usd)}`")
+            sales_lines.append(f"• Nasiya: <code>{_fmt_line_amounts(debt_uzs, debt_usd)}</code>")
 
         if not sales_lines:
             sales_lines.append("• Savdolar mavjud emas (0.00 UZS)")
+        sales_lines.extend(cls.void_lines(voids, _fmt_line_amounts))
 
         lines.append("")
-        lines.append("📈 *SAVDOLAR:*")
+        lines.append("📈 <b>SAVDOLAR:</b>")
         lines.extend(sales_lines)
 
         # Qo'shimcha kirimlar tafsiloti (faqat mavjud bo'lsa)
@@ -478,10 +553,10 @@ class CashboxService:
         has_incomes = len(incomes) > 0 or Decimal(str(report.total_extra_income_uzs or 0)) != 0 or Decimal(str(report.total_extra_income_usd or 0)) != 0
         if has_incomes:
             lines.append("")
-            lines.append(f"📥 *QO'SHIMCHA KIRIMLAR:* `{_fmt_line_amounts(report.total_extra_income_uzs, report.total_extra_income_usd, prefix='+')}`")
+            lines.append(f"📥 <b>QO'SHIMCHA KIRIMLAR:</b> <code>{_fmt_line_amounts(report.total_extra_income_uzs, report.total_extra_income_usd, prefix='+')}</code>")
             for inc in incomes:
-                note_part = f" — _{inc.note}_" if inc.note else ""
-                lines.append(f"   • *{inc.source}:* `+{Decimal(str(inc.amount)):,.2f} {inc.currency}`{note_part}")
+                note_part = f" — <i>{escape_html(inc.note)}</i>" if inc.note else ""
+                lines.append(f"   • <b>{escape_html(inc.source)}:</b> <code>+{Decimal(str(inc.amount)):,.2f} {inc.currency}</code>{note_part}")
 
         # Chiqimlar / Xarajatlar tafsiloti (faqat mavjud bo'lsa)
         expenses = list(report.expenses.all().order_by("created_at"))
@@ -490,15 +565,15 @@ class CashboxService:
             lines.append("")
             total_exp_uzs = -abs(Decimal(str(report.total_expenses_uzs or 0)))
             total_exp_usd = -abs(Decimal(str(report.total_expenses_usd or 0))) if Decimal(str(report.total_expenses_usd or 0)) != 0 else Decimal(0)
-            lines.append(f"📤 *XARAJATLAR / CHIQIMLAR:* `{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}`")
+            lines.append(f"📤 <b>XARAJATLAR / CHIQIMLAR:</b> <code>{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}</code>")
             for exp in expenses:
-                note_part = f" — _{exp.note}_" if exp.note else ""
-                lines.append(f"   • *{exp.category}:* `-{Decimal(str(exp.amount)):,.2f} {exp.currency}`{note_part}")
+                note_part = f" — <i>{escape_html(exp.note)}</i>" if exp.note else ""
+                lines.append(f"   • <b>{escape_html(exp.category)}:</b> <code>-{Decimal(str(exp.amount)):,.2f} {exp.currency}</code>{note_part}")
 
         if report.staff_notes:
             lines.extend([
                 "",
-                f"📝 *Xodim qo'shimchasi:* {report.staff_notes}",
+                f"📝 <b>Xodim qo'shimchasi:</b> {escape_html(report.staff_notes)}",
             ])
 
         return "\n".join(lines)

@@ -76,7 +76,7 @@ def test_owner_poll_works_offline_and_other_users_do_not_receive_or_trigger_it(c
     assert result.status_code == 200
     assert result.data['unread_count'] == 1
     assert result.data['results'][0]['type'] == 'debt_due_reminder'
-    assert '100.00 UZS' in result.data['results'][0]['message']
+    assert 'Qolgan qarz: 100 UZS' in result.data['results'][0]['message']
     assert client.get(NOTIFICATIONS + '?page=1').data['count'] == 1
     other.refresh_from_db()
     assert other.last_notified_debt_due_date is None
@@ -110,7 +110,7 @@ def test_partial_payment_keeps_date_and_reminds_remaining_balance_full_payment_c
     cp.refresh_from_db()
     assert cp.debt_due_date == today
     assert notify_due_debts(tenant_id=tenant.pk) == 1
-    assert '60.00 UZS / 5.00 USD' in Notification.objects.get(type='debt_due_reminder').message
+    assert 'Qolgan qarz: 60 UZS / $5.00' in Notification.objects.get(type='debt_due_reminder').message
     DebtService.record_payment(counterparty=cp, amount=Decimal('60'), currency='UZS', recorded_by=owner)
     cp.refresh_from_db()
     assert cp.debt_due_date == today  # USD is still owed.

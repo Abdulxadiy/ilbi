@@ -1,7 +1,7 @@
 """Isolated TLS/proxy integration tests; never start the application or access its data.
 
 Run: python -m unittest discover -s tests/deployment -v
-Requires existing nginx:alpine/python:3.12-slim images, Docker and OpenSSL.
+Requires existing nginx:1.31-alpine/python:3.12-slim images, Docker and OpenSSL.
 """
 
 import http.client
@@ -262,7 +262,7 @@ ThreadingHTTPServer(('0.0.0.0',8000),Handler).serve_forever()
             f"{web}:/usr/share/nginx/html:ro",
             "-v",
             f"{downloads}:/var/www/downloads:ro",
-            "nginx:alpine",
+            "nginx:1.31-alpine",
         )
         cls.addClassCleanup(command, "docker", "rm", "-f", edge)
         cls.http_port = int(command("docker", "port", edge, "80/tcp").rsplit(":", 1)[1])

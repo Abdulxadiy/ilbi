@@ -10,6 +10,40 @@ let authenticationGeneration = 0;
 export const getAuthenticationGeneration = () => authenticationGeneration;
 export const invalidateAuthenticationRequests = () => { authenticationGeneration += 1; };
 
+// A request that hears nothing back ends with a clear message instead of a
+// button that loads forever (audit FE-03). Uploads and files get longer, and a
+// caller may pass its own `timeoutMs`. A caller's own cancel stays an AbortError.
+export const REQUEST_TIMEOUT_MS = 30000;
+export const TRANSFER_TIMEOUT_MS = 120000;
+
+export function timeoutError(write = false) {
+  const error = new Error(write
+    ? 'Server javobi kelmadi. Amal bajarilgan bo‘lishi mumkin: natijani tekshirib, keyin qayta urinib ko‘ring.'
+    : 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.');
+  error.status = 0;
+  error.code = 'TIMEOUT';
+  return error;
+}
+
+/** Runs `work(signal)` for at most `timeoutMs`; the signal also follows the caller's `signal`. */
+export async function withDeadline(work, { signal, timeoutMs = REQUEST_TIMEOUT_MS, write = false } = {}) {
+  const controller = new AbortController();
+  const follow = () => controller.abort(signal.reason);
+  if (signal?.aborted) follow();
+  else signal?.addEventListener('abort', follow, { once: true });
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => { reject(timeoutError(write)); controller.abort(); }, timeoutMs);
+  });
+  try {
+    return await Promise.race([work(controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', follow);
+  }
+}
+export const isWriteMethod = method => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method || 'GET').toUpperCase());
+
 const queryString = (params = {}) => new URLSearchParams(Object.entries(params).filter(
   ([, value]) => value !== undefined && value !== null && value !== '',
 )).toString();
@@ -148,6 +182,21 @@ async function handleResponse(response, responseType, requestBody) {
   return data;
 }
 
+// Signing out ends the sign-in on the server too: clearing this browser alone
+// would leave a copied refresh token usable until it expires. Best effort —
+// local sign-out never waits for it. The desktop app locks its own offline
+// session, so a token it issued is not sent anywhere.
+export function endServerSession(refresh = getRefreshToken()) {
+  const claims = parseJwt(refresh);
+  if (!refresh || !claims || claims.desktop_device || isTokenExpired(refresh)) return Promise.resolve(false);
+  return fetch(`${BASE_URL}/auth/logout/`, {
+    method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json',
+      ...(typeof window !== 'undefined' && window.ilbiDesktop ? { 'X-ILBI-Cloud-Session': 'true' } : {}) },
+    body: JSON.stringify({ refresh }),
+  }).then((response) => response.ok, () => false);
+}
+
 let refreshOperation = null;
 
 export function refreshAccessToken() {
@@ -161,12 +210,12 @@ export function refreshAccessToken() {
       error.status = 401;
       throw error;
     }
-    const response = await fetch(`${BASE_URL}/auth/token/refresh/`, {
+    // A slow network ends this with status 0, which keeps the tokens for a retry.
+    const data = await withDeadline(async signal => handleResponse(await fetch(`${BASE_URL}/auth/token/refresh/`, {
       method: 'POST', headers: { 'Content-Type': 'application/json',
         ...(typeof window !== 'undefined' && window.ilbiDesktop && !parseJwt(refresh)?.desktop_device ? { 'X-ILBI-Cloud-Session': 'true' } : {}) },
-      body: JSON.stringify({ refresh }),
-    });
-    const data = await handleResponse(response, undefined, { refresh });
+      body: JSON.stringify({ refresh }), signal,
+    }), undefined, { refresh }));
     if (getAuthenticationGeneration() !== generation || getRefreshToken() !== refresh) throw new Error('Sessiya o‘zgargan.');
     setTokens(data.access, data.refresh || refresh, null, true);
     window.dispatchEvent(new CustomEvent('auth:token', { detail: data.access }));
@@ -217,37 +266,41 @@ export async function request(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const config = {
-    ...options,
-    body,
-    headers,
-  };
+  const timeoutMs = options.timeoutMs ?? (isFormData || options.responseType === 'blob' ? TRANSFER_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
 
   try {
-    let response = await fetch(url, config);
-    assertCurrentSession();
-
-    const isAuthRoute = endpoint.startsWith('/auth/admin-login')
-      || endpoint.startsWith('/auth/token') || endpoint.startsWith('/auth/password-reset');
-    if (response.status === 401 && !options._retry && !isAuthRoute) {
-      if (String(parseJwt(getAccessToken())?.user_id) !== String(parseJwt(token)?.user_id)) {
-        throw new Error('Hisob o‘zgargan. Amalni qayta boshlang.');
-      }
-      const refreshed = getAccessToken() !== token && !isTokenExpired(getAccessToken())
-        ? getAccessToken() : await refreshAccessToken();
+    return await withDeadline(async signal => {
+      const config = {
+        ...options,
+        body,
+        headers,
+        signal,
+      };
+      let response = await fetch(url, config);
       assertCurrentSession();
-      headers.Authorization = `Bearer ${refreshed}`;
-      response = await fetch(url, { ...config, headers });
-      assertCurrentSession();
-      if (response.status === 401 && getAccessToken() === refreshed) {
-        clearTokens();
-        window.dispatchEvent(new Event('auth:logout'));
-      }
-    }
 
-    const result = await handleResponse(response, options.responseType, options.body);
-    assertCurrentSession();
-    return result;
+      const isAuthRoute = endpoint.startsWith('/auth/admin-login')
+        || endpoint.startsWith('/auth/token') || endpoint.startsWith('/auth/password-reset');
+      if (response.status === 401 && !options._retry && !isAuthRoute) {
+        if (String(parseJwt(getAccessToken())?.user_id) !== String(parseJwt(token)?.user_id)) {
+          throw new Error('Hisob o‘zgargan. Amalni qayta boshlang.');
+        }
+        const refreshed = getAccessToken() !== token && !isTokenExpired(getAccessToken())
+          ? getAccessToken() : await refreshAccessToken();
+        assertCurrentSession();
+        headers.Authorization = `Bearer ${refreshed}`;
+        response = await fetch(url, { ...config, headers });
+        assertCurrentSession();
+        if (response.status === 401 && getAccessToken() === refreshed) {
+          clearTokens();
+          window.dispatchEvent(new Event('auth:logout'));
+        }
+      }
+
+      const result = await handleResponse(response, options.responseType, options.body);
+      assertCurrentSession();
+      return result;
+    }, { signal: options.signal, timeoutMs, write: isWriteMethod(options.method) && !endpoint.startsWith('/auth/admin-login') });
   } catch (error) {
     const currentTenant = tenantStorageKey ? sessionStore.getItem(tenantStorageKey) || localStore.getItem(tenantStorageKey) : null;
     if (generation === getAuthenticationGeneration() && currentTenant === activeTenantId) reportRequestValidation(error, validation);
@@ -293,14 +346,21 @@ export const authApi = {
     });
   },
 
-  changePasswordWithOld: ({ login, old_password, new_password }) =>
+  // The first call answers 428 "otp_required" after sending a Telegram code;
+  // the second one repeats it with verification_code.
+  changePasswordWithOld: ({ login, old_password, new_password, verification_code }) =>
     request('/auth/password-reset/change-with-old/', {
       method: 'POST',
-      body: JSON.stringify({ login, old_password, new_password }),
+      body: JSON.stringify({ login, old_password, new_password, ...(verification_code ? { verification_code } : {}) }),
     }),
 
+  // The link token is a credential: it travels in the body, never in a URL
+  // that proxies and access logs record.
   passwordResetVerify: (token) =>
-    request('/auth/password-reset/verify/?token=' + encodeURIComponent(token)),
+    request('/auth/password-reset/verify/', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 
   passwordResetConfirm: (data) =>
     request('/auth/password-reset/confirm/', {
@@ -377,6 +437,7 @@ export const analyticsApi = {
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),
+  getMyPausedTenants: () => request('/tenants/my/paused/'),
   createMyTenant: (data) => request('/tenants/my/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -584,7 +645,7 @@ export const catalogApi = {
 
 export const inventoryApi = {
   getSuppliers: () => request('/inventory/suppliers/'),
-  getBatches: (params = {}) => request(`/inventory/batches/?${new URLSearchParams(params)}`),
+  getBatches: (params = {}, options = {}) => request(`/inventory/batches/?${queryString(params)}`, options),
   getStock: (pageOrParams = 1, search = '', options = {}) => {
     if (typeof pageOrParams === 'object' && pageOrParams !== null) {
       const query = new URLSearchParams();
@@ -640,7 +701,7 @@ export const inventoryApi = {
   },
 
   // Internal tenant-to-tenant stock movements (separate from B2B sales).
-  getTransfers: () => request('/inventory/transfers/'),
+  getTransfers: (params = {}, options = {}) => request(`/inventory/transfers/?${queryString(params)}`, options),
   createTransfer: (data) =>
     request('/inventory/transfers/', {
       method: 'POST',

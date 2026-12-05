@@ -103,6 +103,7 @@ class EmployeeResendInvitationView(TenantContextMixin, APIView):
             "no_email": "Avval hisobga email manzilini kiriting.",
             "inactive_user": "Bloklangan yoki faol bo‘lmagan hisobga havola yuborilmaydi.",
             "email_send_failed": "Email yuborilmadi. Pochta xizmatini tekshirib, qayta urinib ko‘ring.",
+            "service_unavailable": "Havola xizmati hozir ishlamayapti. Keyinroq qayta urinib ko‘ring.",
         }
         response_status = status.HTTP_200_OK if result["sent"] else (
             status.HTTP_429_TOO_MANY_REQUESTS if result["reason"] == "cooldown" else status.HTTP_502_BAD_GATEWAY

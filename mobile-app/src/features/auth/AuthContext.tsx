@@ -1,12 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview, previewUser } from '../../dev/preview';
-import { clearTokens, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setTokens } from '../../api/client';
+import { clearTokens, endServerSession, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setSessionPersistence, setTokens } from '../../api/client';
 import { getServerScope } from '../../api/environment';
-import { ApiError } from '../../api/errors';
+import { ApiError, failureDetails } from '../../api/errors';
 import { chooseTenant, validateProfile } from './profile';
 import { revokePushInstallation } from '../notifications/pushRegistration';
 import { parseSetupChallenge, type SetupChallenge } from './setupModel';
+import { saveRememberedLogin } from './rememberedLogin';
+import { markActive } from './appActivity';
 
 export interface UserTenant { id: number; name: string; is_owner: boolean; permissions: string[]; }
 export interface UserProfile {
@@ -18,7 +20,7 @@ type LoginStep = 'credentials' | 'telegram' | 'otp';
 interface AuthContextType {
   user: UserProfile | null; activeTenant: UserTenant | null; isAuthenticated: boolean; isLoading: boolean;
   sessionError: string | null; loginStep: LoginStep; loginTicket: string | null; phoneHint: string | null;
-  otpResendAt: number; login: (username: string, password: string) => Promise<{ otpRequired: boolean; phoneHint?: string }>;
+  otpResendAt: number; login: (username: string, password: string, remember?: boolean) => Promise<{ otpRequired: boolean; phoneHint?: string }>;
   sendOtp: () => Promise<void>; checkTelegram: () => Promise<void>; resetLogin: () => void;
   verifyOtp: (code: string) => Promise<void>; selectTenant: (id: number) => Promise<void>;
   logout: () => Promise<void>; refreshProfile: () => Promise<void>; acceptTerms: () => Promise<void>;
@@ -72,10 +74,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!getAccessToken() && getRefreshToken()) await refreshAccessToken();
       if (!getAccessToken()) { resetSession(); return; }
       await loadProfile();
-    } catch (error: any) {
-      if (error.code === 'SESSION_CHANGED') return;
-      if (error.status === 401) { try { await clearTokens(); } finally { resetSession(); } }
-      else { setUser(null); setActiveTenant(null); setSessionError(error.message || 'Sessiyani tekshirib bo‘lmadi. Qayta urinib ko‘ring.'); }
+    } catch (error) {
+      const details = failureDetails(error);
+      if (details.code === 'SESSION_CHANGED') return;
+      if (details.status === 401) { try { await clearTokens(); } finally { resetSession(); } }
+      else { setUser(null); setActiveTenant(null); setSessionError(details.message || 'Sessiyani tekshirib bo‘lmadi. Qayta urinib ko‘ring.'); }
       throw error;
     }
   }, [loadProfile, resetSession]);
@@ -90,7 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await initializeAuthFromStorage();
           if (getAccessToken() || getRefreshToken()) await refreshProfile();
         }
-      } catch (error: any) { if (active && error.status !== 401) setSessionError(error.message || 'Sessiya yuklanmadi.'); }
+      } catch (error) { const details = failureDetails(error); if (active && details.status !== 401) setSessionError(details.message || 'Sessiya yuklanmadi.'); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; sequence.current += 1; };
@@ -105,6 +108,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const adoptSetupChallenge = (value: SetupChallenge) => {
     if (user || getAccessToken()) throw new ApiError('Avval joriy hisobdan chiqing.', 403);
     const challenge = parseSetupChallenge(value);
+    // Activating an account has no "Meni eslab qol" choice; its session is kept as before.
+    void setSessionPersistence(true);
     resetLogin(); setTicket(challenge.login_ticket); setPhoneHint(challenge.phone_hint || null); setLoginStep('telegram');
   };
   const requestOtp = async (currentTicket: string) => {
@@ -119,16 +124,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })().finally(() => { if (pendingOtp.current === pending) pendingOtp.current = null; }) };
     pendingOtp.current = pending; return pending.promise;
   };
-  const login = async (username: string, password: string) => {
+  // "Meni eslab qol": on, the session and the login name stay in the phone's
+  // protected store; off, the session ends with the app. The password is never kept.
+  const login = async (username: string, password: string, remember = true) => {
     setSessionError(null); resetLogin();
     const epoch = loginEpoch.current, generation = getAuthGeneration();
     if (isDesignPreview) { setUser(previewUser); await setActiveTenantId(String(previewUser.tenants[0].id)); setActiveTenant(previewUser.tenants[0]); return { otpRequired: false }; }
+    await setSessionPersistence(remember);
     const response = await request('/auth/admin-login/', { method: 'POST', body: { username, password } });
     if (epoch !== loginEpoch.current || generation !== getAuthGeneration()) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
+    // The password was right, so the choice and the login name are kept now.
+    void saveRememberedLogin(remember, username).catch(() => {});
+    markActive({ save: true });
     if (response.access && response.refresh) {
       await setTokens(response.access, response.refresh);
       if (epoch !== loginEpoch.current) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
-      try { await loadProfile(); } catch (error: any) { if (error.code !== 'SESSION_CHANGED') { setUser(null); setActiveTenant(null); setSessionError(error.message); } throw error; }
+      try { await loadProfile(); } catch (error) { const details = failureDetails(error); if (details.code !== 'SESSION_CHANGED') { setUser(null); setActiveTenant(null); setSessionError(details.message); } throw error; }
       return { otpRequired: false };
     }
     if (!response.login_ticket) throw new ApiError('Kirishni davom ettirib bo‘lmadi.', 502);
@@ -160,6 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const response = await request('/auth/admin-login/verify-otp/', { method: 'POST', body: { login_ticket: currentTicket, verification_code: code } });
         if (!current() || generation !== getAuthGeneration()) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
+        markActive({ save: true });
         await setTokens(response.access, response.refresh);
         if (!current()) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
         await loadProfile();
@@ -182,7 +194,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (current === sequence.current) setActiveTenant(selected);
   };
   const logout = async () => {
-    try { await revokePushInstallation(); }
+    // The server is told while the token is still in hand, but a slow or absent
+    // connection may not hold the local sign-out: the request finishes by itself.
+    const ended = endServerSession(getRefreshToken());
+    try { await Promise.all([revokePushInstallation(), Promise.race([ended, new Promise(resolve => setTimeout(resolve, 1200))])]); }
     finally { resetSession(); await clearTokens(); }
   };
   const acceptTerms = async () => { await request('/auth/accept-terms/', { method: 'POST', body: {} }); await refreshProfile(); };

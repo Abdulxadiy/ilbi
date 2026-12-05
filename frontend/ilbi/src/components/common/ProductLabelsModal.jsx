@@ -105,10 +105,10 @@ export default function ProductLabelsModal({ variant: initialVariant, canGenerat
           }}
         >
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="product-labels-modal-format-label" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qog‘oz formati
             </label>
-            <CustomSelect data-api-field="format"
+            <CustomSelect aria-labelledby="product-labels-modal-format-label" data-api-field="format"
               value={options.format}
               onChange={(val) => update('format', val)}
               options={[
@@ -121,10 +121,10 @@ export default function ProductLabelsModal({ variant: initialVariant, canGenerat
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="product-labels-modal-width" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Eni (mm)
             </label>
-            <input data-api-field="width"
+            <input id="product-labels-modal-width" data-api-field="width"
               className="input-field"
               type="number"
               min="30"
@@ -136,10 +136,10 @@ export default function ProductLabelsModal({ variant: initialVariant, canGenerat
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="product-labels-modal-height" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Bo‘yi (mm)
             </label>
-            <input data-api-field="height"
+            <input id="product-labels-modal-height" data-api-field="height"
               className="input-field"
               type="number"
               min="20"
@@ -151,10 +151,10 @@ export default function ProductLabelsModal({ variant: initialVariant, canGenerat
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="product-labels-modal-copies" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Nusxa soni
             </label>
-            <input data-api-field="copies"
+            <input id="product-labels-modal-copies" data-api-field="copies"
               className="input-field"
               type="number"
               min="1"

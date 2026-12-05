@@ -5,6 +5,7 @@ import { formError } from '../../api/validation';
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { acceptedAdjustment, adjustmentPayload, parseAdjustmentQuote, type AdjustmentPayload } from './adjustmentModel';
+import { failureDetails } from '../../api/errors';
 
 export type AcceptedAdjustment = { operation: string; key: string; result: ReturnType<typeof acceptedAdjustment>; userId: number; tenantId: number; scope: ReturnType<typeof captureAuthScope> };
 export function adjustmentCustomer(operation: string) {
@@ -33,9 +34,9 @@ export async function fetchAdjustmentQuote(customerId: number, raw: AdjustmentPa
   const scope = captureAuthScope(user.id, tenant.id); assertAuthScope(scope);
   let value: unknown;
   try { value = await request(`/sales/counterparties/${customerId}/payments/adjustment-quote/`, { method: 'POST', body: { kind: payload.kind, amount: payload.amount, currency: payload.currency, payment_type: payload.payment_type, branch_id: payload.branch_id, note: payload.note } }); }
-  catch (failure: any) {
+  catch (failure) {
     assertAuthScope(scope);
-    if ([404, 405].includes(failure.status)) throw Error('Mijoz haqqi va qarz tuzatish hisobi uchun serverni yangilash kerak.');
+    if ([404, 405].includes(failureDetails(failure).status)) throw Error('Mijoz haqqi va qarz tuzatish hisobi uchun serverni yangilash kerak.');
     throw failure;
   }
   assertAuthScope(scope);
@@ -67,12 +68,13 @@ export async function submitAdjustment(operation: string, raw: AdjustmentPayload
   let value = previous?.status === 'confirmed' ? previous.result : null;
   if (!value) {
     try { value = await request(`/sales/counterparties/${customerId}/payments/adjust/`, { method: 'POST', body }); assertAuthScope(scope); }
-    catch (failure: any) {
+    catch (failure) {
       // A pre-existing uncertain attempt may already have committed. Keep its
       // original journal even if a later replay is denied/stale; never guess.
-      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(failure.status)) {
+      const details = failureDetails(failure);
+      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
         assertAuthScope(scope);
-        await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, failure.message);
+        await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, details.message);
         onRecorded?.(false, payload);
       }
       throw failure;

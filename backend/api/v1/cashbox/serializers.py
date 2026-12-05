@@ -75,6 +75,11 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
     closed_by_name = serializers.SerializerMethodField()
     incomes = CashIncomeSerializer(many=True, read_only=True)
     expenses = CashExpenseSerializer(many=True, read_only=True)
+    # Read from SaleRefund (CashboxService.with_void_totals), not stored on the report.
+    refund_card_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    refund_card_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    voided_debt_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    voided_debt_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
 
     class Meta:
         model = DailyCashReport
@@ -89,6 +94,10 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
             'collected_debt_cash_usd',
             'refund_cash_uzs',
             'refund_cash_usd',
+            'refund_card_uzs',
+            'refund_card_usd',
+            'voided_debt_uzs',
+            'voided_debt_usd',
             'closed_by',
             'closed_by_name',
             'closed_at',
@@ -115,6 +124,13 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
             'expenses',
         ]
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        from apps.cashbox.services.cashbox_service import CashboxService
+
+        for key, value in CashboxService.void_totals(instance).items():
+            setattr(instance, key, value)
+        return super().to_representation(instance)
 
     def get_closed_by_name(self, obj) -> str:
         name_parts = [obj.closed_by.first_name, obj.closed_by.last_name]

@@ -20,7 +20,9 @@ FROM dependencies AS build
 COPY . .
 RUN npm run build
 
-FROM nginx:alpine AS production
+# A release line, not `alpine`: patch releases still arrive, the next line is a deliberate change.
+FROM nginx:1.31-alpine AS production
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.main.conf /etc/nginx/nginx.conf
 COPY nginx.prod.conf /etc/nginx/templates/default.conf.template
 EXPOSE 80 443

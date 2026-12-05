@@ -6,6 +6,9 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+# The jobs install and run third-party packages; their token can only read the repository.
+permissions:
+  contents: read
 jobs:
   automation:
     runs-on: ubuntu-latest
@@ -35,6 +38,10 @@ jobs:
           uvx --from pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r /tmp/backend-requirements.txt
           uvx --from pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r /tmp/bot-requirements.txt
           npm audit --prefix frontend/ilbi --omit=dev --audit-level=high
+      - name: Audit the desktop build tools
+        # electron-builder 26 and its helpers run on the build machine, not inside the installed app.
+        # Its tar 7 (high) and glob/rimraf chain (moderate) wait for an electron-builder release.
+        run: npm audit --prefix desktop/ilbi --audit-level=critical
   bot:
     runs-on: ubuntu-latest
     steps:
@@ -54,6 +61,9 @@ jobs:
           python3 -m unittest discover -s tests/deployment -p 'test_operations.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_ci_handoff.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_backend_layout.py' -v
+          python3 -m unittest discover -s tests/deployment -p 'test_image_versions.py' -v
+          python3 -m unittest discover -s tests/deployment -p 'test_quality_gates.py' -v
+          python3 -m unittest discover -s tests/deployment -p 'test_local_env.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_download_activation.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_mobile_downloads.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_mobile_build_setup.py' -v
@@ -61,9 +71,13 @@ jobs:
           python3 -m unittest discover -s tests/deployment -p 'test_mobile_bundle_sources.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_linux_downloads.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_release*.py' -v
+      - name: Test the edge policy with the shipped Nginx files
+        run: |
+          command -v nginx >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx; }
+          python3 -m unittest discover -s tests/deployment -p 'test_edge_policy.py' -v
       - name: Fetch isolated test images
         run: |
-          docker pull nginx:alpine
+          docker pull nginx:1.31-alpine
           docker pull python:3.12-slim
           docker pull postgres:16-alpine
       - name: Verify real encrypted backup and isolated PostgreSQL recovery
@@ -88,7 +102,10 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { version: "0.12.x" }
       - run: uv sync --frozen
-      - run: uv run ruff check . --select E9,F821,F822,F823
+      # Every rule the project selects (pyproject.toml: E, F, I, B, S) must pass,
+      # except the kinds that existing code still breaks. That list may only get
+      # shorter: remove a code once its findings are fixed (audit OPS-12, CODE-01).
+      - run: uv run ruff check . --ignore E501,I001,E702,E402
       - run: uv run python manage.py spectacular --settings=config.settings_test --validate --fail-on-warn --file /tmp/schema.yaml
       - name: Tests
         run: uv run pytest -q
@@ -118,6 +135,8 @@ jobs:
           npm run test:validation
       - name: Check download links and mobile layout in Chrome
         run: npm run test:downloads
+      - name: Check that long inventory lists are read a page at a time
+        run: npm run test:inventory-lists
       - name: Check desktop update notices
         run: node tests/updates.browser.mjs
       - run: npm run build

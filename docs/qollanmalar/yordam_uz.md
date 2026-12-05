@@ -8,7 +8,7 @@ Do‘kon ochish yoki imkoniyatlar haqida so‘rash uchun akkaunt shart emas. Log
 
 ## Operatorga murojaat
 
-![Mehmon murojaati — mavzu va yuborish](../rasmlar/focused/support_guest.png)
+![Mehmon murojaati — mavzu va yuborish](../rasmlar/focused/support_guest.webp)
 
 1. **Yangi murojaat**ni bosing. Ismingiz, mavzu va savolingizni yozing. Tildan o‘zbek, rus yoki inglizchani tanlang.
 2. Yozishmalar saqlanishi va operatorlarga ko‘rinishi haqidagi tanlovni o‘qib belgilang, keyin **Murojaat yuborish**ni bosing.
@@ -23,7 +23,7 @@ Operator ish vaqti va kafolatlangan javob muddati hali e’lon qilinmagan. Xabar
 
 Login, telefon yoki email va parol bilan kiring; talab qilinganda Telegram OTP’ni kiriting. Login boti **@ilbi_bot**, inson operator **@abdulxadiy_0** — vazifalari alohida.
 
-Tizimga kirgach **Qo‘llanma & Hujjatlar**da rolingizga mos amaliy yo‘riqnoma ochiladi. Do‘kon egasi katalog, ombor, xodim va sozlamalarni boshqaradi; xodim faqat berilgan ruxsatlar bilan ishlaydi.
+Tizimga kirgach **Qo‘llanma va hujjatlar**da rolingizga mos amaliy yo‘riqnoma ochiladi. Do‘kon egasi katalog, ombor, xodim va sozlamalarni boshqaradi; xodim faqat berilgan ruxsatlar bilan ishlaydi.
 
 Hozir chakana POS UZS bilan ishlaydi, production savdosi fiskal integratsiya tayyor bo‘lguncha yopilgan. Qo‘llanmadagi savdo rasmlari demo muhitiga tegishli.
 

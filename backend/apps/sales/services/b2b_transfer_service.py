@@ -9,9 +9,10 @@ from django.utils import timezone
 from apps.accounts.models import Employee
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.services import ProductService
+from apps.core.formatting import format_money
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
-from apps.inventory.services import StockService
+from apps.inventory.services import StockService, whole_pieces_error
 from apps.sales.models import (
     B2BReturnDiscrepancyClosure,
     B2BReturnDiscrepancyClosureItem,
@@ -173,6 +174,8 @@ class B2BTransferService:
                 raise B2BTransferServiceError(
                     f"{item.product_variant.name} uchun qabul miqdori noto'g'ri (0 dan {max_qty} gacha bo'lishi kerak)."
                 )
+            if message := whole_pieces_error(item.product_variant, accepted_qty):
+                raise B2BTransferServiceError(message)
 
             if accepted_qty > 0:
                 target_variant = None
@@ -481,6 +484,8 @@ class B2BTransferService:
                     f"{item.product_variant.name} uchun qabul miqdori 0 dan "
                     f"{item.b2b_return_pending_quantity} gacha bo‘lishi kerak."
                 )
+            if message := whole_pieces_error(item.product_variant, quantity, remaining=item.b2b_return_pending_quantity):
+                raise B2BTransferServiceError(message)
             requested.append((item, quantity))
 
         try:
@@ -663,6 +668,8 @@ class B2BTransferService:
                     f"{item.product_variant.name} uchun yopiladigan miqdor 0 dan "
                     f"{item.b2b_return_pending_quantity} gacha bo‘lishi kerak."
                 )
+            if message := whole_pieces_error(item.product_variant, quantity, remaining=item.b2b_return_pending_quantity):
+                raise B2BTransferServiceError(message)
             requested.append((item, quantity))
 
         try:
@@ -765,7 +772,7 @@ class B2BTransferService:
             type=Notification.TYPE_B2B_REJECTED,
             title="B2B qaytish tafovuti yopildi",
             message=(
-                f"{sale.receipt_number} bo‘yicha {amount_total} {sale.currency} moliyaviy tuzatish qilindi. "
+                f"{sale.receipt_number} bo‘yicha {format_money(amount_total, sale.currency)} moliyaviy tuzatish qilindi. "
                 "Ombor qoldig‘i o‘zgartirilmadi."
             ),
             link=f"/sales/{sale.id}/",

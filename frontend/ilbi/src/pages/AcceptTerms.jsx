@@ -182,7 +182,7 @@ export default function AcceptTerms() {
               letterSpacing: '-0.02em',
             }}
           >
-            Foydalanish Shartlari & Maxfiylik Kelishuvi
+            Foydalanish shartlari va maxfiylik kelishuvi
           </h1>
           <p
             style={{
@@ -233,7 +233,7 @@ export default function AcceptTerms() {
                 <FileText size={17} />
               </div>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                1. Ommaviy Oferta Shartnomasi
+                1. Ommaviy oferta shartnomasi
               </h3>
             </div>
             <p
@@ -296,7 +296,7 @@ export default function AcceptTerms() {
                 <ShieldCheck size={17} />
               </div>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                2. Maxfiylik va Shaxsiy Ma’lumotlar Siyosati
+                2. Maxfiylik va shaxsiy ma’lumotlar siyosati
               </h3>
             </div>
             <p
@@ -358,7 +358,7 @@ export default function AcceptTerms() {
                 <AlertCircle size={17} />
               </div>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                3. Xizmatdan Foydalanish Qoidalari & Xavfsizlik
+                3. Xizmatdan foydalanish qoidalari va xavfsizlik
               </h3>
             </div>
             <p

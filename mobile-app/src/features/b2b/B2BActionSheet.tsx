@@ -14,6 +14,7 @@ import { quantityMilli } from '../../domain/quantity';
 import { formError } from '../../api/validation';
 import { decimalQuantity, pendingQuantity, type B2BDraft, type B2BKind, type B2BSale } from './model';
 import { acknowledgeB2B, submitB2B, type AcceptedB2B } from './commands';
+import { failureDetails } from '../../api/errors';
 
 const labels: Record<B2BKind, string> = { accept: 'Tovarlarni qabul qilish', reject: 'Rad etish va qaytarishni kutish', receive: 'Jismonan qaytgan tovarni qabul qilish', close_discrepancy: 'Qaytish tafovutini yopish' };
 type RowDraft = { quantity: string; variant: PickValue | null; category: PickValue | null };
@@ -47,7 +48,7 @@ export function B2BActionSheet({ sale, kind, onClose, onDone }: { sale: B2BSale;
         await submitB2B(original, user, activeTenant, setAccepted, value => { recorded.current = value ? original : null; setPending(value); });
       }
       completed.current = true; await onDone();
-    } catch (failure: any) { fields.capture(failure); setError(failure.message || 'B2B amali tasdiqlanmadi.'); }
+    } catch (failure) { fields.capture(failure); setError(failureDetails(failure).message || 'B2B amali tasdiqlanmadi.'); }
     finally { lock.current = false; setBusy(false); }
   };
   const disabled = busy || pending;

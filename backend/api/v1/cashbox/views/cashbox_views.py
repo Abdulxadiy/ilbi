@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from api.mixins import OwnerStaffOnlyAPIView
-from api.pagination import StandardResultsSetPagination
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import ShiftStatusSerializer, optional_pagination
 from api.v1.cashbox.serializers import (
@@ -28,7 +28,8 @@ def filter_cashbox_rows(queryset, request, text_field):
         condition = Q(**{f"{text_field}__icontains": search})
         if queryset.model == DailyCashReport:
             condition |= Q(closed_by__first_name__icontains=search) | Q(closed_by__last_name__icontains=search)
-            if search.isdigit():
+            # isdigit() is also true for characters such as "²" that int() rejects.
+            if search.isascii() and search.isdigit():
                 condition |= Q(pk=int(search))
         else:
             condition |= Q(note__icontains=search)
@@ -66,7 +67,7 @@ class CashExpenseListCreateView(_BaseCashboxAPIView):
         expenses = filter_cashbox_rows(expenses, request, "category")
         if request.query_params.get("page"):
             return cashbox_page(expenses, request, CashExpenseSerializer)
-        serializer = CashExpenseSerializer(expenses, many=True)
+        serializer = CashExpenseSerializer(unpaginated(expenses), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(request=CashExpenseSerializer, responses={201: CashExpenseSerializer})
@@ -103,7 +104,7 @@ class CashIncomeListCreateView(_BaseCashboxAPIView):
         incomes = filter_cashbox_rows(incomes, request, "source")
         if request.query_params.get("page"):
             return cashbox_page(incomes, request, CashIncomeSerializer)
-        serializer = CashIncomeSerializer(incomes, many=True)
+        serializer = CashIncomeSerializer(unpaginated(incomes), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(request=CashIncomeSerializer, responses={201: CashIncomeSerializer})
@@ -182,9 +183,9 @@ class DailyCashReportListView(_BaseCashboxAPIView):
     """
     @extend_schema(request=None, responses={200: optional_pagination(DailyCashReportListSerializer)})
     def get(self, request):
-        reports = DailyCashReport.objects.filter(tenant=self.tenant).select_related(
+        reports = CashboxService.with_void_totals(DailyCashReport.objects.filter(tenant=self.tenant).select_related(
             "tenant", "closed_by",
-        ).order_by("-closed_at", "-pk")
+        )).order_by("-closed_at", "-pk")
         reports = filter_cashbox_rows(reports, request, "staff_notes")
         if request.query_params.get("page"):
             return cashbox_page(reports, request, DailyCashReportListSerializer)
@@ -192,7 +193,7 @@ class DailyCashReportListView(_BaseCashboxAPIView):
             Prefetch("incomes", queryset=CashIncome.objects.select_related("recorded_by")),
             Prefetch("expenses", queryset=CashExpense.objects.select_related("recorded_by")),
         )
-        serializer = DailyCashReportSerializer(reports, many=True)
+        serializer = DailyCashReportSerializer(unpaginated(reports), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -203,7 +204,7 @@ class DailyCashReportDetailView(_BaseCashboxAPIView):
     @extend_schema(request=None, responses={200: DailyCashReportSerializer})
     def get(self, request, pk):
         report = get_object_or_404(
-            DailyCashReport.objects.select_related("tenant", "closed_by").prefetch_related(
+            CashboxService.with_void_totals(DailyCashReport.objects.all()).select_related("tenant", "closed_by").prefetch_related(
                 Prefetch("incomes", queryset=CashIncome.objects.select_related("recorded_by")),
                 Prefetch("expenses", queryset=CashExpense.objects.select_related("recorded_by")),
             ), tenant=self.tenant, pk=pk,

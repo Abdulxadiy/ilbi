@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { AuthProvider } from './src/features/auth/AuthContext';
+import { AppLockGate } from './src/features/auth/AppLock';
 import { CartProvider, useCart } from './src/features/cart/CartContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { isDesignPreview } from './src/dev/preview';
@@ -22,10 +23,12 @@ const ThemedApp: React.FC = () => {
     <SafeAreaView edges={['top']} style={styles.container}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {isDesignPreview && <View style={{ backgroundColor: '#e9dfc2', padding: 5 }}><Text style={{ color: '#3b3018', fontSize: 10, textAlign: 'center' }}>DIZAYN PREVIEW · Sun’iy ma’lumotlar · Haqiqiy savdo emas</Text></View>}
-      {persistenceError && <View accessibilityRole="alert" style={{ padding: 10, backgroundColor: colors.surface }}><Text style={{ color: colors.danger }}>{persistenceError}</Text><Text onPress={retryPersistence} accessibilityRole="button" style={{ paddingTop: 8, color: colors.text }}>Qayta urinish</Text></View>}
-      {saving && <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary, padding: 4, fontSize: 11 }}>Qoralama saqlanmoqda…</Text>}
-      <UpdateNotice />
-      <RootNavigator />
+      <AppLockGate>
+        {persistenceError && <View accessibilityRole="alert" style={{ padding: 10, backgroundColor: colors.surface }}><Text style={{ color: colors.danger }}>{persistenceError}</Text><Text onPress={retryPersistence} accessibilityRole="button" style={{ paddingTop: 8, color: colors.text }}>Qayta urinish</Text></View>}
+        {saving && <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary, padding: 4, fontSize: 11 }}>Qoralama saqlanmoqda…</Text>}
+        <UpdateNotice />
+        <RootNavigator />
+      </AppLockGate>
     </SafeAreaView>
   );
 };

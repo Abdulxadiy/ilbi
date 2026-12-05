@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from apps.core import event_clock as timezone
 
-from apps.inventory.services import StockService
+from apps.inventory.services import StockService, whole_pieces_error
 from apps.sales.models import Sale, SaleItem, SaleVoidLog, SaleVoidRequest
 from apps.sales.models.sale_model import SaleRefund
 from apps.cashbox.services.cashbox_service import CashboxService, CashboxServiceError
@@ -203,6 +203,8 @@ class VoidService:
             raise VoidServiceError(
                 f"Qaytariladigan miqdor mavjud qoldiqdan ({available_qty}) katta bo'lishi mumkin emas."
             )
+        if message := whole_pieces_error(sale_item.product_variant, quantity, remaining=available_qty):
+            raise VoidServiceError(message)
 
         reason = reason.strip()
         StockService.customer_return(

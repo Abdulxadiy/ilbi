@@ -1,12 +1,13 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import { localStore, sessionStore } from '../utils/brandStorage.js';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Plus,
   Store,
   Building2,
   MapPin,
+  Power,
   Send,
   ShieldCheck,
 } from 'lucide-react';
@@ -14,7 +15,10 @@ import { tenantApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import CustomSelect from '../components/common/CustomSelect';
+import { sellerProfileStatusLabel } from '../utils/paymentLabels';
+import { formatDateTime } from '../utils/displayFormat';
 
 const LEGAL_FORM_OPTIONS = [
   { value: 'ytt', label: 'YTT (Yakka tartibdagi tadbirkor)' },
@@ -26,8 +30,11 @@ export default function MyTenants() {
   const { user, refreshProfile } = useAuth();
   const { activeTenant, selectTenant } = useTenant();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [tenants, setTenants] = useState([]);
+  const [pausedTenants, setPausedTenants] = useState([]);
+  const [resumingId, setResumingId] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingTenant, setSavingTenant] = useState(false);
@@ -51,11 +58,14 @@ export default function MyTenants() {
     fiscal_provider: '',
   });
 
-  const loadTenants = async () => {
+  const loadTenants = useCallback(async () => {
     setLoading(true);
     try {
       const data = await tenantApi.getMyTenants();
       setTenants(Array.isArray(data) ? data : []);
+      // The page stays usable if only this part cannot be read.
+      const paused = await tenantApi.getMyPausedTenants().catch(() => []);
+      setPausedTenants(Array.isArray(paused) ? paused : []);
       const profileData = await tenantApi.getSellerProfiles();
       setProfiles(Array.isArray(profileData) ? profileData : []);
     } catch (error) {
@@ -63,11 +73,33 @@ export default function MyTenants() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     loadTenants();
-  }, []);
+  }, [loadTenants]);
+
+  const resumeTenant = async (tenant) => {
+    const accepted = await confirm({
+      title: 'Do‘konni qayta yoqish',
+      message: `“${tenant.name}” do‘koni yana ishlay boshlaydi: xodimlar kirib, savdo qila oladi. Davom etasizmi?`,
+      confirmText: 'Qayta yoqish',
+      cancelText: 'Bekor qilish',
+    });
+    if (!accepted) return;
+    setResumingId(tenant.id);
+    try {
+      await tenantApi.activateTenant(tenant.id);
+      await refreshProfile();
+      toast.success(`“${tenant.name}” do‘koni qayta yoqildi`);
+      await loadTenants();
+    } catch (error) {
+      toast.error(error.message || 'Do‘konni qayta yoqib bo‘lmadi');
+      await loadTenants();
+    } finally {
+      setResumingId(null);
+    }
+  };
 
   const createSellerProfile = async (event) => {
     event.preventDefault();
@@ -165,7 +197,7 @@ export default function MyTenants() {
     { value: '', label: 'Sotuvchi profiliga biriktirmaslik' },
     ...profiles.map((p) => ({
       value: String(p.id),
-      label: `${p.official_name} (${p.status_display || p.status})`,
+      label: `${p.official_name} (${sellerProfileStatusLabel(p)})`,
       badge:
         p.status === 'approved'
           ? 'Faol'
@@ -186,43 +218,7 @@ export default function MyTenants() {
 
   return (
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: '16px 20px 48px' }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              background: 'var(--primary-light)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--primary)',
-              boxShadow: '0 2px 10px rgba(var(--primary-rgb), 0.2)',
-            }}
-          >
-            <Store size={22} />
-          </div>
-          <div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 24,
-                fontWeight: 800,
-                color: 'var(--text-primary)',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Mening do‘konlarim
-            </h1>
-            <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--text-muted)' }}>
-              Har bir do‘konning katalogi, tovar qoldig‘i va kassasi alohida yuritiladi.
-            </p>
-          </div>
-        </div>
-      </div>
-
+      {/* The page title and its description are in the page header. */}
       {/* Stores List Section */}
       <section style={{ marginBottom: 36 }}>
         <div
@@ -274,10 +270,12 @@ export default function MyTenants() {
               style={{ color: 'var(--text-muted)', margin: '0 auto 12px', opacity: 0.5 }}
             />
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-              Hozircha do‘konlar mavjud emas
+              {pausedTenants.length ? 'Hozir ishlayotgan do‘kon yo‘q' : 'Hozircha do‘konlar mavjud emas'}
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-              Quyidagi forma orqali birinchi do‘koningizni yarating.
+              {pausedTenants.length
+                ? 'To‘xtatilgan do‘konlaringiz quyida ko‘rsatilgan.'
+                : 'Quyidagi forma orqali birinchi do‘koningizni yarating.'}
             </div>
           </div>
         ) : (
@@ -373,7 +371,7 @@ export default function MyTenants() {
                           {tenant.seller_profile ? (
                             <strong style={{ color: 'var(--text-secondary)' }}>
                               {tenant.seller_profile.official_name} (
-                              {tenant.seller_profile.status || 'faol'})
+                              {sellerProfileStatusLabel(tenant.seller_profile)})
                             </strong>
                           ) : (
                             <span style={{ fontStyle: 'italic' }}>biriktirilmagan</span>
@@ -401,7 +399,7 @@ export default function MyTenants() {
                             { value: '', label: 'Profil biriktirilmagan' },
                             ...profiles.map((p) => ({
                               value: String(p.id),
-                              label: `${p.official_name} · ${p.status_display || p.status}`,
+                              label: `${p.official_name} · ${sellerProfileStatusLabel(p)}`,
                             })),
                           ]}
                           size="sm"
@@ -452,6 +450,118 @@ export default function MyTenants() {
         )}
       </section>
 
+      {/* Switched-off stores: shown only when there are any */}
+      {!loading && pausedTenants.length > 0 && (
+        <section style={{ marginBottom: 36 }} aria-labelledby="paused-tenants-title">
+          <h2
+            id="paused-tenants-title"
+            style={{
+              margin: '0 0 14px',
+              fontSize: 16,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span>To‘xtatilgan do‘konlar</span>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '2px 9px',
+                borderRadius: 12,
+                background: 'var(--bg-chip)',
+                color: 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {pausedTenants.length} ta
+            </span>
+          </h2>
+          <div style={{ display: 'grid', gap: 14 }}>
+            {pausedTenants.map((tenant) => (
+              <div
+                key={tenant.id}
+                className="glass-card"
+                data-paused-tenant={tenant.id}
+                style={{
+                  padding: '18px 24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 20,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, flex: '1 1 260px' }}>
+                  <div
+                    style={{
+                      width: 46,
+                      height: 46,
+                      borderRadius: 14,
+                      background: 'var(--bg-chip)',
+                      color: 'var(--text-muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Store size={22} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <strong
+                      style={{
+                        display: 'block',
+                        fontSize: 16,
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {tenant.name}
+                    </strong>
+                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+                      {tenant.can_resume
+                        ? 'Siz to‘xtatgansiz. Do‘kon yopiq: unda hech kim ishlay olmaydi.'
+                        : 'Platforma tomonidan to‘xtatilgan. Qayta yoqish uchun qo‘llab-quvvatlash xizmatiga yozing.'}
+                    </div>
+                    {tenant.paused_at && (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                        To‘xtatilgan vaqt:{' '}
+                        {formatDateTime(tenant.paused_at)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {tenant.can_resume && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={resumingId === tenant.id}
+                    onClick={() => resumeTenant(tenant)}
+                    style={{
+                      padding: '8px 18px',
+                      borderRadius: 'var(--radius-sm, 10px)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Power size={15} />
+                    <span>{resumingId === tenant.id ? 'Yoqilmoqda…' : 'Qayta yoqish'}</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Forms Grid (Two Column on Desktop, Stacked on Mobile) */}
       <div
         style={{
@@ -494,6 +604,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-dokon-nomi"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -505,6 +616,7 @@ export default function MyTenants() {
               Do‘kon nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <input
+              id="my-tenants-dokon-nomi"
               className="input-field"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -516,6 +628,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-manzil-ixtiyoriy"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -527,6 +640,7 @@ export default function MyTenants() {
               Manzil (ixtiyoriy)
             </label>
             <input
+              id="my-tenants-manzil-ixtiyoriy"
               className="input-field"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -537,6 +651,7 @@ export default function MyTenants() {
 
           <div>
             <label
+              htmlFor="my-tenants-izoh-tavsif-ixtiyoriy"
               style={{
                 display: 'block',
                 fontSize: 13,
@@ -548,6 +663,7 @@ export default function MyTenants() {
               Izoh / Tavsif (ixtiyoriy)
             </label>
             <textarea
+              id="my-tenants-izoh-tavsif-ixtiyoriy"
               className="input-field"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -560,6 +676,7 @@ export default function MyTenants() {
           {profiles.length > 0 && (
             <div>
               <label
+                id="my-tenants-sotuvchi-profili-fiskal-malumotlar-label"
                 style={{
                   display: 'block',
                   fontSize: 13,
@@ -571,6 +688,7 @@ export default function MyTenants() {
                 Sotuvchi profili (Fiskal ma’lumotlar)
               </label>
               <CustomSelect
+                aria-labelledby="my-tenants-sotuvchi-profili-fiskal-malumotlar-label"
                 value={sellerProfile}
                 onChange={setSellerProfile}
                 options={sellerProfileOptions}
@@ -583,6 +701,7 @@ export default function MyTenants() {
           {tenants.length > 0 && (
             <div>
               <label
+                id="my-tenants-sozlamalarni-nusxalash-ixtiyoriy-label"
                 style={{
                   display: 'block',
                   fontSize: 13,
@@ -594,6 +713,7 @@ export default function MyTenants() {
                 Sozlamalarni nusxalash (ixtiyoriy)
               </label>
               <CustomSelect
+                aria-labelledby="my-tenants-sozlamalarni-nusxalash-ixtiyoriy-label"
                 value={copyFrom}
                 onChange={setCopyFrom}
                 options={copyFromOptions}
@@ -712,7 +832,7 @@ export default function MyTenants() {
                             : 'var(--accent-amber)',
                         }}
                       >
-                        {profile.status_display || profile.status}
+                        {sellerProfileStatusLabel(profile)}
                       </span>
                     </div>
 
@@ -799,6 +919,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                id="my-tenants-legal-form-label"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -809,7 +930,7 @@ export default function MyTenants() {
               >
                 Tashkiliy-huquqiy shakli <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <CustomSelect data-api-field="legal_form"
+              <CustomSelect aria-labelledby="my-tenants-legal-form-label" data-api-field="legal_form"
                 value={profileForm.legal_form}
                 onChange={(val) => setProfileForm({ ...profileForm, legal_form: val })}
                 options={LEGAL_FORM_OPTIONS}
@@ -820,6 +941,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-official-name"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -830,7 +952,7 @@ export default function MyTenants() {
               >
                 Rasmiy nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="official_name"
+              <input id="my-tenants-official-name" data-api-field="official_name"
                 className="input-field"
                 required
                 maxLength={200}
@@ -844,6 +966,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-tax-identifier"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -854,7 +977,7 @@ export default function MyTenants() {
               >
                 STIR yoki tegishli identifikator <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
-              <input data-api-field="tax_identifier"
+              <input id="my-tenants-tax-identifier" data-api-field="tax_identifier"
                 className="input-field"
                 required={!editingProfileId}
                 maxLength={20}
@@ -868,6 +991,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-tax-regime"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -878,7 +1002,7 @@ export default function MyTenants() {
               >
                 Soliq rejimi (ixtiyoriy)
               </label>
-              <input data-api-field="tax_regime"
+              <input id="my-tenants-tax-regime" data-api-field="tax_regime"
                 className="input-field"
                 maxLength={100}
                 placeholder="Masalan: Aylanmadan olinadigan soliq (4%)"
@@ -891,6 +1015,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-permitted-activity"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -901,7 +1026,7 @@ export default function MyTenants() {
               >
                 Ruxsatli faoliyat turi (ixtiyoriy)
               </label>
-              <textarea data-api-field="permitted_activity"
+              <textarea id="my-tenants-permitted-activity" data-api-field="permitted_activity"
                 className="input-field"
                 rows={2}
                 placeholder="Masalan: Uyali aloqa vositalari va aksessuarlari savdosi..."
@@ -915,6 +1040,7 @@ export default function MyTenants() {
 
             <div>
               <label
+                htmlFor="my-tenants-fiscal-provider"
                 style={{
                   display: 'block',
                   fontSize: 12.5,
@@ -925,7 +1051,7 @@ export default function MyTenants() {
               >
                 Fiskal provayder (ixtiyoriy)
               </label>
-              <input data-api-field="fiscal_provider"
+              <input id="my-tenants-fiscal-provider" data-api-field="fiscal_provider"
                 className="input-field"
                 maxLength={150}
                 placeholder="Masalan: Soliq servis / E-POS"

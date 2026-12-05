@@ -1,7 +1,7 @@
 {
   "name": "ilbi-desktop",
   "productName": "ILBI",
-  "version": "1.4.0",
+  "version": "1.10.2",
   "private": true,
   "description": "ILBI offline savdo dasturi",
   "author": "ILBI",
@@ -15,7 +15,7 @@
     "pack": "npm run build:ui && electron-builder --dir"
   },
   "devDependencies": {
-    "electron": "44.9.3",
+    "electron": "44.12.1",
     "electron-builder": "26.15.3"
   },
   "build": {

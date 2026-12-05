@@ -3,10 +3,10 @@ import pytest
 from decimal import Decimal
 from unittest.mock import patch
 
-from apps.sales.models import Counterparty, DebtPayment, Notification
+from apps.sales.models import Notification
 from apps.sales.services import DebtService, DebtServiceError
 from apps.tg_bot.models import TelegramContact
-from tests.factories import CounterpartyFactory, OwnerFactory, StaffFactory, PlatformAdminFactory
+from tests.factories import CounterpartyFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -194,6 +194,7 @@ class TestDebtThresholdNotifications:
         )
         assert notifs.count() == 1
         assert "USD" in notifs.first().title
+        assert notifs.first().message == f"{cp.name} ning qarzi $1,500.00 ga yetdi!"
 
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_crossing_uzs_threshold_sends_telegram_to_owner(self, mock_delay, tenant, owner, django_capture_on_commit_callbacks):
@@ -214,7 +215,7 @@ class TestDebtThresholdNotifications:
         assert args[0] == "chat_owner_123"
         assert "QARZ CHEGARASI OGOHLANTIRISHI" in args[1]
         assert "Alijon" in args[1]
-        assert "12,000,000.00 UZS" in args[1]
+        assert "12\u00a0000\u00a0000 UZS" in args[1]
 
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_crossing_usd_threshold_sends_telegram_to_owner(self, mock_delay, tenant, owner, django_capture_on_commit_callbacks):
@@ -235,6 +236,31 @@ class TestDebtThresholdNotifications:
         assert args[0] == "chat_owner_123"
         assert "Valijon" in args[1]
         assert "$1,500.00" in args[1]
+
+    def test_debt_warning_waits_for_the_commit_and_is_never_sent_inline(self, tenant, owner, django_capture_on_commit_callbacks):
+        # The warning is queued after the sale commits, never sent from inside its transaction;
+        # a queue that is down is logged and does not fail a sale that is already saved.
+        TelegramContact.objects.create(phone_number=owner.phone_number, chat_id="chat_owner_123")
+        cp = CounterpartyFactory(tenant=tenant, debt_balance_uzs=Decimal("12000000.00"), last_notified_debt_step_uzs=0)
+        with (
+            patch("apps.sales.tasks.send_async_telegram_message_task.delay") as queue,
+            patch("apps.tg_bot.services.send_telegram_message") as send_now,
+        ):
+            with django_capture_on_commit_callbacks(execute=False) as callbacks:
+                DebtService.check_threshold_and_notify(cp)
+            assert len(callbacks) == 1
+            queue.assert_not_called()
+            callbacks[0]()
+            queue.assert_called_once()
+            send_now.assert_not_called()
+        with (
+            patch("apps.sales.tasks.send_async_telegram_message_task.delay", side_effect=ConnectionError("broker down")) as queue,
+            patch("apps.tg_bot.services.send_telegram_message") as send_now,
+        ):
+            with django_capture_on_commit_callbacks(execute=True):
+                DebtService._notify_owner_telegram(cp, currency="UZS", balance=cp.debt_balance_uzs)
+            queue.assert_called_once()
+            send_now.assert_not_called()
 
     @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
     def test_notify_on_debt_disabled_does_not_send_telegram(self, mock_delay, tenant, owner):

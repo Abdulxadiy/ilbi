@@ -1,8 +1,8 @@
 import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
-from apps.accounts.models import User, Employee
-from tests.factories import PlatformAdminFactory, OwnerFactory, StaffFactory, TenantFactory
+from apps.accounts.models import Employee
+from tests.factories import OwnerFactory, StaffFactory, TenantFactory
 from api.v1.tenants.serializers import TenantAdminSerializer, TenantOwnerSerializer
 from api.v1.accounts.serializers import EmployeeOutputSerializer
 

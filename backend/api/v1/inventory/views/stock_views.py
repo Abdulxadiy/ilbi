@@ -4,6 +4,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
 from api.query_params import positive_id
 from api.schema import optional_pagination
@@ -91,7 +92,7 @@ class StockListView(InventoryAPIView):
                 StockOutputSerializer(page_data, many=True, context={"request": request}).data
             )
 
-        return Response(StockOutputSerializer(stock, many=True, context={"request": request}).data)
+        return Response(StockOutputSerializer(unpaginated(stock), many=True, context={"request": request}).data)
 
 
 class StockDetailView(InventoryAPIView):

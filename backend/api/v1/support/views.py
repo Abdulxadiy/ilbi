@@ -1,11 +1,10 @@
 import hashlib
 import logging
 import re
-from ipaddress import ip_address
 
 from django.conf import settings
 from django.core.cache import caches
-from django.db import ProgrammingError, transaction
+from django.db import IntegrityError, ProgrammingError, transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -19,10 +18,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from api.exceptions import error_response
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
 from apps.accounts.services.tenant_context_service import resolve_active_context
+from apps.core.utils.client_ip import client_ip
+from apps.support.media import LEGACY_AUDIO_TYPE, audio_extension, audio_type
 from apps.support.models import Conversation, Message
+from apps.support.quota import charge_guest_conversation, charge_guest_media
 from apps.support.tasks import enqueue_notification
 from apps.support.notifications import notify_support_message, mark_support_read, suppress_unassigned_operator_alerts
 
@@ -52,14 +55,9 @@ class SupportThrottle(SimpleRateThrottle):
         return "120/min"
 
     def get_ident(self, request):
-        # Both project Nginx configs append the actual client address. Do not
-        # include a client-supplied XFF prefix in the rate-limit identity.
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        candidate = forwarded.split(",")[-1].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
-        try:
-            return str(ip_address(candidate))
-        except ValueError:
-            return request.META.get("REMOTE_ADDR", "unknown")
+        # The address our proxy saw; a client-written X-Forwarded-For prefix
+        # never chooses the rate-limit identity.
+        return client_ip(request)
 
     def get_cache_key(self, request, view):
         ident = f"user:{request.user.pk}" if request.user.is_authenticated else self.get_ident(request)
@@ -74,6 +72,31 @@ class SupportWriteThrottle(SupportThrottle):
 
     def allow_request(self, request, view):
         return True if request.method in ("GET", "HEAD", "OPTIONS") else super().allow_request(request, view)
+
+
+def ranged_response(request, data, content_type):
+    """Serve ``data`` whole, or the single byte range a media player asked for."""
+    size = len(data)
+    requested = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("Range", "").strip())
+    if not requested or not (requested[1] or requested[2]):
+        response = HttpResponse(data, content_type=content_type)
+        response["Content-Length"] = str(size)
+        return response
+    if requested[1]:
+        first = int(requested[1])
+        last = min(int(requested[2]), size - 1) if requested[2] else size - 1
+    else:
+        first, last = max(size - int(requested[2]), 0), size - 1
+        if int(requested[2]) == 0:
+            first = size
+    if first >= size or first > last:
+        response = HttpResponse(status=416)
+        response["Content-Range"] = f"bytes */{size}"
+        return response
+    response = HttpResponse(data[first:last + 1], status=206, content_type=content_type)
+    response["Content-Range"] = f"bytes {first}-{last}/{size}"
+    response["Content-Length"] = str(last - first + 1)
+    return response
 
 
 def is_operator(request):
@@ -122,13 +145,9 @@ class SupportView(APIView):
         support_table = any(f'"{table}"' in str(exc) for table in ("support_conversation", "support_message"))
         if isinstance(exc, ProgrammingError) and missing_table and support_table:
             logger.error("Support tables are missing; apply the support migrations before serving chat requests.")
-            return Response(
-                {
-                    "error": {
-                        "code": "support_not_ready",
-                        "message": "Support is temporarily unavailable. Try again shortly.",
-                    }
-                },
+            return error_response(
+                "Yordam xizmati vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring.",
+                "support_not_ready",
                 status=503,
                 headers={"Retry-After": "30"},
             )
@@ -173,7 +192,7 @@ class ConversationsView(SupportView):
 
     @transaction.atomic
     def post(self, request):
-        data = StartSerializer(data=request.data)
+        data = StartSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         data.is_valid(raise_exception=True)
         values = data.validated_data
         if request.user.is_authenticated:
@@ -189,6 +208,9 @@ class ConversationsView(SupportView):
         tenant = None
         if request.user.is_authenticated and request.headers.get("X-Tenant-ID"):
             tenant = resolve_active_context(request.user, request.headers.get("X-Tenant-ID")).tenant
+        if not request.user.is_authenticated:
+            charge_guest_conversation(request)
+            charge_guest_media(request, values.get("image"), values.get("voice"))
         conversation = Conversation.objects.create(
             user=request.user if request.user.is_authenticated else None,
             guest_hash="" if request.user.is_authenticated else guest_hash(request),
@@ -349,7 +371,7 @@ class MessagesView(ConversationView):
     @transaction.atomic
     def post(self, request, pk):
         conversation = self.get_conversation(request, pk, lock=True)
-        serializer = SendSerializer(data=request.data)
+        serializer = SendSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         sender = "operator" if self.inbox else "visitor"
@@ -368,6 +390,8 @@ class MessagesView(ConversationView):
             raise ValidationError("Reopen the conversation before sending a message.")
         if self.inbox and (conversation.operator_id != request.user.pk or conversation.status != "active"):
             return Response({"detail": "Accept the conversation before replying."}, status=409)
+        if not request.user.is_authenticated:
+            charge_guest_media(request, data.get("image"), data.get("voice"))
 
         # Legacy personal threads remain private; bind only an explicitly
         # selected, authenticated visitor store, never an operator's guess.
@@ -420,11 +444,11 @@ class OperatorMessagesView(MessagesView):
     inbox = True
 
 
-@extend_schema_view(
-    get=extend_schema(responses={(200, 'image/jpeg'): OpenApiTypes.BINARY}),
-    post=extend_schema(exclude=True),
-)
+@extend_schema_view(get=extend_schema(responses={(200, 'image/jpeg'): OpenApiTypes.BINARY}))
 class ImageView(ConversationView):
+    # Read-only: the conversation actions inherited from the base do not apply here.
+    http_method_names = ["get", "head", "options"]
+
     def get(self, request, pk, message_id):
         conversation = self.get_conversation(request, pk)
         message = get_object_or_404(conversation.messages, pk=message_id, has_image=True)
@@ -444,18 +468,18 @@ class OperatorImageView(ImageView):
     inbox = True
 
 
-@extend_schema_view(
-    get=extend_schema(responses={(200, 'audio/webm'): OpenApiTypes.BINARY}),
-    post=extend_schema(exclude=True),
-)
+@extend_schema_view(get=extend_schema(responses={(200, 'audio/webm'): OpenApiTypes.BINARY}))
 class VoiceView(ConversationView):
+    # Read-only: the conversation actions inherited from the base do not apply here.
+    http_method_names = ["get", "head", "options"]
+
     def get(self, request, pk, message_id):
         conversation = self.get_conversation(request, pk)
         message = get_object_or_404(conversation.messages, pk=message_id, has_voice=True)
         data = bytes(message.voice_data) if message.voice_data else b""
-        response = HttpResponse(data, content_type="audio/webm")
-        response["Content-Length"] = str(len(data))
-        response["Content-Disposition"] = f'inline; filename="voice-{message_id}.webm"'
+        media_type = audio_type(data) or LEGACY_AUDIO_TYPE
+        response = ranged_response(request, data, media_type)
+        response["Content-Disposition"] = f'inline; filename="voice-{message_id}.{audio_extension(media_type)}"'
         response["X-Content-Type-Options"] = "nosniff"
         response["Accept-Ranges"] = "bytes"
         return response
@@ -590,28 +614,42 @@ class CustomerProfileView(SupportView):
         changed_fields = []
 
         user = conversation.user
-        if user:
-            user_fields = []
-            for field in ("first_name", "last_name", "contact_phone"):
-                if field in validated:
-                    setattr(user, field, validated[field])
-                    user_fields.append(field)
-            if user_fields:
-                user.save(update_fields=user_fields)
-                changed_fields.extend(user_fields)
-
         tenant = conversation.tenant or (user and getattr(user, "owned_tenants", None) and user.owned_tenants.first())
-        if tenant:
-            tenant_fields = []
-            if "tenant_name" in validated:
-                tenant.name = validated["tenant_name"]
-                tenant_fields.append('name')
-            if "tenant_address" in validated:
-                tenant.address = validated["tenant_address"]
-                tenant_fields.append('address')
-            if tenant_fields:
-                tenant.save(update_fields=tenant_fields)
-                changed_fields.extend('tenant_' + field for field in tenant_fields)
+        duplicate_name = ValidationError({"tenant_name": ["Bunday nomli do‘kon allaqachon mavjud."]})
+        if tenant and "tenant_name" in validated and (
+            type(tenant).objects.filter(name__iexact=validated["tenant_name"]).exclude(pk=tenant.pk).exists()
+        ):
+            raise duplicate_name
+
+        try:
+            # One unit: a refused shop name must not leave the contact fields half saved.
+            with transaction.atomic():
+                if user:
+                    user_fields = []
+                    for field in ("first_name", "last_name", "contact_phone"):
+                        if field in validated:
+                            setattr(user, field, validated[field])
+                            user_fields.append(field)
+                    if user_fields:
+                        user.save(update_fields=user_fields)
+                        changed_fields.extend(user_fields)
+
+                if tenant:
+                    tenant_fields = []
+                    if "tenant_name" in validated:
+                        tenant.name = validated["tenant_name"]
+                        tenant_fields.append('name')
+                    if "tenant_address" in validated:
+                        tenant.address = validated["tenant_address"]
+                        tenant_fields.append('address')
+                    if tenant_fields:
+                        tenant.save(update_fields=tenant_fields)
+                        changed_fields.extend('tenant_' + field for field in tenant_fields)
+        except IntegrityError as exc:
+            # Two operators renaming at once: the database constraint decides.
+            if "unique_tenant_name_ci" not in str(exc):
+                raise
+            raise duplicate_name from exc
 
         if changed_fields:
             from apps.core.models import AuditAction

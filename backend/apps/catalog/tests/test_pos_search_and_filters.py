@@ -6,11 +6,9 @@ from rest_framework import status
 from apps.catalog.services import ProductService
 from apps.inventory.services import StockService
 from apps.permissions.models import Permission
-from apps.sales.models import Counterparty, Sale
+from apps.sales.models import Sale
 from tests.factories import (
     CategoryFactory,
-    ProductFactory,
-    ProductVariantFactory,
     EmployeeFactory,
     StaffFactory,
     CounterpartyFactory,
@@ -149,7 +147,7 @@ def test_counterparty_and_sales_filters(api_client, tenant, staff_with_full_acce
     api_client.force_authenticate(user=staff_with_full_access)
 
     cp1 = CounterpartyFactory(tenant=tenant, name="Alisher Navoiy", phone_number="+998901112233", debt_balance_uzs=Decimal("150000"))
-    cp2 = CounterpartyFactory(tenant=tenant, name="Bobur Mirzo", phone_number="+998904445566", debt_balance_uzs=Decimal("0"))
+    CounterpartyFactory(tenant=tenant, name="Bobur Mirzo", phone_number="+998904445566", debt_balance_uzs=Decimal("0"))
 
     # Counterparty search
     resp = api_client.get(f"{COUNTERPARTIES_URL}?search=Alisher")

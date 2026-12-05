@@ -38,9 +38,12 @@ export function parseCashReport(value: any): CashReport {
 export function escapeHtml(value: unknown) { return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!)); }
 export function cashReportHtml(report: CashReport): string {
   if (!report.is_closed) throw Error('Faqat serverda yopilgan smena yakuniy Z-hisobot hisoblanadi.');
+  // Card refunds and voided debt come from servers that report them; older reports have none.
+  const voids = ([['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya']] as [string, string][])
+    .filter(([key]) => report[key + '_uzs'] != null);
   const labels: [string, string][] = [
     ['opening_cash', 'Boshlang‘ich qoldiq'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdo'],
-    ['total_sale_debt', 'Nasiya savdo'], ['collected_debt_cash', 'Qaytgan qarz'], ['refund_cash', 'Qaytarilgan pul'],
+    ['total_sale_debt', 'Nasiya savdo'], ['collected_debt_cash', 'Qaytgan qarz'], ['refund_cash', 'Qaytarilgan pul'], ...voids,
     ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'], ['expected_cash', 'Kutilgan naqd'],
     ['actual_cash', 'Sanab chiqilgan naqd'], ['discrepancy', 'Tafovut'],
   ];

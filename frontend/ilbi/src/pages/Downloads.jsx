@@ -162,7 +162,12 @@ export default function Downloads() {
           const response = await fetch('/downloads/releases.json', { signal: controller.signal, cache: 'no-store' });
           if (response.status === 404) { if (alive) setState({ loading: false, origin }); return; }
           if (!response.ok) throw Error('Yuklab olish serveri vaqtincha javob bermayapti. Birozdan keyin qayta urinib ko‘ring.');
-          manifest = await response.json();
+          // A server without a manifest may answer with the app's own page: nothing is published yet.
+          if ((response.headers.get('content-type') || '').includes('text/html')) { if (alive) setState({ loading: false, origin }); return; }
+          try { manifest = await response.json(); } catch (error) {
+            if (error.name === 'AbortError') throw error;
+            throw Error('Yuklamalar ro‘yxatini o‘qib bo‘lmadi. Birozdan keyin qayta tekshiring.');
+          }
         }
         if (manifest?.schema !== 1) throw Error('Yuklamalar ro‘yxatini o‘qib bo‘lmadi. Birozdan keyin qayta tekshiring.');
         if (alive) setState({ loading: false, origin, manifest });

@@ -84,3 +84,46 @@ test('a corrupt cached file is verified again and replaced before installation',
   await writeFile(join(cache, 'b'.repeat(40)+'-ILBI-1.2.0-linux-x64.tar.gz'), 'tampered');
   await updater.update(); assert.deepEqual(counts(), { downloads: 1, installations: 1 });
 });
+test('with a trusted signing key only entries it signed, unchanged, can be installed', () => {
+  const { generateKeyPairSync, sign } = require('node:crypto');
+  const { signedPayload } = require('../updater.cjs');
+  const pair = () => generateKeyPairSync('ed25519');
+  const trusted = pair(), stranger = pair();
+  const raw = key => key.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+  const keys = [raw(trusted.publicKey)];
+  const signed = (platform, item, key = trusted.privateKey) => ({ ...item, signature: sign(null, signedPayload(platform, item), key).toString('base64') });
+  // No trusted key yet: unsigned entries are accepted exactly as before.
+  assert(candidate({ linux: release() }, current, 'linux', []));
+  assert(candidate({ linux: signed('linux', release()) }, current, 'linux', keys));
+  assert(candidate({ windows: signed('windows', release('win32')) }, current, 'win32', keys));
+  const refused = (feed, platform = 'linux') => assert.throws(() => candidate(feed, current, platform, keys), /imzosi tasdiqlanmadi/);
+  refused({ linux: release() });
+  refused({ linux: signed('linux', release(), stranger.privateKey) });
+  refused({ linux: { ...signed('linux', release()), signature: 'A'.repeat(86) + '==' } });
+  // Every field that decides what gets installed is covered by the signature.
+  for (const changes of [{ sha256: 'c'.repeat(64) }, { bytes: body.length + 1 }, { buildTimestamp: 3000 }, { channel: 'stable' }]) {
+    refused({ linux: { ...signed('linux', release()), ...changes } });
+  }
+  const other = 'c'.repeat(40);
+  refused({ linux: { ...signed('linux', release()), sourceCommit: other, url: `/downloads/${other}/ILBI-1.2.0-linux-x64.tar.gz` } });
+  // A signed Windows entry cannot be replayed as a Linux one.
+  const windows = signed('windows', release('win32'));
+  refused({ linux: { ...release(), signature: windows.signature } });
+});
+test('every key the app trusts is a valid Ed25519 public key', () => {
+  const { UPDATE_SIGNING_KEYS, signingKey } = require('../updater.cjs');
+  for (const key of UPDATE_SIGNING_KEYS) assert.equal(signingKey(key).asymmetricKeyType, 'ed25519');
+});
+test('the updater refuses an unsigned feed once a key is trusted, and keeps the installed app', async t => {
+  const cache = await mkdtemp(join(tmpdir(), 'ilbi-updater-')); t.after(() => rm(cache, { recursive: true, force: true }));
+  const { generateKeyPairSync } = require('node:crypto');
+  const key = generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+  let downloads = 0;
+  const updater = new DesktopUpdater({ current, cache, platform: 'linux', signingKeys: [key], install: async () => { throw Error('must not install'); },
+    fetcher: async url => { if (url.endsWith('/releases.json')) return new Response(JSON.stringify({ schema: 1, linux: release() })); downloads++; return new Response(body); } });
+  await updater.check();
+  assert.equal(updater.status().phase, 'error');
+  assert.match(updater.status().message, /imzosi tasdiqlanmadi/);
+  await updater.update();
+  assert.equal(downloads, 0);
+});

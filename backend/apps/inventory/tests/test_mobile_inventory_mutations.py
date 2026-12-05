@@ -24,6 +24,7 @@ def client(user, tenant):
 
 
 def movement_payload(variant, **extra):
+    # A fractional quantity, so the variants that take it are sold by weight: “dona” moves in whole pieces.
     return {'product_variant_id': variant.pk, 'quantity': '1.250', 'note': 'Isolated inventory check', 'idempotency_key': str(uuid4()), **extra}
 
 
@@ -34,7 +35,7 @@ def test_capability_requires_tenant_permission(owner, tenant):
 
 
 def test_multi_line_intake_replay_keeps_original_movements_batches_cost_and_supplier(owner, tenant):
-    one, two = ProductVariantFactory(tenant=tenant), ProductVariantFactory(tenant=tenant)
+    one, two = ProductVariantFactory(tenant=tenant, unit='kg'), ProductVariantFactory(tenant=tenant, unit='kg')
     api = client(owner, tenant)
     body = {'idempotency_key': str(uuid4()), 'supplier': 'Isolated supplier', 'faktura_number': 'TEST-ONLY', 'items': [
         {'product_variant_id': one.pk, 'quantity': '1.250', 'cost_price': '7.50', 'batch_code': 'B-1', 'expires_on': '2028-01-01'},
@@ -61,7 +62,7 @@ def test_multi_line_intake_replay_keeps_original_movements_batches_cost_and_supp
     ('adjust/', 'out', 'tuzatish'),
 ])
 def test_distinct_stock_operations_replay_once(endpoint, direction, kind, owner, tenant):
-    variant = ProductVariantFactory(tenant=tenant)
+    variant = ProductVariantFactory(tenant=tenant, unit='kg')
     StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal('10'), cost_price=Decimal('5'), created_by=owner)
     body = movement_payload(variant, **({'direction': direction} if endpoint == 'adjust/' else {}))
     api = client(owner, tenant)
@@ -101,7 +102,7 @@ def test_key_cannot_cross_actor_or_operation_and_replay_reapplies_sensitive_fiel
     # Migration rollback tests can rebuild the older test permission seeds.
     supplier_permission, _ = Permission.objects.get_or_create(category='inventory', codename='view_supplier', defaults={'name': 'Yetkazib beruvchini ko‘rish'})
     member.permissions.add(supplier_permission)
-    variant = ProductVariantFactory(tenant=tenant); body = movement_payload(variant, cost_price='2.50', supplier='Private supplier')
+    variant = ProductVariantFactory(tenant=tenant, unit='kg'); body = movement_payload(variant, cost_price='2.50', supplier='Private supplier')
     api = client(staff, tenant); first = api.post(BASE + 'intake/', body, format='json'); assert first.status_code == 201, first.data
     assert first.data['cost_price'] == '2.50' and first.data['supplier'] == 'Private supplier'
     member.permissions.remove(*Permission.objects.filter(codename__in=['view_cost_price', 'view_supplier']))
@@ -180,7 +181,7 @@ def test_transfer_mapping_options_are_scoped_and_hide_other_store_categories_fro
 
 
 def test_receipt_completion_failure_rolls_back_stock_and_batches(owner, tenant, monkeypatch):
-    variant = ProductVariantFactory(tenant=tenant)
+    variant = ProductVariantFactory(tenant=tenant, unit='kg')
     original = InventoryMutationReceipt.save
 
     def fail_completed_receipt(receipt, *args, **kwargs):
@@ -202,7 +203,7 @@ def test_concurrent_same_key_creates_one_stock_movement(owner, tenant):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections
-    variant = ProductVariantFactory(tenant=tenant)
+    variant = ProductVariantFactory(tenant=tenant, unit='kg')
     body = movement_payload(variant, cost_price='2.50')
     barrier = Barrier(2)
 

@@ -2,7 +2,7 @@ import { useWorkspaceAction } from '../hooks/useWorkspaceAction';
 import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteVariantSelect from '../components/common/RemoteVariantSelect';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   PackagePlus,
   RefreshCw,
@@ -35,7 +35,9 @@ import { useTenant } from '../context/TenantContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
+const NO_FILTERS = {};
 const DEFAULT_INVENTORY_FILTERS = {
   stockSearch: '',
   stockCategory: 'all',
@@ -45,6 +47,15 @@ const DEFAULT_INVENTORY_FILTERS = {
   movementSearch: '',
 };
 
+function savedIntakeItemCount(userId, tenantId) {
+  try {
+    const draft = readAccountDraft('stock_intake_full_draft_v1', userId, tenantId, null);
+    return Array.isArray(draft?.items) ? draft.items.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default function Inventory() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -53,7 +64,6 @@ export default function Inventory() {
   const canViewSupplier = isOwner || activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
 
   const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'transfers' | 'deficits' | 'movements'
-  const [transfers, setTransfers] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [deficitsList, setDeficitsList] = useState([]);
   const [deficitCount, setDeficitCount] = useState(0);
@@ -62,6 +72,7 @@ export default function Inventory() {
   const [loadingOther, setLoading] = useState(false);
   const STOCK_PAGE_SIZE = 25;
   const MOVEMENT_PAGE_SIZE = 25;
+  const TRANSFER_PAGE_SIZE = 20;
   const [inventoryFilters, setInventoryFilters, resetInventoryFilters] = usePersistedState(
     `ilbi_inventory_filters_v2:${activeTenant?.id || 'pending'}`,
     DEFAULT_INVENTORY_FILTERS
@@ -85,11 +96,18 @@ export default function Inventory() {
     { search: movementSearch, type: inventoryFilters.movementType, date: inventoryFilters.movementDate },
     { tenantId: activeTenant?.id, pageSize: MOVEMENT_PAGE_SIZE, enabled: activeTab === 'movements' },
   );
-  const loading = loadingOther || loadingStock || loadingMovements;
+  const { items: transfers, total: transferCount, page: transferPage, setPage: setTransferPage,
+    refresh: refreshTransfers, loading: loadingTransfers, error: transferError, summary: transferSummary } = usePaginatedList(
+    inventoryApi.getTransfers, NO_FILTERS,
+    { tenantId: activeTenant?.id, pageSize: TRANSFER_PAGE_SIZE, enabled: activeTab === 'transfers' },
+  );
+  // Counted by the server over every transfer, not only the page on screen.
+  const pendingIncomingTransfers = transferSummary?.pending_incoming_count || 0;
+  const loading = loadingOther || loadingStock || loadingMovements || loadingTransfers;
   useEffect(() => {
-    const error = stockError || movementError;
+    const error = stockError || movementError || transferError;
     if (error) toast.error(error.message || 'Ombor ma’lumotlarini yuklab bo‘lmadi.');
-  }, [stockError, movementError, toast]);
+  }, [stockError, movementError, transferError, toast]);
 
   // Modals state
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
@@ -152,11 +170,8 @@ export default function Inventory() {
       if (activeTab === 'stock') {
         refreshStock();
       } else if (activeTab === 'transfers') {
-        const [res, availableTargets] = await Promise.all([
-          inventoryApi.getTransfers(), tenantApi.getTransferTargets(),
-        ]);
-        const list = res.results || res;
-        setTransfers(Array.isArray(list) ? list : []);
+        // The transfer list itself is paged by usePaginatedList above.
+        const availableTargets = await tenantApi.getTransferTargets();
         setTransferTargets(Array.isArray(availableTargets) ? availableTargets : []);
       } else if (activeTab === 'deficits') {
         const res = await inventoryApi.getDeficits(deficitSearch);
@@ -172,11 +187,12 @@ export default function Inventory() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, activeTenant?.id, deficitSearch, toast, refreshStock, refreshMovements]);
+  }, [activeTab, deficitSearch, toast, refreshStock, refreshMovements]);
 
+  // A different shop needs its own lists, so switching shops loads them again.
   useEffect(() => {
     if (activeTab !== 'stock' && activeTab !== 'movements') loadData();
-  }, [loadData, activeTab]);
+  }, [loadData, activeTab, activeTenant?.id]);
 
   useEffect(() => {
     refreshDeficitCount();
@@ -309,13 +325,7 @@ export default function Inventory() {
     }
   };
 
-  const formatQuantity = (qty, unit = 'dona') => {
-    const num = Number(qty || 0);
-    if (unit === 'dona' || num % 1 === 0) {
-      return `${Math.round(num)}`;
-    }
-    return `${parseFloat(num.toFixed(3))}`;
-  };
+  const formatQuantity = (qty, unit = 'dona') => formatNumber(qty, unit === 'dona' ? 0 : 3);
 
   const filteredStock = stockList;
   const paginatedStock = stockList;
@@ -333,14 +343,10 @@ export default function Inventory() {
     inventoryFilters.movementDate !== 'all';
 
 
-  // Count items in draft for badge display on "+ Tovar Kirimi" button
-  const draftItemsCount = useMemo(() => {
-    try {
-      const draft = readAccountDraft('stock_intake_full_draft_v1', user?.id, activeTenant?.id, null);
-      if (Array.isArray(draft?.items)) return draft.items.length;
-    } catch {}
-    return 0;
-  }, [intakeModalOpen, user?.id, activeTenant?.id]);
+  // Count items in draft for badge display on "+ Tovar Kirimi" button. The draft
+  // lives in browser storage, so it is read on each render, which also brings
+  // the count up to date when the intake window closes.
+  const draftItemsCount = savedIntakeItemCount(user?.id, activeTenant?.id);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -348,7 +354,11 @@ export default function Inventory() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {/* Row 1: Section Tabs */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+          <div
+            className="tab-strip"
+            onClick={(event) => event.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+            style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}
+          >
             <button
               onClick={() => setActiveTab('stock')}
               style={{
@@ -383,7 +393,7 @@ export default function Inventory() {
               }}
             >
               <span>Transferlar</span>
-              {transfers.filter((t) => t.status === 'pending' && String(t.destination_tenant) === String(activeTenant?.id)).length > 0 && (
+              {pendingIncomingTransfers > 0 && (
                 <span
                   style={{
                     fontSize: 10.5,
@@ -394,7 +404,7 @@ export default function Inventory() {
                     fontWeight: 800,
                   }}
                 >
-                  {transfers.filter((t) => t.status === 'pending' && String(t.destination_tenant) === String(activeTenant?.id)).length}
+                  {pendingIncomingTransfers}
                 </span>
               )}
             </button>
@@ -467,7 +477,7 @@ export default function Inventory() {
         </div>
 
         {/* Row 2: Action Buttons - ALWAYS stays cleanly below the tabs on all sections */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="action-strip" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {activeTab === 'stock' && isOwner && <>
             <ExcelExportButton endpoint="/inventory/stock/export/" params={{ scope: 'all' }}
               filename="ilbi-butun-ombor.xlsx" disabled={loading}
@@ -478,6 +488,7 @@ export default function Inventory() {
                 filename="ilbi-ombor-filtrlangan.xlsx" disabled={loading} label="Filtrlangan ro‘yxatni yuklash" />}
           </>}
           <button
+            className="action-strip-primary"
             onClick={() => {
               setSelectedVariantForIntake(null);
               setIntakeModalOpen(true);
@@ -716,7 +727,7 @@ export default function Inventory() {
                 whiteSpace: 'nowrap',
               }}
             >
-              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{stockCount}</strong> ta tovar
+              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{formatNumber(stockCount)}</strong> ta tovar
             </div>
         </div>
       )}
@@ -939,7 +950,7 @@ export default function Inventory() {
             })}
 
             <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
-              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{movementCount}</strong> ta harakat
+              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{formatNumber(movementCount)}</strong> ta harakat
             </div>
           </div>
         </div>
@@ -949,7 +960,7 @@ export default function Inventory() {
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
           {activeTab === 'batches' ? <StockBatchesPanel /> : activeTab === 'stock' ? (
-            <table style={{ width: '100%', minWidth: 800, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 800, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                   <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Tovar Varianti</th>
@@ -958,7 +969,7 @@ export default function Inventory() {
                   {canViewSupplier && (
                     <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Ta’minotchi</th>
                   )}
-                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi Tan Narxi</th>
+                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi tan narxi</th>
                   <th style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Mavjud Qoldiq</th>
                   <th style={{ padding: '14px 20px', textAlign: 'center', whiteSpace: 'nowrap' }}>Amallar</th>
                 </tr>
@@ -1021,7 +1032,7 @@ export default function Inventory() {
                         </td>
                       )}
                       <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                        {item.last_cost_price ? `${Number(item.last_cost_price).toLocaleString()} ${item.currency || 'UZS'}` : '—'}
+                        {item.last_cost_price ? `${formatNumber(Number(item.last_cost_price))} ${item.currency || 'UZS'}` : '—'}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                         <span
@@ -1077,15 +1088,16 @@ export default function Inventory() {
             activeTenant={activeTenant}
             isOwner={isOwner}
             transfers={transfers}
+            pendingIncomingCount={pendingIncomingTransfers}
             targets={transferTargets}
             categories={categories}
             loading={loading}
-            reload={loadData}
+            reload={refreshTransfers}
             toast={toast}
             confirm={confirm}
           />
         ) : activeTab === 'deficits' ? (
-          <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+          <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                 <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Tovar Varianti</th>
@@ -1271,7 +1283,7 @@ export default function Inventory() {
                         {isIn ? `+${formatQuantity(m.quantity, m.unit)}` : `-${formatQuantity(m.quantity, m.unit)}`} {m.unit || 'dona'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
-                        {m.cost_price ? `${Number(m.cost_price).toLocaleString()} ${m.currency || 'UZS'}` : '—'}
+                        {m.cost_price ? `${formatNumber(Number(m.cost_price))} ${m.currency || 'UZS'}` : '—'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 13 }}>
                         {canViewSupplier && m.supplier && (
@@ -1297,7 +1309,7 @@ export default function Inventory() {
                         {m.note || m.reason || (!m.supplier ? '—' : '')}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right', color: 'var(--text-secondary)', fontSize: 12 }}>
-                        {new Date(m.created_at).toLocaleString('uz-UZ')}
+                        {formatDateTime(m.created_at)}
                       </td>
                     </tr>
                   );
@@ -1322,6 +1334,15 @@ export default function Inventory() {
           totalItems={stockCount}
           pageSize={STOCK_PAGE_SIZE}
           onPageChange={setStockPage}
+        />
+      )}
+
+      {activeTab === 'transfers' && transferCount > TRANSFER_PAGE_SIZE && (
+        <Pagination
+          currentPage={transferPage}
+          totalItems={transferCount}
+          pageSize={TRANSFER_PAGE_SIZE}
+          onPageChange={setTransferPage}
         />
       )}
 
@@ -1351,14 +1372,15 @@ export default function Inventory() {
       />
 
       {/* Modal 2: Qoldiqni To‘g‘rilash (Stock Adjust) */}
-      <Modal isOpen={adjustModalOpen} onClose={() => setAdjustModalOpen(false)} title="Ombor Qoldig‘ini Tuzatish" maxWidth={760}>
+      <Modal isOpen={adjustModalOpen} onClose={() => setAdjustModalOpen(false)} title="Ombor qoldig‘ini tuzatish" maxWidth={760}>
         <form onSubmit={handleAdjustSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={formDirection === 'in'} />
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Tovar Varianti *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-label"
               enabled={adjustModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1370,10 +1392,11 @@ export default function Inventory() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label id="inventory-direction-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Yo‘nalish *
               </label>
               <CustomSelect
+                aria-labelledby="inventory-direction-label"
                 data-api-field="direction" value={formDirection}
                 onChange={(val) => setFormDirection(val)}
                 options={[
@@ -1384,10 +1407,11 @@ export default function Inventory() {
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="inventory-quantity" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Miqdor (dona) *
               </label>
               <input
+                id="inventory-quantity"
                 type="number"
                 step="0.001"
                 min="0.001"
@@ -1401,10 +1425,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Tuzatish Sababi / Izoh
             </label>
             <input
+              id="inventory-note"
               type="text"
               placeholder="Masalan: Yillik inventarizatsiya natijasi"
               data-api-field="note" value={formNote}
@@ -1433,10 +1458,10 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 3: Mijoz Qaytardi (Customer Return) */}
-      <Modal isOpen={customerReturnModalOpen} onClose={() => setCustomerReturnModalOpen(false)} title="Mijozdan Tovarni Qaytarib Olish (Cheksiz)" maxWidth={760}>
+      <Modal isOpen={customerReturnModalOpen} onClose={() => setCustomerReturnModalOpen(false)} title="Mijozdan tovarni qaytarib olish (cheksiz)" maxWidth={760}>
         <form onSubmit={handleCustomerReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={true} />
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 'var(--radius-sm)', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', color: '#93c5fa', fontSize: 13 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 'var(--radius-sm)', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', color: 'var(--accent-blue)', fontSize: 13 }}>
             <Info size={18} style={{ flexShrink: 0, marginTop: 2, color: '#60a5fa' }} />
             <div>
               <strong>Eslatma:</strong> Bu amal ombor qoldig‘ini qo‘lda/cheksiz oshirish uchun xizmat qiladi.
@@ -1446,10 +1471,11 @@ export default function Inventory() {
             </div>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-2-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarilgan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-2-label"
               enabled={customerReturnModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1460,10 +1486,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarilgan Miqdor (dona) *
             </label>
             <input
+              id="inventory-quantity-2"
               type="number"
               step="0.001"
               min="0.001"
@@ -1476,10 +1503,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-2" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytarish Sababi / Chek raqami
             </label>
             <input
+              id="inventory-note-2"
               type="text"
               placeholder="Masalan: Chek #582, o‘lchami to‘g‘ri kelmadi"
               data-api-field="note" value={formNote}
@@ -1508,14 +1536,15 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 4: Ta’minotchiga Qaytarish (Supplier Return) */}
-      <Modal isOpen={supplierReturnModalOpen} onClose={() => setSupplierReturnModalOpen(false)} title="Ta’minotchiga Tovarni Qaytarish" maxWidth={760}>
+      <Modal isOpen={supplierReturnModalOpen} onClose={() => setSupplierReturnModalOpen(false)} title="Ta’minotchiga tovarni qaytarish" maxWidth={760}>
         <form onSubmit={handleSupplierReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={false} />
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-3-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytariladigan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-3-label"
               enabled={supplierReturnModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1526,10 +1555,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Chiqariladigan Miqdor (dona) *
             </label>
             <input
+              id="inventory-quantity-3"
               type="number"
               step="0.001"
               min="0.001"
@@ -1542,10 +1572,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Izoh / Sabab / Ta’minotchi nomi
             </label>
             <input
+              id="inventory-note-3"
               type="text"
               placeholder="Masalan: Zavod braki, Ta’minotchi bilan kelishildi"
               data-api-field="note" value={formNote}
@@ -1574,7 +1605,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 5: Write-off / Hisobdan chiqarish */}
-      <Modal isOpen={writeOffModalOpen} onClose={() => setWriteOffModalOpen(false)} title="Hisobdan Chiqarish (Isrofgarchilik)" maxWidth={760}>
+      <Modal isOpen={writeOffModalOpen} onClose={() => setWriteOffModalOpen(false)} title="Hisobdan chiqarish (isrofgarchilik)" maxWidth={760}>
         <form onSubmit={handleWriteOffSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <BatchSelector variantId={selectedVariantId} data-api-field="batch_id" value={selectedBatch} onChange={setSelectedBatch} allowEmpty={false} />
           <div style={{ padding: 12, borderRadius: 'var(--radius-xs)', background: 'rgba(var(--danger-rgb), 0.1)', border: '1px solid rgba(var(--danger-rgb), 0.2)', color: 'var(--accent-rose)', fontSize: 13 }}>
@@ -1582,10 +1613,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label id="inventory-product-variant-id-4-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Hisobdan chiqariladigan Variant *
             </label>
             <RemoteVariantSelect
+              aria-labelledby="inventory-product-variant-id-4-label"
               enabled={writeOffModalOpen}
               data-api-field="product_variant_id" required value={selectedVariantId}
               onChange={(val) => { setSelectedVariantId(val); setSelectedBatch(''); }}
@@ -1596,10 +1628,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-quantity-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Hisobdan chiqariladigan Miqdor *
             </label>
             <input
+              id="inventory-quantity-4"
               type="number"
               step="0.001"
               min="0.001"
@@ -1612,10 +1645,11 @@ export default function Inventory() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="inventory-note-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Sabab (Buzilgan, Yaroqsiz, Siniq) *
             </label>
             <input
+              id="inventory-note-4"
               type="text"
               placeholder="Masalan: Tashish paytida sindi"
               data-api-field="note" value={formNote}
@@ -1645,7 +1679,7 @@ export default function Inventory() {
       </Modal>
 
       {/* Modal 6: Variant Stock Detail */}
-      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Ombor Qoldig‘i Tafsilotlari" maxWidth={500}>
+      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Ombor qoldig‘i tafsilotlari" maxWidth={500}>
         {selectedStockDetail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div
@@ -1687,9 +1721,9 @@ export default function Inventory() {
 
             <div style={{ display: 'grid', gridTemplateColumns: canViewSupplier && selectedStockDetail.supplier ? 'repeat(auto-fit, minmax(130px, 1fr))' : '1fr 1fr', gap: 12 }}>
               <div style={{ padding: '14px 16px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Oxirgi Tan Narxi</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Oxirgi tan narxi</div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {selectedStockDetail.last_cost_price ? `${Number(selectedStockDetail.last_cost_price).toLocaleString()} UZS` : 'Kiritilmagan'}
+                  {selectedStockDetail.last_cost_price ? `${formatNumber(Number(selectedStockDetail.last_cost_price))} UZS` : 'Kiritilmagan'}
                 </div>
               </div>
               <div style={{ padding: '14px 16px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>

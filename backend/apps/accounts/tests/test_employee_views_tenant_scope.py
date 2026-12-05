@@ -12,7 +12,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Employee
-from tests.factories import UserFactory, OwnerFactory, TenantFactory, EmployeeFactory
+from tests.factories import UserFactory, OwnerFactory, EmployeeFactory
 
 pytestmark = pytest.mark.django_db
 

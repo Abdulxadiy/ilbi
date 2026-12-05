@@ -1,8 +1,6 @@
 import pytest
 from decimal import Decimal
 
-from apps.accounts.models import User, Employee
-from apps.sales.models import Counterparty
 from apps.sales.services import CounterpartyService, CounterpartyServiceError
 from tests.factories import (
     CounterpartyFactory,
@@ -49,7 +47,7 @@ class TestCounterpartyCreate:
 
     def test_phone_alone_does_not_link_owner_shop(self, tenant):
         other_owner = OwnerFactory(phone_number="+998911112222")
-        other_tenant = TenantFactory(owner=other_owner)
+        TenantFactory(owner=other_owner)
 
         cp = CounterpartyService.create(
             tenant=tenant,

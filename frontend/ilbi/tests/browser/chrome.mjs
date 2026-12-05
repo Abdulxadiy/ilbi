@@ -64,6 +64,8 @@ export async function launchBrowser({ width = 1920, height = 1080, reducedMotion
     let sequence = 0;
     const waiting = new Map();
     const errors = [];
+    // Resolvers waiting for the next new document to finish parsing (see call('Page.navigate')).
+    const parsed = [];
     socket.addEventListener('message', ({ data }) => {
       const message = JSON.parse(data);
       if (message.id && waiting.has(message.id)) {
@@ -71,16 +73,31 @@ export async function launchBrowser({ width = 1920, height = 1080, reducedMotion
         waiting.delete(message.id); clearTimeout(timer);
         if (message.error) reject(new Error(JSON.stringify(message.error))); else resolve(message.result);
       }
+      if (message.method === 'Page.domContentEventFired') for (const resolve of parsed.splice(0)) resolve();
       if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') errors.push(message.params.entry.text);
       if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) errors.push(`${message.params.response.status} ${message.params.response.url}`);
     });
-    const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
       const id = ++sequence;
       const timer = setTimeout(() => { waiting.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 30000);
       waiting.set(id, { resolve, reject, timer });
       socket.send(JSON.stringify({ id, method, params }));
     });
+    // Page.navigate answers when the new document starts, before it has a body. Wait until it is
+    // parsed, so a check never meets a half-built page ("Cannot read properties of null").
+    const call = async (method, params = {}) => {
+      if (method !== 'Page.navigate') return send(method, params);
+      const ready = new Promise(resolve => parsed.push(resolve));
+      const result = await send(method, params);
+      // A failed or same-document navigation (only the #hash changes) parses no new document.
+      if (!result.errorText && result.loaderId) {
+        let timer;
+        await Promise.race([ready, new Promise(resolve => { timer = setTimeout(resolve, 30000); })]);
+        clearTimeout(timer);
+      }
+      return result;
+    };
     const evaluate = async expression => {
       const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);

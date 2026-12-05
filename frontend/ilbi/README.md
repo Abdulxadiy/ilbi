@@ -57,7 +57,7 @@ The global help launcher shows unread support replies. On POS, help is a header 
 
 ## Documentation images
 
-`MarkdownViewer` renders the current guides and resolves known Markdown document links into the help center. `DocImage` opens focused PNG screenshots in a native dialog with zoom and keyboard dismissal. Images come from `/api/v1/docs/images/` and use synthetic demo fixtures.
+`MarkdownViewer` renders the current guides and resolves known Markdown document links into the help center. `DocImage` opens focused WebP screenshots in a native dialog with zoom and keyboard dismissal. Images come from `/api/v1/docs/images/` and use synthetic demo fixtures.
 
 The source documentation is in [docs](../../docs/README.md). Support endpoint/setup details are in [SUPPORT.md](../../docs/SUPPORT.md). The capture script is `scripts/capture_guides.cjs` at repository root.
 

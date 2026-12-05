@@ -23,6 +23,7 @@ import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
 import CustomSelect from '../components/common/CustomSelect';
+import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
 const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0));
 
@@ -334,7 +335,7 @@ export default function B2BTransactions() {
               Kiruvchi B2B Fakturalar
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-              {inbox.total} ta kutilmoqda
+              {formatNumber(inbox.total)} ta kutilmoqda
             </div>
           </div>
         </div>
@@ -368,7 +369,7 @@ export default function B2BTransactions() {
               Jo‘natilgan B2B Tranzaksiyalar
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-              {outgoing.summary?.total_count ?? outgoing.total} ta faktura
+              {formatNumber(outgoing.summary?.total_count ?? outgoing.total)} ta faktura
             </div>
           </div>
         </div>
@@ -452,7 +453,7 @@ export default function B2BTransactions() {
                   color: activeTab === 'inbox' ? 'var(--text-on-primary)' : 'var(--on-success)',
                 }}
               >
-                {inbox.total}
+                {formatNumber(inbox.total)}
               </span>
             )}
           </button>
@@ -488,7 +489,7 @@ export default function B2BTransactions() {
                   color: activeTab === 'outgoing' ? '#fff' : 'var(--text-secondary)',
                 }}
               >
-                {outgoing.summary?.total_count ?? outgoing.total}
+                {formatNumber(outgoing.summary?.total_count ?? outgoing.total)}
               </span>
             )}
           </button>
@@ -552,7 +553,7 @@ export default function B2BTransactions() {
       {activeTab === 'inbox' && (
         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr
                   style={{
@@ -596,12 +597,12 @@ export default function B2BTransactions() {
                         {(b.items || []).length} xil pozitsiya
                       </td>
                       <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--primary)' }}>
-                        {Number(b.total_amount || 0).toLocaleString()} {b.currency || 'UZS'}
+                        {formatNumber(Number(b.total_amount || 0))} {b.currency || 'UZS'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                           <Clock size={13} />
-                          <span>{new Date(b.created_at).toLocaleString('uz-UZ')}</span>
+                          <span>{formatDateTime(b.created_at)}</span>
                         </div>
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
@@ -689,7 +690,7 @@ export default function B2BTransactions() {
       {activeTab === 'outgoing' && (
         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
               <thead>
                 <tr
                   style={{
@@ -771,10 +772,10 @@ export default function B2BTransactions() {
                           </span>
                         </td>
                         <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {Number(s.total_amount || 0).toLocaleString()} {s.currency || 'UZS'}
+                          {formatNumber(Number(s.total_amount || 0))} {s.currency || 'UZS'}
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
-                          {new Date(s.created_at).toLocaleString('uz-UZ')}
+                          {formatDateTime(s.created_at)}
                         </td>
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: 6 }}>
@@ -895,10 +896,11 @@ export default function B2BTransactions() {
                       </div>
                     ) : (
                       <>
-                        <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                        <label id={`b2b-accept-category-${item.id}-label`} style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                           Mahalliy kategoriyangiz *
                         </label>
                         <CustomSelect
+                          aria-labelledby={`b2b-accept-category-${item.id}-label`}
                           value={b2bAcceptCategoryByItem[item.id] || ''}
                           onChange={(val) => setB2BAcceptCategoryByItem((current) => ({ ...current, [item.id]: val }))}
                           options={[
@@ -938,13 +940,14 @@ export default function B2BTransactions() {
       </Modal>
 
       {/* Modal: Reject B2B Transfer */}
-      <Modal isOpen={b2bRejectModalOpen} onClose={() => setB2BRejectModalOpen(false)} title="B2B Fakturasini Rad Etish">
+      <Modal isOpen={b2bRejectModalOpen} onClose={() => setB2BRejectModalOpen(false)} title="B2B fakturasini rad etish">
         <form onSubmit={handleConfirmRejectB2B} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="b2b-transactions-rad-etish-sababi-majburiy" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Rad etish sababi (majburiy) *
             </label>
             <textarea
+              id="b2b-transactions-rad-etish-sababi-majburiy"
               rows={3}
               placeholder="Masalan: Tovar nomenklaturasi xato yuborilgan yoki narx to‘g‘ri kelmadi..."
               value={b2bRejectReason}
@@ -1091,7 +1094,7 @@ export default function B2BTransactions() {
                       {item.product_name} {item.product_variant_name && `— ${item.product_variant_name}`}
                     </div>
                     <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>
-                      Qaytishi kutilayotgan: {item.b2b_return_pending_quantity} {item.unit || 'dona'} · taxminiy tuzatish: {new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 2 }).format(amount)} {b2bDiscrepancySale?.currency || 'UZS'}
+                      Qaytishi kutilayotgan: {item.b2b_return_pending_quantity} {item.unit || 'dona'} · taxminiy tuzatish: {formatNumber(amount)} {b2bDiscrepancySale?.currency || 'UZS'}
                     </div>
                   </div>
                   <label style={{ fontSize: 12, color: 'var(--text-secondary)' }}>

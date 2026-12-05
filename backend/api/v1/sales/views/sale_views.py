@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission, IsActiveOwner
 from api.schema import optional_pagination
 from api.v1.sales.serializers import (
@@ -64,7 +65,8 @@ class SaleListCreateView(SalesAPIView):
 
         # QueryDict/HTML BooleanField treats an omitted optional checkbox as false.
         # Omission means all sales; only an explicitly supplied filter may exclude B2B.
-        if "b2b_only" in request.query_params:
+        # A supplied but empty value is dropped by validation, so it filters nothing.
+        if "b2b_only" in request.query_params and "b2b_only" in params:
             qs = qs.filter(b2b_target_tenant__isnull=not params["b2b_only"])
         search = request.query_params.get('search')
         if search:
@@ -107,7 +109,7 @@ class SaleListCreateView(SalesAPIView):
                 )
             return response
 
-        return Response(SaleOutputSerializer(qs, many=True, context={"request": request}).data)
+        return Response(SaleOutputSerializer(unpaginated(qs), many=True, context={"request": request}).data)
 
     @extend_schema(request=SaleCreateInputSerializer, responses={201: SaleOutputSerializer(many=True)})
     def post(self, request):

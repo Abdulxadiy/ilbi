@@ -9,7 +9,6 @@ import {
   Paperclip,
   Maximize2,
   Sparkles,
-  MessageSquare,
   Plus,
   Mic,
   Smile,
@@ -25,6 +24,7 @@ import VoicePlayer from './VoicePlayer';
 import StickerPicker, { StickerItem, STICKER_DICT } from './StickerPicker';
 import CustomerProfileModal from './CustomerProfileModal';
 import './support.css';
+import { formatTime } from '../../utils/displayFormat';
 
 function PrivateImage({ api, conversationId, messageId }) {
   const [url, setUrl] = useState('');
@@ -97,12 +97,17 @@ function HelpLauncherContent() {
     try {
       const saved = sessionStore.getItem('support_launcher_bottom');
       return saved ? parseInt(saved, 10) : null;
-    } catch (_) {
+    } catch {
       return null;
     }
   });
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef({ isDragging: false, startY: 0, startBottom: 0, hasMoved: false });
+
+  // Signed in, the launcher is a small round button in the page margin: the
+  // sidebar already names the help centre, and the wide pill covered row actions.
+  const compact = isAuthenticated || pathname === '/pos';
+  const inMargin = isAuthenticated && pathname !== '/pos';
 
   // Default safe positions: in POS sits safely above checkout (125px), otherwise 38px
   const defaultBottom = pathname === '/pos' ? 125 : 38;
@@ -139,7 +144,7 @@ function HelpLauncherContent() {
       if (dragRef.current.hasMoved) {
         setCustomBottom((latest) => {
           if (latest) {
-            try { sessionStore.setItem('support_launcher_bottom', String(latest)); } catch (_) {}
+            try { sessionStore.setItem('support_launcher_bottom', String(latest)); } catch {}
           }
           return latest;
         });
@@ -163,7 +168,7 @@ function HelpLauncherContent() {
     e.preventDefault();
     e.stopPropagation();
     setCustomBottom(null);
-    try { sessionStore.removeItem('support_launcher_bottom'); } catch (_) {}
+    try { sessionStore.removeItem('support_launcher_bottom'); } catch {}
   };
 
   // Listen for open event from anywhere in the app
@@ -479,10 +484,10 @@ function HelpLauncherContent() {
 
                 <form onSubmit={handleStartConversation} className="support-widget-start-form">
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                    <label htmlFor="help-launcher-subject" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
                       Mavzu (ixtiyoriy)
                     </label>
-                    <input data-api-field="subject"
+                    <input id="help-launcher-subject" data-api-field="subject"
                       type="text"
                       className="input-field"
                       placeholder="Masalan: Kassa yoki hisob-kitob"
@@ -493,10 +498,10 @@ function HelpLauncherContent() {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                    <label htmlFor="help-launcher-text" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
                       Savolingiz matni <span style={{ color: 'var(--accent-rose)' }}>*</span>
                     </label>
-                    <textarea data-api-field="text"
+                    <textarea id="help-launcher-text" data-api-field="text"
                       rows={3}
                       className="input-field"
                       required
@@ -613,7 +618,7 @@ function HelpLauncherContent() {
                             <StickerItem stickerId={msg.sticker} showLabel={false} />
                           )}
                           <div className="support-widget-bubble-time">
-                            {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {formatTime(msg.created_at)}
                           </div>
                         </div>
                       </div>
@@ -753,10 +758,10 @@ function HelpLauncherContent() {
         onPointerDown={handlePointerDown}
         onClick={handleLauncherClick}
         onDoubleClick={handleLauncherDoubleClick}
-        className={`support-launcher ${pathname === '/pos' ? 'compact' : ''} ${isOpen ? 'active-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
+        className={`support-launcher ${compact ? 'compact' : ''} ${inMargin ? 'in-margin' : ''} ${pathname === '/pos' ? 'on-pos' : ''} ${isOpen ? 'active-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
         style={{
           bottom: launcherBottom,
-          right: pathname === '/pos' ? 20 : 24,
+          right: inMargin ? 6 : pathname === '/pos' ? 20 : 24,
         }}
         aria-label={`${title}${unread ? ` (${unread})` : ''}`}
         title={isOpen ? 'Chatni yopish' : `${title} (O‘rnini surish uchun bosing va torting, joyiga qaytarish uchun 2 marta bosing)`}

@@ -149,7 +149,7 @@ export default function SetupAccount() {
           badgeLabel: 'Hisob:',
           badgeValue: verifiedUserHint || (accountUsername ? `@${accountUsername}` : phoneHint || null),
           showUsernameField: false,
-          submitText: 'Parolni Yangilash va Davom Etish',
+          submitText: 'Parolni yangilash va davom etish',
           step2Title: 'Xavfsizlik Tasdig‘i (Telegram 2FA)',
           step2Subtitle: 'Parolni yangilashni yakunlash uchun Telegram orqali yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Parol muvaffaqiyatli yangilandi! Tizimga xush kelibsiz.',
@@ -166,7 +166,7 @@ export default function SetupAccount() {
           badgeValue: position ? `${position}${tenantName ? ` • ${tenantName}` : ''}` : (tenantName || null),
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_kassir',
-          submitText: 'Hisobni Faollashtirish (2FA)',
+          submitText: 'Hisobni faollashtirish (2FA)',
           step2Title: 'Xodim Hisobini Tasdiqlash (2FA)',
           step2Subtitle: 'Ishni boshlash uchun Telegram botingizga yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Xush kelibsiz! Jamoa tizimiga muvaffaqiyatli kirdingiz.',
@@ -183,7 +183,7 @@ export default function SetupAccount() {
           badgeValue: tenantName || null,
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_owner',
-          submitText: 'Boshqaruvni Faollashtirish (2FA)',
+          submitText: 'Boshqaruvni faollashtirish (2FA)',
           step2Title: 'Boshqaruvni Tasdiqlash (Telegram 2FA)',
           step2Subtitle: 'Do‘kon boshqaruvini qabul qilish uchun Telegram orqali yuborilgan 6 xonali kodni kiriting',
           step2SuccessMsg: 'Do‘kon boshqaruvi muvaffaqiyatli qabul qilindi!',
@@ -201,7 +201,7 @@ export default function SetupAccount() {
           badgeValue: tenantName || null,
           showUsernameField: true,
           usernamePlaceholder: 'masalan: ali_owner',
-          submitText: 'Do‘konni Faollashtirish (2FA)',
+          submitText: 'Do‘konni faollashtirish (2FA)',
           step2Title: 'Do‘konni Faollashtirish (Telegram 2FA)',
           step2Subtitle: 'Do‘kon boshqaruv paneliga kirish uchun Telegram orqali yuborilgan 6 xonali tasdiqlash kodini kiriting',
           step2SuccessMsg: 'Do‘koningizga xush kelibsiz! Tizimga muvaffaqiyatli kirdingiz.',
@@ -465,7 +465,7 @@ export default function SetupAccount() {
               <Clock size={32} />
             </div>
             <h1 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 10px 0' }}>
-              Havola Muddati Tugagan
+              Havola muddati tugagan
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: 13.5, lineHeight: 1.6, margin: '0 0 24px 0' }}>
               {errorMsg || (purpose === 'reset_password'
@@ -563,8 +563,8 @@ export default function SetupAccount() {
                 {/* Username field: ONLY shown for onboarding purposes (new_owner, new_employee, transfer_owner), HIDDEN for reset_password! */}
                 {config.showUsernameField && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                      Foydalanuvchi Nomi (Username — Ixtiyoriy)
+                    <label htmlFor="username" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      Login (ixtiyoriy)
                     </label>
                     <div style={{ position: 'relative' }}>
                       <User
@@ -591,7 +591,7 @@ export default function SetupAccount() {
                 )}
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label htmlFor="new-password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Yangi Parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -616,6 +616,9 @@ export default function SetupAccount() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                      title={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                      aria-controls="new-password confirm-password"
                       style={{
                         position: 'absolute',
                         right: 14,
@@ -632,7 +635,7 @@ export default function SetupAccount() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  <label htmlFor="confirm-password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Parolni Qayta Kiriting <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -663,7 +666,7 @@ export default function SetupAccount() {
                   className="btn btn-primary"
                   style={{ marginTop: 8, padding: '13px' }}
                 >
-                  <span>{loading ? 'Saqlanmoqda...' : `${config.submitText} →`}</span>
+                  <span>{loading ? 'Saqlanmoqda...' : config.submitText}</span>
                   <ArrowRight size={18} />
                 </button>
 
@@ -717,7 +720,7 @@ export default function SetupAccount() {
 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="otp-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Telegram Tasdiqlash Kodi (6 xonali) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                     </label>
                     <span style={{ fontSize: 12, fontWeight: 700, color: otpTimeLeft > 30 ? 'var(--primary)' : 'var(--accent-rose)' }}>

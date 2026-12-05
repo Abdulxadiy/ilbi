@@ -16,6 +16,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { inventoryDraft, saveInventoryDraft, clearInventoryDraft, type InventoryDraft } from './drafts';
 import { executeInventory, confirmAcceptedInventory, InventoryAcknowledgementError, inventoryCommand, type InventoryAction, type AcceptedInventory, inventoryDecimal } from './commands';
 import { InventoryBatchPicker } from './InventoryBatchPicker';
+import { failureDetails } from '../../api/errors';
 
 export const inventoryLabels: Record<InventoryAction, string> = {
   intake: 'Tovar kirimi', 'batch-intake': 'Tezkor ko‘p qatorli kirim', adjust: 'Qoldiqni tuzatish',
@@ -103,7 +104,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
       await saveInventoryDraft(draft); assertAuthScope(scope);
       await executeInventory(command, draft.id, user, activeTenant); assertAuthScope(scope);
       await finish(draft);
-    } catch (failure: any) {
+    } catch (failure) {
       try {
         assertAuthScope(scope);
         if (!mounted.current) return;
@@ -113,7 +114,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
           const old = await getFinancialIntent(`inventory:${kind}:${target || 'new'}:${draft.id}`, user.id, activeTenant.id); assertAuthScope(scope);
           if (mounted.current) setFrozen(old?.status === 'pending');
         }
-        if (mounted.current) setError(failure.message || 'Ombor amali bajarilmadi.');
+        if (mounted.current) setError(failureDetails(failure).message || 'Ombor amali bajarilmadi.');
       } catch { /* A switched account must never receive a previous account's completion. */ }
     } finally { gate.current = false; if (mounted.current) setBusy(false); }
   };
@@ -121,7 +122,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
     if (gate.current) return;
     gate.current = true;
     try { if (draft && !done) await saveInventoryDraft(draft); onClose(); }
-    catch (failure: any) { setError(failure.message); }
+    catch (failure) { setError(failureDetails(failure).message); }
     finally { gate.current = false; }
   };
   const field = (label: string, name: string, keyboardType: 'default' | 'decimal-pad' = 'default') => <Input key={name} label={label} value={String(body[name] ?? '')} editable={!locked} keyboardType={keyboardType} error={form.errors[name]} onChangeText={value => edit({ [name]: value }, name)} />;

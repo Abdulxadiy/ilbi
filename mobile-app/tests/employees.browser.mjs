@@ -37,7 +37,7 @@ function adapter(contract, customerContract, adjustmentContract, debtFilterContr
   const encode = value => btoa(JSON.stringify(value));
   const jwt = encode({ alg: 'test-adapter-only' }) + '.' + encode({ user_id: 900007, exp: Math.floor(Date.now() / 1000) + 3600 }) + '.synthetic';
   const adjustments = new Map();
-  window.__parityQa = { requests: [], unexpected: [], adjustmentWrites: 0, importWrites: 0, seedCredit: () => { customer.debt_balance_uzs = '100.00'; customer.debt_balance_usd = '-10.00'; }, api: 'Controlled browser adapter; no live backend or native acceptance' };
+  window.__parityQa = { requests: [], unexpected: [], logouts: [], adjustmentWrites: 0, importWrites: 0, seedCredit: () => { customer.debt_balance_uzs = '100.00'; customer.debt_balance_usd = '-10.00'; }, api: 'Controlled browser adapter; no live backend or native acceptance' };
   const importContext = jobId => ({ protocol: 'ilbi-counterparty-import-v1', job_id: jobId, actor_id: 900007, tenant_id: tenantId });
   const quoteFor = body => {
     const signed = body.kind === 'credit_refund' ? -Number(body.amount) : Number(body.amount), balances = { UZS: customer.debt_balance_uzs, USD: customer.debt_balance_usd };
@@ -89,6 +89,8 @@ function adapter(contract, customerContract, adjustmentContract, debtFilterContr
     else if (path === '/auth/password-reset/verify/') data = { valid: true, purpose: 'new_employee', phase: 'password_required', has_username: false, username: '', phone_hint: '+99890***1234', tenant_name: 'QA store', position: 'Kassir' };
     else if (path === '/auth/password-reset/confirm/') data = { login_ticket: 'controlled-setup-ticket', phone_hint: '+99890***1234', telegram_linked: false, otp_sent: false };
     else if (path === '/auth/admin-login/telegram-status/') data = { telegram_linked: false };
+    // Signing out ends the sign-in on the server too, with the refresh token this session holds.
+    else if (path === '/auth/logout/' && method === 'POST') { window.__parityQa.logouts.push(body?.refresh === jwt); return new Response(null, { status: 204 }); }
     else { window.__parityQa.unexpected.push({ path, method }); return new Response(JSON.stringify({ detail: 'Unexpected controlled API path' }), { status: 503, headers: { 'Content-Type': 'application/json' } }); }
     return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
@@ -133,6 +135,14 @@ try {
   await waitFor(`document.body.innerText.includes('Native Contract')`, 'native team directory from sidebar');
   assert.equal(await browser.evaluate(`document.querySelectorAll('[role="tab"]').length`), 5);
   await screenshot('employees-light-390');
+  // Ending the job, blocking and archiving wait behind one menu that explains each; opening it sends nothing.
+  assert.equal(await browser.evaluate(`Boolean(document.querySelector('[aria-label="Ishdan bo‘shatish: Native Contract"]'))`), false);
+  await click('Boshqa amallar: Native Contract');
+  await waitFor(`document.body.innerText.includes('Faol ish munosabati tugatiladi')`, 'explained rarer employee actions');
+  await screenshot('employees-more-actions-390');
+  assert.equal(await browser.evaluate(`window.__parityQa.requests.filter(row => row.method !== 'GET' && row.path.includes('/employees/')).length`), 0);
+  await click('Yopish');
+  await waitFor(`!document.body.innerText.includes('Faol ish munosabati tugatiladi')`, 'closed employee actions menu');
   await click('Tahrirlash: Native Contract');
   await fill('Xodim emaili', 'invalid-email'); await click('Xodimni saqlash');
   await waitFor(`document.querySelector('input[aria-label="Xodim emaili"]')?.getAttribute('aria-invalid') === 'true'`, 'inline email validation');
@@ -235,6 +245,7 @@ try {
   assert.ok(await browser.evaluate('document.documentElement.scrollWidth <= 320')); await screenshot('customer-import-confirmed-320');
   await click('Menyu'); await click('Chiqish');
   await waitFor(`document.body.innerText.includes('Taklif orqali hisobni faollashtirish')`, 'logout returns to entry');
+  assert.deepEqual(await browser.evaluate('window.__parityQa.logouts'), [true]);
   await click('Taklif orqali hisobni faollashtirish');
   await waitFor(`document.querySelector('input[aria-label="Taklif yoki tiklash havolasi"]')`, 'native activation route');
   const link = 'https://ilbi.uz/setup-account?token=controlled-invitation-abcdef123456789';

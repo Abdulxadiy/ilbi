@@ -1,11 +1,12 @@
 import React from 'react';
+import { formatNumber } from '../../utils/displayFormat';
 
 export default function ReceiptTaxSummary({ sale, formatMoney }) {
   const config = sale?.receipt_snapshot;
   if (!config?.version || sale.tax_amount == null) return null;
   if (config.tax_regime === 'unspecified') return <div style={{ fontSize: 10 }}>Soliq rejimi belgilanmagan</div>;
   if (!config.is_vat_payer) return <div style={{ fontSize: 11, marginTop: 5 }}>QQSsiz</div>;
-  const rate = Number(config.vat_rate || 0).toLocaleString('uz-UZ');
+  const rate = formatNumber(Number(config.vat_rate || 0));
   return (
     <div style={{ fontSize: 11, marginTop: 8, lineHeight: 1.6 }}>
       {!config.price_includes_vat && (

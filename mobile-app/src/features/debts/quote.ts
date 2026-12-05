@@ -5,6 +5,7 @@ import { isIsoDate } from '../../domain/date';
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import type { DebtPayload } from './commands';
+import { failureDetails } from '../../api/errors';
 
 export const DEBT_QUOTE_PROTOCOL = 'ilbi-debt-payment-quote-v1';
 type MoneyPair = { UZS: string; USD: string };
@@ -87,9 +88,9 @@ export async function fetchDebtQuote(customerId: number, raw: DebtPayload, user:
   if (raw.branch_id != null) query.set('branch_id', String(branch));
   let value: unknown;
   try { value = await request(`/sales/counterparties/${customerId}/payments/quote/?${query}`, { method: 'GET' }); }
-  catch (failure: any) {
+  catch (failure) {
     assertAuthScope(scope);
-    if ([404, 405].includes(failure.status)) throw Error('Qarz to‘lovini hisoblash uchun serverni yangilash kerak. To‘lov yuborilmadi.');
+    if ([404, 405].includes(failureDetails(failure).status)) throw Error('Qarz to‘lovini hisoblash uchun serverni yangilash kerak. To‘lov yuborilmadi.');
     throw failure;
   }
   assertAuthScope(scope);

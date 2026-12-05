@@ -10,6 +10,7 @@ import { authApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import IlbiLogo from '../components/common/IlbiLogo';
 import IlbiIntroAnimation from '../components/common/IlbiIntroAnimation';
+import { rememberIntroSeen, shouldShowIntro } from '../utils/introSeen.js';
 import TelegramConnectionGate from '../components/auth/TelegramConnectionGate';
 import DesktopAccess from '../components/sync/DesktopAccess';
 import { readRememberedLogin, rememberLogin, forgetRememberedLogin } from '../utils/rememberedLogin';
@@ -23,7 +24,8 @@ export default function Login() {
   const { isDark, toggleTheme } = useTheme();
   const toast = useToast();
 
-  const [showIntro, setShowIntro] = useState(true);
+  // Shown on a browser's first visit only; the "Intro" button replays it.
+  const [showIntro, setShowIntro] = useState(shouldShowIntro);
   const [step, setStep] = useState(1); // 1 = credentials, 2 = Telegram binding, 3 = OTP
   const [rememberMe, setRememberMe] = useState(() => {
     const saved = localStore.getItem('ilbi_remember_me');
@@ -32,25 +34,12 @@ export default function Login() {
   const [username, setUsername] = useState(() => {
     return localStore.getItem('ilbi_remember_login') || '';
   });
-  const [password, setPassword] = useState(() => {
-    if (window.ilbiDesktop) return '';
-    const saved = localStore.getItem('ilbi_remember_pass_vault');
-    if (!saved) return '';
-    try {
-      const raw = saved.startsWith('v1:') ? saved.slice(3) : saved;
-      return decodeURIComponent(escape(atob(raw)));
-    } catch {
-      try {
-        const raw = saved.startsWith('v1:') ? saved.slice(3) : saved;
-        return atob(raw);
-      } catch {
-        return '';
-      }
-    }
-  });
+  const [password, setPassword] = useState('');
   const [loginTicket, setLoginTicket] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [requiresPassword, setRequiresPassword] = useState(false);
+  // A password filled in from the saved store is never shown on screen; editing it starts a new one.
+  const [passwordFromStore, setPasswordFromStore] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState('');
   const [credentialError, setCredentialError] = useState('');
@@ -69,7 +58,7 @@ export default function Login() {
     const edits = credentialEdits.current;
     readRememberedLogin('online', controller.signal).then(value => {
       if (!controller.signal.aborted && credentialEdits.current === edits && value) {
-        setUsername(value.username); setPassword(value.password);
+        setUsername(value.username); setPassword(value.password); setPasswordFromStore(Boolean(value.password));
         setRequiresPassword(Boolean(value.requiresPassword));
       }
     }).catch(() => {});
@@ -133,6 +122,10 @@ export default function Login() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // Changing the password with the old one also needs the Telegram code.
+  // null: not asked for yet; a string: the note shown above the code field.
+  const [changeCode, setChangeCode] = useState('');
+  const [changeCodeNote, setChangeCodeNote] = useState(null);
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [submittingStep1, setSubmittingStep1] = useState(false);
@@ -318,8 +311,15 @@ export default function Login() {
     await triggerPasswordReset(ident);
   };
 
+  const openChangeWithOld = () => {
+    setChangeCode('');
+    setChangeCodeNote(null);
+    setResetMode('change_with_old');
+  };
+
   const handleChangeWithOld = async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
     const loginUser = (resetIdentifier || username || '').trim();
     if (!loginUser) {
       toast.warning('Login kiritilishi shart');
@@ -334,8 +334,13 @@ export default function Login() {
       return;
     }
     if (newPassword !== confirmPassword) {
-      showFormErrors(e.currentTarget, { confirm_password: 'Yangi parollar bir-biriga mos kelmadi.' });
+      showFormErrors(form, { confirm_password: 'Yangi parollar bir-biriga mos kelmadi.' });
       toast.error('Yangi parollar bir-biriga mos kelmadi');
+      return;
+    }
+    const codeAsked = changeCodeNote !== null;
+    if (codeAsked && !/^\d{6}$/.test(changeCode)) {
+      showFormErrors(form, { verification_code: 'Telegramga yuborilgan 6 xonali kodni kiriting.' });
       return;
     }
     setResetLoading(true);
@@ -344,18 +349,33 @@ export default function Login() {
         login: loginUser,
         old_password: oldPassword,
         new_password: newPassword,
+        ...(codeAsked ? { verification_code: changeCode } : {}),
       });
       toast.success(res.detail || 'Parolingiz muvaffaqiyatli yangilandi!');
       setResetModalOpen(false);
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setChangeCode('');
+      setChangeCodeNote(null);
       setPassword('');
       setUsername(loginUser);
       if (passwordInputRef.current) {
         passwordInputRef.current.focus();
       }
     } catch (err) {
+      if (err.status === 428 && err.data?.error === 'otp_required') {
+        // The password was right; nothing has changed yet. The server has
+        // sent (or very recently sent) the code this account signs in with.
+        const where = err.data.phone_hint ? ` (${err.data.phone_hint})` : '';
+        setChangeCode('');
+        setChangeCodeNote(err.data.retry_after_seconds
+          ? `Tasdiqlash kodi yaqinda Telegramga yuborilgan${where}. O‘sha kodni kiriting.`
+          : `6 xonali tasdiqlash kodi Telegramga yuborildi${where}.`);
+        toast.info('Telegramga yuborilgan tasdiqlash kodini kiriting');
+        return;
+      }
+      if (err.data?.error === 'invalid_otp') showFormErrors(form, { verification_code: err.message });
       toast.error(err.message || 'Parolni yangilashda xatolik');
     } finally {
       setResetLoading(false);
@@ -378,7 +398,10 @@ export default function Login() {
       {/* Fullscreen Intro Animation */}
       {showIntro && (
         <IlbiIntroAnimation
-          onComplete={() => setShowIntro(false)}
+          onComplete={() => {
+            rememberIntroSeen();
+            setShowIntro(false);
+          }}
         />
       )}
 
@@ -415,7 +438,7 @@ export default function Login() {
           title="Kirish animatsiyasini qayta ko‘rish"
         >
           <Play size={13} fill="var(--primary)" color="var(--primary)" />
-          <span>Intro</span>
+          <span>Tanishtiruv</span>
         </button>
 
         <button
@@ -506,7 +529,7 @@ export default function Login() {
         {step === 1 ? (
           <form id="login-form" autoComplete={rememberMe ? 'on' : 'off'} onSubmit={handleStep1} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="username" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Foydalanuvchi nomi, telefon raqam yoki email
               </label>
               <div style={{ position: 'relative' }}>
@@ -523,7 +546,11 @@ export default function Login() {
                   type="text"
                   placeholder="admin, +998901234567 yoki email"
                   value={username}
-                  onChange={(e) => { credentialEdits.current += 1; setUsername(e.target.value); setCredentialError(''); }}
+                  onChange={(e) => {
+                    credentialEdits.current += 1; setUsername(e.target.value); setCredentialError('');
+                    // The saved password belongs to the saved login, not to the one now being typed.
+                    if (passwordFromStore) { setPassword(''); setPasswordFromStore(false); }
+                  }}
                   aria-invalid={credentialError ? true : undefined}
                   aria-describedby={credentialError ? 'credential-error' : undefined}
                   required
@@ -532,12 +559,12 @@ export default function Login() {
                 />
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                Username, tizimga biriktirilgan telefon raqam (+998...) yoki email orqali kiring
+                Login, tizimga biriktirilgan telefon raqam (+998...) yoki email orqali kiring
               </span>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+              <label htmlFor="password" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                 Maxfiy parol
               </label>
               <div style={{ position: 'relative' }}>
@@ -552,19 +579,30 @@ export default function Login() {
                   name="password"
                   disabled={submittingStep1 || loading}
                   autoComplete="current-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
+                  type={showPassword && !passwordFromStore ? 'text' : 'password'}
+                  placeholder="Parolingizni kiriting"
                   value={password}
-                  onChange={(e) => { credentialEdits.current += 1; setPassword(e.target.value); setCredentialError(''); }}
+                  onChange={(e) => {
+                    credentialEdits.current += 1; setCredentialError('');
+                    const typed = e.target.value;
+                    if (!passwordFromStore) { setPassword(typed); return; }
+                    // Any change to a saved password clears it, keeping only what was typed after its end, so the
+                    // reveal button can never show part of it.
+                    setPasswordFromStore(false);
+                    setPassword(typed.length > password.length && typed.startsWith(password) ? typed.slice(password.length) : '');
+                  }}
                   aria-invalid={credentialError ? true : undefined}
                   aria-describedby={credentialError ? 'credential-error' : undefined}
                   required
                   className="input-field"
                   style={{ paddingLeft: 42, paddingRight: 42 }}
                 />
-                <button
+                {!passwordFromStore && <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  title={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="password"
                   style={{
                     position: 'absolute',
                     right: 14,
@@ -576,7 +614,7 @@ export default function Login() {
                   }}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                </button>}
               </div>
 
               {/* Meni eslab qol & Parolni unutdingizmi */}
@@ -700,7 +738,7 @@ export default function Login() {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label htmlFor="otp-code" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                   Tasdiqlash kodi (OTP)
                 </label>
                 <span style={{ fontSize: 12, fontWeight: 700, color: otpTimeLeft > 30 ? 'var(--primary)' : 'var(--accent-rose)' }}>
@@ -892,12 +930,13 @@ export default function Login() {
             </p>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <label htmlFor="reset-identifier" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Foydalanuvchi nomi, telefon yoki email <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <User size={18} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: 14 }} />
                 <input
+                  id="reset-identifier"
                   type="text"
                   placeholder="admin, +998901234567 yoki email"
                   value={resetIdentifier}
@@ -951,7 +990,7 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Tiklash Havolasi Yuborildi
+                      Tiklash havolasi yuborildi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Elektron pochtangizni tekshiring
@@ -1003,7 +1042,7 @@ export default function Login() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setResetMode('change_with_old')}
+                    onClick={openChangeWithOld}
                     style={{
                       alignSelf: 'flex-start',
                       background: 'none',
@@ -1051,17 +1090,18 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Email Manzil Mavjud Emas
+                      Emailga yuborib bo‘lmadi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Akkauntga email biriktirilmagan
+                      Email biriktirilmagan yoki login noto‘g‘ri
                     </span>
                   </div>
                 </div>
 
                 <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                  Ushbu hisobga elektron pochta biriktirilmagan. Parolni eslab qolgan eski (joriy)
-                  parolingiz orqali yangilashingiz mumkin.
+                  Bu login bo‘yicha emailga havola yuborib bo‘lmadi. Loginni tekshiring. Hisobga elektron
+                  pochta biriktirilmagan bo‘lsa, parolni eslab qolgan eski (joriy) parolingiz orqali
+                  yangilashingiz mumkin.
                 </p>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
@@ -1074,7 +1114,7 @@ export default function Login() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setResetMode('change_with_old')}
+                    onClick={openChangeWithOld}
                     className="btn btn-primary"
                   >
                     Eski Parol Bilan Yangilash
@@ -1092,10 +1132,11 @@ export default function Login() {
             </p>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-login" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Foydalanuvchi nomi / Login
               </label>
               <input
+                id="change-password-login"
                 type="text"
                 value={resetIdentifier || username}
                 data-api-field="login"
@@ -1106,13 +1147,14 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-old" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Eski (joriy) parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
+                  id="change-password-old"
                   type={showOldPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
+                  placeholder="Hozirgi parolingiz"
                   value={oldPassword}
                   data-api-field="old_password"
                   onChange={(e) => setOldPassword(e.target.value)}
@@ -1123,6 +1165,9 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowOldPassword(!showOldPassword)}
+                  aria-label={showOldPassword ? 'Eski parolni yashirish' : 'Eski parolni ko‘rsatish'}
+                  title={showOldPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="change-password-old"
                   style={{
                     position: 'absolute',
                     right: 12,
@@ -1139,11 +1184,12 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-new" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Yangi parol <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
+                  id="change-password-new"
                   type={showNewPassword ? 'text' : 'password'}
                   placeholder="Kamida 8 ta belgi"
                   value={newPassword}
@@ -1156,6 +1202,9 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
+                  aria-label={showNewPassword ? 'Yangi parolni yashirish' : 'Yangi parolni ko‘rsatish'}
+                  title={showNewPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  aria-controls="change-password-new"
                   style={{
                     position: 'absolute',
                     right: 12,
@@ -1172,12 +1221,13 @@ export default function Login() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+              <label htmlFor="change-password-confirm" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                 Yangi parolni takrorlang <span style={{ color: 'var(--accent-rose)' }}>*</span>
               </label>
               <input
+                id="change-password-confirm"
                 type="password"
-                placeholder="••••••••"
+                placeholder="Yangi parolni qayta kiriting"
                 value={confirmPassword}
                 data-api-field="confirm_password"
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -1185,6 +1235,32 @@ export default function Login() {
                 required
               />
             </div>
+
+            {changeCodeNote !== null && (
+              <div>
+                <label htmlFor="change-password-code" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
+                  Telegram tasdiqlash kodi <span style={{ color: 'var(--accent-rose)' }}>*</span>
+                </label>
+                <input
+                  id="change-password-code"
+                  autoFocus
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={changeCode}
+                  data-api-field="verification_code"
+                  onChange={(e) => setChangeCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="input-field"
+                  style={{ letterSpacing: '0.3em', fontFamily: 'var(--font-mono, monospace)' }}
+                  required
+                />
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
+                  {changeCodeNote} Parol kod tasdiqlangandan keyingina almashadi.
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <button

@@ -1,5 +1,6 @@
 import { formError } from '../../api/validation';
 import { positiveId } from '../reports/model';
+import { failureDetails } from '../../api/errors';
 
 type Definition = { label: string; kind: 'text' | 'long' | 'boolean' | 'choice' | 'rate' | 'money' | 'time' | 'integer'; max?: number; options?: readonly { value: string; label: string }[] };
 const targets = [{ value: 'none', label: 'Yuborilmasin' }, { value: 'personal', label: 'Shaxsiy chat' }, { value: 'group', label: 'Guruh yoki kanal' }, { value: 'both', label: 'Shaxsiy chat va guruh' }];
@@ -79,7 +80,7 @@ export function sectionPatch(settings: StoreSettings, section: StoreSection, dra
     if (section === 'currency' && field === 'usd_rate' && draft.auto_usd_rate === true) continue;
     if (section === 'schedule' && (field === 'low_stock_weekday' && draft.low_stock_frequency !== 'weekly' || field === 'low_stock_day_of_month' && draft.low_stock_frequency !== 'monthly')) continue;
     try { values[field] = normalized(field, draft[field]); }
-    catch (error: any) { Object.assign(errors, error.data?.error?.details); }
+    catch (error) { Object.assign(errors, failureDetails(error).data?.error?.details); }
   }
   if (section === 'tax') {
     if (['unspecified', 'turnover'].includes(String(values.tax_regime)) && (values.is_vat_payer || values.profit_tax_enabled)) errors.tax_regime = 'QQS yoki foyda solig‘i uchun mos soliq rejimini tanlang.';

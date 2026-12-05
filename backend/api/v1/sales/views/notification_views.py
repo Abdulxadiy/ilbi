@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.mixins import TenantContextMixin
-from api.pagination import StandardResultsSetPagination
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.query_params import positive_id
 from api.v1.sales.serializers import NotificationOutputSerializer
 from apps.sales.models import Notification
@@ -45,7 +45,7 @@ class NotificationListView(TenantContextMixin, APIView):
                 min((row.pk for row in rows), default=None) if response.data['next'] and not after else None
             )
             return response
-        return Response(NotificationOutputSerializer(qs, many=True).data)
+        return Response(NotificationOutputSerializer(unpaginated(qs), many=True).data)
 
     @extend_schema(request=None, responses={204: None})
     def delete(self, request):

@@ -26,7 +26,7 @@ Yangilangan: **2026-10-21**. Qo‘llanmalar hozirgi kod va interfeysga moslashti
 2. Bitta vazifa uchun tegishli tugma, maydon yoki jadval qismini oling. Butun sahifa rasmini qo‘ymang.
 3. Raqam va strelka bilan ko‘rsating; matndagi qadamlar shu raqamlarga mos bo‘lsin. Tugma yozuvi yopilib qolmasin.
 4. Yangi rasmlarni `rasmlar/focused/`ga, kelib chiqish va crop ma’lumotlarini `manifest.json`ga yozing.
-5. Markdown ichida `../rasmlar/focused/nom.png` havolasini ishlating. Ilova uni `/api/v1/docs/images/nom.png`ga moslaydi; rasm bosilganda kattalashtirish ochiladi.
+5. Rasmni WebP formatida (sifat 85) saqlang: PNG’dan taxminan 5 baravar yengil, telefon internetida ham tez ochiladi. Suratga olish skriptlari WebP yozadi. Markdown ichida `../rasmlar/focused/nom.webp` havolasini ishlating. Ilova uni `/api/v1/docs/images/nom.webp`ga moslaydi; rasm bosilganda kattalashtirish ochiladi.
 6. Telefon ekranida ham o‘qilishini tekshiring. Eski rasmlarni hujjatdan uzing; tarixiy fayllarni qayta ishlatishdan oldin interfeysga solishtiring.
 
 ## Muhandislik hujjatlari

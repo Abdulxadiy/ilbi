@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AuditAction, AuditLog
 from apps.core.services.audit_service import AuditService
-from tests.factories import EmployeeFactory, OwnerFactory, PlatformAdminFactory, StaffFactory, TenantFactory
+from tests.factories import EmployeeFactory, StaffFactory, TenantFactory
 
 pytestmark = pytest.mark.django_db
 AUDIT_LOGS_URL = "/api/v1/audit/logs/"
@@ -115,7 +115,6 @@ class TestAuditLogAPI:
         assert res.data["results"][0]["actor"] == staff.id
 
     def test_price_change_via_catalog_patch_records_audit_log(self, api_client, tenant, owner):
-        from apps.catalog.models import ProductVariant
         from tests.factories import ProductVariantFactory
 
         variant = ProductVariantFactory(

@@ -11,6 +11,8 @@ export { ApiError } from './errors';
 type StoredSession = { origin: string; access: string | null; refresh: string | null; tenantId: string | null };
 let accessToken: string | null = null, refreshToken: string | null = null, activeTenantId: string | null = null;
 let authGeneration = 0;
+// "Meni eslab qol" off: the session stays in memory only and ends with the app.
+let persistSession = true;
 let writes: Promise<unknown> = Promise.resolve();
 const listeners = new Set<() => void>();
 const sessionKey = (origin = getServerScope()) => 'ilbi_session_' + [...origin].map(char => char.codePointAt(0)!.toString(16).padStart(6, '0')).join('');
@@ -25,6 +27,10 @@ export const onSessionCleared = (listener: () => void) => { listeners.add(listen
 export const getAccessToken = () => accessToken;
 export const getRefreshToken = () => refreshToken;
 export const getActiveTenantId = () => activeTenantId;
+export async function setSessionPersistence(persist: boolean) {
+  persistSession = persist;
+  if (!persist) await serializeWrite(() => secureStorage.removeItem(sessionKey()));
+}
 type AuthScope = { generation: number; server: string; tenantId: string | null; expectedUserId?: number; expectedTenantId?: number };
 // Identity comparison blocks stale UI callbacks; server authentication/permissions remain authoritative.
 export const captureAuthScope = (userId?: number, tenantId?: number): AuthScope => ({
@@ -55,7 +61,8 @@ export async function setTokens(access: string | null, refresh: string | null, p
   const next: StoredSession = { origin, access, refresh, tenantId: preserveSession ? activeTenantId : null };
   await serializeWrite(async () => {
     if (generation !== authGeneration || origin !== getServerScope()) throw new ApiError('Sessiya o‘zgargan.', 0, null, 0, 'SESSION_CHANGED');
-    await secureStorage.setItem(sessionKey(origin), JSON.stringify(next));
+    if (persistSession) await secureStorage.setItem(sessionKey(origin), JSON.stringify(next));
+    else await secureStorage.removeItem(sessionKey(origin));
     await AsyncStorage.removeItem(revokedKey(origin));
   });
   if (generation !== authGeneration) throw new ApiError('Sessiya o‘zgargan.', 0, null, 0, 'SESSION_CHANGED');
@@ -67,7 +74,7 @@ export async function setActiveTenantId(tenantId: string | null) {
   const generation = authGeneration, next = { ...record(), tenantId };
   await serializeWrite(async () => {
     if (generation !== authGeneration) throw new ApiError('Sessiya o‘zgargan.', 0, null, 0, 'SESSION_CHANGED');
-    if (next.access) await secureStorage.setItem(sessionKey(), JSON.stringify(next));
+    if (next.access && persistSession) await secureStorage.setItem(sessionKey(), JSON.stringify(next));
   });
   if (generation !== authGeneration) throw new ApiError('Sessiya o‘zgargan.', 0, null, 0, 'SESSION_CHANGED');
   activeTenantId = tenantId;
@@ -122,6 +129,16 @@ async function transport(url: string, options: RequestInit, timeoutMs: number): 
     if (options.signal?.aborted) throw error;
     throw new ApiError('Internet yoki server bilan aloqa uzildi. Amal natijasini tekshiring.', 0, null, 0, 'NETWORK');
   } finally { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); }
+}
+// Signing out ends the sign-in on the server too; deleting the tokens from this
+// phone alone would leave a copied refresh token usable until it expires.
+// Never throws: without a connection the sign-out stays local.
+export async function endServerSession(refresh: string | null = refreshToken, base = getApiBaseUrl()): Promise<boolean> {
+  if (isDesignPreview || !refresh || isTokenExpired(refresh)) return false;
+  try {
+    const response = await transport(base + '/auth/logout/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh }) }, 5000);
+    return response.ok;
+  } catch { return false; }
 }
 let refreshOperation: { generation: number; promise: Promise<string> } | null = null;
 export async function refreshAccessToken(): Promise<string> {

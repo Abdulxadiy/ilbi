@@ -98,7 +98,7 @@ class Tenant(models.Model):
     usd_rate = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=12800.00,
+        default=Decimal("12800.00"),
         help_text="Ichki dollar kursi (ko'rgazmali hisoblash uchun)",
     )
     auto_usd_rate = models.BooleanField(default=False, help_text="Ichki hisoblash uchun CBU USD kursidan foydalanish")
@@ -252,3 +252,20 @@ class Tenant(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class TenantPause(models.Model):
+    """Who switched a shop off, so that only the same side can switch it back on.
+
+    Kept beside Tenant instead of on it: Tenant's column list is part of the
+    desktop sync schema signature, and installed desktop apps compare it.
+    """
+
+    tenant = models.OneToOneField(Tenant, on_delete=models.CASCADE, primary_key=True, related_name="pause")
+    paused_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # True when the platform closed the shop; the owner cannot lift that.
+    by_platform = models.BooleanField(default=False)
+    paused_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"{self.tenant_id} ({'platform' if self.by_platform else 'owner'})"

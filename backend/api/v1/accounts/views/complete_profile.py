@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.v1.accounts.serializers import CompleteProfileSerializer
+from api.v1.accounts.views.profile_views import change_email
 
 
 class CompleteProfileView(APIView):
@@ -18,9 +19,13 @@ class CompleteProfileView(APIView):
         data = serializer.validated_data
 
         user = request.user
-        user.first_name = data.get('first_name', '')
-        user.last_name = data.get('last_name', '')
-        user.email = data.get('email', '')
+        # Only what the client sent is written: a form that leaves a field out
+        # must not erase the name or the recovery address already on file.
+        for field in ('first_name', 'last_name'):
+            if field in data:
+                setattr(user, field, data[field])
+        if 'email' in data:
+            change_email(user, data['email'])
         if data.get('date_of_birth'):                   # date_of_birth is optional; only update it if the client actually sent a value,
             user.date_of_birth = data['date_of_birth']  # since data.get() returns None when the key is missing.
 

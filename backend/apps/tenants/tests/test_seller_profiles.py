@@ -60,6 +60,12 @@ def test_tenant_can_only_be_bound_to_owners_own_seller_profile():
     assert rejected.status_code == 400
     assert accepted.status_code == 201
     assert Tenant.objects.get(pk=accepted.data["id"]).seller_profile_id == own_profile.id
+    # The shop list names the profile's state in words; the page used to print the code ("pending").
+    listed = next(row for row in client.get("/api/v1/tenants/my/").data if row["id"] == accepted.data["id"])
+    assert listed["seller_profile"] == {
+        "id": own_profile.id, "official_name": own_profile.official_name,
+        "status": "pending", "status_display": "Tekshiruv kutilmoqda",
+    }
 
 
 def test_owner_can_view_only_own_seller_profiles():

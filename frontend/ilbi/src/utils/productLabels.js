@@ -1,4 +1,5 @@
 import JsBarcode from 'jsbarcode';
+import { formatNumber, formatUSD } from './displayFormat.js';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
@@ -14,8 +15,8 @@ export function formatLabelPrice(val, cur = 'UZS') {
   const n = Number(val || 0);
   if (!Number.isFinite(n) || n <= 0) return '';
   return cur === 'USD'
-    ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : `${n.toLocaleString('uz-UZ')} so‘m`;
+    ? formatUSD(n)
+    : `${formatNumber(n)} so‘m`;
 }
 
 export function barcodeSvg(code) {

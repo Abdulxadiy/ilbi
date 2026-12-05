@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.services import ProductService, ProductServiceError
-from tests.factories import CategoryFactory, ProductFactory, ProductVariantFactory, TenantFactory
+from tests.factories import CategoryFactory, ProductFactory, ProductVariantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -70,6 +70,26 @@ class TestProductCreate:
             )
 
 
+class TestNextSku:
+    def test_next_sku_follows_the_highest_sku_without_locking_the_catalog(self, tenant):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        category = CategoryFactory(tenant=tenant)
+        for sku in ("000004", "000009", "000002"):
+            ProductVariantFactory(product__category=category, sku=sku)
+        with CaptureQueriesContext(connection) as queries:
+            assert ProductService._next_sku(tenant) == "000010"
+        assert len(queries) == 3  # the shop lock, the highest sku and one probe
+        assert not any("catalog_productvariant" in q["sql"] and "FOR UPDATE" in q["sql"] for q in queries)
+
+    def test_next_sku_skips_taken_skus_when_the_highest_is_not_a_number(self, tenant):
+        category = CategoryFactory(tenant=tenant)
+        for sku in ("000003", "ESKI-1"):
+            ProductVariantFactory(product__category=category, sku=sku)
+        assert ProductService._next_sku(tenant) == "000004"
+
+
 class TestAddVariant:
     def test_add_variant_reuses_products_category_for_code(self, tenant):
         category = CategoryFactory(tenant=tenant, kod="32")
@@ -128,7 +148,6 @@ class TestProductArchive:
 import io
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
-from apps.catalog.models import ProductImage
 from apps.core.utils.image_optimizer import optimize_image
 
 
@@ -159,8 +178,8 @@ class TestProductGalleryImages:
         )
 
         img1 = ProductService.add_image(product=product, image_file=self._create_sample_image())
-        img2 = ProductService.add_image(product=product, image_file=self._create_sample_image())
-        img3 = ProductService.add_image(product=product, image_file=self._create_sample_image())
+        ProductService.add_image(product=product, image_file=self._create_sample_image())
+        ProductService.add_image(product=product, image_file=self._create_sample_image())
         assert product.gallery_images.count() == 3
 
         # 4th image must be rejected

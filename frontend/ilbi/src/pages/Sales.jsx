@@ -30,6 +30,8 @@ import { useConfirm } from '../context/ConfirmContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
+import { paymentTypeLabel } from '../utils/paymentLabels';
+import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
 
 const DEFAULT_SALES_FILTERS = {
   search: '',
@@ -106,7 +108,7 @@ export default function Sales() {
   const [submittingItemVoid, setSubmittingItemVoid] = useState(false);
 
   const getSalesFilters = useCallback(() => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+    const today = shopDayKey();
     const day = new Date(`${today}T00:00:00Z`);
     const shiftDay = (offset) => { const date = new Date(day); date.setUTCDate(date.getUTCDate() + offset); return date.toISOString().slice(0, 10); };
     let dateFrom; let dateTo;
@@ -151,7 +153,7 @@ export default function Sales() {
   };
 
   useWorkspaceAction(({ search, id, signal }) => {
-    if (search !== null) setSalesFilters(previous => ({ ...DEFAULT_SALES_FILTERS, search }));
+    if (search !== null) setSalesFilters({ ...DEFAULT_SALES_FILTERS, search });
     if (id) handleOpenDetail({ id }, signal);
   });
 
@@ -263,47 +265,31 @@ export default function Sales() {
 
   const filteredSales = salesList;
 
-  // Uzbek date formatter for day headers
+  // Day headers follow the shop's calendar, the same one the groups are keyed by.
   const formatUzbekDateHeader = (dateStr) => {
     if (!dateStr || dateStr === 'Noma’lum sana') {
       return { title: 'Noma’lum sana', isToday: false, isYesterday: false };
     }
-    const [y, m, d] = dateStr.split('-');
-    const dateObj = new Date(Number(y), Number(m) - 1, Number(d));
-
-    const now = new Date();
-    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-
-    const monthsUz = [
-      'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
-      'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
-    ];
-    const daysUz = [
-      'Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'
-    ];
-
-    const monthName = monthsUz[dateObj.getMonth()];
-    const dayName = daysUz[dateObj.getDay()];
-    const dayNum = parseInt(d, 10);
+    const todayKey = shopDayKey();
+    const yesterdayKey = shopDayKey(new Date(`${todayKey}T12:00:00Z`).getTime() - 24 * 60 * 60 * 1000);
+    const title = formatLongDate(dateStr);
+    const dayName = weekdayName(dateStr);
 
     if (dateStr === todayKey) {
-      return { title: `Bugun — ${dayNum}-${monthName}, ${y}`, isToday: true, isYesterday: false, dayName };
+      return { title: `Bugun — ${title}`, isToday: true, isYesterday: false, dayName };
     }
     if (dateStr === yesterdayKey) {
-      return { title: `Kecha — ${dayNum}-${monthName}, ${y}`, isToday: false, isYesterday: true, dayName };
+      return { title: `Kecha — ${title}`, isToday: false, isYesterday: true, dayName };
     }
-    return { title: `${dayNum}-${monthName}, ${y} (${dayName})`, isToday: false, isYesterday: false, dayName };
+    return { title: `${title} (${dayName})`, isToday: false, isYesterday: false, dayName };
   };
 
-  // Group filtered sales by local date
+  // Group filtered sales by the shop's calendar day
   const sortedDayGroups = useMemo(() => {
     const groups = filteredSales.reduce((acc, sale) => {
       let dateKey = 'Noma’lum sana';
       if (sale.created_at) {
-        const d = new Date(sale.created_at);
-        dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(d);
+        dateKey = shopDayKey(sale.created_at) || dateKey;
       }
 
       if (!acc[dateKey]) {
@@ -378,7 +364,7 @@ export default function Sales() {
             }}
           >
             <CreditCard size={15} style={{ color: 'var(--accent-amber)' }} />
-            <span>Mijoz Nasiyalari</span>
+            <span>Mijoz nasiyalari</span>
             <ArrowUpRight size={13} style={{ color: 'var(--text-muted)' }} />
           </Link>
 
@@ -456,9 +442,9 @@ export default function Sales() {
               onChange={(val) => setSalesFilters({ ...salesFilters, paymentMethod: val })}
               options={[
                 { value: 'all', label: 'Barcha to‘lovlar' },
-                { value: 'cash', label: 'Naqd pul (CASH)' },
-                { value: 'card', label: 'Plastik karta (CARD)' },
-                { value: 'debt', label: 'Nasiya / Qarz (DEBT)' },
+                { value: 'cash', label: 'Naqd pul' },
+                { value: 'card', label: 'Plastik karta' },
+                { value: 'debt', label: 'Nasiya / Qarz' },
               ]}
               size="md"
               style={{ minWidth: 160 }}
@@ -646,7 +632,7 @@ export default function Sales() {
                           fontSize: 13,
                         }}
                       >
-                        {group.totalUzs.toLocaleString()} UZS
+                        {formatNumber(group.totalUzs)} UZS
                       </span>
                     )}
                     {group.totalUsd > 0 && (
@@ -660,7 +646,7 @@ export default function Sales() {
                           fontSize: 13,
                         }}
                       >
-                        ${group.totalUsd.toLocaleString()} USD
+                        {formatUSD(group.totalUsd)}
                       </span>
                     )}
                     {group.voidedCount > 0 && (
@@ -682,7 +668,7 @@ export default function Sales() {
 
                 {/* Day Sales Table */}
                 <div className="table-responsive">
-                  <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
+                  <table className="table-actions" style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
                     <thead>
                       <tr
                         style={{
@@ -696,12 +682,12 @@ export default function Sales() {
                         }}
                       >
                         <th style={{ padding: '12px 20px', whiteSpace: 'nowrap' }}>Chek #</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>To‘lov turi</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Jami Summa</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Mijoz</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Sotuvchi</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Holat</th>
-                        <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Vaqt</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>To‘lov turi</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Jami Summa</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Mijoz</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Sotuvchi</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Holat</th>
+                        <th style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>Vaqt</th>
                         <th style={{ padding: '12px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Amallar</th>
                       </tr>
                     </thead>
@@ -713,11 +699,7 @@ export default function Sales() {
                         const isVoided = statusLower === 'voided';
                         const canVoid = isCompleted || isPartiallyVoided;
                         const timeStr = s.created_at
-                          ? new Date(s.created_at).toLocaleTimeString('uz-UZ', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })
+                          ? formatTimeSeconds(s.created_at)
                           : '—';
 
                         return (
@@ -731,28 +713,28 @@ export default function Sales() {
                             <td style={{ padding: '14px 20px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                               #{s.receipt_number || s.id}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                              <span style={{ textTransform: 'uppercase', fontSize: 12, fontWeight: 600 }}>
-                                {s.payment_type || s.payment_method || 'Naqd'}
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                              <span style={{ fontSize: 12, fontWeight: 600 }}>
+                                {paymentTypeLabel(s.payment_type || s.payment_method)}
                               </span>
                             </td>
                             <td
                               style={{
-                                padding: '14px 16px',
+                                padding: '14px 12px',
                                 fontWeight: 700,
                                 color: isVoided ? 'var(--text-muted)' : 'var(--primary)',
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {Number(s.net_amount ?? s.total_amount ?? s.total_price_uzs ?? 0).toLocaleString()} {s.currency || 'UZS'}
+                              {formatNumber(Number(s.net_amount ?? s.total_amount ?? s.total_price_uzs ?? 0))} {s.currency || 'UZS'}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                               {s.counterparty_name || 'Oddiy xaridor'}
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', fontSize: 13, whiteSpace: 'nowrap' }}>
                               {s.sold_by_name || 'Kassir'}
                             </td>
-                            <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', whiteSpace: 'nowrap' }}>
                               <span
                                 style={{
                                   padding: '3px 8px',
@@ -784,7 +766,7 @@ export default function Sales() {
                                   : s.status}
                               </span>
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
+                            <td style={{ padding: '14px 12px', color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
                               {timeStr}
                             </td>
                             <td style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -819,6 +801,7 @@ export default function Sales() {
                                     type="button"
                                     onClick={() => handleOpenInvoice(s)}
                                     title="A4 formatida rasmiy Hisob-faktura / Yuk xati"
+                                    aria-label="Faktura"
                                     style={{
                                       padding: '6px 12px',
                                       borderRadius: 'var(--radius-xs)',
@@ -833,7 +816,7 @@ export default function Sales() {
                                     }}
                                   >
                                     <FileText size={13} />
-                                    <span>Faktura</span>
+                                    <span className="action-label-wide">Faktura</span>
                                   </button>
                                 )}
 
@@ -841,6 +824,8 @@ export default function Sales() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenVoid(s.id)}
+                                    title="Sotuvni bekor qilish"
+                                    aria-label="Bekor qilish"
                                     style={{
                                       padding: '6px 10px',
                                       borderRadius: 'var(--radius-xs)',
@@ -856,7 +841,7 @@ export default function Sales() {
                                     }}
                                   >
                                     <Ban size={12} />
-                                    <span>Bekor qilish</span>
+                                    <span className="action-label-wide">Bekor qilish</span>
                                   </button>
                                 )}
                               </div>
@@ -909,7 +894,7 @@ export default function Sales() {
       </div>
 
       {/* Modal 1: Sale Detail / Printable Thermal Receipt */}
-      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Sotuv Cheki Tafsilotlari">
+      <Modal isOpen={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Sotuv cheki tafsilotlari">
         {loadingDetail ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}><IlbiLoader label="Yuklanmoqda..." /></div>
         ) : selectedSaleDetail ? (
@@ -1160,10 +1145,11 @@ export default function Sales() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-bekor-qilish-sababi-majburiy" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Bekor qilish sababi (majburiy) *
             </label>
             <textarea
+              id="sales-bekor-qilish-sababi-majburiy"
               rows={3}
               placeholder="Masalan: Xaridor to‘lov qilmadi yoki tovar qaytarildi..."
               value={voidReason}
@@ -1218,22 +1204,23 @@ export default function Sales() {
       </Modal>
 
       {/* Modal 3: Void Item in Sale */}
-      <Modal isOpen={voidItemModalOpen} onClose={() => setVoidItemModalOpen(false)} title="Pozitsiyani Bekor Qilish">
+      <Modal isOpen={voidItemModalOpen} onClose={() => setVoidItemModalOpen(false)} title="Pozitsiyani bekor qilish">
         <form onSubmit={handleConfirmVoidItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {selectedItemToVoid && (
             <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{selectedItemToVoid.product_name}</div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-                Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {Number(selectedItemToVoid.unit_price).toLocaleString()} UZS
+                Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {formatNumber(Number(selectedItemToVoid.unit_price))} UZS
               </div>
             </div>
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-qaytariladigan-miqdor" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Qaytariladigan Miqdor *
             </label>
             <input
+              id="sales-qaytariladigan-miqdor"
               type="number"
               step="any"
               min="0.001"
@@ -1255,10 +1242,11 @@ export default function Sales() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <label htmlFor="sales-bekor-qilish-sababi" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
               Bekor qilish sababi *
             </label>
             <textarea
+              id="sales-bekor-qilish-sababi"
               rows={3}
               placeholder="Masalan: Nuqsonli tovar, xaridor xohlamadi..."
               value={voidItemReason}
@@ -1306,7 +1294,7 @@ export default function Sales() {
                 cursor: 'pointer',
               }}
             >
-              {submittingItemVoid ? 'Bekor qilinmoqda...' : 'Pozitsiyani Bekor Qilish'}
+              {submittingItemVoid ? 'Bekor qilinmoqda...' : 'Pozitsiyani bekor qilish'}
             </button>
           </div>
         </form>

@@ -1,6 +1,6 @@
 # ILBI Platform
 
-Current platform release: [v1.4.0](docs/releases/v1.4.0.md).
+Current platform release: [v1.10.2](docs/releases/v1.10.2.md).
 
 Repository: [Abdulxadiy/ilbi](https://github.com/Abdulxadiy/ilbi). Clone with `git clone https://github.com/Abdulxadiy/ilbi.git`; the project root is `ilbi/` and the Django backend is `backend/`.
 
@@ -30,15 +30,21 @@ ILBI is an enterprise-grade multi-tenant retail and wholesale sales platform des
 
 ### 1. Environment Setup
 
-Copy example environment files to configure your local environment:
+Create the three ignored local environment files (`.env`, `backend/.env`, `telegram_bot_sms/.env`) from their examples:
 
 ```bash
-cp .env.example .env
-cp backend/.env.example backend/.env
-cp telegram_bot_sms/.env.example telegram_bot_sms/.env
+python scripts/create_local_env.py
 ```
 
-Review and adjust variables in all three environment files. Use matching PostgreSQL credentials and internal service tokens. For local development set `DJANGO_DEBUG=True`; enable synthetic demo login only when explicitly needed.
+The script fills every local secret with a fresh random value, keeps the PostgreSQL credentials and the internal service token identical across the files, turns on `DJANGO_DEBUG` and the synthetic demo login for local use, and never overwrites a file that already exists. It does not create production files. To sign in with real Telegram codes locally, put the token of a separate test bot (not the production bot) into `TELEGRAM_BOT_TOKEN` in `backend/.env` and `telegram_bot_sms/.env`.
+
+Without a Telegram bot, load synthetic demo data into the empty local database after the first start and sign in as `demo_owner` or `demo_admin` with the `ILBI_DEMO_PASSWORD` value from `backend/.env`:
+
+```bash
+docker compose exec ilbi python manage.py seed_demo_platform --products-per-tenant 200 --employees-per-tenant 5 --sales-per-tenant 50
+```
+
+To write the files by hand instead, copy each `*.env.example` next to itself without the `.example` suffix and use matching PostgreSQL credentials and internal service tokens.
 
 ---
 
@@ -232,6 +238,24 @@ with the same displayed version while refusing older releases. Downloads accept
 only immutable package paths at the official HTTPS origin, without credentials
 or redirects. Interrupted downloads can be retried. The first upgrade from an
 older app without this mechanism still requires downloading a package manually.
+
+The SHA-256 in `releases.json` comes from the same server as the package, so it
+proves only that the download was complete. Update entries can also carry an
+Ed25519 signature made away from that server; an app that trusts a key installs
+only entries signed by it. Switching this on, in this order:
+
+1. `node desktop/ilbi/sign-update-feed.cjs new-key <file>` on a trusted computer.
+   It writes the private key to `<file>` only and prints the public key.
+2. Store the whole private key file text as the `DESKTOP_UPDATE_SIGNING_KEY`
+   secret of the `production` GitHub environment, and keep an offline copy.
+   From then on every deployment signs the Windows and Linux entries.
+3. Add the printed public key to `UPDATE_SIGNING_KEYS` in
+   `desktop/ilbi/updater.cjs` and release. Apps that install that release
+   refuse unsigned or altered entries from the next update on; deployment
+   fails instead of publishing a feed those apps would refuse.
+
+Losing the key after step 3 stops automatic updates for those apps until a
+package with a new key is installed by hand, so keep the offline copy safe.
 Native package acceptance downloads a real artifact through the actual UI,
 installs it while ILBI is running, and verifies automatic relaunch plus preservation
 of a durable outbox row, the encrypted vault and browser storage in an isolated
@@ -342,9 +366,11 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up -d --bui
 
 Only frontend ports 80/443 are published. Nginx terminates TLS, redirects HTTP to the configured HTTPS domain, rejects unknown hosts, and overwrites client-supplied proxy headers. Django trusts this private edge, sets secure session/CSRF cookies, and redirects public HTTP requests. Existing authenticated `/api/v1/internal/` service calls remain HTTP inside Docker; the public edge blocks this entire prefix. The backend must not be published directly. An additional load balancer or CDN requires its own reviewed proxy configuration; do not forward arbitrary client `X-Forwarded-*` headers through this edge.
 
-The production edge also applies separate per-IP request budgets in [nginx.prod.conf](frontend/ilbi/nginx.prod.conf): login, OTP send/verify, password reset and password changes share a sustained **60 requests/minute**, with `burst=30`; the remaining `/api/` routes share **60 requests/second**, with `burst=120`. These use Nginx's leaky-bucket accounting with `nodelay`, rather than fixed minute/second windows. A short burst can pass immediately; excess requests receive `429` before reaching Django. Login abuse does not consume the business API budget. Token refresh, profile reads and Telegram-link status use the general API budget. Static files, the SPA and media do not use these API counters. Existing account/OTP/DRF limits remain in force.
+The production edge also applies separate per-IP request budgets in [nginx.prod.conf](frontend/ilbi/nginx.prod.conf): login, OTP send/verify, password reset and password changes share a sustained **60 requests/minute**, with `burst=30`; the remaining `/api/` routes share **60 requests/second**, with `burst=120`. These use Nginx's leaky-bucket accounting with `nodelay`, rather than fixed minute/second windows. A short burst can pass immediately; excess requests receive `429` before reaching Django. Login abuse does not consume the business API budget. Token refresh, profile reads and Telegram-link status use the general API budget. Static files and the SPA do not use these counters. `/media/` has a budget of its own, **120 requests/second** with `burst=480`, so pictures never spend the API allowance. Existing account/OTP/DRF limits remain in force.
 
 Edge-generated `429` responses use the application's JSON error shape, `Cache-Control: no-store`, security headers and `Retry-After` of 2 seconds for auth or 1 second for the general API. Ongoing traffic from the same IP can require waiting longer. Application-generated `429` responses retain their own body and retry delay. Counters use the socket peer IP, ignore supplied identity headers and are shared by workers of one Nginx instance; separate edge instances have separate budgets. Review the initial rates against actual peak traffic from stores sharing an IP. Keep new sensitive auth routes in the explicit auth map. See [Nginx request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
+
+The edge also shapes how responses are delivered. Text (`js`, `css`, `json`, `svg`, HTML) is sent gzip-compressed to clients that accept it; pictures, fonts and installers are not recompressed. `index.html` is served with `Cache-Control: no-cache`, so a browser revalidates the page shell on every visit and never keeps one that points at the files of a previous release, while `/assets/` files (content hash in the name) stay cacheable for a year; a tab that still runs a previous build reloads itself once when one of its script files is gone. Uploaded pictures under `/media/` are public and are kept in an Nginx cache inside the frontend container for one hour (`X-Cache-Status` shows `MISS`/`HIT`), the same lifetime the application gives browsers: a replaced or deleted picture can therefore still be served for up to an hour. The cache is at most 512 MB and is emptied when the container is recreated. Browser security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Content-Security-Policy`, `Permissions-Policy`) are set once, by the edge; Django's own copies are removed from proxied responses. `Permissions-Policy` leaves only the camera (barcode scanner) and the microphone (support voice messages) available to the pages: a feature that needs another browser capability has to add it there. `python -m unittest discover -s tests/deployment -p 'test_edge_policy.py' -v` checks all of this against a real local Nginx.
 
 Cloudflare/WAF/DDoS protection is a separate deployment step and is not activated by this configuration. Before putting a CDN or load balancer in front, configure real visitor IP restoration using only explicitly trusted proxy ranges and prevent direct origin bypass; otherwise limits count the proxy's shared IP. Do not trust arbitrary `CF-Connecting-IP` or `X-Forwarded-For` headers. These local Nginx checks do not simulate a network-scale DDoS attack.
 
@@ -376,7 +402,7 @@ HSTS initially applies only to the canonical domain for one hour (`SECURE_HSTS_S
 For local regression checks, run `cd backend && uv run pytest apps/core/tests/test_production_settings.py -q`.
 Shared-counter integration checks are in `apps/core/tests/test_shared_throttles.py`: they need Docker and an already available `redis:7-alpine` image, start a disposable Redis on a random loopback port, and exercise production throttles in separate Python processes without using an application database. See [the test guide](backend/README_TESTS.md).
 Readiness checks are in `apps/core/tests/test_readiness.py`: they use a separate production WSGI process and new synthetic PostgreSQL/Redis containers, then stop/restart each test dependency to verify failure and recovery without using application data.
-From the repository root, `python -m unittest discover -s tests/deployment -v` checks the rendered Compose configuration, a real isolated Nginx TLS edge, and encrypted backup/recovery against a synthetic PostgreSQL database. It requires Docker, OpenSSL, GnuPG (`gpg` / `gpgconf`) and already available `nginx:alpine`, `python:3.12-slim` and `postgres:16-alpine` images. It creates temporary test certificates/containers, uses no application database, and removes its resources afterwards.
+From the repository root, `python -m unittest discover -s tests/deployment -v` checks the rendered Compose configuration, a real isolated Nginx TLS edge, and encrypted backup/recovery against a synthetic PostgreSQL database. It requires Docker, OpenSSL, GnuPG (`gpg` / `gpgconf`) and already available `nginx:1.31-alpine` (the production edge's base image), `python:3.12-slim` and `postgres:16-alpine` images. It creates temporary test certificates/containers, uses no application database, and removes its resources afterwards.
 
 [Encrypted data backup and recovery](docs/DATA_BACKUP_RESTORE_UZ.md) covers the PostgreSQL 16 database, local media and editable docs. The utility requires stopped writers and restores only into new isolated resources. MinIO storage needs a separate backup adapter. Production scheduling, off-server copies and actual server activation remain separate deployment tasks.
 
@@ -443,6 +469,14 @@ Owners and platform administrators have a **Tarix** sidebar entry at `/history`.
 Successful catalog API mutations now record actor, object name and before/after snapshots in the existing immutable audit journal, in the same transaction as the mutation. Deleted product snapshots remain readable; failed and no-op edits do not create events. Price-only edits retain their existing price-change audit. Existing sales/movements are immediately available; edits that were never recorded before this release cannot be reconstructed. Apply `core.0014_catalog_history_actions` through the normal migration process and rebuild the frontend.
 
 Validation: `cd backend && .venv/bin/python -m pytest apps/core/tests/test_history_api.py apps/catalog/tests -q`; `cd frontend/ilbi && npm run test:history`. Browser QA uses synthetic data and covers receipts/A4, intake/edit details, filtering/pagination, tenant switching with delayed replies, errors and mobile/light/dark layout.
+
+## List size limit
+
+List endpoints answer a request that carries `?page=` (with an optional `page_size`, at most 100) one page at a time. Without `?page=` they still answer with a plain array, which the till uses for bounded lookups such as `?ids=` and `?barcodes=`, but only while the result has at most `UNPAGINATED_LIST_MAX_ROWS` rows (1000, `backend/config/settings.py`). A longer list is refused with HTTP 400 and the error code `pagination_required` instead of being cut silently or loaded whole. This covers sales, B2B inbox and outgoing sales, customers with their sales and payments, notifications, categories, products, variants, stock, stock movements, batches, shop transfers and cash expenses, income and shift reports.
+
+The web inventory page reads transfers and batches a page at a time; the number of transfers waiting for the shop and the expired / expiring batch figures come from the `summary` of the paged answer.
+
+Validation: `cd backend && .venv/bin/python -m pytest apps/core/tests/test_unpaginated_list_limit.py -q`; `cd frontend/ilbi && npm run test:inventory-lists`.
 
 ## ILBI rebranding and existing deployments
 

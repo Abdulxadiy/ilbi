@@ -33,10 +33,12 @@ def test_hire_actually_grants_the_requested_permissions(
     target = UserFactory()  # a plain customer, about to be hired as staff
     api_client.force_authenticate(user=owner)
 
+    # A stranger is added by phone number; an ID only names somebody the
+    # shop already knows (audit SEC-14, see test_employee_hire_by_id.py).
     response = api_client.post(
         HIRE_URL.format(tenant_id=tenant.id),
         {
-            "target_user_id": target.id,
+            "phone_number": target.phone_number,
             "position": "Cashier",
             "permission_ids": [some_permission.id],
         },

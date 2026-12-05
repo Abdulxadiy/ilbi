@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Users, Store, Headphones, ShieldCheck, RefreshCw, Sliders, FileClock } from 'lucide-react';
 import { platformApi } from '../api/platform';
 import '../components/platform/platform-admin.css';
+import { formatDate } from '../utils/displayFormat';
 
 export default function PlatformDashboard() {
   const [data, setData] = useState(null);
@@ -24,6 +25,6 @@ export default function PlatformDashboard() {
     {error && <div className="admin-error" role="alert">{error}</div>}
     <div className="admin-grid">{cards.map(({ icon: Icon, title, count, note, to }) => <Link to={to} key={title} className="glass-card admin-card admin-stat"><div className="admin-heading"><Icon size={18} color="var(--primary)" /><span>{title}</span></div><strong>{count ?? '—'}</strong><span className="admin-muted">{note}</span></Link>)}</div>
     <section className="glass-card admin-card admin-form"><h3 style={{ margin: 0, fontSize: 16 }}>Tezkor amallar</h3><div className="admin-toolbar"><Link className="btn btn-secondary" to="/accounts"><Users size={16} />Hisob va kirishni boshqarish</Link><Link className="btn btn-secondary" to="/services"><Sliders size={16} />Bildirishnoma sozlamalari</Link><Link className="btn btn-secondary" to="/audit"><FileClock size={16} />Audit jurnali</Link></div><div className="admin-muted">Telegram bot: {data ? data.telegram_configured ? 'sozlangan' : 'sozlanmagan — server sozlamasini tekshiring' : 'tekshirilmoqda...'}</div></section>
-    <section className="glass-card admin-card admin-form"><div className="admin-heading"><h3>So‘nggi amallar</h3><Link className="admin-link" to="/audit" style={{ marginLeft: 'auto' }}>Barcha yozuvlar →</Link></div>{data?.activity.map(row => <div key={row.id} className="admin-note" style={{ justifyContent: 'space-between' }}><div><strong>{row.action}</strong><div className="admin-muted">{row.actor} · {row.description}</div></div><span className="admin-muted" style={{ flexShrink: 0 }}>{new Date(row.created_at).toLocaleDateString('uz-UZ')}</span></div>)}{data && !data.activity.length && <div className="admin-empty">Hali audit yozuvi yo‘q.</div>}</section>
+    <section className="glass-card admin-card admin-form"><div className="admin-heading"><h3>So‘nggi amallar</h3><Link className="admin-link" to="/audit" style={{ marginLeft: 'auto' }}>Barcha yozuvlar →</Link></div>{data?.activity.map(row => <div key={row.id} className="admin-note" style={{ justifyContent: 'space-between' }}><div><strong>{row.action}</strong><div className="admin-muted">{row.actor} · {row.description}</div></div><span className="admin-muted" style={{ flexShrink: 0 }}>{formatDate(row.created_at)}</span></div>)}{data && !data.activity.length && <div className="admin-empty">Hali audit yozuvi yo‘q.</div>}</section>
   </div>;
 }

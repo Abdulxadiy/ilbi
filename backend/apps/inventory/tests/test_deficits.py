@@ -1,12 +1,10 @@
 from decimal import Decimal
-from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.catalog.models import ProductVariant
 from apps.inventory.models import Stock
 from apps.inventory.services.deficit_service import DeficitService
 from apps.inventory.tasks import (
@@ -14,14 +12,13 @@ from apps.inventory.tasks import (
     send_low_stock_report_for_tenant_task,
 )
 from apps.permissions.models import Permission
-from apps.sales.models import Notification, Sale, SaleItem
+from apps.sales.models import Notification, Sale
 from tests.factories import (
     EmployeeFactory,
     ProductVariantFactory,
     SaleFactory,
     SaleItemFactory,
     StaffFactory,
-    TenantFactory,
 )
 
 pytestmark = pytest.mark.django_db
@@ -181,7 +178,7 @@ class TestLowStockReportTasksAndTriggerNow:
 
         api_client.force_authenticate(user=tenant.owner)
 
-        with patch("apps.inventory.tasks.send_async_telegram_message_task") as mock_tg:
+        with patch("apps.inventory.tasks.send_async_telegram_message_task"):
             res = api_client.post(SEND_NOW_URL)
             assert res.status_code == 200
             data = res.json()

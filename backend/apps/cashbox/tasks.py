@@ -1,13 +1,12 @@
 import logging
-from datetime import datetime
 from decimal import Decimal
 from celery import shared_task
 from django.utils import timezone
 from django.db import transaction
 
 from apps.tenants.models import Tenant
-from apps.cashbox.models import DailyCashReport
 from apps.cashbox.services.cashbox_service import CashboxService
+from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.models import TelegramContact
 from apps.sales.tasks import send_async_telegram_message_task
 
@@ -64,12 +63,12 @@ def send_daily_report_for_tenant_task(tenant_id: int):
         return " | ".join(parts)
 
     lines = [
-        "📊 *KUNLIK HISOBOT VAQTI KELDI*",
-        f"🏢 *Do'kon:* {tenant.name}",
-        f"📅 *Sana:* {timezone.localdate()} | {timezone.localtime().strftime('%H:%M')}",
+        "📊 <b>KUNLIK HISOBOT VAQTI KELDI</b>",
+        f"🏢 <b>Do'kon:</b> {escape_html(tenant.name)}",
+        f"📅 <b>Sana:</b> {timezone.localdate()} | {timezone.localtime().strftime('%H:%M')}",
         "",
-        "💵 *KASSA KUTILAYOTGAN NAQD PUL:*",
-        f"• Kutilgan: `{_fmt_line_amounts(status.get('expected_cash_uzs'), status.get('expected_cash_usd'))}`",
+        "💵 <b>KASSA KUTILAYOTGAN NAQD PUL:</b>",
+        f"• Kutilgan: <code>{_fmt_line_amounts(status.get('expected_cash_uzs'), status.get('expected_cash_usd'))}</code>",
     ]
 
     # SAVDOLAR: Faqat o'sha kuni amalga oshirilgan (mavjud / > 0) to'lov turlari
@@ -77,33 +76,34 @@ def send_daily_report_for_tenant_task(tenant_id: int):
     c_uzs = Decimal(str(status.get('total_sale_cash_uzs') or 0))
     c_usd = Decimal(str(status.get('total_sale_cash_usd') or 0))
     if c_uzs != 0 or c_usd != 0:
-        sales_lines.append(f"• Naqd: `{_fmt_line_amounts(c_uzs, c_usd)}`")
+        sales_lines.append(f"• Naqd: <code>{_fmt_line_amounts(c_uzs, c_usd)}</code>")
 
     card_uzs = Decimal(str(status.get('total_sale_card_uzs') or 0))
     card_usd = Decimal(str(status.get('total_sale_card_usd') or 0))
     if card_uzs != 0 or card_usd != 0:
-        sales_lines.append(f"• Karta: `{_fmt_line_amounts(card_uzs, card_usd)}`")
+        sales_lines.append(f"• Karta: <code>{_fmt_line_amounts(card_uzs, card_usd)}</code>")
 
     debt_uzs = Decimal(str(status.get('total_sale_debt_uzs') or 0))
     debt_usd = Decimal(str(status.get('total_sale_debt_usd') or 0))
     if debt_uzs != 0 or debt_usd != 0:
-        sales_lines.append(f"• Nasiya: `{_fmt_line_amounts(debt_uzs, debt_usd)}`")
+        sales_lines.append(f"• Nasiya: <code>{_fmt_line_amounts(debt_uzs, debt_usd)}</code>")
 
     if not sales_lines:
         sales_lines.append("• Savdolar mavjud emas (0.00 UZS)")
+    sales_lines.extend(CashboxService.void_lines(status, _fmt_line_amounts))
 
     lines.append("")
-    lines.append("📈 *SAVDOLAR:*")
+    lines.append("📈 <b>SAVDOLAR:</b>")
     lines.extend(sales_lines)
 
     incomes_list = status.get("incomes", [])
     has_incomes = len(incomes_list) > 0 or Decimal(str(status.get('total_extra_income_uzs') or 0)) != 0 or Decimal(str(status.get('total_extra_income_usd') or 0)) != 0
     if has_incomes:
         lines.append("")
-        lines.append(f"📥 *QO'SHIMCHA KIRIMLAR:* `{_fmt_line_amounts(status.get('total_extra_income_uzs'), status.get('total_extra_income_usd'), prefix='+')}`")
+        lines.append(f"📥 <b>QO'SHIMCHA KIRIMLAR:</b> <code>{_fmt_line_amounts(status.get('total_extra_income_uzs'), status.get('total_extra_income_usd'), prefix='+')}</code>")
         for inc in incomes_list:
-            note_part = f" — _{inc['note']}_" if inc.get("note") else ""
-            lines.append(f"   • *{inc['source']}:* `+{Decimal(str(inc['amount'])):,.2f} {inc['currency']}`{note_part}")
+            note_part = f" — <i>{escape_html(inc['note'])}</i>" if inc.get("note") else ""
+            lines.append(f"   • <b>{escape_html(inc['source'])}:</b> <code>+{Decimal(str(inc['amount'])):,.2f} {inc['currency']}</code>{note_part}")
 
     expenses_list = status.get("expenses", [])
     has_expenses = len(expenses_list) > 0 or Decimal(str(status.get('total_expenses_uzs') or 0)) != 0 or Decimal(str(status.get('total_expenses_usd') or 0)) != 0
@@ -111,18 +111,18 @@ def send_daily_report_for_tenant_task(tenant_id: int):
         lines.append("")
         total_exp_uzs = -abs(Decimal(str(status.get('total_expenses_uzs') or 0)))
         total_exp_usd = -abs(Decimal(str(status.get('total_expenses_usd') or 0))) if Decimal(str(status.get('total_expenses_usd') or 0)) != 0 else Decimal(0)
-        lines.append(f"📤 *XARAJATLAR / CHIQIMLAR:* `{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}`")
+        lines.append(f"📤 <b>XARAJATLAR / CHIQIMLAR:</b> <code>{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}</code>")
         for exp in expenses_list:
-            note_part = f" — _{exp['note']}_" if exp.get("note") else ""
-            lines.append(f"   • *{exp['category']}:* `-{Decimal(str(exp['amount'])):,.2f} {exp['currency']}`{note_part}")
+            note_part = f" — <i>{escape_html(exp['note'])}</i>" if exp.get("note") else ""
+            lines.append(f"   • <b>{escape_html(exp['category'])}:</b> <code>-{Decimal(str(exp['amount'])):,.2f} {exp['currency']}</code>{note_part}")
 
     lines.extend([
         "",
-        "ℹ️ _Xodimlar smenani yopgach, yakuniy tafovut bilan to'liq Z-hisobot yuboriladi._",
+        "ℹ️ <i>Xodimlar smenani yopgach, yakuniy tafovut bilan to'liq Z-hisobot yuboriladi.</i>",
     ])
     message_text = "\n".join(lines)
     for chat_id in dest_chat_ids:
-        send_async_telegram_message_task.delay(chat_id, message_text)
+        send_async_telegram_message_task.delay(chat_id, message_text, parse_mode="HTML")
     return True
 
 

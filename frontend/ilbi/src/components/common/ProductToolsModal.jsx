@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import Modal from './Modal';
 import PriceInput from './PriceInput';
 import CustomSelect from './CustomSelect';
-import { Image as ImageIcon, Upload, Trash2, Plus, Layers, X } from 'lucide-react';
+import { Image as ImageIcon, Upload, Plus, Layers, X } from 'lucide-react';
 
 const emptyVariant = { name: '', unit: 'dona', price_partner: '0', price_min: '0', price_recommended: '0' };
 
@@ -56,7 +56,7 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ImageIcon size={18} color="var(--primary)" />
                 <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Mahsulot Rasmlari ({galleryImages.length}/3)
+                  Mahsulot rasmlari ({galleryImages.length}/3)
                 </h4>
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Maksimal 3 ta rasm</span>
@@ -201,7 +201,7 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Layers size={18} color="var(--primary)" />
                 <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Yangi Variant Qo‘shish
+                  Yangi variant qo‘shish
                 </h4>
               </div>
               <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
@@ -211,10 +211,10 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="product-tools-modal-name" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Variant Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
                 </label>
-                <input data-api-field="name"
+                <input id="product-tools-modal-name" data-api-field="name"
                   className="input-field"
                   required
                   maxLength={150}
@@ -225,10 +225,10 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label id="product-tools-modal-unit-label" style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   O‘lchov Birligi
                 </label>
-                <CustomSelect data-api-field="unit"
+                <CustomSelect aria-labelledby="product-tools-modal-unit-label" data-api-field="unit"
                   value={variant.unit}
                   onChange={(val) => setVariant({ ...variant, unit: val })}
                   options={['dona', 'kg', 'litr', 'metr'].map((unit) => ({ value: unit, label: unit }))}
@@ -240,10 +240,10 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="product-tools-modal-price-partner" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Hamkor narxi (1-narx)
                 </label>
-                <PriceInput data-api-field="price_partner"
+                <PriceInput id="product-tools-modal-price-partner" data-api-field="price_partner"
                   min={0}
                   value={variant.price_partner}
                   onChange={(event) => setVariant({ ...variant, price_partner: event.target.value })}
@@ -252,10 +252,10 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="product-tools-modal-price-min" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Minimal narx
                 </label>
-                <PriceInput data-api-field="price_min"
+                <PriceInput id="product-tools-modal-price-min" data-api-field="price_min"
                   min={0}
                   value={variant.price_min}
                   onChange={(event) => setVariant({ ...variant, price_min: event.target.value })}
@@ -264,10 +264,10 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                <label htmlFor="product-tools-modal-price-recommended" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Sotuv narxi <span style={{ color: 'var(--accent-rose)' }}>*</span>
                 </label>
-                <PriceInput data-api-field="price_recommended"
+                <PriceInput id="product-tools-modal-price-recommended" data-api-field="price_recommended"
                   min={0}
                   required
                   value={variant.price_recommended}

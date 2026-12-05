@@ -12,7 +12,8 @@ try {
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await launchBrowser({ width: 1280, height: 1000 });
-  async function wait(expression) { for (let i = 0; i < 150; i++) { if (await browser.evaluate(`Boolean(${expression})`)) return; await pause(100); } throw Error('Timeout: ' + expression); }
+  // A page that is still loading has no body for a moment: ask again instead of failing at once.
+  async function wait(expression) { for (let i = 0; i < 150; i++) { if (await browser.evaluate(`Boolean(${expression})`).catch(() => false)) return; await pause(100); } throw Error('Timeout: ' + expression); }
   async function visit(mode) { await browser.call('Page.navigate', { url: origin + '/tests/browser/securityPages.html?mode=' + mode }); }
   async function click(label) { await browser.evaluate(`(() => { const button = [...document.querySelectorAll('button')].find(node => node.innerText.trim() === ${JSON.stringify(label)}); if (!button) throw Error('Missing button'); button.click(); })()`); await pause(50); }
   async function fill(field, value) { await browser.evaluate(`(() => { const node = document.querySelector('[data-api-field="${field}"]'); node.focus(); node.select(); })()`); await browser.call('Input.insertText', { text: value }); }
@@ -32,13 +33,18 @@ try {
   assert.equal(patch.first_name, 'Updated contact');
   await click('Hisobni xavfsiz boshqarish'); await wait("document.querySelector('#route').textContent === '/accounts'");
   assert.equal(await browser.evaluate('securityQA.patches.length'), 1);
-  await visit('profile'); await wait("[...document.querySelectorAll('button')].some(node => node.innerText.trim()==='Parolni O‘zgartirish')");
-  await click('Parolni O‘zgartirish'); await wait('document.querySelector("#current-password")?.closest("dialog").open');
+  await visit('profile'); await wait("[...document.querySelectorAll('button')].some(node => node.innerText.trim()==='Parolni o‘zgartirish')");
+  // Every profile field is named by its visible label, the date picker included (audit UI-16).
+  assert.deepEqual(await browser.evaluate("['first-name','last-name','email','primary-phone','contact-phone','profile-login'].filter(id => document.getElementById(id)?.labels?.length !== 1)"), []);
+  assert.equal(await browser.evaluate("document.getElementById(document.querySelector('#bday-container [role=button]').getAttribute('aria-labelledby').split(' ')[0]).innerText.trim()"), 'Tug‘ilgan Sana');
+  await click('Parolni o‘zgartirish'); await wait('document.querySelector("#current-password")?.closest("dialog").open');
   await fill('old_password', 'SyntheticOldSecret!12'); await fill('new_password', 'SyntheticNewSecret!23');
+  assert.deepEqual(await browser.evaluate('["#current-password","#new-password"].map(id => document.querySelector(id).nextElementSibling.getAttribute("aria-label"))'), ['Joriy parolni ko‘rsatish', 'Yangi parolni ko‘rsatish']);
   await browser.evaluate('document.querySelector("#current-password").nextElementSibling.click();document.querySelector("#new-password").nextElementSibling.click()');
   await wait('document.querySelector("#current-password").type === "text" && document.querySelector("#new-password").type === "text"');
+  assert.deepEqual(await browser.evaluate('["#current-password","#new-password"].map(id => document.querySelector(id).nextElementSibling.getAttribute("aria-label"))'), ['Joriy parolni yashirish', 'Yangi parolni yashirish']);
   await click('Bekor qilish'); await wait('!document.querySelector("#current-password").closest("dialog").open');
-  await click('Parolni O‘zgartirish'); await wait('document.querySelector("#current-password").closest("dialog").open');
+  await click('Parolni o‘zgartirish'); await wait('document.querySelector("#current-password").closest("dialog").open');
   assert.equal(await browser.evaluate('[...document.querySelectorAll("#current-password,#new-password,#confirm-password")].every(node=>node.value===""&&node.type==="password")'), true);
   shot = await browser.call('Page.captureScreenshot', { format: 'png' });
   await writeFile(new URL('password-modal-reset.png', evidence), Buffer.from(shot.data, 'base64'));

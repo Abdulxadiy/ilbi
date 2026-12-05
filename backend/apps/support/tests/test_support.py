@@ -286,16 +286,21 @@ def test_public_guides_exclude_private_manuals_and_images_are_real():
     assert client.get("/api/v1/docs/?doc=yordam_uz").status_code == 200
     assert client.get("/api/v1/docs/images/manifest.json").status_code == 404
     assert client.get("/api/v1/docs/images/missing.png").status_code == 404
-    response = client.get("/api/v1/docs/images/catalog_create.png")
-    assert response.status_code == 200 and response["Content-Type"] == "image/png"
-    response.close()
-    # Relative screenshot references must resolve both in Markdown and in the app.
+    assert client.get("/api/v1/docs/images/catalog_create.gif").status_code == 404
+    response = client.get("/api/v1/docs/images/catalog_create.webp")
+    assert response.status_code == 200 and response["Content-Type"] == "image/webp"
+    assert b"".join(response.streaming_content)[8:12] == b"WEBP"
+    # Relative screenshot references must resolve both in Markdown and in the app,
+    # and stay WebP: the PNG versions were five times heavier on a phone connection.
     import re
 
     root = Path(settings.BASE_DIR).parent / "docs"
+    references = []
     for doc in (root / "qollanmalar").glob("*.md"):
         for reference in re.findall(r"!\[[^\]]*\]\((\.\./rasmlar/focused/[^)]+)\)", doc.read_text()):
             assert (doc.parent / reference).is_file(), (doc.name, reference)
+            references.append(reference)
+    assert references and all(reference.endswith(".webp") for reference in references)
 
 
 def test_forwarded_prefix_cannot_bypass_guest_write_limit():
@@ -359,7 +364,7 @@ def test_telegram_reply_voice_and_sticker():
     assert msg2_res.data["reply_to"]["text"] == "First message"
 
     # 2. Test Voice: send audio upload and download via voice endpoint
-    fake_audio = SimpleUploadedFile("voice.webm", b"RIFFFAKEOPUSDATA", content_type="audio/webm")
+    fake_audio = SimpleUploadedFile("voice.webm", b"\x1a\x45\xdf\xa3FAKEOPUSDATA", content_type="audio/webm")
     voice_res = client.post(
         f"/api/v1/support/guest/{pk}/messages/",
         {"voice": fake_audio, "voice_duration": 12, "client_id": str(uuid.uuid4())},
@@ -374,7 +379,7 @@ def test_telegram_reply_voice_and_sticker():
     stream_res = client.get(f"/api/v1/support/guest/{pk}/messages/{voice_msg_id}/voice/")
     assert stream_res.status_code == 200
     assert stream_res["Content-Type"] == "audio/webm"
-    assert stream_res.content == b"RIFFFAKEOPUSDATA"
+    assert stream_res.content == b"\x1a\x45\xdf\xa3FAKEOPUSDATA"
 
     # 3. Test Sticker: send sticker
     sticker_res = client.post(
@@ -444,6 +449,38 @@ def test_operator_customer_profile_get_and_patch():
     assert customer.first_name == "Ali"
     assert customer.is_active is True
 
+
+
+def test_operator_cannot_rename_a_shop_to_a_taken_name(owner, tenant, platform_admin):
+    """A duplicate shop name is a field error and leaves the contact fields untouched (audit BUG-07)."""
+    from tests.factories import TenantFactory
+
+    TenantFactory(name="Band Do‘kon")
+    visitor = APIClient()
+    visitor.force_authenticate(owner)
+    pk = start(visitor, root="conversations").data["id"]
+    Conversation.objects.filter(pk=pk).update(tenant=tenant)
+    operator = APIClient()
+    operator.force_authenticate(platform_admin)
+    original = (owner.first_name, tenant.name)
+
+    refused = operator.patch(
+        f"/api/v1/support/inbox/{pk}/customer/",
+        {"first_name": "O‘zgarmasin", "tenant_name": "band do‘kon"},
+        format="json",
+    )
+
+    assert refused.status_code == 400
+    assert "tenant_name" in refused.data.get("error", {}).get("details", refused.data)
+    owner.refresh_from_db()
+    tenant.refresh_from_db()
+    assert (owner.first_name, tenant.name) == original
+    renamed = operator.patch(
+        f"/api/v1/support/inbox/{pk}/customer/", {"tenant_name": "Yangi Nom"}, format="json"
+    )
+    assert renamed.status_code == 200
+    tenant.refresh_from_db()
+    assert tenant.name == "Yangi Nom"
 
 
 def test_mobile_support_wire_contracts(owner, tenant, platform_admin):

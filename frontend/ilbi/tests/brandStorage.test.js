@@ -85,14 +85,19 @@ test('current preferences win, repeated migration is harmless and unrelated apps
 });
 
 test('saved passwords are deleted from both storage locations and namespaces', () => {
+  const retired = ['remember_password', 'remember_pass_vault', 'remember_offline_pass_vault'];
   for (const storage of [localStorage, sessionStorage]) {
-    storage.setItem('inventra_remember_password', 'obsolete');
-    storage.setItem('ilbi_remember_password', 'obsolete');
+    for (const name of retired) {
+      storage.setItem(`inventra_${name}`, 'obsolete');
+      storage.setItem(`ilbi_${name}`, 'obsolete');
+    }
   }
   migrateBrandStorage(localStorage, sessionStorage);
   for (const storage of [localStorage, sessionStorage]) {
-    assert.equal(storage.getItem('inventra_remember_password'), null);
-    assert.equal(storage.getItem('ilbi_remember_password'), null);
+    for (const name of retired) {
+      assert.equal(storage.getItem(`inventra_${name}`), null);
+      assert.equal(storage.getItem(`ilbi_${name}`), null);
+    }
   }
 });
 

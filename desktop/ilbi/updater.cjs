@@ -1,5 +1,5 @@
 const { EventEmitter } = require('node:events');
-const { createHash } = require('node:crypto');
+const { createHash, createPublicKey, verify } = require('node:crypto');
 const { mkdir, open, rename, rm, stat } = require('node:fs/promises');
 const { createReadStream } = require('node:fs');
 const { join } = require('node:path');
@@ -7,19 +7,43 @@ const { OFFICIAL_SERVER } = require('./runtime.cjs');
 const { publicReleases } = require('./services.cjs');
 const { publicErrorMessage } = require('./public-errors.cjs');
 const MAX_PACKAGE = 1024 * 1024 * 1024;
+// Ed25519 public keys (base64 of the 32 raw bytes) that may sign update entries in releases.json. The
+// hash in that file comes from the same server as the package, so a broken server could offer any file;
+// a signature made away from the server closes that gap. While this list is empty, entries are accepted
+// unsigned as before. Add a key only after deployments sign with it (see sign-update-feed.cjs): from the
+// next release on, the app installs only entries signed by a key listed here.
+const UPDATE_SIGNING_KEYS = Object.freeze([]);
+const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
+// The exact bytes that are signed. The platform is part of them, so a Windows entry cannot pose as Linux.
+function signedPayload(platform, item) {
+  return Buffer.from(JSON.stringify(['ilbi-desktop-update', 1, platform, item.version, item.buildTimestamp ?? null,
+    item.url, item.sourceCommit, item.bytes, item.sha256, item.channel ?? null]));
+}
+function signingKey(value) {
+  const raw = Buffer.from(value, 'base64');
+  if (raw.length !== 32) throw Error('Invalid update signing key');
+  return createPublicKey({ key: Buffer.concat([SPKI_ED25519, raw]), format: 'der', type: 'spki' });
+}
+function signedByTrustedKey(platform, item, keys) {
+  if (typeof item.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(item.signature)) return false;
+  const payload = signedPayload(platform, item), signature = Buffer.from(item.signature, 'base64');
+  return keys.some(key => verify(null, payload, signingKey(key), signature));
+}
 function versionParts(value) {
   if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) throw Error('Yangilanish versiyasi noto‘g‘ri.');
   return value.split('.').map(Number);
 }
-function candidate(release, current, platform) {
+function candidate(release, current, platform, signingKeys = UPDATE_SIGNING_KEYS) {
   if (!['win32', 'linux'].includes(platform)) return null;
-  const item = release[platform === 'win32' ? 'windows' : 'linux'];
+  const feedPlatform = platform === 'win32' ? 'windows' : 'linux';
+  const item = release[feedPlatform];
   if (!item) return null;
   const offered = versionParts(item.version), installed = versionParts(current.version);
   if (!/^[a-f0-9]{40}$/.test(item.sourceCommit) || !/^[a-f0-9]{64}$/.test(item.sha256) || !Number.isSafeInteger(item.bytes) || item.bytes <= 0 || item.bytes > MAX_PACKAGE) throw Error('Yangilanish ma’lumotlari tasdiqlanmadi.');
   const name = platform === 'win32' ? `ILBI-Setup-${item.version}-x64.exe` : `ILBI-${item.version}-linux-x64.tar.gz`;
   const url = new URL(item.url, OFFICIAL_SERVER);
   if (url.href !== `${OFFICIAL_SERVER}/downloads/${item.sourceCommit}/${name}`) throw Error('Yangilanish faqat rasmiy ILBI manzilidan olinadi.');
+  if (signingKeys.length && !signedByTrustedKey(feedPlatform, item, signingKeys)) throw Error('Yangilanish imzosi tasdiqlanmadi, shuning uchun u o‘rnatilmaydi. Keyinroq qayta tekshiring.');
   const comparison = offered.map((n, index) => Math.sign(n - installed[index])).find(Boolean) || 0;
   if (comparison < 0 || item.sourceCommit === current.sourceCommit) return null;
   if (comparison === 0 && current.buildTimestamp && (!Number.isSafeInteger(item.buildTimestamp) || item.buildTimestamp <= current.buildTimestamp)) return null;
@@ -32,8 +56,8 @@ async function verifyFile(path, release) {
   if (hash.digest('hex') !== release.sha256) throw Error('Yuklangan paket tekshiruvdan o‘tmadi. Qayta yuklab oling.');
 }
 class DesktopUpdater extends EventEmitter {
-  constructor({ current, cache, platform = process.platform, fetcher = fetch, install }) {
-    super(); Object.assign(this, { current, cache, platform, fetcher, apply: install });
+  constructor({ current, cache, platform = process.platform, fetcher = fetch, install, signingKeys = UPDATE_SIGNING_KEYS }) {
+    super(); Object.assign(this, { current, cache, platform, fetcher, apply: install, signingKeys });
     this.state = { phase: 'idle', installedVersion: current.version, installedBuild: current.sourceCommit, progress: null };
   }
   status() { return { ...this.state }; }
@@ -45,7 +69,7 @@ class DesktopUpdater extends EventEmitter {
     this.set({ phase: 'checking', message: 'Yangilanish tekshirilmoqda…' });
     try {
       const { release } = await publicReleases(this.fetcher);
-      this.release = candidate(release, this.current, this.platform);
+      this.release = candidate(release, this.current, this.platform, this.signingKeys);
       this.set(this.release ? { phase: 'available', version: this.release.version, availableBuild: this.release.sourceCommit, bytes: this.release.bytes, message: this.current.version === this.release.version ? `ILBI v${this.current.version} uchun yangi tuzatishlar chiqdi. Sizdagi nusxani yangilang.` : `Sizda ILBI v${this.current.version}. Yangi v${this.release.version} versiyasi chiqdi.` }
         : { phase: 'current', message: 'ILBI yangilangan.', progress: null });
       if (this.release && this.release.sourceCommit !== previous?.sourceCommit) this.emit('available', this.status());
@@ -103,4 +127,4 @@ class DesktopUpdater extends EventEmitter {
   start() { this.initial = setTimeout(() => void this.check(), 8000); this.timer = setInterval(() => void this.check(), 15 * 60 * 1000); this.initial.unref?.(); this.timer.unref?.(); }
   stop() { clearTimeout(this.initial); clearInterval(this.timer); this.controller?.abort(); }
 }
-module.exports = { DesktopUpdater, candidate, verifyFile };
+module.exports = { DesktopUpdater, candidate, verifyFile, signedPayload, signingKey, UPDATE_SIGNING_KEYS };

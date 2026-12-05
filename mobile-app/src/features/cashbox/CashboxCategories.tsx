@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Page';
 import { captureAuthScope, assertAuthScope } from '../../api/client';
 import { defaultCategories, readCategories, saveCategory, type CategoryKind } from './categories';
+import { failureDetails } from '../../api/errors';
 export function CashboxCategories({ kind, user, tenant, value, disabled, onSelect }: { kind: CategoryKind; user: number; tenant: number; value: string; disabled: boolean; onSelect: (value: string) => void }) {
   const [custom, setCustom] = useState<string[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -15,7 +16,7 @@ export function CashboxCategories({ kind, user, tenant, value, disabled, onSelec
     if (busy || disabled) return;
     const scope = captureAuthScope(); setBusy(true); setError('');
     try { const rows = await saveCategory(kind, user, tenant, value, remove); assertAuthScope(scope); setCustom(rows); }
-    catch (failure: any) { setError(failure.message || 'Nom saqlanmadi.'); }
+    catch (failure) { setError(failureDetails(failure).message || 'Nom saqlanmadi.'); }
     finally { setBusy(false); }
   };
   const choices = [...new Set([...defaultCategories[kind], ...custom])];

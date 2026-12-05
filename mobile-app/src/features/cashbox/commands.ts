@@ -4,6 +4,7 @@ import { confirmFinancialIdentity, getFinancialIntent, rejectFinancialIdentity, 
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { cashboxEndpoint, cashboxPermission, parseCashboxResult, type CashboxKind } from './model';
+import { failureDetails } from '../../api/errors';
 
 export class CashboxAcceptedButUnrecorded extends Error {
   constructor(public operation: string, public key: string, public result: any) { super('Amal serverda saqlandi, qurilmadagi tasdiq yakunlanmadi. Amalni qayta yaratmang.'); }
@@ -17,7 +18,7 @@ export async function cashboxAvailable() {
   try {
     const value = await request('/cashbox/capabilities/');
     return value?.cashbox_mutations === 1 && Array.isArray(value.idempotent_operations) && ['open', 'close', 'income', 'expense'].every(kind => value.idempotent_operations.includes(kind));
-  } catch (failure: any) { if ([404, 405].includes(failure.status)) return false; throw failure; }
+  } catch (failure) { if ([404, 405].includes(failureDetails(failure).status)) return false; throw failure; }
 }
 export async function submitCashbox(operation: string, payload: object, user: UserProfile, tenant: UserTenant) {
   const kind = cashboxKind(operation), scope = captureAuthScope(user.id, tenant.id);
@@ -30,10 +31,11 @@ export async function submitCashbox(operation: string, payload: object, user: Us
   assertAuthScope(scope);
   let result;
   try { result = parseCashboxResult(await request(cashboxEndpoint(kind), { method: 'POST', body }), kind, body.idempotency_key, user.id, tenant.id, payload); }
-  catch (failure: any) {
+  catch (failure) {
     // A rejection on a later unknown-result retry cannot prove the original write failed.
-    if (previous?.status !== 'pending' && failure.status >= 400 && failure.status < 500 && ![408, 409, 425, 429].includes(failure.status)) {
-      try { await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, failure.message); } catch {}
+    const details = failureDetails(failure);
+    if (previous?.status !== 'pending' && details.status >= 400 && details.status < 500 && ![408, 409, 425, 429].includes(details.status)) {
+      try { await rejectFinancialIdentity(operation, user.id, tenant.id, body.idempotency_key, details.message); } catch {}
     }
     throw failure;
   }

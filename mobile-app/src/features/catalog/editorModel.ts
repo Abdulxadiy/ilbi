@@ -1,6 +1,7 @@
 import { parseMoneyMinor } from '../../domain/money';
 import { CatalogVariant, parseVariant } from './model';
 import { formError, type FieldErrors } from '../../api/validation';
+import { failureDetails } from '../../api/errors';
 export interface CatalogProduct { id: number; name: string; category: number; is_active: boolean; image: string | null; gallery_images: { id: number; image_url?: string; image?: string }[]; variants: CatalogVariant[]; }
 export function parseProduct(value: any): CatalogProduct {
   if (!value || !Number.isInteger(value.id) || value.id < 1 || typeof value.name !== 'string' || !Number.isInteger(value.category) || value.category < 1 || typeof value.is_active !== 'boolean' || !Array.isArray(value.variants)) throw Error('Mahsulot ma’lumotlari tasdiqlanmadi.');
@@ -27,7 +28,7 @@ export function variantPayload(value: VariantDraft) {
   if (packageCode && (packageCode.length > 20 || /[\s\x00-\x1f\x7f]/.test(packageCode))) errors.package_code = 'Qadoq kodi 20 belgidan oshmasin, bo‘sh joy va boshqaruv belgilarini ishlatmang.';
   const prices = {} as Record<'price_partner' | 'price_min' | 'price_recommended', string>;
   for (const key of ['price_partner', 'price_min', 'price_recommended'] as const) {
-    try { prices[key] = pricePayload(value[key]); } catch (error: any) { errors[key] = error.message; }
+    try { prices[key] = pricePayload(value[key]); } catch (error) { errors[key] = failureDetails(error).message; }
   }
   if (Object.keys(errors).length) throw formError(errors, Object.values(errors).join(' '));
   return { name: value.name.trim(), unit: value.unit, code: value.code.trim(), barcode: value.barcode.trim() || null, ...prices, mxik: mxik || null, package_code: packageCode || null };

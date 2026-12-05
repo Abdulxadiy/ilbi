@@ -96,6 +96,23 @@ def test_duplicate_and_invalid_rows_block_entire_import(client, tenant):
     assert not Product.objects.filter(tenant=tenant).exists()
 
 
+def test_a_fractional_dona_quantity_is_flagged_in_the_preview(client, tenant):
+    response = client.post(
+        PREVIEW,
+        {
+            "file": csv_file(
+                "mahsulot,kategoriya,sotuv_narxi,birlik,miqdor,tannarx\n"
+                "Ruchka,Kanselyariya,2000,dona,2.5,1000\n"
+                "Daftar,Kanselyariya,5000,dona,3,3000\n"
+                "Guruch,Oziq-ovqat,15000,kg,2.5,11000\n"
+            )
+        },
+    )
+    assert response.status_code == 201, response.data
+    errors = [row["errors"] for row in response.data["rows"]]
+    assert errors == [{"quantity": "“Dona” tovar miqdori butun son bo‘lishi kerak."}, {}, {}]
+
+
 def test_import_adds_multiple_variants_to_one_product_and_flags_archived_category(client, tenant):
     data = "mahsulot,kategoriya,sotuv_narxi,variant\nKo‘ylak,Kiyim,10000,Oq\nKo‘ylak,Kiyim,12000,Qora\n"
     preview = client.post(PREVIEW, {"file": csv_file(data)})
@@ -243,3 +260,127 @@ def test_numeric_barcode_generator_skips_collisions(client, tenant, monkeypatch)
     result = client.post(f"/api/v1/catalog/variants/{variant.pk}/barcode/")
     assert result.status_code == 200, result.data
     assert result.data["barcode"] == "2000000000022"
+
+
+def import_job(tenant, user, names):
+    from apps.catalog.services.import_service import CatalogImportService
+
+    rows = [
+        {"row_number": number, "data": {"name": name, "category": "Ombor", "price_recommended": "1000"}}
+        for number, name in enumerate(names, start=2)
+    ]
+    return CatalogImportJob.objects.create(
+        tenant=tenant,
+        created_by=user,
+        rows=CatalogImportService.check_rows(rows, tenant, user),
+        expires_at=timezone.now() + timedelta(hours=1),
+    )
+
+
+@pytest.fixture
+def failing_products(monkeypatch):
+    """Product names whose creation fails, so a commit stops after the chunks before them."""
+    from apps.catalog.services import ProductService, ProductServiceError
+
+    names = set()
+    create = ProductService.create.__func__
+
+    def create_unless_failing(cls, **kwargs):
+        if kwargs["name"] in names:
+            raise ProductServiceError("Sinov xatosi")
+        return create(cls, **kwargs)
+
+    monkeypatch.setattr(ProductService, "create", classmethod(create_unless_failing))
+    return names
+
+
+def test_commit_saves_in_chunks_and_committing_again_continues(client, owner, tenant, monkeypatch, failing_products):
+    from apps.catalog.services import import_service
+    from apps.core.models import AuditLog
+
+    monkeypatch.setattr(import_service, "COMMIT_CHUNK_ROWS", 2)
+    job = import_job(tenant, owner, ["A", "B", "C", "D", "E"])
+    url = f"/api/v1/catalog/import/{job.pk}/commit/"
+    failing_products.add("C")
+    failed = client.post(url)
+    assert failed.status_code == 400
+    assert "dastlabki 2 ta qator saqlandi" in failed.data["detail"]
+    assert sorted(Product.objects.filter(tenant=tenant).values_list("name", flat=True)) == ["A", "B"]
+    failing_products.clear()
+    done = client.post(url)
+    assert done.status_code == 200, done.data
+    assert done.data["created_count"] == 5
+    assert sorted(Product.objects.filter(tenant=tenant).values_list("name", flat=True)) == ["A", "B", "C", "D", "E"]
+    assert sorted(done.data["variant_ids"]) == sorted(ProductVariant.objects.filter(tenant=tenant).values_list("pk", flat=True))
+    assert client.post(url).data == done.data
+    partial, complete = AuditLog.objects.filter(tenant=tenant, action="catalog_import").order_by("pk")
+    assert partial.changes == {"saved_count": 2, "variant_ids": done.data["variant_ids"][:2], "completed": False}
+    assert complete.changes == {"created_count": 5, "variant_ids": done.data["variant_ids"]}
+
+
+def test_later_chunks_are_checked_again_and_an_expired_resume_names_the_saved_rows(
+    client, owner, tenant, monkeypatch, failing_products
+):
+    from apps.catalog.models import Category
+    from apps.catalog.services import import_service
+
+    monkeypatch.setattr(import_service, "COMMIT_CHUNK_ROWS", 2)
+    job = import_job(tenant, owner, ["A", "B", "C", "D"])
+    url = f"/api/v1/catalog/import/{job.pk}/commit/"
+    failing_products.add("C")
+    assert client.post(url).status_code == 400
+    failing_products.clear()
+    # Someone adds "D" to the catalog between two commits of the file.
+    ProductVariantFactory(product__category=Category.objects.get(tenant=tenant, name="Ombor"), product__name="D")
+    response = client.post(url)
+    assert response.status_code == 400
+    assert response.data["detail"].startswith("Dastlabki 2 ta qator saqlangan")
+    assert [int(row["row_number"]) for row in response.data["rows"]] == [4, 5]
+    assert response.data["rows"][0]["errors"] == {} and "name" in response.data["rows"][1]["errors"]
+    assert not Product.objects.filter(tenant=tenant, name="C").exists()
+    CatalogImportJob.objects.filter(pk=job.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+    expired = client.post(url)
+    assert expired.status_code == 400
+    assert "Dastlabki 2 ta qator saqlangan" in expired.data["detail"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_commit_releases_the_shop_lock_between_chunks(owner, tenant, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import DatabaseError, close_old_connections, connections, transaction
+
+    from apps.catalog.services import import_service
+    from apps.catalog.services.import_service import CatalogImportService
+    from apps.tenants.models import Tenant
+
+    monkeypatch.setattr(import_service, "COMMIT_CHUNK_ROWS", 2)
+    job = import_job(tenant, owner, ["A", "B", "C", "D", "E"])
+    tenant_id = tenant.pk
+
+    def shop_is_free():
+        close_old_connections()
+        try:
+            with transaction.atomic():
+                Tenant.objects.select_for_update(nowait=True).get(pk=tenant_id)
+            return True
+        except DatabaseError:
+            return False
+        finally:
+            connections.close_all()
+
+    free = []
+    commit_chunk = CatalogImportService._commit_chunk.__func__
+
+    def probe_then_commit(cls, **kwargs):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            free.append(pool.submit(shop_is_free).result())
+        return commit_chunk(cls, **kwargs)
+
+    monkeypatch.setattr(CatalogImportService, "_commit_chunk", classmethod(probe_then_commit))
+    with transaction.atomic():
+        Tenant.objects.select_for_update().get(pk=tenant_id)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert pool.submit(shop_is_free).result() is False
+    assert CatalogImportService.commit(job_id=job.pk, tenant=tenant, user=owner)["created_count"] == 5
+    assert free == [True, True, True]

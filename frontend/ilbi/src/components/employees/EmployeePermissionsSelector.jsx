@@ -11,13 +11,10 @@ import {
   ChevronUp,
   Crown,
   Search,
-  Users,
   RotateCcw,
   TrendingUp,
   Briefcase,
-  ShieldCheck,
   Sparkles,
-  X,
 } from 'lucide-react';
 
 const CATEGORY_META = {
@@ -50,7 +47,7 @@ const CATEGORY_META = {
     name: 'Hisobot va Analitika',
     icon: TrendingUp,
     color: 'var(--accent-cyan)',
-    description: 'Dashboard analitikasi, savdo ko‘rsatkichlari va davriy hisobotlar',
+    description: 'Ish stoli analitikasi, savdo ko‘rsatkichlari va davriy hisobotlar',
   },
 };
 
@@ -80,23 +77,24 @@ const PERMISSION_DESCRIPTIONS = {
   manage_counterparty: 'Mijozlar (kontragentlar) ro‘yxatini boshqarish',
   manage_b2b: 'B2B shartnomalar va ulgurji transferlarni boshqarish',
   record_debt_payment: 'Mijozlardan qarz to‘lovlarini qabul qilish va kiritish',
-  view_dashboard: 'Dashboard, savdo grafiklari va umumiy biznes ko‘rsatkichlarini ko‘rish',
+  view_dashboard: 'Ish stoli, savdo grafiklari va umumiy biznes ko‘rsatkichlarini ko‘rish',
   view_reports: 'Moliyaviy va umumiy davriy hisobotlarni ko‘rish hamda yuklab olish',
 };
 
 // Role presets imported from rolePresets.js
-import { ROLE_PRESETS, PRESETS } from './rolePresets.js';
+import { ROLE_PRESETS } from './rolePresets.js';
 
 /**
  * Modern Neumorphic / Smooth Pill Switch
  * Matches the reference image with smooth knob animation and glowing accent.
  */
-function NeumorphicSwitch({ checked, onChange, disabled, id }) {
+function NeumorphicSwitch({ checked, onChange, disabled, id, label }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       id={id}
       disabled={disabled}
       onClick={(e) => {
@@ -204,6 +202,7 @@ export default function EmployeePermissionsSelector({
   onPresetSelect,
   currentPosition = '',
   disabled = false,
+  'aria-labelledby': labelledBy,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({});
@@ -353,6 +352,8 @@ export default function EmployeePermissionsSelector({
   return (
     <div
       className="employee-permissions-selector"
+      role="group"
+      aria-labelledby={labelledBy}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -364,9 +365,8 @@ export default function EmployeePermissionsSelector({
       }}
     >
       {/* 1. Header with Full Access Master Card */}
+      {/* The switch is the control for keyboards and screen readers; the card is only a larger mouse target. */}
       <div
-        role="button"
-        tabIndex={disabled ? -1 : 0}
         onClick={handleToggleFullAccess}
         style={{
           padding: '12px 16px',
@@ -438,7 +438,7 @@ export default function EmployeePermissionsSelector({
           </div>
         </div>
 
-        <NeumorphicSwitch checked={isFullAccess} onChange={handleToggleFullAccess} disabled={disabled} />
+        <NeumorphicSwitch checked={isFullAccess} onChange={handleToggleFullAccess} disabled={disabled} label="To‘liq ruxsat (Full Access)" />
       </div>
 
       {/* 2. Quick Presets & Search Bar */}
@@ -901,15 +901,7 @@ export default function EmployeePermissionsSelector({
                       return (
                         <div
                           key={perm.id}
-                          role="button"
-                          tabIndex={disabled ? -1 : 0}
                           onClick={() => handleTogglePermission(perm.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === ' ' || e.key === 'Enter') {
-                              e.preventDefault();
-                              handleTogglePermission(perm.id);
-                            }
-                          }}
                           style={{
                             padding: '8px 10px',
                             borderRadius: 8,
@@ -978,6 +970,7 @@ export default function EmployeePermissionsSelector({
                             onChange={() => handleTogglePermission(perm.id)}
                             disabled={disabled}
                             id={`perm-${perm.id}`}
+                            label={perm.name}
                           />
                         </div>
                       );

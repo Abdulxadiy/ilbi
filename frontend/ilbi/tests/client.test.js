@@ -1,7 +1,8 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, inventoryApi, catalogApi } from '../src/api/client.js';
+import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, endServerSession, inventoryApi, catalogApi } from '../src/api/client.js';
+import { publicSupportRequest } from '../src/api/support.js';
 import { getOrCreateRequestKey } from '../src/utils/requestKey.js';
 
 class Storage {
@@ -36,6 +37,45 @@ test('desktop online writes and refresh stay in the cloud; enrolled offline toke
     await refreshAccessToken();
     assert.equal(writes, 1); assert.equal(refreshes, 1);
   }
+});
+
+test('signing out sends only the refresh token, in the body, and never fails locally', async () => {
+  const refresh = token();
+  setTokens(token(), refresh);
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push([url, options]); return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(), true);
+  const [url, options] = calls[0];
+  assert.equal(url, '/api/v1/auth/logout/');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.keepalive, true);
+  assert.deepEqual(JSON.parse(options.body), { refresh });
+  assert.equal(options.headers.Authorization, undefined);
+  assert.equal(options.headers['X-ILBI-Cloud-Session'], undefined);
+  assert.equal(getRefreshToken(), refresh, 'the caller decides when the local copy goes');
+
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  assert.equal(await endServerSession(), false);
+  globalThis.fetch = async () => json({ detail: 'unavailable' }, 503);
+  assert.equal(await endServerSession(), false);
+
+  globalThis.fetch = async () => { throw new Error('nothing may be sent'); };
+  assert.equal(await endServerSession(token(1, Date.now() / 1000 - 60)), false);
+  assert.equal(await endServerSession('not-a-token'), false);
+  clearTokens();
+  assert.equal(await endServerSession(), false);
+});
+
+test('desktop: an online sign-in is ended in the cloud, an offline session only by the app itself', async () => {
+  window.ilbiDesktop = { version: 'qa' };
+  const cloud = token();
+  const offline = `test.${Buffer.from(JSON.stringify({ user_id: 1, exp: Date.now() / 1000 + 3600, desktop_device: 'qa' })).toString('base64url')}.test`;
+  const headers = [];
+  globalThis.fetch = async (url, options) => { headers.push(options.headers); return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(cloud), true);
+  assert.equal(await endServerSession(offline), false);
+  assert.equal(headers.length, 1);
+  assert.equal(headers[0]['X-ILBI-Cloud-Session'], 'true');
 });
 
 test('Excel requests return binary data and keep structured server errors', async () => {
@@ -261,7 +301,8 @@ test('list requests retain server pagination, filters, cart ids and cancellation
   const seen = [];
   globalThis.fetch = async (url, options) => {
     seen.push(new URL(url, 'http://localhost'));
-    assert.equal(options.signal, controller.signal);
+    // The request has its own deadline signal, which follows the caller's (tested below).
+    assert.ok(options.signal instanceof AbortSignal && !options.signal.aborted);
     return json({ results: [], count: 0 });
   };
   await catalogApi.getVariants({ page: 3, page_size: 20, search: 'Cola', category: 7 }, { signal: controller.signal });
@@ -277,4 +318,80 @@ test('list requests retain server pagination, filters, cart ids and cancellation
   assert.equal(seen[2].searchParams.get('date'), 'today');
   assert.equal(seen[2].searchParams.get('type'), 'kirim');
   assert.equal(seen[3].searchParams.get('ids'), '1,77');
+});
+
+// A fetch that answers only when it is cancelled, as on a stalled connection.
+const hang = (url, options) => new Promise((_, reject) => {
+  const cancelled = () => reject(options.signal.reason ?? new DOMException('Aborted', 'AbortError'));
+  if (options.signal.aborted) cancelled();
+  else options.signal.addEventListener('abort', cancelled);
+});
+
+test('a request that hears nothing back ends with a clear message instead of loading forever', async () => {
+  setTokens(token(), token());
+  globalThis.fetch = hang;
+  await assert.rejects(request('/catalog/variants/', { timeoutMs: 20 }),
+    { code: 'TIMEOUT', status: 0, message: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.' });
+  // A write may have reached the server, so the person is told to check before trying again.
+  await assert.rejects(request('/sales/sales/', { method: 'POST', body: { total: 1 }, timeoutMs: 20 }),
+    { code: 'TIMEOUT', message: 'Server javobi kelmadi. Amal bajarilgan bo‘lishi mumkin: natijani tekshirib, keyin qayta urinib ko‘ring.' });
+  // Signing in changes nothing that needs checking first, so it is simply tried again.
+  await assert.rejects(request('/auth/admin-login/', { method: 'POST', body: { username: 'synthetic', password: 'Synthetic-Only-1!' }, timeoutMs: 20 }),
+    { code: 'TIMEOUT', message: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.' });
+  // Headers that arrive without the rest of the answer end in time too.
+  globalThis.fetch = async () => ({ status: 200, ok: true, headers: new Headers({ 'content-type': 'application/json' }), json: () => new Promise(() => {}) });
+  await assert.rejects(request('/catalog/variants/', { timeoutMs: 20 }), { code: 'TIMEOUT' });
+  assert.ok(getAccessToken(), 'a slow network does not sign anyone out');
+});
+
+test('data waits 30 seconds; uploads and files wait 2 minutes', async (t) => {
+  setTokens(token(), token());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.fetch = hang;
+  const data = request('/catalog/variants/');
+  const file = request('/inventory/stock/export/', { responseType: 'blob' });
+  const upload = request('/catalog/import/', { method: 'POST', body: new FormData() });
+  let filesEnded = false;
+  Promise.allSettled([file, upload]).then(() => { filesEnded = true; });
+  t.mock.timers.tick(29999);
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(1);
+  await assert.rejects(data, { code: 'TIMEOUT' });
+  t.mock.timers.tick(89999);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(filesEnded, false);
+  t.mock.timers.tick(1);
+  await assert.rejects(file, { code: 'TIMEOUT' });
+  await assert.rejects(upload, { code: 'TIMEOUT' });
+});
+
+test('a cancel by the caller stays a cancel and reaches the network request', async () => {
+  setTokens(token(), token());
+  let passed;
+  globalThis.fetch = (url, options) => { passed = options.signal; return hang(url, options); };
+  const controller = new AbortController();
+  const pending = request('/catalog/variants/', { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(passed.aborted, true);
+  const already = new AbortController();
+  already.abort();
+  await assert.rejects(request('/catalog/variants/', { signal: already.signal }), { name: 'AbortError' });
+});
+
+test('a token refresh that hangs ends in time and keeps the session for a retry', async (t) => {
+  const refresh = token();
+  setTokens(token(1, 1), refresh);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.fetch = hang;
+  const pending = refreshAccessToken();
+  t.mock.timers.tick(30000);
+  await assert.rejects(pending, { code: 'TIMEOUT', status: 0 });
+  assert.equal(getRefreshToken(), refresh);
+});
+
+test('the support chat on the sign-in page has the same deadline', async () => {
+  globalThis.fetch = hang;
+  await assert.rejects(publicSupportRequest('/support/guest/', { method: 'POST', body: { text: 'Salom' }, timeoutMs: 20 }),
+    { code: 'TIMEOUT', message: /Amal bajarilgan bo‘lishi mumkin/ });
 });

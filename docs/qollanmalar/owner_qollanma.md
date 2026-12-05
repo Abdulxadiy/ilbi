@@ -49,7 +49,7 @@ Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ha
 
 Bloklash hisobga kirishni cheklaydi; ishdan bo‘shatish do‘kondagi a’zolikni yakunlaydi; arxivlash yozuvni joriy ro‘yxatdan chiqaradi. Tarix saqlanadi. Bir necha do‘konda a’zoligi bor hisobga umumiy o‘zgartirishlar cheklanishi mumkin. Egani almashtirishni administrator bajaradi.
 
-**Xizmatlar & Sozlamalar**da Telegram hisobotlari manzili, hisobot vaqti va bildirishnoma tanlovlarini tekshiring. Telegramga xabar borishi bot ulanishi, tanlangan manzil va xizmatlar ishlashiga bog‘liq. Guruhga yuboradigan ma’lumotlar tarkibini tekshirib tanlang.
+**Xizmatlar va sozlamalar**da Telegram hisobotlari manzili, hisobot vaqti va bildirishnoma tanlovlarini tekshiring. Telegramga xabar borishi bot ulanishi, tanlangan manzil va xizmatlar ishlashiga bog‘liq. Guruhga yuboradigan ma’lumotlar tarkibini tekshirib tanlang.
 
 ## 6. Tarix
 

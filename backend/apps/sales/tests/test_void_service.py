@@ -4,13 +4,9 @@ import pytest
 from django.utils import timezone
 
 from apps.inventory.services import StockService
-from apps.inventory.models import StockMovement
-from apps.sales.models import Sale, SaleItem, SaleVoidLog, Notification
+from apps.sales.models import Sale, SaleItem, SaleVoidLog
 from apps.sales.services import SaleService, VoidService, VoidServiceError
 from tests.factories import (
-    TenantFactory,
-    OwnerFactory,
-    StaffFactory,
     CategoryFactory,
     ProductFactory,
     ProductVariantFactory,
@@ -139,6 +135,27 @@ class TestVoidSale:
         cp.refresh_from_db()
         assert cp.debt_balance_uzs == Decimal("0.00")
 
+    def test_void_moves_updated_at_of_the_sale_its_lines_and_the_customer(self, tenant, staff, stocked_variant):
+        cp = CounterpartyFactory(tenant=tenant)
+        sale = SaleService.create_sale(
+            tenant=tenant,
+            user=staff,
+            items_data=[{"product_variant_id": stocked_variant.id, "quantity": "2", "unit_price": "15000.00"}],
+            payment_type="debt",
+            counterparty=cp,
+        )[0]
+        item = sale.items.get()
+        # The void saves only a few columns; updated_at used to keep its old value.
+        long_ago = timezone.now() - timedelta(days=3)
+        for row in (sale, item, cp):
+            type(row).objects.filter(pk=row.pk).update(updated_at=long_ago)
+
+        VoidService.void_sale(sale=sale, user=staff, reason="Mijoz qaytardi")
+
+        for row in (sale, item, cp):
+            row.refresh_from_db()
+            assert row.updated_at > long_ago, type(row).__name__
+
 
 class TestVoidSaleItem:
     def test_void_sale_item_partial_quantity(self, tenant, staff, stocked_variant):
@@ -208,3 +225,49 @@ class TestVoidSaleItem:
                 quantity=Decimal("5.000"),
                 reason="Ko'proq qaytarish",
             )
+
+
+class TestDonaIsReturnedInWholePieces:
+    def test_a_whole_line_is_not_split_into_fractions(self, tenant, staff, stocked_variant):
+        sale = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": stocked_variant.id, "quantity": "3"}]
+        )[0]
+        item = sale.items.get()
+        with pytest.raises(VoidServiceError, match="“dona” tovar miqdori butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.5"), reason="Mijoz qaytardi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("1"), reason="Mijoz qaytardi")
+        item.refresh_from_db()
+        assert item.voided_quantity == Decimal("1.000")
+
+    def test_a_fractional_line_sold_before_the_rule_can_still_be_returned(self, tenant, staff, owner):
+        from apps.catalog.models import ProductVariant
+
+        variant = ProductVariantFactory(
+            tenant=tenant,
+            unit="kg",
+            product=ProductFactory(tenant=tenant, category=CategoryFactory(tenant=tenant, currency="UZS")),
+        )
+        StockService.intake(
+            tenant=tenant, product_variant=variant, quantity=Decimal("5"), cost_price=Decimal("1000"), created_by=owner
+        )
+        old = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": variant.id, "quantity": "2.5"}]
+        )[0]
+        voided_as_a_whole = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": variant.id, "quantity": "0.333"}]
+        )[0]
+        ProductVariant.objects.filter(pk=variant.pk).update(unit="dona")
+        item = old.items.get()
+
+        with pytest.raises(VoidServiceError, match="butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("1.5"), reason="Qaytdi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("2"), reason="Qaytdi")
+        with pytest.raises(VoidServiceError, match="butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.25"), reason="Qaytdi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.5"), reason="Qaytdi")
+        VoidService.void_sale(sale=voided_as_a_whole, user=staff, reason="Qaytdi")
+
+        item.refresh_from_db()
+        assert item.status == SaleItem.STATUS_VOIDED
+        variant.stock.refresh_from_db()
+        assert variant.stock.quantity == Decimal("5.000")

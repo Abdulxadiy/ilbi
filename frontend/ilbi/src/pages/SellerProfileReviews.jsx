@@ -1,12 +1,13 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, RefreshCw, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, RefreshCw, Search, XCircle } from 'lucide-react';
 import { tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import Pagination from '../components/common/Pagination';
 import CustomSelect from '../components/common/CustomSelect';
 import CustomDatePicker from '../components/common/CustomDatePicker';
 import { useToast } from '../context/ToastContext';
+import { formatDateTime } from '../utils/displayFormat';
 
 const PAGE_SIZE = 20;
 const STATUS_OPTIONS = [
@@ -16,14 +17,6 @@ const STATUS_OPTIONS = [
   { value: 'expired', label: 'Muddati o‘tgan' },
   { value: 'all', label: 'Barcha holatlar' },
 ];
-
-function formatDate(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'medium', timeStyle: 'short' });
-}
 
 function statusColor(status) {
   if (status === 'approved') return 'var(--accent-emerald)';
@@ -115,15 +108,8 @@ export default function SellerProfileReviews() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 22, display: 'flex', alignItems: 'center', gap: 9 }}>
-            <ShieldCheck size={23} /> Sotuvchi profillarini tekshirish
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '6px 0 0' }}>
-            YTT, MChJ va boshqa sotuvchilar taqdim etgan ma’lumotlarni ko‘rib chiqing.
-          </p>
-        </div>
+      {/* The title and description are in the page header. */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn-secondary" onClick={() => setRevision((value) => value + 1)} disabled={loading}>
           <RefreshCw size={16} /> Yangilash
         </button>
@@ -163,7 +149,7 @@ export default function SellerProfileReviews() {
           <div role="alert" style={{ padding: 24, color: 'var(--accent-rose)' }}>{loadError}</div>
         ) : (
           <div className="table-responsive">
-            <table style={{ width: '100%', minWidth: 790, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+            <table className="table-actions" style={{ width: '100%', minWidth: 790, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
               <thead style={{ background: 'var(--bg-chip)', color: 'var(--text-muted)' }}>
                 <tr>
                   <th style={{ padding: '12px 16px' }}>Sotuvchi</th>
@@ -194,7 +180,7 @@ export default function SellerProfileReviews() {
                         {profile.status_display || profile.status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>{formatDate(profile.submitted_at)}</td>
+                    <td style={{ padding: '12px 16px' }}>{formatDateTime(profile.submitted_at)}</td>
                     <td style={{ padding: '12px 16px' }}>{profile.tenant_count ?? 0} ta</td>
                     <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                       <button type="button" className="btn btn-secondary" onClick={() => openReview(profile, 'approved')}>
@@ -222,7 +208,7 @@ export default function SellerProfileReviews() {
               <div><strong>Faoliyat:</strong> {selected.permitted_activity || 'Ko‘rsatilmagan'}</div>
               <div><strong>Fiskal provayder:</strong> {selected.fiscal_provider || 'Ko‘rsatilmagan'}</div>
               <div><strong>Oldingi qaror:</strong> {selected.status_display || selected.status} {selected.review_reason ? `— ${selected.review_reason}` : ''}</div>
-              {selected.expires_at && <div><strong>Oldingi muddat:</strong> {formatDate(selected.expires_at)}</div>}
+              {selected.expires_at && <div><strong>Oldingi muddat:</strong> {formatDateTime(selected.expires_at)}</div>}
             </div>
             <div style={{ padding: 12, borderRadius: 8, background: 'var(--bg-chip)', color: 'var(--text-secondary)', fontSize: 12 }}>
               Profil qarori rasmiy fiskal provayder ulanishi o‘rnini bosmaydi. Tasdiqlashdan oldin taqdim etilgan ma’lumotlarni tekshiring.
@@ -242,10 +228,11 @@ export default function SellerProfileReviews() {
             </div>
             {decision === 'approved' && (
               <div>
-                <label style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+                <label id="seller-profile-reviews-amal-qilish-muddati-label" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
                   Amal qilish muddati
                 </label>
                 <CustomDatePicker
+                  aria-labelledby="seller-profile-reviews-amal-qilish-muddati-label"
                   includeTime
                   fullWidth
                   value={expiresAt}

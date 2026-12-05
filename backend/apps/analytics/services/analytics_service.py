@@ -1,18 +1,26 @@
 from decimal import Decimal
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from collections import defaultdict
 from django.utils import timezone
-from django.db.models import Sum, Q, F, Case, When
-from django.db.models.functions import Coalesce
+from django.contrib.auth import get_user_model
+from django.db.models import Sum, Q, F, Case, When, Count, Max, Min
+from django.db.models.functions import Coalesce, TruncDate
 
 from apps.sales.models import Sale, SaleItem, Counterparty, DebtPayment
-from apps.sales.quantities import effective_quantity, effective_quantity_expression
+from apps.sales.quantities import effective_quantity_expression
 from apps.inventory.models import Stock
 from apps.catalog.models import ProductVariant
 
 
 class AnalyticsServiceError(Exception):
     pass
+
+
+# The report builds one row per day of the period, so a custom period is bounded:
+# without a limit one request for 0002..9998 needs minutes and gigabytes.
+MAX_CUSTOM_PERIOD_DAYS = 731
+EARLIEST_REPORT_DATE = date(2000, 1, 1)
+LATEST_REPORT_DATE = date(2100, 12, 31)
 
 
 class AnalyticsService:
@@ -44,9 +52,17 @@ class AnalyticsService:
                 s_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
                 e_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
             except ValueError:
-                raise AnalyticsServiceError("Sana formati YYYY-MM-DD bo'lishi kerak.")
+                raise AnalyticsServiceError("Sana formati YYYY-MM-DD bo'lishi kerak.") from None
             if s_date > e_date:
                 raise AnalyticsServiceError("start_date end_date dan katta bo'lishi mumkin emas.")
+            if s_date < EARLIEST_REPORT_DATE or e_date > LATEST_REPORT_DATE:
+                raise AnalyticsServiceError(
+                    f"Sana {EARLIEST_REPORT_DATE.isoformat()} va {LATEST_REPORT_DATE.isoformat()} oralig‘ida bo‘lishi kerak."
+                )
+            if (e_date - s_date).days + 1 > MAX_CUSTOM_PERIOD_DAYS:
+                raise AnalyticsServiceError(
+                    f"Hisobot oralig‘i ko‘pi bilan {MAX_CUSTOM_PERIOD_DAYS} kun (2 yil) bo‘lishi mumkin."
+                )
             start_dt = timezone.make_aware(datetime.combine(s_date, time.min))
             end_dt = timezone.make_aware(datetime.combine(e_date, time.max))
         else:
@@ -112,29 +128,70 @@ class AnalyticsService:
             Sale.STATUS_B2B_RETURN_PENDING,
         ]
 
-        sales = list(
-            Sale.objects.filter(
-                tenant=tenant,
-                status__in=valid_statuses,
-                created_at__range=(start_dt, end_dt),
-            ).select_related("sold_by").prefetch_related("items__product_variant__product")
-        )
+        # Everything below is summed by the database in groups (day, currency, payment type,
+        # seller), so the rows read here grow with the days in the period, not with its sales.
+        def local_day(field):
+            return TruncDate(field, tzinfo=timezone.get_current_timezone())
+
+        zero = Decimal("0.00")
+
+        def empty_day(key):
+            return {
+                "date": key,
+                "revenue_uzs": Decimal("0.00"),     # Real cash/card receipts + debt collections
+                "revenue_usd": Decimal("0.00"),
+                "debt_sales_uzs": Decimal("0.00"),  # Credit sales given
+                "debt_sales_usd": Decimal("0.00"),
+                "total_sales_uzs": Decimal("0.00"), # Gross turnover (revenue + debt sales)
+                "total_sales_usd": Decimal("0.00"),
+                "profit_uzs": Decimal("0.00"),
+                "profit_usd": Decimal("0.00"),
+                "sales_count": 0,
+                "debt_count": 0,
+            }
+
+        # Day-by-day chart data (pre-populate all days in range so empty days have 0.00 instead of vanishing)
+        daily_data = {}
+        curr = start_dt.date()
+        while curr <= end_dt.date():
+            d_key = curr.strftime("%Y-%m-%d")
+            daily_data[d_key] = {
+                **empty_day(d_key),
+                "prev_profit_uzs": Decimal("0.00"),
+                "prev_profit_usd": Decimal("0.00"),
+                "prev_date": "",
+            }
+            curr += timedelta(days=1)
+
+        def day_bucket(value):
+            key = value.strftime("%Y-%m-%d")
+            if key not in daily_data:
+                daily_data[key] = empty_day(key)
+            return daily_data[key]
 
         # Debt collections (payments made by debtors in this period)
-        debt_payments = list(
+        collected_debt_uzs = Decimal("0.00")
+        collected_debt_usd = Decimal("0.00")
+        collected_debt_count = 0
+        debt_payment_groups = (
             DebtPayment.objects.filter(
                 tenant=tenant,
                 is_correction=False,
                 paid_at__range=(start_dt, end_dt),
             )
+            .order_by()
+            .values("currency", day=local_day("paid_at"))
+            .annotate(amount=Sum("amount"), payments=Count("pk"))
         )
-        collected_debt_uzs = Decimal("0.00")
-        collected_debt_usd = Decimal("0.00")
-        for dp in debt_payments:
-            if dp.currency == DebtPayment.CURRENCY_UZS:
-                collected_debt_uzs += dp.amount
+        for group in debt_payment_groups:
+            collected_debt_count += group["payments"]
+            # Incorporate debt payments into daily real revenue
+            if group["currency"] == DebtPayment.CURRENCY_UZS:
+                collected_debt_uzs += group["amount"]
+                day_bucket(group["day"])["revenue_uzs"] += group["amount"]
             else:
-                collected_debt_usd += dp.amount
+                collected_debt_usd += group["amount"]
+                day_bucket(group["day"])["revenue_usd"] += group["amount"]
 
         # Real cash / card receipts from sales
         cash_revenue_uzs = Decimal("0.00")
@@ -150,53 +207,9 @@ class AnalyticsService:
         net_profit_uzs = Decimal("0.00")
         net_profit_usd = Decimal("0.00")
 
+        sales_count = 0
         sales_count_uzs = 0
         sales_count_usd = 0
-
-        # Day-by-day chart data (pre-populate all days in range so empty days have 0.00 instead of vanishing)
-        daily_data = {}
-        curr = start_dt.date()
-        while curr <= end_dt.date():
-            d_key = curr.strftime("%Y-%m-%d")
-            daily_data[d_key] = {
-                "date": d_key,
-                "revenue_uzs": Decimal("0.00"),     # Real cash/card receipts + debt collections
-                "revenue_usd": Decimal("0.00"),
-                "debt_sales_uzs": Decimal("0.00"),  # Credit sales given
-                "debt_sales_usd": Decimal("0.00"),
-                "total_sales_uzs": Decimal("0.00"), # Gross turnover (revenue + debt sales)
-                "total_sales_usd": Decimal("0.00"),
-                "profit_uzs": Decimal("0.00"),
-                "profit_usd": Decimal("0.00"),
-                "prev_profit_uzs": Decimal("0.00"),
-                "prev_profit_usd": Decimal("0.00"),
-                "prev_date": "",
-                "sales_count": 0,
-                "debt_count": 0,
-            }
-            curr += timedelta(days=1)
-
-        # Incorporate debt payments into daily real revenue
-        for dp in debt_payments:
-            dp_key = timezone.localtime(dp.paid_at).strftime("%Y-%m-%d")
-            if dp_key not in daily_data:
-                daily_data[dp_key] = {
-                    "date": dp_key,
-                    "revenue_uzs": Decimal("0.00"),
-                    "revenue_usd": Decimal("0.00"),
-                    "debt_sales_uzs": Decimal("0.00"),
-                    "debt_sales_usd": Decimal("0.00"),
-                    "total_sales_uzs": Decimal("0.00"),
-                    "total_sales_usd": Decimal("0.00"),
-                    "profit_uzs": Decimal("0.00"),
-                    "profit_usd": Decimal("0.00"),
-                    "sales_count": 0,
-                    "debt_count": 0,
-                }
-            if dp.currency == DebtPayment.CURRENCY_UZS:
-                daily_data[dp_key]["revenue_uzs"] += dp.amount
-            else:
-                daily_data[dp_key]["revenue_usd"] += dp.amount
 
         # Payment methods breakdown
         payment_methods = {
@@ -204,7 +217,7 @@ class AnalyticsService:
             "card": {"count": 0, "amount_uzs": Decimal("0.00"), "amount_usd": Decimal("0.00")},
             "debt": {"count": 0, "amount_uzs": Decimal("0.00"), "amount_usd": Decimal("0.00")},
             "debt_collection": {
-                "count": len(debt_payments),
+                "count": collected_debt_count,
                 "amount_uzs": collected_debt_uzs,
                 "amount_usd": collected_debt_usd,
             },
@@ -221,124 +234,171 @@ class AnalyticsService:
             "revenue_usd": Decimal("0.00"),
             "debt_amount_uzs": Decimal("0.00"),
             "debt_amount_usd": Decimal("0.00"),
+            "newest_sale": None,
         })
 
-        # Top products tracking
-        product_sales = defaultdict(lambda: {
-            "name": "",
-            "sku": "",
-            "quantity_sold": Decimal("0.000"),
-            "cash_quantity": Decimal("0.000"),
-            "debt_quantity": Decimal("0.000"),
-            "revenue": Decimal("0.00"),
-            "cash_revenue": Decimal("0.00"),
-            "debt_revenue": Decimal("0.00"),
-            "profit": Decimal("0.00"),
-            "currency": "UZS",
-        })
-
-        for sale in sales:
-            date_key = timezone.localtime(sale.created_at).strftime("%Y-%m-%d")
-            if date_key not in daily_data:
-                daily_data[date_key] = {
-                    "date": date_key,
-                    "revenue_uzs": Decimal("0.00"),
-                    "revenue_usd": Decimal("0.00"),
-                    "debt_sales_uzs": Decimal("0.00"),
-                    "debt_sales_usd": Decimal("0.00"),
-                    "total_sales_uzs": Decimal("0.00"),
-                    "total_sales_usd": Decimal("0.00"),
-                    "profit_uzs": Decimal("0.00"),
-                    "profit_usd": Decimal("0.00"),
-                    "sales_count": 0,
-                    "debt_count": 0,
-                }
-            daily_data[date_key]["sales_count"] += 1
-
-            if sale.currency == Sale.CURRENCY_UZS:
-                sales_count_uzs += 1
+        # Sales are counted even when none of their lines is in effect any more.
+        sale_groups = (
+            Sale.objects.filter(
+                tenant=tenant,
+                status__in=valid_statuses,
+                created_at__range=(start_dt, end_dt),
+            )
+            .order_by()
+            .values("currency", "payment_type", "sold_by_id", day=local_day("created_at"))
+            .annotate(sales=Count("pk"), newest_sale=Max("created_at"))
+        )
+        for group in sale_groups:
+            count = group["sales"]
+            day = day_bucket(group["day"])
+            day["sales_count"] += count
+            sales_count += count
+            if group["currency"] == Sale.CURRENCY_UZS:
+                sales_count_uzs += count
             else:
-                sales_count_usd += 1
+                sales_count_usd += count
 
-            # Cashier
-            name_parts = [sale.sold_by.first_name, sale.sold_by.last_name]
-            full_name = " ".join(p for p in name_parts if p).strip()
-            seller_name = full_name or sale.sold_by.username or sale.sold_by.phone_number or f"User #{sale.sold_by.id}"
-            cashiers[sale.sold_by_id]["name"] = seller_name
-            cashiers[sale.sold_by_id]["sales_count"] += 1
+            cashier = cashiers[group["sold_by_id"]]
+            cashier["sales_count"] += count
+            if cashier["newest_sale"] is None or group["newest_sale"] > cashier["newest_sale"]:
+                cashier["newest_sale"] = group["newest_sale"]
 
-            # Payment type
-            is_debt = (sale.payment_type == Sale.PAYMENT_DEBT)
-            if is_debt:
-                debt_sales_count += 1
-                daily_data[date_key]["debt_count"] += 1
-                cashiers[sale.sold_by_id]["debt_count"] += 1
+            if group["payment_type"] == Sale.PAYMENT_DEBT:
+                debt_sales_count += count
+                day["debt_count"] += count
+                cashier["debt_count"] += count
 
-            if sale.payment_type in payment_methods:
-                payment_methods[sale.payment_type]["count"] += 1
+            if group["payment_type"] in payment_methods:
+                payment_methods[group["payment_type"]]["count"] += count
 
-            # Process items for net profit and top products
-            for item in sale.items.all():
-                active_qty = effective_quantity(item)
-                if active_qty <= 0:
-                    continue
+        # Lines for net profit and top products: only the quantity still in effect counts.
+        period_items = (
+            SaleItem.objects.filter(
+                sale__tenant=tenant,
+                sale__status__in=valid_statuses,
+                sale__created_at__range=(start_dt, end_dt),
+            )
+            .annotate(active_quantity=effective_quantity_expression())
+            .filter(active_quantity__gt=0)
+            .order_by()
+        )
+        # Multiply before dividing: a share such as 1.5 of 3 units then stays an exact amount
+        # instead of picking up a rounded intermediate price.
+        item_revenue = F("active_quantity") * F("total_price") / F("quantity")
+        item_profit = (
+            F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity")
+            - F("active_quantity") * F("cost_price")
+        )
+        item_groups = (
+            period_items
+            .values("sale__currency", "sale__payment_type", "sale__sold_by_id", day=local_day("sale__created_at"))
+            .annotate(revenue=Sum(item_revenue), profit=Sum(item_profit))
+        )
+        for group in item_groups:
+            item_rev, item_prof = group["revenue"], group["profit"]
+            payment_type = group["sale__payment_type"]
+            is_debt = (payment_type == Sale.PAYMENT_DEBT)
+            day = day_bucket(group["day"])
+            cashier = cashiers[group["sale__sold_by_id"]]
 
-                item_rev = active_qty * item.total_price / item.quantity
-                item_cost = active_qty * item.cost_price
-                item_net = item.net_amount if item.net_amount is not None else item.total_price
-                item_prof = active_qty * item_net / item.quantity - item_cost
-
-                prod_key = item.product_variant_id
-                product_sales[prod_key]["name"] = f"{item.product_variant.product.name} ({item.product_variant.name})"
-                product_sales[prod_key]["sku"] = item.product_variant.sku
-                product_sales[prod_key]["quantity_sold"] += active_qty
-                product_sales[prod_key]["revenue"] += item_rev
-                product_sales[prod_key]["profit"] += item_prof
-                product_sales[prod_key]["currency"] = sale.currency
+            if group["sale__currency"] == Sale.CURRENCY_UZS:
+                net_profit_uzs += item_prof
+                day["total_sales_uzs"] += item_rev
+                day["profit_uzs"] += item_prof
+                payment_methods[payment_type]["amount_uzs"] += item_rev
+                cashier["total_amount_uzs"] += item_rev
 
                 if is_debt:
-                    product_sales[prod_key]["debt_quantity"] += active_qty
-                    product_sales[prod_key]["debt_revenue"] += item_rev
+                    debt_sales_uzs += item_rev
+                    day["debt_sales_uzs"] += item_rev
+                    cashier["debt_amount_uzs"] += item_rev
                 else:
-                    product_sales[prod_key]["cash_quantity"] += active_qty
-                    product_sales[prod_key]["cash_revenue"] += item_rev
+                    if payment_type == Sale.PAYMENT_CASH:
+                        cash_revenue_uzs += item_rev
+                    elif payment_type == Sale.PAYMENT_CARD:
+                        card_revenue_uzs += item_rev
+                    day["revenue_uzs"] += item_rev
+                    cashier["revenue_uzs"] += item_rev
+            else:
+                net_profit_usd += item_prof
+                day["total_sales_usd"] += item_rev
+                day["profit_usd"] += item_prof
+                payment_methods[payment_type]["amount_usd"] += item_rev
+                cashier["total_amount_usd"] += item_rev
 
-                if sale.currency == Sale.CURRENCY_UZS:
-                    net_profit_uzs += item_prof
-                    daily_data[date_key]["total_sales_uzs"] += item_rev
-                    daily_data[date_key]["profit_uzs"] += item_prof
-                    payment_methods[sale.payment_type]["amount_uzs"] += item_rev
-                    cashiers[sale.sold_by_id]["total_amount_uzs"] += item_rev
-
-                    if is_debt:
-                        debt_sales_uzs += item_rev
-                        daily_data[date_key]["debt_sales_uzs"] += item_rev
-                        cashiers[sale.sold_by_id]["debt_amount_uzs"] += item_rev
-                    else:
-                        if sale.payment_type == Sale.PAYMENT_CASH:
-                            cash_revenue_uzs += item_rev
-                        elif sale.payment_type == Sale.PAYMENT_CARD:
-                            card_revenue_uzs += item_rev
-                        daily_data[date_key]["revenue_uzs"] += item_rev
-                        cashiers[sale.sold_by_id]["revenue_uzs"] += item_rev
+                if is_debt:
+                    debt_sales_usd += item_rev
+                    day["debt_sales_usd"] += item_rev
+                    cashier["debt_amount_usd"] += item_rev
                 else:
-                    net_profit_usd += item_prof
-                    daily_data[date_key]["total_sales_usd"] += item_rev
-                    daily_data[date_key]["profit_usd"] += item_prof
-                    payment_methods[sale.payment_type]["amount_usd"] += item_rev
-                    cashiers[sale.sold_by_id]["total_amount_usd"] += item_rev
+                    if payment_type == Sale.PAYMENT_CASH:
+                        cash_revenue_usd += item_rev
+                    elif payment_type == Sale.PAYMENT_CARD:
+                        card_revenue_usd += item_rev
+                    day["revenue_usd"] += item_rev
+                    cashier["revenue_usd"] += item_rev
 
-                    if is_debt:
-                        debt_sales_usd += item_rev
-                        daily_data[date_key]["debt_sales_usd"] += item_rev
-                        cashiers[sale.sold_by_id]["debt_amount_usd"] += item_rev
-                    else:
-                        if sale.payment_type == Sale.PAYMENT_CASH:
-                            cash_revenue_usd += item_rev
-                        elif sale.payment_type == Sale.PAYMENT_CARD:
-                            card_revenue_usd += item_rev
-                        daily_data[date_key]["revenue_usd"] += item_rev
-                        cashiers[sale.sold_by_id]["revenue_usd"] += item_rev
+        # Names of the sellers who sold something in the period.
+        sellers = {
+            seller.pk: seller
+            for seller in get_user_model().objects.filter(pk__in=list(cashiers)).only(
+                "first_name", "last_name", "username", "phone_number",
+            )
+        }
+        for seller_id, cashier in cashiers.items():
+            seller = sellers[seller_id]
+            name_parts = [seller.first_name, seller.last_name]
+            full_name = " ".join(p for p in name_parts if p).strip()
+            cashier["name"] = full_name or seller.username or seller.phone_number or f"User #{seller.id}"
+
+        # Top 10 products by revenue; equal revenue keeps the most recently sold first.
+        is_debt_sale = Q(sale__payment_type=Sale.PAYMENT_DEBT)
+        top_rows = list(
+            period_items.values("product_variant_id")
+            .annotate(
+                quantity_sold=Sum("active_quantity"),
+                revenue=Sum(item_revenue),
+                profit=Sum(item_profit),
+                cash_quantity=Sum("active_quantity", filter=~is_debt_sale),
+                cash_revenue=Sum(item_revenue, filter=~is_debt_sale),
+                debt_quantity=Sum("active_quantity", filter=is_debt_sale),
+                debt_revenue=Sum(item_revenue, filter=is_debt_sale),
+                currency=Min("sale__currency"),
+                currencies=Count("sale__currency", distinct=True),
+                newest_sale=Max("sale__created_at"),
+                newest_line=Max("pk"),
+            )
+            .order_by("-revenue", "-newest_sale", "newest_line")[:10]
+        )
+        top_variants = {
+            variant.pk: variant
+            for variant in ProductVariant.objects.filter(
+                pk__in=[row["product_variant_id"] for row in top_rows]
+            ).select_related("product")
+        }
+        # A variant sold in both currencies reports the currency of its oldest sale in the period.
+        mixed = [row["product_variant_id"] for row in top_rows if row["currencies"] > 1]
+        oldest_currency = dict(
+            period_items.filter(product_variant_id__in=mixed)
+            .order_by("product_variant_id", "sale__created_at", "-pk")
+            .distinct("product_variant_id")
+            .values_list("product_variant_id", "sale__currency")
+        ) if mixed else {}
+        sorted_products = [
+            {
+                "name": f"{top_variants[row['product_variant_id']].product.name} ({top_variants[row['product_variant_id']].name})",
+                "sku": top_variants[row["product_variant_id"]].sku,
+                "quantity_sold": row["quantity_sold"],
+                "cash_quantity": row["cash_quantity"] or Decimal("0.000"),
+                "debt_quantity": row["debt_quantity"] or Decimal("0.000"),
+                "revenue": row["revenue"],
+                "cash_revenue": row["cash_revenue"] or zero,
+                "debt_revenue": row["debt_revenue"] or zero,
+                "profit": row["profit"],
+                "currency": oldest_currency.get(row["product_variant_id"], row["currency"]),
+            }
+            for row in top_rows
+        ]
 
         # Real Revenue received into register/bank: Cash sales + Card sales + Collected debts in period
         total_revenue_uzs = cash_revenue_uzs + card_revenue_uzs + collected_debt_uzs
@@ -384,24 +444,20 @@ class AnalyticsService:
         # Store Overview: All-time Cumulative Turnover & Net Profit
         all_time_sales_qs = Sale.objects.filter(tenant=tenant, status__in=valid_statuses)
         all_time_sales_count = all_time_sales_qs.count()
-        all_time_sales_uzs = SaleItem.objects.filter(sale__tenant=tenant, sale__status__in=valid_statuses, sale__currency=Sale.CURRENCY_UZS).aggregate(s=Sum(effective_quantity_expression() * F("total_price") / F("quantity")))["s"] or Decimal("0.00")
-        all_time_sales_usd = SaleItem.objects.filter(sale__tenant=tenant, sale__status__in=valid_statuses, sale__currency=Sale.CURRENCY_USD).aggregate(s=Sum(effective_quantity_expression() * F("total_price") / F("quantity")))["s"] or Decimal("0.00")
-
-        all_time_profit_uzs = SaleItem.objects.filter(
-            sale__tenant=tenant,
-            sale__status__in=valid_statuses,
-            sale__currency=Sale.CURRENCY_UZS
-        ).aggregate(
-            total=Sum(effective_quantity_expression() * (Coalesce("net_amount", "total_price") / F("quantity") - F("cost_price")))
-        )["total"] or Decimal("0.00")
-
-        all_time_profit_usd = SaleItem.objects.filter(
-            sale__tenant=tenant,
-            sale__status__in=valid_statuses,
-            sale__currency=Sale.CURRENCY_USD
-        ).aggregate(
-            total=Sum(effective_quantity_expression() * (Coalesce("net_amount", "total_price") / F("quantity") - F("cost_price")))
-        )["total"] or Decimal("0.00")
+        all_time_items = SaleItem.objects.filter(
+            sale__tenant=tenant, sale__status__in=valid_statuses,
+        ).annotate(active_quantity=effective_quantity_expression())
+        in_uzs, in_usd = Q(sale__currency=Sale.CURRENCY_UZS), Q(sale__currency=Sale.CURRENCY_USD)
+        all_time = all_time_items.aggregate(
+            sales_uzs=Sum(item_revenue, filter=in_uzs),
+            sales_usd=Sum(item_revenue, filter=in_usd),
+            profit_uzs=Sum(item_profit, filter=in_uzs),
+            profit_usd=Sum(item_profit, filter=in_usd),
+        )
+        all_time_sales_uzs = all_time["sales_uzs"] or Decimal("0.00")
+        all_time_sales_usd = all_time["sales_usd"] or Decimal("0.00")
+        all_time_profit_uzs = all_time["profit_uzs"] or Decimal("0.00")
+        all_time_profit_usd = all_time["profit_usd"] or Decimal("0.00")
 
         store_overview = {
             "total_debt_uzs": f"{total_debt_uzs:.2f}",
@@ -421,38 +477,33 @@ class AnalyticsService:
             "all_time_sales_count": all_time_sales_count,
         }
 
-        # Top 10 products
-        sorted_products = sorted(product_sales.values(), key=lambda p: p["revenue"], reverse=True)[:10]
-
         # Previous period range and profit aggregation
         prev_start_dt, prev_end_dt = cls.resolve_previous_date_range(period, start_dt, end_dt)
-        prev_sales = list(
-            Sale.objects.filter(
-                tenant=tenant,
-                status__in=valid_statuses,
-                created_at__range=(prev_start_dt, prev_end_dt),
-            ).prefetch_related("items")
-        )
-
         prev_daily_profit_uzs = defaultdict(lambda: Decimal("0.00"))
         prev_daily_profit_usd = defaultdict(lambda: Decimal("0.00"))
         prev_net_profit_uzs = Decimal("0.00")
         prev_net_profit_usd = Decimal("0.00")
 
-        for p_sale in prev_sales:
-            s_date_str = timezone.localtime(p_sale.created_at).strftime("%Y-%m-%d")
-            for p_item in p_sale.items.all():
-                p_qty = effective_quantity(p_item)
-                if p_qty <= 0:
-                    continue
-                p_net = p_item.net_amount if p_item.net_amount is not None else p_item.total_price
-                p_prof = p_qty * (p_net / p_item.quantity - p_item.cost_price)
-                if p_sale.currency == Sale.CURRENCY_UZS:
-                    prev_daily_profit_uzs[s_date_str] += p_prof
-                    prev_net_profit_uzs += p_prof
-                else:
-                    prev_daily_profit_usd[s_date_str] += p_prof
-                    prev_net_profit_usd += p_prof
+        prev_groups = (
+            SaleItem.objects.filter(
+                sale__tenant=tenant,
+                sale__status__in=valid_statuses,
+                sale__created_at__range=(prev_start_dt, prev_end_dt),
+            )
+            .annotate(active_quantity=effective_quantity_expression())
+            .filter(active_quantity__gt=0)
+            .order_by()
+            .values("sale__currency", day=local_day("sale__created_at"))
+            .annotate(profit=Sum(item_profit))
+        )
+        for group in prev_groups:
+            s_date_str = group["day"].strftime("%Y-%m-%d")
+            if group["sale__currency"] == Sale.CURRENCY_UZS:
+                prev_daily_profit_uzs[s_date_str] += group["profit"]
+                prev_net_profit_uzs += group["profit"]
+            else:
+                prev_daily_profit_usd[s_date_str] += group["profit"]
+                prev_net_profit_usd += group["profit"]
 
         sorted_curr_dates = sorted(daily_data.keys())
         if period == "today":
@@ -494,6 +545,12 @@ class AnalyticsService:
         # Sorted daily chart
         sorted_chart = [daily_data[k] for k in sorted_curr_dates]
 
+        # Most sales first; sellers with equal counts keep the one who sold most recently first.
+        cashier_rows = sorted(
+            cashiers.values(), key=lambda c: (c["newest_sale"] is not None, c["newest_sale"]), reverse=True,
+        )
+        cashier_rows.sort(key=lambda c: c["sales_count"], reverse=True)
+
         avg_check_uzs = (total_sales_uzs / sales_count_uzs) if sales_count_uzs > 0 else Decimal("0.00")
         avg_check_usd = (total_sales_usd / sales_count_usd) if sales_count_usd > 0 else Decimal("0.00")
 
@@ -517,7 +574,7 @@ class AnalyticsService:
                 "debt_sales_count": debt_sales_count,
                 "collected_debt_uzs": f"{collected_debt_uzs:.2f}",
                 "collected_debt_usd": f"{collected_debt_usd:.2f}",
-                "collected_debt_count": len(debt_payments),
+                "collected_debt_count": collected_debt_count,
                 "net_profit_uzs": f"{net_profit_uzs:.2f}",
                 "net_profit_usd": f"{net_profit_usd:.2f}",
                 "total_cost_uzs": f"{total_cost_uzs:.2f}",
@@ -526,7 +583,7 @@ class AnalyticsService:
                 "prev_net_profit_usd": f"{prev_net_profit_usd:.2f}",
                 "total_debt_uzs": f"{total_debt_uzs:.2f}",
                 "total_debt_usd": f"{total_debt_usd:.2f}",
-                "sales_count": len(sales),
+                "sales_count": sales_count,
                 "average_check_uzs": f"{avg_check_uzs:.2f}",
                 "average_check_usd": f"{avg_check_usd:.2f}",
                 # Store-wide lifetime metrics
@@ -561,7 +618,7 @@ class AnalyticsService:
             "debt_sales_count": debt_sales_count,
             "collected_debt_uzs": f"{collected_debt_uzs:.2f}",
             "collected_debt_usd": f"{collected_debt_usd:.2f}",
-            "collected_debt_count": len(debt_payments),
+            "collected_debt_count": collected_debt_count,
             "net_profit_uzs": f"{net_profit_uzs:.2f}",
             "net_profit_usd": f"{net_profit_usd:.2f}",
             "total_cost_uzs": f"{total_cost_uzs:.2f}",
@@ -570,7 +627,7 @@ class AnalyticsService:
             "prev_net_profit_usd": f"{prev_net_profit_usd:.2f}",
             "total_debt_uzs": f"{total_debt_uzs:.2f}",
             "total_debt_usd": f"{total_debt_usd:.2f}",
-            "sales_count": len(sales),
+            "sales_count": sales_count,
             "average_check_uzs": f"{avg_check_uzs:.2f}",
             "average_check_usd": f"{avg_check_usd:.2f}",
             "sales_chart": [
@@ -642,6 +699,6 @@ class AnalyticsService:
                     "debt_amount_usd": f"{v['debt_amount_usd']:.2f}",
                     "total_amount_usd": f"{v['total_amount_usd']:.2f}",
                 }
-                for v in sorted(cashiers.values(), key=lambda c: c["sales_count"], reverse=True)
+                for v in cashier_rows
             ],
         }

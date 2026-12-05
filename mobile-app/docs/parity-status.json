@@ -29,8 +29,10 @@
     },
     "DMP-004": {
       "title": "Remembered login with native credential protection",
-      "status": "OPEN",
-      "evidence": [],
+      "status": "TESTED_CODE",
+      "evidence": [
+        "2026-12-05: Login has 'Meni eslab qol' (on by default). On: login name in SecureStore and the session kept as before; off: the name is forgotten and the session lives in memory only. The password is never stored. The app locks after 2 hours without a touch (also in the background, after a restart, or when the clock is turned back) and opens with a strong biometric (no phone-PIN fallback) or by signing in again with the password; by the server's daily rule that needs no Telegram code inside the 24-hour window (not re-tested on a phone). 765 mobile tests/76 suites, tsc, lint and web export pass; Chromium run of the web export with a controlled API: box on by default, no password in browser storage, open at 1h59m, locked at 2h01m, password path ends the server sign-in and refills the name. Native biometric prompt, Android back and the lock over an open bottom sheet need a real-phone check with the next APK."
+      ],
       "notes": ""
     },
     "DMP-005": {

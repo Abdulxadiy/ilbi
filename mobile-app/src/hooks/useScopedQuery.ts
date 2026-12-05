@@ -22,7 +22,7 @@ export function useScopedQuery<T>(endpoint: string | null, parse: (value: any) =
     try {
       const raw = await request(endpoint, { signal: abort.signal });
       if (current()) setState({ key, data: parse(raw), loading: false, error: null });
-    } catch (failure: any) {
+    } catch (failure) {
       if (current()) setState({ key, data: null, loading: false, error: failure instanceof Error ? failure : Error('Ma’lumot yuklanmadi.') });
     }
   }, [cancel, endpoint, key, parse]);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { MoreVertical } from 'lucide-react-native';
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { useAuth } from '../auth/AuthContext';
@@ -18,6 +19,7 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { useApiAction } from '../../hooks/useApiAction';
 import { PermissionSelector } from './PermissionSelector';
 import { canTeamOperate, employeeAcknowledgement, employeeBase, employeeBody, employeeDraft, employeeName, parseEmployee, parsePermissionChoices, teamManager, teamOperation, type Employee, type EmployeeDraft, type TeamOperation } from './model';
+import { failureDetails } from '../../api/errors';
 
 const operationLabels: Record<TeamOperation, string> = { fire: 'Ishdan bo‘shatish', block: 'Hisobni bloklash', unblock: 'Hisobni faollashtirish', archive: 'Arxivlash', restore: 'Arxivdan chiqarish', invite: 'Taklif yuborish' };
 const operationHints: Record<TeamOperation, string> = {
@@ -28,6 +30,10 @@ const operationHints: Record<TeamOperation, string> = {
   restore: 'Faqat arxiv belgisi olib tashlanadi. Xodim faol ishga avtomatik qaytmaydi; qayta yollash talab qilinadi.',
   invite: 'Tanlangan hisob emailiga maxfiy sozlash havolasi yuboriladi. Qayta yuborish cheklovi bor.',
 };
+// Everyday actions stay on the card. Ending the job, blocking and archiving (and undoing them) sit behind
+// "Boshqa amallar", where each says what it does; every one still asks for its own confirmation.
+const rareOperations: TeamOperation[] = ['fire', 'block', 'unblock', 'archive', 'restore'];
+const destructive = (kind: TeamOperation) => kind === 'fire' || kind === 'block' || kind === 'archive';
 export function EmployeesScreen() {
   const { user, activeTenant } = useAuth();
   return <EmployeesScope key={[getServerScope(), user?.id, user?.role, activeTenant?.id].join(':')} />;
@@ -56,7 +62,9 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
   const list = usePagedResource(endpoint, parseRow, options);
   const permissions = useApiResource(base + 'permissions/', parsePermissionChoices, options);
   const [editor, setEditor] = useState<Employee | 'new' | null>(null), [draft, setDraft] = useState<EmployeeDraft>(employeeDraft);
-  const [confirmation, setConfirmation] = useState<{ row: Employee; kind: TeamOperation } | null>(null), [reason, setReason] = useState('');
+  // One sheet serves both steps: without a kind it lists the rarer actions, with a kind it confirms that action.
+  const [sheet, setSheet] = useState<{ row: Employee; kind: TeamOperation | null } | null>(null), [reason, setReason] = useState('');
+  const confirmation = sheet?.kind ? { row: sheet.row, kind: sheet.kind } : null;
   const [message, setMessage] = useState(''), [reviewRequired, setReviewRequired] = useState(false);
   const action = useApiAction(), scope = useRef(captureAuthScope(user?.id, user?.role === 'platform_admin' ? undefined : tenantId)).current;
   const mounted = useRef(true);
@@ -74,14 +82,14 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
       received = true;
       assertManager();
       return verify(value);
-    } catch (error: any) {
-      if ((received || ['NETWORK', 'TIMEOUT'].includes(error.code)) && mounted.current) setReviewRequired(true);
+    } catch (error) {
+      if ((received || ['NETWORK', 'TIMEOUT'].includes(failureDetails(error).code)) && mounted.current) setReviewRequired(true);
       throw error;
     }
   };
   const refresh = async () => { await list.reload(); };
   const review = async () => {
-    setEditor(null); setConfirmation(null);
+    setEditor(null); setSheet(null);
     const confirmed = await action.run(async () => {
       assertAuthScope(scope);
       const value = await request(pageUrl(endpoint, 1), options);
@@ -97,7 +105,7 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
     action.clearError(); setEditor(row); setDraft(employeeDraft(row === 'new' ? undefined : row));
   };
   const field = (key: keyof EmployeeDraft, value: string | number[]) => { setDraft(current => ({ ...current, [key]: value })); action.clearField(key); };
-  const saved = async (notice: string) => { if (mounted.current) { setEditor(null); setConfirmation(null); setMessage(notice); await refresh(); } };
+  const saved = async (notice: string) => { if (mounted.current) { setEditor(null); setSheet(null); setMessage(notice); await refresh(); } };
   const save = async () => {
     if (!editor) return;
     const editing = editor === 'new' ? null : editor;
@@ -119,7 +127,11 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
   };
   const openOperation = (row: Employee, kind: TeamOperation) => {
     if (!user || !canTeamOperate(row, kind, user.id) || action.busy || reviewRequired) return;
-    action.clearError(); setConfirmation({ row, kind }); setReason('');
+    action.clearError(); setSheet({ row, kind }); setReason('');
+  };
+  const openMore = (row: Employee) => {
+    if (!user || action.busy || reviewRequired || !rareOperations.some(kind => canTeamOperate(row, kind, user.id))) return;
+    action.clearError(); setSheet({ row, kind: null });
   };
   const operate = async () => {
     if (!confirmation || !user) return;
@@ -164,9 +176,10 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
         <Notice>{item.is_owner ? 'Do‘kon egasi' : item.position || 'Xodim'} · {item.archived_at ? 'Arxivlangan' : item.is_active ? 'Faol' : 'Ishdan bo‘shatilgan'}</Notice>
         <Notice>{item.phone_number || 'Telefon ko‘rsatilmagan'}{item.email ? ' · ' + item.email : ''}</Notice>
         <Notice>{item.account_active ? 'Hisob faol' : 'Hisob bloklangan'} · {item.password_set ? 'Hisob sozlangan' : 'Hisobni sozlash kerak'}</Notice>
-        {item.actions.edit && <Button title={'Tahrirlash: ' + employeeName(item)} variant="secondary" disabled={action.busy || reviewRequired} onPress={() => openEditor(item)} />}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {(Object.keys(operationLabels) as TeamOperation[]).filter(kind => user && canTeamOperate(item, kind, user.id)).map(kind => <Button key={kind} title={operationLabels[kind]} accessibilityLabel={operationLabels[kind] + ': ' + employeeName(item)} variant="secondary" disabled={action.busy || reviewRequired} onPress={() => openOperation(item, kind)} />)}
+          {item.actions.edit && <Button title="Tahrirlash" accessibilityLabel={'Tahrirlash: ' + employeeName(item)} variant="secondary" disabled={action.busy || reviewRequired} onPress={() => openEditor(item)} />}
+          {user && canTeamOperate(item, 'invite', user.id) && <Button title={operationLabels.invite} accessibilityLabel={operationLabels.invite + ': ' + employeeName(item)} variant="secondary" disabled={action.busy || reviewRequired} onPress={() => openOperation(item, 'invite')} />}
+          {user && rareOperations.some(kind => canTeamOperate(item, kind, user.id)) && <Button title="Boshqa amallar" accessibilityLabel={'Boshqa amallar: ' + employeeName(item)} variant="ghost" style={{ paddingHorizontal: 0 }} icon={<MoreVertical size={18} color={action.busy || reviewRequired ? colors.textMuted : colors.text} />} disabled={action.busy || reviewRequired} onPress={() => openMore(item)} />}
         </View>
       </View>} />
     <BottomSheet visible={editor !== null} title={editor === 'new' ? 'Yangi xodim' : 'Xodimni tahrirlash'} scrollable onClose={() => { if (!action.busy) setEditor(null); }}>
@@ -180,14 +193,22 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
         <Button title={editor === 'new' ? 'Yollashni tasdiqlash' : 'Xodimni saqlash'} loading={action.busy} disabled={reviewRequired} onPress={save} />
       </View>
     </BottomSheet>
-    <BottomSheet visible={confirmation !== null} title={confirmation ? operationLabels[confirmation.kind] : ''} scrollable onClose={() => { if (!action.busy) setConfirmation(null); }}>
+    <BottomSheet visible={sheet !== null} title={confirmation ? operationLabels[confirmation.kind] : 'Boshqa amallar'} scrollable onClose={() => { if (!action.busy) setSheet(null); }}>
+      {sheet && !sheet.kind && <View style={{ gap: 12 }}>
+        <Text style={{ color: colors.text, fontWeight: '700' }}>{employeeName(sheet.row)} · Do‘kon #{tenantId}</Text>
+        {rareOperations.filter(kind => user && canTeamOperate(sheet.row, kind, user.id)).map(kind => <View key={kind} style={{ gap: 6 }}>
+          <Button title={operationLabels[kind]} accessibilityLabel={operationLabels[kind] + ': ' + employeeName(sheet.row)} variant={destructive(kind) ? 'danger' : 'secondary'} disabled={action.busy || reviewRequired} onPress={() => openOperation(sheet.row, kind)} />
+          <Notice>{operationHints[kind]}</Notice>
+        </View>)}
+        <Button title="Yopish" variant="secondary" onPress={() => setSheet(null)} />
+      </View>}
       {confirmation && <View style={{ gap: 12 }}>
         <Text style={{ color: colors.text, fontWeight: '700' }}>{employeeName(confirmation.row)} · Do‘kon #{tenantId}</Text>
         <Notice>{operationHints[confirmation.kind]}</Notice>
         {!['fire', 'invite'].includes(confirmation.kind) && <Input label="Amal sababi" value={reason} maxLength={500} multiline error={action.fields.reason} editable={!action.busy} onChangeText={value => { setReason(value); action.clearField('reason'); }} />}
         {action.error ? <Notice error>{action.error}</Notice> : null}
         <Button title="Amalni tasdiqlash" variant={['fire', 'block', 'archive'].includes(confirmation.kind) ? 'danger' : 'primary'} loading={action.busy} disabled={reviewRequired} onPress={operate} />
-        <Button title="Bekor qilish" variant="secondary" disabled={action.busy} onPress={() => setConfirmation(null)} />
+        <Button title="Bekor qilish" variant="secondary" disabled={action.busy} onPress={() => setSheet(null)} />
       </View>}
     </BottomSheet>
   </>;

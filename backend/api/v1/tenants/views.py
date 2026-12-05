@@ -1,9 +1,9 @@
+"""View for tenant creation and management."""
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
 from api.schema import optional_pagination
-
-"""View for tenant creation and management."""
 
 import logging
 
@@ -12,17 +12,19 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from kombu.exceptions import OperationalError as QueueUnavailable
 from rest_framework import generics, status
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, Throttled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 User = get_user_model()
 
 from api.mixins import TenantContextMixin
 from api.pagination import StandardResultsSetPagination
+from api.query_params import positive_id
 from api.permissions import (
     HasEmployeePermission,
     IsActiveOwner,
@@ -30,22 +32,28 @@ from api.permissions import (
     IsTenantMember,
     IsTenantOwnerOrPlatformAdmin,
 )
+from apps.core.formatting import format_money
 from apps.accounts.models import Employee
+from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.password_reset_service import request_password_reset_for_user
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
+from apps.tenants import pause as tenant_pause
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tenants.settings_revision import settings_revision
 from apps.accounts.services.permission_service import PermissionService
 from apps.tenants.seller_profile_service import SellerProfileService, SellerProfileServiceError
 from apps.tenants.services import TenantService, TenantServiceError
+from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, escape_markdown, is_group_destination
 
 from .serializers import (
+    PausedTenantSerializer,
     SellerProfileBindingSerializer,
     SellerProfileInputSerializer,
     SellerProfileOutputSerializer,
     SellerProfileReviewQueueSerializer,
     SellerProfileReviewSerializer,
+    TenantActivitySerializer,
     TenantAdminSerializer,
     TenantCompactSerializer,
     TenantChangeOwnerSerializer,
@@ -296,7 +304,6 @@ class TenantListCreateView(generics.ListCreateAPIView):
         return TenantCompactSerializer if self.request.query_params.get('compact') == 'true' else TenantAdminSerializer
 
     def get_queryset(self):
-        from api.query_params import positive_id
         qs = super().get_queryset()
         params = self.request.query_params
         selected_id = positive_id(params.get('id'), 'id')
@@ -415,6 +422,8 @@ class TenantChangeOwnerView(APIView):
                     defaults = {"role": "owner", "profile_completed": False}
                     if new_email:
                         defaults["email"] = new_email
+                        if email_taken_by_another(new_email, User.objects.filter(phone_number=normalized_phone).first()):
+                            raise TenantServiceError(EMAIL_TAKEN)
                     new_owner, created = User.objects.get_or_create(
                         phone_number=normalized_phone, defaults=defaults
                     )
@@ -424,6 +433,8 @@ class TenantChangeOwnerView(APIView):
                 if new_email and new_owner.email and new_owner.email.casefold() != new_email.casefold():
                     raise TenantServiceError("Bu hisobga boshqa email biriktirilgan. Mavjud egani tekshiring.")
                 if new_email and not new_owner.email:
+                    if email_taken_by_another(new_email, new_owner):
+                        raise TenantServiceError(EMAIL_TAKEN)
                     new_owner.email = new_email
                     new_owner.save(update_fields=["email"])
                 TenantService.change_owner(
@@ -439,31 +450,47 @@ class TenantChangeOwnerView(APIView):
 
 
 class TenantDeactivateView(TenantContextMixin, APIView):
-    """POST /api/v1/tenants/<tenant_pk>/deactivate/ -- platform_admin (any) oe owner (own)"""
+    """POST /api/v1/tenants/{id}/deactivate/ -- platform_admin (any) or owner (the shop they are working in).
+
+    The shop is closed for everybody. Who closed it is remembered, so that the
+    owner can open a shop they closed themselves, and nobody but the platform
+    can open one the platform closed.
+    """
 
     permission_classes = [IsTenantOwnerOrPlatformAdmin]
 
-    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    @extend_schema(request=None, responses={200: TenantActivitySerializer})
     def post(self, request, pk):
         tenant = get_object_or_404(Tenant, pk=pk)
         self.check_object_permissions(request, tenant)
-        tenant.is_active = False
-        tenant.save(update_fields=["is_active"])
+        tenant = tenant_pause.pause(tenant.pk, actor=request.user, request=request)
         return Response({"id": tenant.id, "is_active": tenant.is_active})
 
 
-class TenantActivateView(TenantContextMixin, APIView):
-    """POST /api/v1/tenants/{id}/activate/ — platform_admin (any) or owner (own)."""
+class TenantActivateView(APIView):
+    """POST /api/v1/tenants/{id}/activate/ -- platform_admin (any) or the owner who paused it.
 
-    permission_classes = [IsTenantOwnerOrPlatformAdmin]
+    A paused shop can never be the caller's working shop, so the owner is
+    recognised here by ownership, not by X-Tenant-ID.
+    """
 
-    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=None, responses={200: TenantActivitySerializer})
     def post(self, request, pk):
         tenant = get_object_or_404(Tenant, pk=pk)
-        self.check_object_permissions(request, tenant)
-        tenant.is_active = True
-        tenant.save(update_fields=["is_active"])
+        tenant = tenant_pause.resume(tenant.pk, actor=request.user, request=request)
         return Response({"id": tenant.id, "is_active": tenant.is_active})
+
+
+class MyPausedTenantsView(APIView):
+    """GET /api/v1/tenants/my/paused/ -- the owner's shops that are switched off."""
+
+    permission_classes = [IsActiveOwner]
+
+    @extend_schema(request=None, responses={200: PausedTenantSerializer(many=True)})
+    def get(self, request):
+        return Response(PausedTenantSerializer(tenant_pause.paused_for_owner(request.user), many=True).data)
 
 
 class CurrentTenantView(TenantContextMixin, APIView):
@@ -481,7 +508,7 @@ class CurrentTenantView(TenantContextMixin, APIView):
     def _get_tenant(self, request):
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.query_params.get("tenant_id")
+            tenant_id = positive_id(request.query_params.get("tenant_id"), "tenant_id")
             return get_object_or_404(Tenant, pk=tenant_id) if tenant_id else None
         return self.tenant
 
@@ -519,7 +546,8 @@ class TenantTransferTargetsView(TenantContextMixin, APIView):
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
-        profile = self.tenant.seller_profile
+        # A platform administrator acts without a shop, so has no transfer targets.
+        profile = self.tenant.seller_profile if self.tenant else None
         if profile is None or profile.status != SellerProfile.STATUS_APPROVED:
             return Response([])
         tenants = Tenant.objects.filter(
@@ -535,7 +563,33 @@ class TenantTransferTargetsView(TenantContextMixin, APIView):
         ])
 
 
-class TenantTestTelegramView(TenantContextMixin, APIView):
+class TelegramActionThrottle(SimpleRateThrottle):
+    """Messages the official bot sends on request: three a minute per user and action."""
+
+    scope = "tenant_telegram_action"
+    rate = "3/min"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": f"{request.user.pk}:{type(view).__name__}"}
+
+
+class TelegramActionThrottled(Throttled):
+    default_detail = "Juda ko‘p urinish."
+    extra_detail_singular = extra_detail_plural = "{wait} soniyadan keyin qayta urinib ko‘ring."
+
+
+class TelegramActionMixin:
+    """Keep the official bot from being driven as a bulk sender."""
+
+    throttle_classes = [TelegramActionThrottle]
+
+    def throttled(self, request, wait):
+        raise TelegramActionThrottled(wait)
+
+
+class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/test-telegram/ -- send test message to configured Telegram destinations.
     """
@@ -549,7 +603,9 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant
@@ -559,7 +615,18 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
 
         dest_chat_ids = set()
         custom_group_id = request.data.get("telegram_group_id")
-        group_id = custom_group_id if custom_group_id is not None else tenant.telegram_group_id
+        if custom_group_id is None:
+            group_id = tenant.telegram_group_id
+        else:
+            # An unsaved destination is tried out here, so it obeys the same
+            # rule as a saved one: a group or a channel, never a private chat.
+            group_id = custom_group_id.strip() if isinstance(custom_group_id, str) else None
+            if group_id is None or (
+                group_id and group_id != tenant.telegram_group_id and not is_group_destination(group_id)
+            ):
+                return Response(
+                    {"success": False, "detail": GROUP_DESTINATION_ERROR}, status=status.HTTP_400_BAD_REQUEST
+                )
         if group_id and group_id.strip():
             dest_chat_ids.add(group_id.strip())
 
@@ -574,10 +641,10 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         effective_rate = tenant.effective_usd_rate
-        rate_text = f"{effective_rate:,.2f} UZS" if effective_rate is not None else "Kurs mavjud emas"
+        rate_text = format_money(effective_rate, "UZS") if effective_rate is not None else "Kurs mavjud emas"
         test_msg = (
             "🔔 *ILBI Test Bildirishnomasi*\n\n"
-            f"🏢 *Do'kon:* {tenant.name}\n"
+            f"🏢 *Do'kon:* {escape_markdown(tenant.name)}\n"
             f"💵 *Ichki dollar kursi:* `{rate_text}`\n"
             "✅ *Aloqa holati:* Telegram kanali/guruhi muvaffaqiyatli ulandi va sozlandi!"
         )
@@ -600,7 +667,16 @@ class TenantTestTelegramView(TenantContextMixin, APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TenantSendReportNowView(TenantContextMixin, APIView):
+def _queue_unavailable():
+    """The message queue did not take the report; nothing was sent."""
+    logger.error("Report was not queued: the task broker is unavailable")
+    return Response(
+        {"success": False, "detail": "Hisobotni hozir yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring."},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
+class TenantSendReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/send-report-now/ -- trigger daily report immediately.
     """
@@ -613,7 +689,9 @@ class TenantSendReportNowView(TenantContextMixin, APIView):
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant
@@ -621,7 +699,10 @@ class TenantSendReportNowView(TenantContextMixin, APIView):
         if not tenant:
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
 
-        success = send_daily_report_for_tenant_task(tenant.id)
+        try:
+            success = send_daily_report_for_tenant_task(tenant.id)
+        except QueueUnavailable:
+            return _queue_unavailable()
         if success:
             return Response({"success": True, "detail": "Kunlik hisobot Telegramga yuborildi."})
         return Response({
@@ -630,7 +711,7 @@ class TenantSendReportNowView(TenantContextMixin, APIView):
         }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TenantSendLowStockReportNowView(TenantContextMixin, APIView):
+class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, APIView):
     """
     POST /api/v1/tenants/current/send-low-stock-report-now/ -- trigger deficit report immediately.
     """
@@ -643,7 +724,9 @@ class TenantSendLowStockReportNowView(TenantContextMixin, APIView):
 
         user = request.user
         if user.role == "platform_admin":
-            tenant_id = request.data.get("tenant_id") or request.query_params.get("tenant_id")
+            tenant_id = positive_id(
+                request.data.get("tenant_id") or request.query_params.get("tenant_id"), "tenant_id"
+            )
             tenant = Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
         else:
             tenant = self.tenant
@@ -651,7 +734,10 @@ class TenantSendLowStockReportNowView(TenantContextMixin, APIView):
         if not tenant:
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
 
-        res = send_low_stock_report_for_tenant_task(tenant.id)
+        try:
+            res = send_low_stock_report_for_tenant_task(tenant.id)
+        except QueueUnavailable:
+            return _queue_unavailable()
         if res.get("success"):
             count = res.get("count", 0)
             return Response({

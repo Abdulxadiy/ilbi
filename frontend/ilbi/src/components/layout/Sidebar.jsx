@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, Search, ChevronDown, Sun, Moon, Bell, BellRing, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -17,6 +17,7 @@ export default function Sidebar({
   unreadCount = 0,
   isCollapsed = false,
   onToggleCollapse,
+  drawer = false,
   mobileOpen = false,
   onCloseMobile,
 }) {
@@ -52,12 +53,12 @@ export default function Sidebar({
   const navItems = allNavItems.filter((item) => item.to !== '/download');
 
   const filteredItems = navItems.filter((item) =>
-    item.label.toLowerCase().includes(filterQuery.toLowerCase())
+    [item.label, item.keywords].join(' ').toLowerCase().includes(filterQuery.toLowerCase())
   );
 
   const roleLabel =
     user?.role === 'owner'
-      ? 'Do‘kon Egasi'
+      ? 'Do‘kon egasi'
       : user?.role === 'platform_admin'
       ? 'Administrator'
       : 'Kassir / Xodim';
@@ -81,11 +82,35 @@ export default function Sidebar({
 
   const isEffectiveCollapsed = isCollapsed && !mobileOpen;
 
+  // The opened drawer takes the focus to its close button and keeps the keyboard inside:
+  // past its last control Tab returns to the first, and Escape closes it.
+  const closeButton = useRef(null);
+  useEffect(() => {
+    if (mobileOpen) closeButton.current?.focus({ preventScroll: true });
+  }, [mobileOpen]);
+  const handleDrawerKeys = (event) => {
+    if (!mobileOpen) return;
+    if (event.key === 'Escape' && onCloseMobile) {
+      event.stopPropagation();
+      onCloseMobile();
+    } else if (event.key === 'Tab') {
+      const controls = [...event.currentTarget.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter((node) => node.getClientRects().length > 0);
+      const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
+      if (edge && document.activeElement === edge) {
+        event.preventDefault();
+        (event.shiftKey ? controls[controls.length - 1] : controls[0]).focus();
+      }
+    }
+  };
+
   return (
     <aside
       className={`sidebar ${isEffectiveCollapsed ? 'collapsed' : 'expanded'} ${mobileOpen ? 'mobile-open' : ''}`}
       role="navigation"
       aria-label="Asosiy menyu"
+      inert={drawer && !mobileOpen}
+      onKeyDown={handleDrawerKeys}
     >
       {/* Brand Header with Collapse and Mobile Close buttons */}
       {isEffectiveCollapsed ? (
@@ -128,6 +153,7 @@ export default function Sidebar({
 
           {/* Mobile Close Button */}
           <button
+            ref={closeButton}
             type="button"
             className="sidebar-mobile-close"
             onClick={onCloseMobile}
@@ -189,6 +215,7 @@ export default function Sidebar({
           <input
             type="text"
             placeholder="Bo‘lim qidirish..."
+            aria-label="Bo‘lim qidirish"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
           />
@@ -261,7 +288,7 @@ export default function Sidebar({
                         }}
                       >
                         <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff' }} />
-                        Live
+                        Onlayn
                       </span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

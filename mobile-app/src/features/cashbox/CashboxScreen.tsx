@@ -23,6 +23,7 @@ import { formatAmount, positiveId } from '../reports/model';
 import { CashboxAcceptedButUnrecorded, submitCashbox } from './commands';
 import { CashboxCategories } from './CashboxCategories';
 import { amount, cashboxPermission, parseShift, type CashboxKind, type ShiftStatus } from './model';
+import { failureDetails } from '../../api/errors';
 
 const statusPath = '/cashbox/shift/current/?compact=true';
 const titles: Record<CashboxKind, string> = { open: 'Smenani ochish', close: 'Smenani yopish', income: 'Kassaga kirim', expense: 'Kassadan xarajat' };
@@ -62,8 +63,9 @@ function CashboxBody() {
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
             ['total_sale_debt', 'Qarzga savdo'], ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
+            ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],
-          ].map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
+          ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
           {capability.data === true ? <View style={{ gap: 8 }}>
             {can('cashbox.manage_shift') && <Button title={titles[shift.data.open ? 'close' : 'open']} onPress={() => open(shift.data!.open ? 'close' : 'open')} />}
             {shift.data.open && (['income', 'expense'] as const).map(kind => can(cashboxPermission(kind)) && <Button key={kind} title={titles[kind]} variant="secondary" onPress={() => open(kind)} />)}
@@ -126,7 +128,7 @@ function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; ki
       }
       await submitCashbox(operation, payload, user, activeTenant);
       assertAuthScope(scope); done.current = true; onComplete();
-    } catch (failure: any) {
+    } catch (failure) {
       try { assertAuthScope(scope); } catch { return; }
       if (failure instanceof CashboxAcceptedButUnrecorded) setAccepted(failure);
       else {
@@ -136,7 +138,7 @@ function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; ki
           if (!intent || intent.status === 'rejected') { frozen.current = null; setLocked(false); }
         } catch { /* Unknown local storage outcome retains the immutable draft. */ }
       }
-      fields.capture(failure); setError(failure.message || 'Kassa amali tasdiqlanmadi.');
+      fields.capture(failure); setError(failureDetails(failure).message || 'Kassa amali tasdiqlanmadi.');
     } finally { submitting.current = false; setBusy(false); }
   };
   const disabled = busy || locked;

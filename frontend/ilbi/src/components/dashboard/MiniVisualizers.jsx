@@ -441,14 +441,15 @@ export function MiniSparkline({
  * InlineCardSparkline: Minimal micro sparkline embedded inside top KPI cards (Variant 3 Executive style).
  */
 export function InlineCardSparkline({
-  data = [12, 16, 14, 22, 19, 26, 32],
+  data = [],
   color = 'var(--accent-purple)',
   width = 86,
   height = 34,
 }) {
   const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const { pathData, areaPath, lastPoint } = useMemo(() => {
-    if (!data || data.length === 0) return { pathData: '', areaPath: '', lastPoint: null };
+    // A trend needs at least two days; one day alone would be a stray dot under the figure.
+    if (!data || data.length < 2) return { pathData: '', areaPath: '', lastPoint: null };
     const min = Math.min(...data);
     const max = Math.max(...data, min + 1);
     const range = max - min;

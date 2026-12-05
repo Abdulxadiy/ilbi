@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useTenant } from '../context/TenantContext';
 import { authApi, resolveAvatarUrl } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -26,6 +27,9 @@ import { showFormErrors } from '../utils/formValidation.js';
 
 export default function Profile() {
   const { user, refreshProfile } = useAuth();
+  const { activeTenant } = useTenant();
+  // The profile lists every shop the person works in; there is no single "tenant_name" to show.
+  const shops = Array.isArray(user?.tenants) ? user.tenants : [];
   const toast = useToast();
   const confirm = useConfirm();
   const fileInputRef = useRef(null);
@@ -203,16 +207,6 @@ export default function Profile() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900, margin: '0 auto', width: '100%' }}>
-      {/* Header Banner */}
-      <div>
-        <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-          Foydalanuvchi Profili
-        </h2>
-        <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0 }}>
-          Shaxsiy ma’lumotlaringiz, profilingiz rasmi va xavfsizlik sozlamalari
-        </p>
-      </div>
-
       {/* Profile Overview Card */}
       <div
         className="glass-card"
@@ -340,8 +334,9 @@ export default function Profile() {
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {user?.tenant_name && (
+              {activeTenant?.name && (
                 <span
+                  title="Hozir ochiq do‘kon"
                   style={{
                     padding: '2px 8px',
                     borderRadius: 4,
@@ -353,8 +348,8 @@ export default function Profile() {
                     gap: 5,
                   }}
                 >
-                  <Store size={13} />
-                  <span>{user.tenant_name}</span>
+                  <Store size={13} aria-hidden="true" />
+                  <span>{activeTenant.name}</span>
                 </span>
               )}
               {user?.is_phone_verified && (
@@ -408,12 +403,12 @@ export default function Profile() {
       {/* Edit Form */}
       <form onSubmit={handleSaveProfile} className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
-          Shaxsiy Ma’lumotlarni Tahrirlash
+          Shaxsiy ma’lumotlarni tahrirlash
         </h4>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="first-name" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Ism
             </label>
             <input data-api-field="first_name"
@@ -439,7 +434,7 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="last-name" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Familiya
             </label>
             <input data-api-field="last_name"
@@ -467,7 +462,7 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="email" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Email Manzil
             </label>
             <input data-api-field="email"
@@ -494,11 +489,12 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label id="bday-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Tug‘ilgan Sana
             </label>
             <CustomDatePicker data-api-field="date_of_birth"
               id="bday"
+              aria-labelledby="bday-label"
               name="bday"
               value={formData.date_of_birth}
               onChange={(val) => {
@@ -512,17 +508,18 @@ export default function Profile() {
               size="lg"
             />
             <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Format: YYYY-MM-DD (masalan: 1995-05-20)
+              Kun, oy va yilni taqvimdan tanlang
             </span>
           </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="primary-phone" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
               Asosiy Raqam (Login & Telegram 2FA)
             </label>
             <input
+              id="primary-phone"
               type="text"
               disabled
               value={formatPhoneUz(user?.phone_number) || user?.phone_number || ''}
@@ -544,7 +541,7 @@ export default function Profile() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+            <label htmlFor="contact-phone" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
               Doimiy Aloqa Raqami (Qo‘ng‘iroqlar uchun)
             </label>
             <div style={{ position: 'relative' }}>
@@ -579,31 +576,57 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
-              Do‘kon Bog‘lanmasi
-            </label>
-            <input
-              type="text"
-              disabled
-              value={user?.tenant_name || 'Biriktirilmagan'}
+            <span id="profile-shops-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+              {shops.length === 1 ? 'Do‘koningiz' : 'Do‘konlaringiz'}
+            </span>
+            <ul
+              aria-labelledby="profile-shops-label"
               style={{
-                width: '100%',
-                padding: '11px 14px',
+                listStyle: 'none',
+                margin: 0,
+                padding: '7px 8px',
+                minHeight: 44,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 6,
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-subtle)',
                 background: 'var(--bg-chip)',
                 color: 'var(--text-muted)',
                 fontSize: 14,
-                cursor: 'not-allowed',
               }}
-            />
+            >
+              {shops.length ? shops.map((shop) => (
+                <li
+                  key={shop.id}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '3px 8px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Store size={13} aria-hidden="true" />
+                  <span>{shop.name}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {shop.is_owner ? 'egasi' : 'xodim'}{String(shop.id) === String(activeTenant?.id) ? ' · hozir ochiq' : ''}
+                  </span>
+                </li>
+              )) : <li style={{ padding: '3px 6px' }}>Hech qaysi do‘konga biriktirilmagan</li>}
+            </ul>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
-              Foydalanuvchi Nomi (Username)
+            <label htmlFor="profile-login" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+              Login
             </label>
             <input
+              id="profile-login"
               type="text"
               disabled
               value={user?.username || 'Belgilanmagan'}
@@ -651,7 +674,7 @@ export default function Profile() {
       {/* Security & Password Section */}
       <div className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
-          Xavfsizlik & Parol Boshqaruvi
+          Xavfsizlik va parol boshqaruvi
         </h4>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
@@ -672,7 +695,7 @@ export default function Profile() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <Lock size={16} style={{ color: 'var(--primary)' }} />
                 <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Parolni O‘zgartirish
+                  Parolni o‘zgartirish
                 </span>
               </div>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
@@ -700,7 +723,7 @@ export default function Profile() {
               }}
             >
               <KeyRound size={15} />
-              <span>Parolni O‘zgartirish</span>
+              <span>Parolni o‘zgartirish</span>
             </button>
           </div>
 
@@ -759,13 +782,13 @@ export default function Profile() {
       <Modal
         isOpen={showPasswordModal}
         onClose={closePasswordModal}
-        title="Parolni O‘zgartirish"
+        title="Parolni o‘zgartirish"
         maxWidth={440}
       >
         <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Old Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="current-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Joriy Parol
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -793,6 +816,9 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setShowOldPassword(!showOldPassword)}
+                    aria-label={showOldPassword ? 'Joriy parolni yashirish' : 'Joriy parolni ko‘rsatish'}
+                    title={showOldPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                    aria-controls="current-password"
                     style={{
                       position: 'absolute',
                       right: 10,
@@ -812,7 +838,7 @@ export default function Profile() {
 
               {/* New Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="new-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Yangi Parol (kamida 8 ta belgi)
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -841,6 +867,9 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Yangi parolni yashirish' : 'Yangi parolni ko‘rsatish'}
+                    title={showNewPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                    aria-controls="new-password"
                     style={{
                       position: 'absolute',
                       right: 10,
@@ -860,7 +889,7 @@ export default function Profile() {
 
               {/* Confirm Password */}
               <div>
-                <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
+                <label htmlFor="confirm-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>
                   Yangi Parolni Tasdiqlang
                 </label>
                 <input data-api-field="confirm_password"
@@ -932,7 +961,7 @@ export default function Profile() {
       <Modal
         isOpen={showResetInfoModal}
         onClose={() => setShowResetInfoModal(false)}
-        title="Parolni Qayta Tiklash Havolasi"
+        title="Parolni qayta tiklash havolasi"
         maxWidth={480}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

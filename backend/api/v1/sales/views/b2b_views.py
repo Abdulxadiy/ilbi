@@ -5,7 +5,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from api.pagination import StandardResultsSetPagination
+from api.pagination import StandardResultsSetPagination, unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import optional_pagination
 from api.v1.sales.b2b_idempotency import OPERATIONS, keyed_b2b_mutation
@@ -56,7 +56,7 @@ class B2BInboxListView(SalesAPIView):
             paginator = StandardResultsSetPagination()
             rows = paginator.paginate_queryset(incoming, request)
             return paginator.get_paginated_response(B2BIncomingSaleSerializer(rows, many=True).data)
-        return Response(B2BIncomingSaleSerializer(incoming, many=True).data)
+        return Response(B2BIncomingSaleSerializer(unpaginated(incoming), many=True).data)
 
 
 class B2BCapabilitiesView(SalesAPIView):
@@ -127,7 +127,7 @@ class B2BOutgoingListView(SalesAPIView):
             return paginator.get_paginated_response(
                 SaleOutputSerializer(page, many=True, context={'request': request}).data,
             )
-        return Response(SaleOutputSerializer(rows, many=True, context={'request': request}).data)
+        return Response(SaleOutputSerializer(unpaginated(rows), many=True, context={'request': request}).data)
 
 
 class B2BDetailView(SalesAPIView):

@@ -44,9 +44,33 @@ try {
     await browser.evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});if(!input)throw Error('Missing input: '+${JSON.stringify(selector)});input.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await delay(60);
   };
+  // The repayment date is a calendar, not a text field: pick year, month and day the way a person does,
+  // or press its clear button for ''. (Writing into its hidden input never reached the page.)
+  const pickDate = async value => {
+    const box = 'document.querySelector("input[name=debt_due_date]").closest(".custom-datepicker-wrapper")';
+    if (!value) { await browser.evaluate(`${box}.querySelector("button[title=Tozalash]").click()`); await wait('document.querySelector("input[name=debt_due_date]").value===""'); return; }
+    const [year, month, day] = value.split('-').map(Number);
+    const months = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+    await browser.evaluate(`${box}.querySelector("[role=button]").click()`);
+    await wait(`${box}.querySelectorAll("[aria-haspopup=listbox]").length===2`);
+    for (const [index, label] of [[1, String(year)], [0, months[month - 1]]]) {
+      await browser.evaluate(`${box}.querySelectorAll("[aria-haspopup=listbox]")[${index}].click()`);
+      await wait(`[...document.querySelectorAll(".custom-select-menu [role=option]")].some(node=>node.textContent.trim()===${JSON.stringify(label)})`);
+      await browser.evaluate(`[...document.querySelectorAll(".custom-select-menu [role=option]")].find(node=>node.textContent.trim()===${JSON.stringify(label)}).click()`);
+      await delay(80);
+    }
+    await browser.evaluate(`[...${box}.querySelectorAll("button")].find(node=>node.textContent.trim()===${JSON.stringify(String(day))}&&!node.disabled).click()`);
+    await wait(`document.querySelector("input[name=debt_due_date]").value===${JSON.stringify(value)}`);
+  };
   const close = async () => {
     await browser.evaluate('[...document.querySelectorAll("dialog[open]")].at(-1).querySelector("button[aria-label=Yopish]").click()');
     await delay(80);
+  };
+  // Payment opens only after two server checks (receipt settings, then stock). Between them no request is
+  // in flight, so "settled" alone could pass while the dialog was still shut; wait for the dialog itself.
+  const openCheckout = async () => {
+    await click('To‘lovga O‘tish');
+    await wait('[...document.querySelectorAll("dialog[open]")].some(node=>node.textContent.includes("To‘lovni qabul qilish"))'); await settled();
   };
   const shot = async name => writeFile(join(artifacts, name + '.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const toggle = async fast => {
@@ -75,15 +99,20 @@ try {
   await shot('classic');
   await toggle(true); await settled();
   assert.equal(await browser.evaluate('keptInput===document.querySelector("input[placeholder=\\\"Mijoz nomi yoki telefoni...\\\"]")&&keptInput.value==="Anvar"'), true, 'Layout switch must preserve the actual mounted page and its input');
-  const fastLinks = await browser.evaluate('[...document.querySelectorAll(".workspace-nav-row a")].map(node=>node.getAttribute("href"))');
-  assert.deepEqual([...new Set(fastLinks)].sort(), [...new Set(classicLinks)].sort(), 'Every classic navigation destination must exist in the new navbar');
+  // The tab row holds the work pages; help (/support) sits in the top row and the profile in the account
+  // menu. Compared with the tab row alone, this check failed since those two joined the classic menu.
+  const tabLinks = await browser.evaluate('[...document.querySelectorAll(".workspace-nav-row a")].map(node=>node.getAttribute("href"))');
+  const fastLinks = await browser.evaluate('[...document.querySelectorAll(".workspace-navbar a")].map(node=>node.getAttribute("href"))');
+  assert.deepEqual([...new Set(classicLinks)].filter(href => !fastLinks.includes(href)), [], 'Every classic navigation destination must exist in the new navbar');
+  assert.deepEqual([...new Set(tabLinks)].filter(href => !classicLinks.includes(href)), [], 'The tab row leads only to pages of the classic menu');
   const duplicated = await browser.evaluate('workspaceQA.requests.slice(beforeSwitchRequests).filter(row=>row.path.includes("/counterparties/")||row.path.includes("/shift/current/")||row.path.includes("/notifications/")).length');
   assert.equal(duplicated, 0, 'Switching layouts must not restart the page, shift or notification requests');
   await shot('fast-debts');
   for (let i = 0; i < 4; i++) { await toggle(false); await toggle(true); }
   assert.equal(await browser.evaluate('workspaceQA.requests.filter(row=>row.path==="/api/v1/workspace/reminders/").length'), 1, 'Fresh reminder data is reused while switching layouts');
   assert.equal(await browser.evaluate('keptInput===document.querySelector("input[placeholder=\\\"Mijoz nomi yoki telefoni...\\\"]")'), true);
-  await click('Bosh sahifa'); await wait('Boolean(document.querySelector(".work-desktop"))'); await settled();
+  // The start page's tab is "Ish stoli" (it read "Dashboard" and never "Bosh sahifa", so this step could not pass).
+  await click('Ish stoli'); await wait('Boolean(document.querySelector(".work-desktop"))'); await settled();
   await shot('fast-dashboard-light');
   await browser.evaluate('document.querySelector("button[aria-label=\\\"Mavzuni almashtirish\\\"]").click()'); await delay(100); await shot('fast-dashboard-dark');
   for (const width of [1280, 1024]) {
@@ -133,24 +162,33 @@ try {
   assert.equal(await browser.evaluate('document.querySelector("output").textContent.replace(/\\D/g,"")'), '380000'); await close();
   await click('Moslashtirish');
   await browser.evaluate('[...document.querySelectorAll(".workspace-favorite-choice")].find(node=>node.textContent.includes("B2B")).querySelector("input").click()');
-  await close(); assert.equal(await browser.evaluate('document.querySelector(".workspace-favorites-row").textContent.includes("B2B")'), true);
+  // Favourites moved from a row of their own into the "Sevimlilar" menu (fd8a5f3); the check follows them there.
+  await close(); assert.equal(await browser.evaluate('document.querySelector(".workspace-favorites-panel").textContent.includes("B2B")'), true);
 
   await browser.evaluate(`document.querySelector('summary[aria-label="Tezkor yordamchilar"]').click()`); await click('Klaviatura yordamchisi'); await close();
-  if (await browser.evaluate('document.fullscreenEnabled')) {
+  // Headless Chrome reports full screen as enabled but refuses it ("not granted"), so ask once first.
+  const fullscreenGranted = await browser.evaluate('document.fullscreenEnabled && document.documentElement.requestFullscreen().then(() => document.exitFullscreen().then(() => true), () => false)');
+  await wait('!document.fullscreenElement');
+  if (fullscreenGranted) {
     await browser.evaluate(`document.querySelector('summary[aria-label="Tezkor yordamchilar"]').click()`); await click('To‘liq ekran');
     await wait('Boolean(document.fullscreenElement)');
     await browser.evaluate(`document.querySelector('summary[aria-label="Tezkor yordamchilar"]').click()`);
     await wait('[...document.querySelectorAll("button")].some(node=>node.textContent.trim()==="To‘liq ekrandan chiqish")');
     await click('To‘liq ekrandan chiqish');
     await wait('!document.fullscreenElement');
+  } else if (await browser.evaluate('document.fullscreenEnabled')) {
+    // Where the browser refuses, the button says so instead of failing silently.
+    await browser.evaluate(`document.querySelector('summary[aria-label="Tezkor yordamchilar"]').click()`); await click('To‘liq ekran');
+    await wait('document.body.innerText.includes("To‘liq ekran rejimini ochib bo‘lmadi.")&&!document.fullscreenElement');
   }
-  await browser.evaluate(`document.querySelector('summary[aria-label="Profil va chiqish"]').click()`); await click('Chiqish');
+  // The account menu is named after the person and ends in "profil va chiqish" (it lost its name in fd8a5f3).
+  await browser.evaluate(`document.querySelector('summary.workspace-profile-trigger[aria-label$="profil va chiqish"]').click()`); await click('Chiqish');
   await wait('Boolean(document.querySelector("dialog[open]"))'); await click('Bekor qilish');
   assert.equal(await browser.evaluate('Boolean(workspaceQA.loggedOut)'), false, 'Cancelling logout keeps the account active');
   await browser.evaluate(`document.querySelector('.workspace-shift-control [role="button"]').click()`);
   await wait('Boolean(document.querySelector("dialog[open]"))'); await settled(); await close();
 
-  await quick('Eslatma'); await settled();
+  await quick('Eslatma va topshiriq'); await settled();
   await setInput('dialog[open] input[placeholder^="Masalan:"]', 'QA yangi eslatma');
   await setInput('dialog[open] input[type=datetime-local]', '2026-10-20T09:00');
   await click('Eslatmani saqlash'); await settled();
@@ -163,12 +201,17 @@ try {
   await wait('document.querySelectorAll("dialog[open]").length===1'); await close();
 
   // POS cart remains mounted and retains quantity while changing shells.
-  await click('Kassa'); await settled();
+  await click('Kassa (POS)'); await settled();
   await wait('Boolean(document.querySelector("input[placeholder^=\\\"Shtrix-kod,\\\"]"))');
   await setInput('input[placeholder^="Shtrix-kod,"]', 'Anvar'); await delay(400); await settled();
   await wait('[...document.querySelectorAll(".glass-card.interactive")].some(node=>node.textContent.includes("Anvar un"))');
   await browser.evaluate('[...document.querySelectorAll(".glass-card.interactive")].find(node=>node.textContent.includes("Anvar un")).click()');
   await wait('Boolean(document.querySelector("input[title=\\\"Soni (qo‘lda kiritish mumkin)\\\"]"))');
+  // A product card is a button: with focus on it, Enter adds one more, as a click does (audit UI-16).
+  assert.equal(await browser.evaluate('(()=>{const card=[...document.querySelectorAll(".glass-card.interactive")].find(node=>node.textContent.includes("Anvar un"));card.focus();return document.activeElement===card&&card.getAttribute("role")==="button"&&card.closest("[role=region]")?.getAttribute("aria-label")})()'), 'Tovarlar');
+  await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await wait('document.querySelector("input[title^=Soni]")?.value==="2"');
   await setInput('input[title="Soni (qo‘lda kiritish mumkin)"]', '3');
   await browser.evaluate('void(window.keptPos=document.querySelector("input[placeholder^=\\\"Shtrix-kod,\\\"]"))');
   await toggle(false); await toggle(true);
@@ -178,26 +221,26 @@ try {
   await browser.call('Page.reload');
   await wait('Boolean(window.workspaceQA)&&!window.workspaceBeforeReload&&Boolean(document.querySelector(".workspace-navbar .workspace-top-row"))'); await settled();
   assert.equal(await browser.evaluate('document.querySelector("input[title=\\\"Soni (qo‘lda kiritish mumkin)\\\"]").value'), '3', 'POS cart quantity survives reload');
-  assert.equal(await browser.evaluate('document.querySelector(".workspace-favorites-row").textContent.includes("B2B")'), true);
+  assert.equal(await browser.evaluate('document.querySelector(".workspace-favorites-panel").textContent.includes("B2B")'), true);
 
   // Optional debt date survives both shells and reload, then reaches the real ledger.
-  await click('To‘lovga O‘tish'); await settled(); await click('Nasiya / Qarz');
+  await openCheckout(); await click('Nasiya / Qarz');
   await browser.evaluate('document.querySelector("dialog[open] .custom-select-wrapper [role=button]").click()');
   await wait('[...document.querySelectorAll("[role=option]")].some(node=>node.textContent.includes("Anvar Abdullayev"))');
   await browser.evaluate('[...document.querySelectorAll("[role=option]")].find(node=>node.textContent.includes("Anvar Abdullayev")).click()');
   await wait('Boolean(document.querySelector("input[name=debt_due_date]"))');
   assert.equal(await browser.evaluate('document.querySelector("input[name=debt_due_date]").required'), false);
-  await setInput('input[name=debt_due_date]', '2035-03-15');
+  await pickDate('2035-03-15');
   await toggle(false); await toggle(true);
   assert.equal(await browser.evaluate('document.querySelector("input[name=debt_due_date]").value'), '2035-03-15');
   await browser.resize(390, 844); await delay(150);
-  assert.equal(await browser.evaluate('(()=>{const box=document.querySelector("input[name=debt_due_date]").getBoundingClientRect();return box.left>=0&&box.right<=innerWidth})()'), true);
+  assert.equal(await browser.evaluate('(()=>{const box=document.querySelector("input[name=debt_due_date]").closest(".custom-datepicker-wrapper").getBoundingClientRect();return box.width>0&&box.left>=0&&box.right<=innerWidth})()'), true);
   await shot('debt-date-mobile'); await browser.resize(1536, 1100); await close();
   await browser.call('Page.reload'); await wait('Boolean(window.workspaceQA)&&Boolean(document.querySelector(".workspace-navbar"))'); await settled();
-  await click('To‘lovga O‘tish'); await settled();
+  await openCheckout();
   assert.equal(await browser.evaluate('document.querySelector("input[name=debt_due_date]").value'), '2035-03-15');
   await click('Sotuvni Tasdiqlash'); await settled();
-  await wait('document.querySelector("dialog[open]")?.textContent.includes("Sotuv Muvaffaqiyatli")'); await close();
+  await wait('document.querySelector("dialog[open]")?.textContent.includes("Sotuv muvaffaqiyatli")'); await close();
   await browser.evaluate('(async()=>{window.debtQAApi=(await import("/src/api/client.js")).salesApi;return true})()');
   assert.equal(await browser.evaluate(`debtQAApi.getCounterparty(${seed.customer_id}).then(cp=>cp.debt_due_date)`), '2035-03-15');
 
@@ -205,11 +248,14 @@ try {
   await search('Anvar'); await settled();
   await browser.evaluate('[...document.querySelectorAll("#workspace-search-results button")].find(node=>node.textContent.includes("Anvar Abdullayev")).click()');
   await wait('location.pathname==="/debts"&&Boolean(document.querySelector("dialog[open]"))'); await settled(); await close();
+  // The search result opens the page filtered by the customer's phone. That filter reaches the list after
+  // a 250 ms pause and reloads it behind a loader row, so wait until the customer's row is back.
+  await settled(); await wait('[...document.querySelectorAll("tr")].some(row=>row.textContent.includes("Anvar Abdullayev")&&row.querySelector("button"))');
   await browser.evaluate('[...document.querySelectorAll("tr")].find(row=>row.textContent.includes("Anvar Abdullayev")).querySelector("button").click()');
   await wait('Boolean(document.querySelector("input[name=debt_due_date]"))');
   assert.equal(await browser.evaluate('document.querySelector("input[name=debt_due_date]").value'), '2035-03-15');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
-  await setInput('input[name=debt_due_date]', today); await click('Saqlash'); await settled();
+  await pickDate(today); await click('Saqlash'); await settled();
   await wait('document.querySelector(".workspace-notifications-menu").textContent.includes("Qarzni qaytarish sanasi keldi")');
   const due = await browser.evaluate('debtQAApi.getNotifications().then(rows=>rows.filter(row=>row.type==="debt_due_reminder"))');
   assert.equal(due.length, 1); assert.equal(due[0].link, `/debts?workspace_id=${seed.customer_id}`);
@@ -224,7 +270,7 @@ try {
   assert.equal(await browser.evaluate('debtQAApi.getNotifications().then(rows=>rows.filter(row=>row.type==="debt_due_reminder").length)'), 1);
   await browser.evaluate('[...document.querySelectorAll("tr")].find(row=>row.textContent.includes("Anvar Abdullayev")).querySelector("button").click()');
   await wait('Boolean(document.querySelector("input[name=debt_due_date]"))');
-  await setInput('input[name=debt_due_date]', ''); await click('Saqlash'); await settled();
+  await pickDate(''); await click('Saqlash'); await settled();
   assert.equal(await browser.evaluate(`debtQAApi.getCounterparty(${seed.customer_id}).then(cp=>cp.debt_due_date)`), null);
 
   await browser.evaluate(`workspaceQA.selectTenant(${seed.second_tenant})`); await settled();

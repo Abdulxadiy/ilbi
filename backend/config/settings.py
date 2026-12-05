@@ -84,6 +84,7 @@ FCM_SERVICE_ACCOUNT_FILE = os.getenv('FCM_SERVICE_ACCOUNT_FILE', '')
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'apps.core.middleware.RejectNulQueryMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -117,7 +118,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('DB_NAME'),
         'USER': os.environ.get('DB_USER'),
         'PASSWORD': os.environ.get('DB_PASSWORD'),
@@ -165,7 +166,22 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'apps.accounts.authentication.CustomJWTAuthentication',
     ),
+    # A view that forgets to name its permission is closed to guests, not open.
+    # Public views say AllowAny themselves (audit SEC-19).
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
     'EXCEPTION_HANDLER': 'api.exceptions.custom_exception_handler',
+    # Every error answer leaves with `detail` and `code` (see api/exceptions.py).
+    'DEFAULT_RENDERER_CLASSES': (
+        'api.renderers.ApiJSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ),
+    'DEFAULT_PARSER_CLASSES': (
+        'api.parsers.ObjectJSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ),
     'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardResultsSetPagination',
     'DEFAULT_FILTER_BACKENDS': (
         'django_filters.rest_framework.DjangoFilterBackend',
@@ -177,6 +193,11 @@ REST_FRAMEWORK = {
         'tenant_create': '5/day',
     },
 }
+
+# A list request without ?page= answers with a plain array (older screens and
+# bounded lookups such as ?ids= rely on it). Above this many rows the request
+# is refused with `pagination_required` instead of loading a whole shop history.
+UNPAGINATED_LIST_MAX_ROWS = 1000
 
 try:
     APP_VERSION = importlib.metadata.version("ilbi")
@@ -222,21 +243,29 @@ INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 REDIS_URL = os.getenv('REDIS_URL')
 
-# Email configuration
-EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1")
-EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1")
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_TIMEOUT = 10
-
-if os.getenv("EMAIL_BACKEND"):
-    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
-elif EMAIL_HOST_USER:
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-else:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Email configuration. Django 6.1 reads mail servers from MAILERS; the old
+# EMAIL_* settings are deprecated and may not stand next to it (audit CODE-05).
+# The environment keeps its variable names, so no .env file changes.
+SMTP_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+_email_user = os.getenv("EMAIL_HOST_USER", "")
+_email_backend = os.getenv("EMAIL_BACKEND") or (
+    SMTP_EMAIL_BACKEND if _email_user else "django.core.mail.backends.console.EmailBackend"
+)
+MAILERS = {
+    "default": {
+        "BACKEND": _email_backend,
+        # Only the SMTP backend takes server options; others refuse unknown ones.
+        "OPTIONS": {
+            "host": os.getenv("EMAIL_HOST", "smtp.gmail.com"),
+            "port": int(os.getenv("EMAIL_PORT", "587")),
+            "username": _email_user,
+            "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+            "use_tls": os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1"),
+            "use_ssl": os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1"),
+            "timeout": 10,
+        } if _email_backend == SMTP_EMAIL_BACKEND else {},
+    },
+}
 
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "ILBI <noreply@ilbi.uz>")
 
@@ -262,12 +291,25 @@ CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60
+# Enqueueing happens inside web requests (a sale, a report, a debt payment).
+# No code reads task results, so they are not stored and enqueueing depends on
+# the broker alone; a broker that is down or frozen then fails the enqueue
+# within seconds instead of holding the request for ~20 seconds or for ever.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_BROKER_CONNECTION_TIMEOUT = 3
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 10}
 
 # MinIO / S3 media settings
 USE_MINIO = os.environ.get('USE_MINIO', 'False').lower() in ('true', '1')
+# Written in this repository, so known to everyone (audit SEC-20).
+PUBLIC_MINIO_PASSWORDS = {'minio_secret_2026', 'minio_secret_change_in_prod'}
 if USE_MINIO:
     AWS_ACCESS_KEY_ID = os.environ.get('MINIO_ROOT_USER', 'ilbi_minio')
-    AWS_SECRET_ACCESS_KEY = os.environ.get('MINIO_ROOT_PASSWORD', 'minio_secret_2026')
+    # No built-in password: without one of its own the media store would open
+    # with a password anyone can read here.
+    AWS_SECRET_ACCESS_KEY = os.environ.get('MINIO_ROOT_PASSWORD', '')
+    if not AWS_SECRET_ACCESS_KEY or (not DEBUG and AWS_SECRET_ACCESS_KEY in PUBLIC_MINIO_PASSWORDS):
+        raise ImproperlyConfigured('USE_MINIO=True requires a MINIO_ROOT_PASSWORD of your own.')
     AWS_STORAGE_BUCKET_NAME = os.environ.get('MINIO_BUCKET_NAME', 'ilbi-media')
     AWS_S3_ENDPOINT_URL = os.environ.get('MINIO_ENDPOINT', 'http://minio:9000')
     AWS_S3_FILE_OVERWRITE = False

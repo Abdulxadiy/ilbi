@@ -16,6 +16,7 @@ import { formatAmount } from '../reports/model';
 import type { Customer } from '../customers/model';
 import { acknowledgeAdjustment, fetchAdjustmentQuote, submitAdjustment, type AcceptedAdjustment } from './adjustments';
 import { adjustmentPayload, type AdjustmentKind, type AdjustmentPayload, type AdjustmentQuote } from './adjustmentModel';
+import { failureDetails } from '../../api/errors';
 
 export function DebtAdjustmentSheet({ customer, kind, onClose, onDone }: { customer: Customer; kind: AdjustmentKind; onClose: () => void; onDone: () => void | Promise<void> }) {
   const { user, activeTenant } = useAuth(), navigation = useAppNavigation(), form = useFormErrors();
@@ -34,7 +35,7 @@ export function DebtAdjustmentSheet({ customer, kind, onClose, onDone }: { custo
     if (!user || !activeTenant || processing.current || frozen.current || completed.current) return;
     processing.current = true; setBusy(true); setError(''); form.clear(); setQuote(null);
     try { setQuote(await fetchAdjustmentQuote(customer.id, payload(), user, activeTenant)); }
-    catch (failure: any) { form.capture(failure); setError(failure.message || 'Tuzatish hisobi olinmadi.'); }
+    catch (failure) { form.capture(failure); setError(failureDetails(failure).message || 'Tuzatish hisobi olinmadi.'); }
     finally { processing.current = false; setBusy(false); }
   };
   const confirm = async () => {
@@ -51,8 +52,8 @@ export function DebtAdjustmentSheet({ customer, kind, onClose, onDone }: { custo
       }
       completed.current = true;
       await onDone();
-    } catch (failure: any) {
-      form.capture(failure); setError(failure.message || 'Tuzatish natijasi tasdiqlanmadi.');
+    } catch (failure) {
+      form.capture(failure); setError(failureDetails(failure).message || 'Tuzatish natijasi tasdiqlanmadi.');
       if (failure instanceof PendingOperationError) setNeedsReview(true);
       if (!frozen.current && !acceptedRecord.current) setQuote(null);
     } finally { processing.current = false; setBusy(false); }

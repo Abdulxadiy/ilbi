@@ -7,6 +7,7 @@ import CustomSelect from '../common/CustomSelect';
 import { desktopRequest } from './desktopApi';
 import './sync.css';
 import DesktopSecurityPanel from './DesktopSecurityPanel';
+import { formatDateTime } from '../../utils/displayFormat';
 
 export default function SyncCenter() {
   const { activeTenant, tenants, selectTenant, loadingTenants } = useTenant();
@@ -145,7 +146,7 @@ export default function SyncCenter() {
         <button type="submit" className="btn btn-primary" disabled={busy || Boolean(setupBlocked)} aria-describedby={setupBlocked ? 'offline-setup-reason' : undefined}>{busy ? 'Tayyorlanmoqda…' : state?.enrolled ? 'Hisobni kassaga ulash' : 'Internetsiz ishlashni yoqish'}</button>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Hozircha internet orqali ishlayman</button>
       </form> : <>
-        <div className="sync-summary"><span>{operations.length} ta operatsiya</span><span>{state.last_sync ? `Oxirgi: ${new Date(state.last_sync).toLocaleString('uz-UZ')}` : 'Dastlabki sinxronlash'}</span></div>
+        <div className="sync-summary"><span>{operations.length} ta operatsiya</span><span>{state.last_sync ? `Oxirgi: ${formatDateTime(state.last_sync)}` : 'Dastlabki sinxronlash'}</span></div>
         {state.error && <p className="sync-notice">{state.error}</p>}
         {(state.error || operations.some(row => row.status === 'error')) && <p className="sync-footnote"><a href="/login">Serverga qayta kirish</a> — qurilmani ulagan owner hisobi bilan ruxsatni yangilash mumkin.</p>}
         <ol className="sync-queue" aria-label="Sinxronlash navbati">

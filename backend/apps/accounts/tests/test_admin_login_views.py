@@ -26,6 +26,7 @@ from apps.accounts.services import otp_services as otp
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import StaffFactory
+from tests.otp_codes import sent_code
 
 pytestmark = pytest.mark.django_db
 
@@ -74,10 +75,9 @@ def staff_with_credentials(db):
 
 
 def _real_otp_code(phone_number):
-    """Reach into otp_services' Redis key directly to read back the code
-    that was actually sent — the test has no other way to 'receive' the
-    Telegram message."""
-    return otp.redis_client.get(otp._otp_key(phone_number))
+    """The code that was actually sent — Redis keeps only its hash, so it is
+    read where the person would read it (tests/otp_codes.py)."""
+    return sent_code(phone_number)
 
 
 class TestAdminLoginPasswordStep:
@@ -90,7 +90,10 @@ class TestAdminLoginPasswordStep:
         )
 
         assert response.status_code == 401
-        assert response.data["detail"] == "Username or password incorrect!"
+        assert response.data["detail"] == "Login yoki parol noto‘g‘ri"
+        # The mobile app relies on the code, not on the sentence.
+        assert response.data["error"] == "invalid_credentials"
+        assert response.json()["code"] == "invalid_credentials"
 
     def test_nonexistent_username_rejected_identically(self, api_client, staff_with_credentials):
         # The response for a wrong password on a REAL username must be
@@ -265,7 +268,7 @@ class TestAdminLoginOTPStep:
         )
 
         assert response.status_code == 401
-        assert response.data["detail"] == "Verification code incorrect!"
+        assert response.data["detail"] == "Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan."
 
     def test_five_wrong_codes_consume_ticket(self, api_client, staff_with_credentials):
         ticket = self._ticket(api_client, staff_with_credentials)
@@ -390,5 +393,9 @@ class TestBannedAccountLogin:
         )
 
         assert response.status_code == 429
-        assert "blocked" in response.data["detail"]
+        assert response.data["retry_after_seconds"] == 0
+        # No wait would help here, so the message names who can restore the account instead.
+        assert response.data["detail"] == (
+            "Hisob bloklangan. Kirishni tiklash uchun do‘kon egasiga yoki yordam markaziga murojaat qiling."
+        )
 

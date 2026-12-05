@@ -5,6 +5,7 @@ import { isIsoDate } from '../../domain/date';
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { positiveId } from '../reports/model';
+import { failureDetails } from '../../api/errors';
 
 export const INVENTORY_PROTOCOL = 'ilbi-inventory-idempotency-v1';
 export const inventoryActions = {
@@ -131,7 +132,7 @@ export async function inventoryCapability(command: InventoryCommand, user: UserP
   if (!hasPermission(user, tenant, definition[1])) throw Error('Bu ombor amali uchun faol do‘konda vakolat berilmagan.');
   let capability: any;
   try { capability = await request('/inventory/operations/capabilities/'); }
-  catch (failure: any) { if (![404, 405].includes(failure.status)) throw failure; }
+  catch (failure) { if (![404, 405].includes(failureDetails(failure).status)) throw failure; }
   if (capability?.protocol !== INVENTORY_PROTOCOL || !Array.isArray(capability.operations) || !capability.operations.includes(definition[2])) throw Error('Server yangilanishi kerak; tovar harakati yuborilmadi.');
 }
 
@@ -162,10 +163,11 @@ export async function executeInventory(command: InventoryCommand, draftId: strin
   }
   const identity = await withFinancialIdentity(operation, normalized, user.id, tenant.id); assertAuthScope(scope);
   try { return await send(normalized, operation, identity.idempotency_key, user, tenant, scope); }
-  catch (failure: any) {
+  catch (failure) {
     // A rejection of a replay cannot prove the earlier attempt was rejected.
-    if (old?.status !== 'pending' && [400, 403, 404, 422].includes(failure.status)) {
-      assertAuthScope(scope); await rejectFinancialIdentity(operation, user.id, tenant.id, identity.idempotency_key, failure.message);
+    const details = failureDetails(failure);
+    if (old?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
+      assertAuthScope(scope); await rejectFinancialIdentity(operation, user.id, tenant.id, identity.idempotency_key, details.message);
     }
     throw failure;
   }

@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { installedApp } from './installed';
 import { fetchReleaseFeed, parseReleaseFeed, releaseURL, updateCandidate, type InstalledApp, type Release, type ReleaseFeed } from './releases';
 import { claimMobileReminder, updateDay } from './reminder';
+import { failureDetails } from '../../api/errors';
 
 type Updates = { feed: ReleaseFeed | null; installed: InstalledApp | null; candidate: Release | null; loading: boolean; error: string; checkedAt: number | null; refresh: () => Promise<void>; reminder: boolean; dismiss: () => void; open: (release: Release) => Promise<void>; opening: boolean; actionMessage: string };
 const Context = createContext<Updates | null>(null);
@@ -43,7 +44,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
         if (!mounted.current || controller.signal.aborted) return;
         networkLoaded.current = true; setFeed(result); setCheckedAt(Date.now());
         if (!isDesignPreview) await AsyncStorage.setItem(cacheKey, serialized(result)).catch(() => {});
-      } catch (failure: any) { if (mounted.current) setError(controller.signal.aborted ? 'Tekshirish vaqti tugadi. Internetni tekshirib, qayta urining.' : failure.message || 'Yangilanish tekshirilmadi.'); }
+      } catch (failure) { if (mounted.current) setError(controller.signal.aborted ? 'Tekshirish vaqti tugadi. Internetni tekshirib, qayta urining.' : failureDetails(failure).message || 'Yangilanish tekshirilmadi.'); }
       finally { clearTimeout(timeout); if (mounted.current) setLoading(false); }
     })();
     inFlight.current = pending;
@@ -72,7 +73,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
       const validated = releaseURL(release.url, release.platform);
       await Linking.openURL(validated.url);
       if (mounted.current) setActionMessage(release.kind === 'store' ? 'Ilovalar do‘konida yangilashni tugating.' : 'Yuklab olish brauzerda ochildi. O‘rnatishni qurilmangizda tugating.');
-    } catch (failure: any) { if (mounted.current) setActionMessage(failure.message || 'Yuklab olish oynasi ochilmadi.'); }
+    } catch (failure) { if (mounted.current) setActionMessage(failureDetails(failure).message || 'Yuklab olish oynasi ochilmadi.'); }
     finally { openLock.current = false; if (mounted.current) setOpening(false); }
   }, []);
   return <Context.Provider value={{ feed, installed, candidate, loading, error, checkedAt, refresh, reminder: Boolean(account && foreground && notice === identity && dismissed !== identity), dismiss: () => setDismissed(identity), open, opening, actionMessage }}>{children}</Context.Provider>;

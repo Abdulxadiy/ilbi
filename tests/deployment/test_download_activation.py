@@ -39,6 +39,13 @@ class DownloadActivationTests(unittest.TestCase):
         self.assertEqual(published["mobile"]["url"], "/downloads/mobile.apk")
         self.assertFalse(self.pending.exists())
 
+    def test_update_signature_is_published_exactly_as_signed(self):
+        # Installed apps verify this signature over the entry's fields, so activation must not touch them.
+        self.feed["windows"]["signature"] = "A" * 86 + "=="
+        self.pending.write_text(json.dumps(self.feed))
+        module.activate(self.folder, self.pending, self.commit)
+        self.assertEqual(json.loads(self.live.read_text())["windows"], self.feed["windows"])
+
     def test_truncated_installer_preserves_live_feed(self):
         self.installer.write_bytes(b"MZ incomplete")
         with self.assertRaisesRegex(ValueError, "integrity"):

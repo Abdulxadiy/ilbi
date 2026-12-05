@@ -3,7 +3,6 @@ from unittest.mock import patch
 import pytest
 from rest_framework.test import APIClient
 from apps.tg_bot.models import TelegramContact
-from tests.factories import TenantFactory, OwnerFactory
 
 pytestmark = pytest.mark.django_db
 

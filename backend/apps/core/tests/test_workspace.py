@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.db import connection
@@ -94,6 +95,8 @@ def test_global_search_is_bounded_and_does_not_leak_across_tenants(client, tenan
     assert len(result.data["results"]) == 18
     assert {row["type"] for row in result.data["results"]} == {"product", "customer", "sale"}
     assert not any("FOREIGN" in row["title"] for row in result.data["results"])
+    sale = next(row for row in result.data["results"] if row["type"] == "sale")
+    assert sale["subtitle"].endswith(" UZS") and ".00" not in sale["subtitle"]
     assert client.get(ROOT + "search/?q=L").data["results"] == []
     assert client.get(ROOT + "search/?q=%20%20").data["results"] == []
 
@@ -129,6 +132,25 @@ def test_overview_has_bounded_queries_and_scoped_results(client, tenant, owner):
         second = client.get(ROOT + "overview/")
     assert len(first) == len(large)
     assert not any(row["receipt_number"] == "FOREIGN" for row in second.data["recent_sales"])
+
+
+def test_overview_counts_low_stock_at_the_level_it_reports(client, tenant, monkeypatch):
+    from apps.inventory.models import Stock
+    from apps.inventory.services import DeficitService
+
+    for quantity in ("5", "5.001", "8", "20"):
+        variant = ProductVariantFactory(tenant=tenant, product__tenant=tenant)
+        Stock.objects.create(tenant=tenant, product_variant=variant, quantity=quantity)
+    ProductVariantFactory(tenant=tenant, product__tenant=tenant)  # never stocked: counts as none left
+    ProductVariantFactory(tenant=tenant, product__tenant=tenant, is_active=False)
+
+    response = client.get(ROOT + "overview/")
+    assert (response.data["low_stock_count"], response.data["low_stock_threshold"]) == (2, "5")
+
+    # The number on the card and the level named under it move together.
+    monkeypatch.setattr(DeficitService, "DEFAULT_STOCK_THRESHOLD", Decimal("8"))
+    response = client.get(ROOT + "overview/")
+    assert (response.data["low_stock_count"], response.data["low_stock_threshold"]) == (4, "8")
 
 
 def test_reminder_validation_anonymous_and_platform_admin(client, platform_admin):

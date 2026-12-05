@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Printer,
   CheckCircle2,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import IlbiLogo from './IlbiLogo';
 import { useAuth } from '../../hooks/useAuth';
+import { formatNumber, formatUSD, formatDateTime } from '../../utils/displayFormat';
 
 /**
  * Modern, clean, notification-inspired Z-Report UI component.
@@ -31,24 +32,20 @@ export default function ZReportModernView({
   onToggleView = null,
 }) {
   const { user } = useAuth();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [shownAt] = useState(() => new Date());
 
   if (!report) return null;
 
   const store = report?.tenant_name || user?.tenant_name || user?.tenant?.name || '';
   const cashier = report?.closed_by_name || report?.user_name || (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : 'Admin');
 
-  const formatUzs = (val) => `${Math.round(Number(val || 0)).toLocaleString('uz-UZ')} UZS`;
-  const formatUsd = (val) => `$${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatUzs = (val) => `${formatNumber(Math.round(Number(val || 0)))} UZS`;
+  const formatUsd = formatUSD;
 
   const formatDate = (dateStr) => {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDateTime(dateStr || shownAt);
   };
 
   const cashSalesUzs = Number(report.total_sale_cash_uzs || 0);
@@ -62,6 +59,12 @@ export default function ZReportModernView({
 
   const totalSalesUzs = cashSalesUzs + cardSalesUzs + debtSalesUzs;
   const totalSalesUsd = cashSalesUsd + cardSalesUsd + debtSalesUsd;
+
+  // Voids recorded in this shift: card money paid back, and debt sales cancelled.
+  const voidRows = [
+    ['Karta qaytarish:', CreditCard, Number(report.refund_card_uzs || 0), Number(report.refund_card_usd || 0)],
+    ['Bekor qilingan nasiya:', FileText, Number(report.voided_debt_uzs || 0), Number(report.voided_debt_usd || 0)],
+  ].filter(([, , uzs, usd]) => uzs > 0 || usd > 0);
 
   const extraIncomeUzs = Number(report.total_extra_income_uzs || 0);
   const extraIncomeUsd = Number(report.total_extra_income_usd || 0);
@@ -173,7 +176,7 @@ export default function ZReportModernView({
             }}
           >
             <CheckCircle2 size={13} />
-            <span>YOPILGAN (Z-Report)</span>
+            <span>YOPILGAN (Z-hisobot)</span>
           </div>
         </div>
 
@@ -410,6 +413,16 @@ export default function ZReportModernView({
               {formatDualLine(totalSalesUzs, totalSalesUsd, { forceUsd: hasUsdActivity })}
             </span>
           </div>
+
+          {voidRows.map(([label, Icon, uzs, usd]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon size={13} />
+                <span>{label}</span>
+              </span>
+              <strong style={{ color: 'var(--accent-rose)' }}>{formatDualLine(-uzs, -usd)}</strong>
+            </div>
+          ))}
         </div>
       </div>
 

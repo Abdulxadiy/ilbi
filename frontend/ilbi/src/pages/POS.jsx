@@ -1,6 +1,8 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import { localStore } from '../utils/brandStorage.js';
+import { countsPieces, settleCartQuantity } from '../utils/cartQuantity.js';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useScrollHint } from '../hooks/useScrollHint';
 import {
   Search,
   Plus,
@@ -47,6 +49,7 @@ import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
+import { formatNumber, formatUSD } from '../utils/displayFormat';
 
 const EMPTY_CART = [];
 
@@ -55,6 +58,7 @@ export default function POS() {
   const confirm = useConfirm();
   const { activeTenant } = useTenant();
   const searchInputRef = useRef(null);
+  const categoryStripRef = useScrollHint();
   const { user } = useAuth();
   const checkoutStorageKey = `ilbi_checkout:${user?.id}:${activeTenant?.id}`;
 
@@ -147,20 +151,14 @@ export default function POS() {
     }
   };
 
-  const formatQuantity = (qty, unit = 'dona') => {
-    const num = Number(qty || 0);
-    if (unit === 'dona' || num % 1 === 0) {
-      return `${Math.round(num)}`;
-    }
-    return `${parseFloat(num.toFixed(3))}`;
-  };
+  const formatQuantity = (qty, unit = 'dona') => formatNumber(qty, unit === 'dona' ? 0 : 3);
 
   const formatPrice = (val, cur = 'UZS') => {
     const num = Number(val || 0);
     if (cur === 'USD') {
-      return `$${num.toLocaleString()}`;
+      return formatUSD(num);
     }
-    return `${num.toLocaleString()} UZS`;
+    return `${formatNumber(num)} UZS`;
   };
 
   const getDefaultPrice = useCallback((variant, partner = isPartnerSale) => {
@@ -419,6 +417,10 @@ export default function POS() {
         toast.error(`"${item.variant.product_name || item.variant.name || 'Tovar'}" uchun omborda yetarli qoldiq yo‘q (Mavjud: ${available}, Savatda: ${qty}).`);
         return;
       }
+      if (countsPieces(item.variant.unit) && !Number.isInteger(qty)) {
+        toast.error(`"${item.variant.product_name || item.variant.name || 'Tovar'}" dona bilan sotiladi: miqdor butun son bo‘lishi kerak.`);
+        return;
+      }
     }
 
     const refreshedTotal = cartUZS.reduce((sum, item) => sum + Math.round(calculateTaxLine(item.quantity, getItemEffectivePrice(item), checkoutSettings).totalAmount * 100), 0) / 100;
@@ -577,7 +579,7 @@ export default function POS() {
             }}
           >
             <Package size={16} />
-            <span>Katalog & Tovarlar</span>
+            <span>Katalog</span>
           </button>
           <button
             type="button"
@@ -783,7 +785,7 @@ export default function POS() {
                       fontWeight: 700,
                     }}
                   >
-                    1 USD = {usdRate > 0 ? usdRate.toLocaleString('uz-UZ') : '—'} UZS
+                    1 USD = {usdRate > 0 ? formatNumber(usdRate) : '—'} UZS
                   </div>
 
                   <button
@@ -802,7 +804,7 @@ export default function POS() {
                 {/* 1. Hisob / Savat Summasi (UZS) */}
                 <div style={{ background: 'var(--bg-input)', padding: 10, borderRadius: 'var(--radius-xs)', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="pos-tolov-savat-summasi-uzs" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       To‘lov / Savat summasi (UZS)
                     </label>
                     {cartTotalUZS > 0 && (
@@ -820,11 +822,12 @@ export default function POS() {
                           cursor: 'pointer',
                         }}
                       >
-                        Savatdan olish ({cartTotalUZS.toLocaleString()} UZS)
+                        Savatdan olish ({formatNumber(cartTotalUZS)} UZS)
                       </button>
                     )}
                   </div>
                   <PriceInput
+                    id="pos-tolov-savat-summasi-uzs"
                     value={usdCalculatorSaleTotalUzs}
                     onChange={(event) => setUsdCalculatorSaleTotalUzs(event.target.value)}
                     placeholder="0"
@@ -835,7 +838,7 @@ export default function POS() {
                 {/* 2. Mijoz Bergan Valyuta ($ USD) */}
                 <div style={{ background: 'var(--bg-input)', padding: 10, borderRadius: 'var(--radius-xs)', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label htmlFor="pos-mijoz-bergan-summa-usd" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Mijoz bergan summa ($ USD)
                     </label>
                     <div style={{ display: 'flex', gap: 4 }}>
@@ -861,6 +864,7 @@ export default function POS() {
                     </div>
                   </div>
                   <PriceInput
+                    id="pos-mijoz-bergan-summa-usd"
                     value={usdCalculatorAmount}
                     onChange={(event) => setUsdCalculatorAmount(event.target.value)}
                     placeholder="0"
@@ -886,7 +890,7 @@ export default function POS() {
                 <div>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block' }}>USD ning so‘mdagi qiymati:</span>
                   <strong style={{ fontSize: 15, color: 'var(--primary)', fontWeight: 800 }}>
-                    {usdAmount > 0 ? `${usdValueUzs.toLocaleString('uz-UZ')} UZS` : '0 UZS'}
+                    {usdAmount > 0 ? `${formatNumber(usdValueUzs)} UZS` : '0 UZS'}
                   </strong>
                 </div>
 
@@ -902,7 +906,7 @@ export default function POS() {
                         color: changeUzs >= 0 ? 'var(--accent-emerald)' : 'var(--accent-rose)',
                       }}
                     >
-                      {Math.abs(changeUzs).toLocaleString('uz-UZ')} UZS
+                      {formatNumber(Math.abs(changeUzs))} UZS
                     </strong>
                   </div>
                 )}
@@ -917,8 +921,12 @@ export default function POS() {
           );
         })()}
 
-        {/* Category Pills Bar */}
+        {/* Category Pills Bar: the edge that hides more categories fades (scroll-hint). */}
         <div
+          ref={categoryStripRef}
+          className="scroll-hint"
+          role="group"
+          aria-label="Kategoriyalar"
           style={{
             display: 'flex',
             gap: 8,
@@ -966,8 +974,10 @@ export default function POS() {
           })}
         </div>
 
-        {/* Product Cards Grid */}
+        {/* Product Cards Grid. Each card is a button, so Tab walks the list and scrolls it. */}
         <div
+          role="region"
+          aria-label="Tovarlar"
           style={{
             flex: 1,
             overflowY: 'auto',
@@ -992,8 +1002,17 @@ export default function POS() {
               return (
                 <div
                   key={v.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={!(inStock && sellableAtPos) || undefined}
                   onClick={() => addToCart(v)}
-                  className={`glass-card ${inStock && sellableAtPos ? 'interactive' : ''}`}
+                  onKeyDown={(event) => {
+                    // A card that cannot be sold still answers, so the cashier hears why (same toast as a click).
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    addToCart(v);
+                  }}
+                  className={`glass-card pos-product-card ${inStock && sellableAtPos ? 'interactive' : ''}`}
                   style={{
                     padding: 14,
                     display: 'flex',
@@ -1021,8 +1040,11 @@ export default function POS() {
                         {!sellableAtPos ? 'POS uchun UZS narxi kerak' : inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
                       </span>
                       {v.code && (
-                        <span style={{ fontSize: 10, color: 'var(--primary)', fontFamily: 'monospace', fontWeight: 700 }}>
-                          {v.code}
+                        <span
+                          title="3 bosqichli kod (kategoriya va narx bo‘yicha). Qidiruvda ham yozish mumkin."
+                          style={{ fontSize: 10, color: 'var(--primary)', fontFamily: 'monospace', fontWeight: 700 }}
+                        >
+                          Kod: {v.code}
                         </span>
                       )}
                     </div>
@@ -1037,26 +1059,30 @@ export default function POS() {
                   </div>
 
                   <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {/* Price details: Tavsiya, Min, 1-Narx */}
+                    {/* The other prices. The one this sale uses is the big figure below and is not repeated here. */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, color: 'var(--text-muted)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Tavsiya:</span>
-                        <span style={{ fontWeight: 600, color: !isPartnerSale ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                          {formatPrice(v.price_recommended, v.currency)}
-                        </span>
-                      </div>
+                      {isPartnerSale && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Tavsiya:</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            {formatPrice(v.price_recommended, v.currency)}
+                          </span>
+                        </div>
+                      )}
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Min narx:</span>
                         <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
                           {formatPrice(v.price_min, v.currency)}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>1-Narx:</span>
-                        <span style={{ fontWeight: isPartnerSale ? 700 : 500, color: isPartnerSale ? 'var(--accent-emerald)' : 'var(--text-muted)' }}>
-                          {formatPrice(v.price_partner, v.currency)}
-                        </span>
-                      </div>
+                      {!isPartnerSale && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>1-Narx:</span>
+                          <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+                            {formatPrice(v.price_partner, v.currency)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Main Price & Add Button */}
@@ -1149,7 +1175,7 @@ export default function POS() {
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800 }}>{totalCartQty} ta tovar savatda</div>
-                <div style={{ fontSize: 12, opacity: 0.9 }}>{cartTotalUZS.toLocaleString()} UZS</div>
+                <div style={{ fontSize: 12, opacity: 0.9 }}>{formatNumber(cartTotalUZS)} UZS</div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 800, fontSize: 13 }}>
@@ -1340,7 +1366,7 @@ export default function POS() {
                       <input data-api-field="quantity"
                         type="number"
                         min="1"
-                        step={item.variant.unit === 'dona' ? '1' : 'any'}
+                        step={countsPieces(item.variant.unit) ? '1' : 'any'}
                         value={item.quantity ?? ''}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) => {
@@ -1355,12 +1381,10 @@ export default function POS() {
                           }
                         }}
                         onBlur={() => {
-                          const available = Number(item.variant.stock_quantity ?? 0);
-                          if (!item.quantity || Number(item.quantity) <= 0) {
-                            updateItemQuantity(item.variant.id, 1);
-                          } else if (available > 0 && Number(item.quantity) > available) {
-                            updateItemQuantity(item.variant.id, available);
-                            toast.warning(`"${item.variant.product_name || item.variant.name}" omborda faqat ${available} ta mavjud!`);
+                          const settled = settleCartQuantity(item.quantity, item.variant.unit, item.variant.stock_quantity);
+                          if (settled.quantity !== item.quantity) updateItemQuantity(item.variant.id, settled.quantity);
+                          if (settled.capped) {
+                            toast.warning(`"${item.variant.product_name || item.variant.name}" omborda faqat ${settled.quantity} ta mavjud!`);
                           }
                         }}
                         title="Soni (qo‘lda kiritish mumkin)"
@@ -1440,8 +1464,8 @@ export default function POS() {
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
                       {isUSD
-                        ? `$${(numPrice * qty).toFixed(2)}`
-                        : `${calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount.toLocaleString()} UZS`}
+                        ? formatUSD(numPrice * qty)
+                        : `${formatNumber(calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount)} UZS`}
                     </div>
                   </div>
 
@@ -1470,14 +1494,14 @@ export default function POS() {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Valyuta (USD):</span>
               <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                ${cartTotalUSD.toFixed(2)}
+                {formatUSD(cartTotalUSD)}
               </span>
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
             <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Jami Summa:</span>
             <span style={{ fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
-              {cartTotalUZS.toLocaleString()} UZS
+              {formatNumber(cartTotalUZS)} UZS
             </span>
           </div>
 
@@ -1536,7 +1560,7 @@ export default function POS() {
       <Modal
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
-        title="To‘lovni Qabul Qilish"
+        title="To‘lovni qabul qilish"
         maxWidth={isSplitCheckout ? 840 : 540}
       >
         <form onSubmit={handleConfirmSale} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -1547,10 +1571,10 @@ export default function POS() {
           </div>}
           {/* Payment Method Selector */}
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+            <label id="pos-tolov-usuli-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
               To‘lov Usuli
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            <div role="group" aria-labelledby="pos-tolov-usuli-label" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               {[
                 { id: 'CASH', label: 'Naqd Pul', icon: Banknote },
                 { id: 'CARD', label: 'Bank Karta', icon: CreditCard },
@@ -1589,6 +1613,7 @@ export default function POS() {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <label
+                  id="pos-counterparty-label"
                   style={{
                     fontSize: 13,
                     fontWeight: paymentMethod === 'DEBT' ? 700 : 500,
@@ -1688,7 +1713,7 @@ export default function POS() {
                         <span>{selectedCounterpartyRow.phone_number || 'Telefon kiritilmagan'}</span>
                         {(Number(selectedCounterpartyRow.debt_balance_uzs || 0) > 0 || Number(selectedCounterpartyRow.debt_balance_usd || 0) > 0) && (
                           <span style={{ color: 'var(--accent-rose)', fontWeight: 600 }}>
-                            • Qarz: {selectedCounterpartyRow.debt_balance_uzs ? `${Number(selectedCounterpartyRow.debt_balance_uzs).toLocaleString()} UZS` : ''} {selectedCounterpartyRow.debt_balance_usd ? `${selectedCounterpartyRow.debt_balance_usd} USD` : ''}
+                            • Qarz: {selectedCounterpartyRow.debt_balance_uzs ? `${formatNumber(Number(selectedCounterpartyRow.debt_balance_uzs))} UZS` : ''} {selectedCounterpartyRow.debt_balance_usd ? `${selectedCounterpartyRow.debt_balance_usd} USD` : ''}
                           </span>
                         )}
                       </div>
@@ -1726,6 +1751,7 @@ export default function POS() {
               ) : (
                 /* Single, Unified Searchable Select */
                 <CustomSelect
+                  aria-labelledby="pos-counterparty-label"
                   value={selectedCounterparty}
                   onChange={(val) => {
                     setSelectedCounterparty(val);
@@ -1838,7 +1864,7 @@ export default function POS() {
                     <span>USD Tovarlar ({cartUSD.length})</span>
                   </span>
                   <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-emerald)' }}>
-                    ${cartTotalUSD.toLocaleString()}
+                    {formatUSD(cartTotalUSD)}
                   </span>
                 </div>
 
@@ -1875,11 +1901,11 @@ export default function POS() {
                             {item.variant.product_name}
                           </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: 11, marginLeft: 4 }}>
-                            ({formatQuantity(item.quantity, item.variant.unit_type)})
+                            ({formatQuantity(item.quantity, item.variant.unit)})
                           </span>
                         </div>
                         <span style={{ fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                          ${lineTotal.toLocaleString()}
+                          {formatUSD(lineTotal)}
                         </span>
                       </div>
                     );
@@ -1896,10 +1922,11 @@ export default function POS() {
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    <label htmlFor="pos-mijozdan-qabul-qilingan-summa" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       Mijozdan qabul qilingan summa ($)
                     </label>
                     <PriceInput
+                      id="pos-mijozdan-qabul-qilingan-summa"
                       value={paidAmountUSD}
                       onChange={(e) => setPaidAmountUSD(e.target.value)}
                       placeholder="0"
@@ -1928,7 +1955,7 @@ export default function POS() {
                     >
                       <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Qaytim (USD):</span>
                       <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                        ${changeDueUSD.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                        {formatUSD(changeDueUSD)}
                       </span>
                     </div>
                   </div>
@@ -1969,7 +1996,7 @@ export default function POS() {
                     <span>UZS Tovarlar ({cartUZS.length})</span>
                   </span>
                   <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)' }}>
-                    {cartTotalUZS.toLocaleString()} UZS
+                    {formatNumber(cartTotalUZS)} UZS
                   </span>
                 </div>
 
@@ -2006,11 +2033,11 @@ export default function POS() {
                             {item.variant.product_name}
                           </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: 11, marginLeft: 4 }}>
-                            ({formatQuantity(item.quantity, item.variant.unit_type)})
+                            ({formatQuantity(item.quantity, item.variant.unit)})
                           </span>
                         </div>
                         <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                          {lineTotal.toLocaleString()} UZS
+                          {formatNumber(lineTotal)} UZS
                         </span>
                       </div>
                     );
@@ -2027,10 +2054,11 @@ export default function POS() {
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    <label htmlFor="pos-mijozdan-qabul-qilingan-summa-2" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       Mijozdan qabul qilingan summa (UZS)
                     </label>
                     <PriceInput
+                      id="pos-mijozdan-qabul-qilingan-summa-2"
                       value={paidAmountUZS}
                       onChange={(e) => setPaidAmountUZS(e.target.value)}
                       placeholder="0"
@@ -2059,7 +2087,7 @@ export default function POS() {
                     >
                       <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Qaytim (UZS):</span>
                       <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--primary)' }}>
-                        {changeDueUZS.toLocaleString()} UZS
+                        {formatNumber(changeDueUZS)} UZS
                       </span>
                     </div>
                   </div>
@@ -2074,15 +2102,16 @@ export default function POS() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Jami to‘lov summasi:</span>
                     <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent-emerald)' }}>
-                      ${cartTotalUSD.toLocaleString()}
+                      {formatUSD(cartTotalUSD)}
                     </span>
                   </div>
                   {paymentMethod === 'CASH' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      <label htmlFor="pos-mijozdan-qabul-qilingan-summa-3" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                         Mijozdan qabul qilingan summa ($)
                       </label>
                       <PriceInput
+                        id="pos-mijozdan-qabul-qilingan-summa-3"
                         value={paidAmountUSD}
                         onChange={(e) => setPaidAmountUSD(e.target.value)}
                         placeholder="0"
@@ -2110,7 +2139,7 @@ export default function POS() {
                       >
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Qaytim:</span>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                          ${changeDueUSD.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                          {formatUSD(changeDueUSD)}
                         </span>
                       </div>
                     </div>
@@ -2121,15 +2150,16 @@ export default function POS() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Jami to‘lov summasi:</span>
                     <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>
-                      {cartTotalUZS.toLocaleString()} UZS
+                      {formatNumber(cartTotalUZS)} UZS
                     </span>
                   </div>
                   {paymentMethod === 'CASH' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      <label htmlFor="pos-mijozdan-qabul-qilingan-summa-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                         Mijozdan qabul qilingan summa (UZS)
                       </label>
                       <PriceInput
+                        id="pos-mijozdan-qabul-qilingan-summa-4"
                         value={paidAmountUZS}
                         onChange={(e) => setPaidAmountUZS(e.target.value)}
                         placeholder="0"
@@ -2157,7 +2187,7 @@ export default function POS() {
                       >
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Qaytim:</span>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                          {changeDueUZS.toLocaleString()} UZS
+                          {formatNumber(changeDueUZS)} UZS
                         </span>
                       </div>
                     </div>
@@ -2205,12 +2235,12 @@ export default function POS() {
       </Modal>
 
       {/* Receipt Print Modal */}
-      <Modal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} title="Chek Kvitansiyasi" maxWidth={440}>
+      <Modal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} title="Chek kvitansiyasi" maxWidth={440}>
         <div style={{ textAlign: 'center', padding: '10px 0' }}>
           <div className="no-print">
             <CheckCircle size={36} color="var(--accent-emerald)" style={{ margin: '0 auto 8px' }} />
             <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 2px', color: 'var(--text-primary)' }}>
-              Sotuv Muvaffaqiyatli Yakunlandi!
+              Sotuv muvaffaqiyatli yakunlandi!
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: 12, margin: '0 0 16px' }}>
               {completedSales.length > 1

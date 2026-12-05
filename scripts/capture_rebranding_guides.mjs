@@ -81,7 +81,8 @@ async function capture(browser, filename, targets = []) {
     }
     (document.querySelector('dialog[open]')||document.body).appendChild(svg);
   })()`);
-  await writeFile(new URL(filename, out), await browser.screenshot());
+  // Guides are WebP: about a fifth of the PNG size, so the help pages open fast on a phone.
+  await writeFile(new URL(filename, out), await browser.screenshot({ format: 'webp', quality: 85 }));
   const route = await browser.evaluate('location.pathname');
   await browser.evaluate(`document.querySelector('#docs-annotations')?.remove()`);
   manifest.push({ file: filename, route, annotations: targets.map(t => t[1]), captured: date, data: 'synthetic' });
@@ -92,36 +93,36 @@ let owner, guest, admin;
 try {
   owner = await createBrowser('demo_owner');
   await open(owner, '/catalog');
-  await capture(owner, 'catalog_tools.png', [[button('Fayldan yuklash'), 'Excel / CSV'], [button('Yangi Tovar'), 'Yangi mahsulot']]);
+  await capture(owner, 'catalog_tools.webp', [[button('Fayldan yuklash'), 'Excel / CSV'], [button('Yangi Tovar'), 'Yangi mahsulot']]);
   await click(owner, 'Yangi Tovar');
-  await capture(owner, 'catalog_create.png', [[`document.querySelector('dialog[open] input')`, 'Mahsulot nomi'], [button('Tanlang...'), 'Kategoriya']]);
+  await capture(owner, 'catalog_create.webp', [[`document.querySelector('dialog[open] input')`, 'Mahsulot nomi'], [button('Tanlang...'), 'Kategoriya']]);
   await open(owner, '/catalog'); await click(owner, 'Fayldan yuklash');
-  await capture(owner, 'catalog_import.png', [[button('Excel Shablonini Yuklab Olish'), 'Shablonni oling'], [`document.querySelector('dialog[open] input[type=file]').nextElementSibling`, 'Faylni tanlang'], [button('Qatorlarni Tekshirish'), 'Avval tekshiring']]);
+  await capture(owner, 'catalog_import.webp', [[button('Excel Shablonini Yuklab Olish'), 'Shablonni oling'], [`document.querySelector('dialog[open] input[type=file]').nextElementSibling`, 'Faylni tanlang'], [button('Qatorlarni Tekshirish'), 'Avval tekshiring']]);
   await open(owner, '/catalog'); await click(owner, 'Yorliq');
-  await capture(owner, 'catalog_labels.png', [[button('A4 (Varroqli)'), 'Qog‘oz turi'], [`document.querySelector('dialog[open] input[type=number]')`, 'O‘lcham'], [button('Chop etish'), 'Chop etish']]);
+  await capture(owner, 'catalog_labels.webp', [[button('A4 (Varroqli)'), 'Qog‘oz turi'], [`document.querySelector('dialog[open] input[type=number]')`, 'O‘lcham'], [button('Chop etish'), 'Chop etish']]);
   await open(owner, '/inventory'); await click(owner, '+ Tovar Kirimi');
-  await capture(owner, 'inventory_intake.png', [[`document.querySelector('dialog[open] input[placeholder*="Shtrix-kodni"]')`, 'Qidirish + Enter'], [button('Kirimni Tasdiqlash', false), 'Kirimni tasdiqlash']]);
+  await capture(owner, 'inventory_intake.webp', [[`document.querySelector('dialog[open] input[placeholder*="Shtrix-kodni"]')`, 'Qidirish + Enter'], [button('Kirimni Tasdiqlash', false), 'Kirimni tasdiqlash']]);
   await open(owner, '/inventory'); await click(owner, 'Partiyalar va yaroqlilik');
-  await capture(owner, 'inventory_batches.png', [[button('Partiyalar va yaroqlilik'), 'Partiyalar bo‘limi']]);
+  await capture(owner, 'inventory_batches.webp', [[button('Partiyalar va yaroqlilik'), 'Partiyalar bo‘limi']]);
   await open(owner, '/pos');
   await wait(owner, `Boolean(document.querySelector('.glass-card.interactive'))`);
   await owner.evaluate(`document.querySelector('.glass-card.interactive').click()`);
   await delay(200);
-  await capture(owner, 'pos_cart.png', [[button('To‘lovga O‘tish'), 'To‘lov oynasi']]);
+  await capture(owner, 'pos_cart.webp', [[button('To‘lovga O‘tish'), 'To‘lov oynasi']]);
   await click(owner, 'To‘lovga O‘tish');
-  await capture(owner, 'pos_payment.png', [[button('Naqd Pul'), 'To‘lov usuli'], [`[...document.querySelectorAll('dialog[open] input')].at(-1)`, 'Qabul qilingan pul']]);
+  await capture(owner, 'pos_payment.webp', [[button('Naqd Pul'), 'To‘lov usuli'], [`[...document.querySelectorAll('dialog[open] input')].at(-1)`, 'Qabul qilingan pul']]);
   await open(owner, '/debts'); await click(owner, 'Qarz To‘lash');
-  await capture(owner, 'debt_payment.png', [[`document.querySelector('dialog[open] input')`, 'To‘lov summasi'], [button('To‘lovni Saqlash'), 'Haqiqiy to‘lovni saqlash']]);
+  await capture(owner, 'debt_payment.webp', [[`document.querySelector('dialog[open] input')`, 'To‘lov summasi'], [button('To‘lovni Saqlash'), 'Haqiqiy to‘lovni saqlash']]);
   await open(owner, '/shifts'); await click(owner, 'Smenani Yopish (Z-Report)');
-  await capture(owner, 'shift_close.png', [[`document.querySelector('dialog[open] input')`, 'Sanab kiritilgan naqd'], [button('Smenani Yopish & Z-Chek'), 'Yopish va hisobot']]);
+  await capture(owner, 'shift_close.webp', [[`document.querySelector('dialog[open] input')`, 'Sanab kiritilgan naqd'], [button('Smenani Yopish & Z-Chek'), 'Yopish va hisobot']]);
   await open(owner, '/employees');
-  await capture(owner, 'employees_actions.png', [[button('Xodim qo‘shish'), 'Yangi xodim'], [button('Emailga yuborish'), 'Taklif yuborish']]);
+  await capture(owner, 'employees_actions.webp', [[button('Xodim qo‘shish'), 'Yangi xodim'], [button('Emailga yuborish'), 'Taklif yuborish']]);
   await open(owner, '/catalog'); await click(owner, auth.demo_owner.user.tenants[0].name);
-  await capture(owner, 'tenant_switch.png', [[`document.querySelector('[role=listbox]')`, 'Faol do‘kon']]);
+  await capture(owner, 'tenant_switch.webp', [[`document.querySelector('[role=listbox]')`, 'Faol do‘kon']]);
 
   guest = await createBrowser();
   await open(guest, '/login');
-  await capture(guest, 'login_fields.png', [[`document.querySelector('#username')`, 'Login / telefon / email'], [`document.querySelector('input[type=password]')`, 'Shaxsiy parol']]);
+  await capture(guest, 'login_fields.webp', [[`document.querySelector('#username')`, 'Login / telefon / email'], [`document.querySelector('input[type=password]')`, 'Shaxsiy parol']]);
   await writeFile(new URL('login-light.png', qa), await guest.screenshot());
   await guest.resize(390, 844);
   assert.equal(await guest.evaluate('document.documentElement.scrollWidth > innerWidth'), false);
@@ -145,7 +146,7 @@ try {
   await guest.evaluate(`window.loadingQaRoot.unmount();document.querySelector('#loading-qa').remove();document.documentElement.dataset.theme='light'`);
   checks.push('Light/dark loading, reduced-motion, mobile login, badge-free ILBI logo');
   await open(guest, '/support'); await click(guest, 'Yangi murojaat');
-  await capture(guest, 'support_guest.png', [[`[...document.querySelectorAll('.support-start label')].find(l=>l.textContent.includes('Mavzu'))?.querySelector('input')`, 'Murojaat mavzusi'], [button('Murojaat yuborish'), 'Operatorga yuborish']]);
+  await capture(guest, 'support_guest.webp', [[`[...document.querySelectorAll('.support-start label')].find(l=>l.textContent.includes('Mavzu'))?.querySelector('input')`, 'Murojaat mavzusi'], [button('Murojaat yuborish'), 'Operatorga yuborish']]);
   const conversation = await guest.evaluate(`(async()=>{
     const response=await fetch('/api/v1/support/guest/',{method:'POST',headers:{'Content-Type':'application/json','X-Support-Token':localStorage.getItem('ilbi_support_guest')},body:JSON.stringify({name:'Demo mehmon',subject:'Platformani boshlash',text:'Yangi do‘kon ochish tartibini tushuntiring.',language:'uz',consent:true,client_id:crypto.randomUUID()})});
     if(!response.ok)throw Error('Synthetic conversation failed: '+response.status);
@@ -154,9 +155,9 @@ try {
   admin = await createBrowser('demo_admin');
   await open(admin, '/support?conversation=' + conversation);
   await wait(admin, `Boolean(${button('Suhbatni qabul qilish')})`);
-  await capture(admin, 'support_operator.png', [[button('Suhbatni qabul qilish'), 'Suhbatni qabul qiling']]);
+  await capture(admin, 'support_operator.webp', [[button('Suhbatni qabul qilish'), 'Suhbatni qabul qiling']]);
   await click(admin, 'Suhbatni qabul qilish');
-  await capture(admin, 'support_reply.png', [[button('Yuborish'), 'Javob yuborish'], [`document.querySelector('.support-compose label')`, 'Skrinshot biriktirish']]);
+  await capture(admin, 'support_reply.webp', [[button('Yuborish'), 'Javob yuborish'], [`document.querySelector('.support-compose label')`, 'Skrinshot biriktirish']]);
   checks.push('Synthetic guest conversation and operator acceptance');
   for (const browser of [owner, guest, admin]) {
     const errors = browser.errors.filter(e => !e.includes('ERR_BLOCKED_BY_CLIENT'));

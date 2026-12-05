@@ -20,6 +20,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import { docsApi } from '../api/client';
 import MarkdownViewer from '../components/docs/MarkdownViewer';
+import { formatDateTime } from '../utils/displayFormat';
 
 export default function Documentation() {
   const { user, isOwner, isStaff, isAdmin } = useAuth();
@@ -140,38 +141,41 @@ export default function Documentation() {
   })) : fallbackTabs;
 
 
-  // Fetch active document content
-  const loadDoc = async (key) => {
-    if (key === 'certificate') {
+  // Fetch the open document. An answer that arrives after another tab was opened
+  // is dropped, and the editor starts empty, so one document's text can never be
+  // saved over another's.
+  useEffect(() => {
+    setIsEditing(false);
+    if (activeTab === 'certificate') {
       setLoading(false);
-      return;
+      return undefined;
     }
 
+    let current = true;
     setLoading(true);
-    setIsEditing(false);
-    try {
-      const res = await docsApi.getDoc(key);
+    setDocData({ title: '', content: '', can_edit: false });
+    setEditContent('');
+    docsApi.getDoc(activeTab).then((res) => {
+      if (!current) return;
       setDocData({
         title: res.title || '',
         content: res.content || '',
         can_edit: Boolean(res.can_edit),
       });
       setEditContent(res.content || '');
-    } catch (err) {
+    }, (err) => {
+      if (!current) return;
       toast.error(err.message || 'Qo‘llanmani yuklashda xatolik yuz berdi');
       setDocData({
         title: 'Xatolik',
         content: 'Hujjatni yuklash imkoni bo‘lmadi yoki ruxsat etilmagan.',
         can_edit: false,
       });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadDoc(activeTab);
-  }, [activeTab]);
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [activeTab, toast]);
 
   const handleSave = async () => {
     if (!isAdmin) {
@@ -250,7 +254,7 @@ export default function Documentation() {
                 margin: '0 0 6px',
               }}
             >
-              Foydalanish Qo‘llanmasi va Huquqiy Hujjatlar
+              Foydalanish qo‘llanmasi va huquqiy hujjatlar
             </h1>
             <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, maxWidth: 750, lineHeight: 1.5 }}>
               {isAdmin && 'Siz Platform Administratorisiz: barcha qo‘llanmalarni ko‘rishingiz va to‘g‘ridan-to‘g‘ri tahrirlashingiz mumkin.'}
@@ -291,6 +295,7 @@ export default function Documentation() {
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
+                  disabled={loading || !docData.can_edit}
                   className="btn btn-primary"
                   style={{ fontSize: 13, padding: '9px 18px' }}
                 >
@@ -445,7 +450,7 @@ export default function Documentation() {
                 letterSpacing: '-0.02em',
               }}
             >
-              Ommaviy Oferta va Maxfiylik Shartlariga Rozilik Sertifikati
+              Ommaviy oferta va maxfiylik shartlariga rozilik sertifikati
             </h2>
             <p
               style={{
@@ -529,7 +534,7 @@ export default function Documentation() {
                 <Calendar size={15} color="var(--primary)" />
                 <span>
                   {user?.terms_accepted_at
-                    ? new Date(user.terms_accepted_at).toLocaleString('uz-UZ')
+                    ? formatDateTime(user.terms_accepted_at)
                     : '2026-10-01 13:45:00 (Tasdiqlangan)'}
                 </span>
               </div>

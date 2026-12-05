@@ -2,7 +2,7 @@ import { localStore, sessionStore } from '../utils/brandStorage.js';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import AuthContext from './authContext.js';
-import { getAccessToken, getRefreshToken, refreshAccessToken, setTokens, clearTokens, parseJwt, isTokenExpired, authApi, getAuthenticationGeneration, invalidateAuthenticationRequests } from '../api/client';
+import { getAccessToken, getRefreshToken, refreshAccessToken, setTokens, clearTokens, endServerSession, parseJwt, isTokenExpired, authApi, getAuthenticationGeneration, invalidateAuthenticationRequests } from '../api/client';
 import { beginLoginSupportSession } from '../api/support';
 import { captureLegacyDraftOwner } from '../utils/accountDrafts';
 import { localAccountLogin, prepareDesktopAccount } from '../utils/desktopSession';
@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     const oldAccess = getAccessToken();
     if (oldAccess) void window.ilbiDesktop?.lockSession?.(oldAccess).catch(() => {});
+    void endServerSession(getRefreshToken());
     profileRequest.current += 1;
     clearTokens();
     beginLoginSupportSession();

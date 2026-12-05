@@ -9,6 +9,7 @@ import Profile from '/src/pages/Profile.jsx';
 import { ToastProvider } from '/src/context/ToastContext.jsx';
 import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
 import AuthContext from '/src/context/authContext.js';
+import { TenantProvider } from '/src/context/TenantContext.jsx';
 import { auditApi } from '/src/api/client.js';
 import '/src/index.css';
 import '/src/components/support/support.css';
@@ -31,7 +32,7 @@ function Fixture() {
     open && React.createElement(CustomerProfileModal, { conversationId: 'one', api, onClose: () => setOpen(false) }));
 }
 const child = mode === 'crash' ? React.createElement(Crash) : mode === 'profile'
-  ? React.createElement(AuthContext.Provider, { value: { user: account, refreshProfile: async () => {} } }, React.createElement(ToastProvider, null, React.createElement(ConfirmProvider, null, React.createElement(Profile)))) : mode === 'audit'
+  ? React.createElement(AuthContext.Provider, { value: { user: account, refreshProfile: async () => {} } }, React.createElement(ToastProvider, null, React.createElement(ConfirmProvider, null, React.createElement(TenantProvider, null, React.createElement(Profile))))) : mode === 'audit'
   ? React.createElement(AuthContext.Provider, { value: { isAdmin: false } }, React.createElement(Audit))
   : React.createElement(MemoryRouter, null, React.createElement(Fixture));
 createRoot(document.getElementById('root'), { onCaughtError: () => { securityQA.caught = true; } }).render(React.createElement(ErrorBoundary, null, child));

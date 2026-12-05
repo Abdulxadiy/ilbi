@@ -1,5 +1,5 @@
 import IlbiLoader from '../common/IlbiLoader';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AlertCircle, ArrowRightLeft, Check, Plus, RotateCcw, Send, Store, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RemoteVariantSelect from '../common/RemoteVariantSelect';
@@ -19,16 +19,12 @@ function sameCatalogProduct(sourceLine, variant) {
     && String(variant.name || variant.variant_name || '').toLocaleLowerCase() === String(sourceLine.source_variant_name || '').toLocaleLowerCase();
 }
 
-export default function TenantTransfersPanel({ activeTenant, isOwner, transfers, targets, categories, loading, reload, toast, confirm }) {
+export default function TenantTransfersPanel({ activeTenant, isOwner, transfers, pendingIncomingCount = 0, targets, categories, loading, reload, toast, confirm }) {
   const [variants, setVariants] = useState([]);
   const [destinationId, setDestinationId] = useState('');
   const [draftRows, setDraftRows] = useState([{ source_variant_id: '', quantity: '1', destination_category_id: '' }]);
   const [busyId, setBusyId] = useState(null);
   const requestKey = useRef(null);
-
-  const pendingIncoming = useMemo(() => (transfers || []).filter((transfer) => (
-    transfer.status === 'pending' && String(transfer.destination_tenant) === String(activeTenant?.id)
-  )), [transfers, activeTenant?.id]);
 
   const updateDraft = (index, key, value) => setDraftRows((rows) => rows.map((row, i) => i === index ? { ...row, [key]: value } : row));
   const addDraftRow = () => setDraftRows((rows) => [...rows, { source_variant_id: '', quantity: '1', destination_category_id: '' }]);
@@ -365,7 +361,7 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
       </section>
 
       <section style={{ display: 'grid', gap: 12 }}>
-        <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>Transferlar ({pendingIncoming.length} qabul kutilmoqda)</h3>
+        <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>Transferlar ({pendingIncomingCount} qabul kutilmoqda)</h3>
         {loading ? <p><IlbiLoader label="Yuklanmoqda…" /></p> : transfers.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>Transferlar mavjud emas.</p> : transfers.map((transfer) => {
           const incoming = String(transfer.destination_tenant) === String(activeTenant?.id);
           const canReceive = incoming && transfer.status === 'pending';

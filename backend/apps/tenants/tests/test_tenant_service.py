@@ -17,7 +17,7 @@ from apps.tenants.models import Tenant
 from apps.tenants.services import TenantService, TenantServiceError
 from apps.accounts.models import Employee
 from tests.factories import (
-    PlatformAdminFactory, OwnerFactory, UserFactory, TenantFactory, EmployeeFactory
+    PlatformAdminFactory, OwnerFactory, TenantFactory, EmployeeFactory
 )
 
 pytestmark = pytest.mark.django_db

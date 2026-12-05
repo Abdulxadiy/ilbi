@@ -16,6 +16,10 @@ import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import { saveSharedDocument } from '../utils/documentShare';
+import { formatNumber, formatUSD, formatDateTime } from '../utils/displayFormat';
+
+const NOT_FOUND = 'not-found';
+const BAD_LINK = 'bad-link';
 
 export default function PublicReceiptView() {
   const { token } = useParams();
@@ -27,7 +31,7 @@ export default function PublicReceiptView() {
 
   useEffect(() => {
     if (!token) {
-      setError('Chek havolasi noto‘g‘ri');
+      setError(BAD_LINK);
       setLoading(false);
       return;
     }
@@ -40,7 +44,8 @@ export default function PublicReceiptView() {
         setReceipt(data);
       })
       .catch((err) => {
-        setError(err.message || 'Chek ma’lumotlarini yuklab bo‘lmadi yoki chek topilmadi.');
+        // A missing receipt is not a failure to retry; anything else shows what went wrong.
+        setError(err.status === 404 ? NOT_FOUND : err.message || 'Chek ma’lumotlarini yuklab bo‘lmadi.');
       })
       .finally(() => {
         setLoading(false);
@@ -59,44 +64,33 @@ export default function PublicReceiptView() {
     finally { setDownloading(false); }
   };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—';
-    const d = new Date(dateStr);
-    return d.toLocaleString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   const formatMoney = (val, cur = 'UZS') => {
     const num = Number(val || 0);
     if (cur === 'USD') {
-      return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return formatUSD(num);
     }
-    return num.toLocaleString('uz-UZ', { maximumFractionDigits: 2 }) + ' UZS';
+    return formatNumber(num, 2) + ' UZS';
   };
 
   const formatQty = (qty, unit) => {
     const n = Number(qty || 0);
     const unitStr = unit || 'dona';
-    return (Number.isInteger(n) ? n : n.toFixed(2)) + ' ' + unitStr;
+    return `${formatNumber(n, 3)} ${unitStr}`;
   };
 
   if (loading) return <AppLoadingScreen message="Elektron chek yuklanmoqda..." />;
 
   if (error || !receipt) {
+    const missing = !error || error === NOT_FOUND || error === BAD_LINK;
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-primary)', padding: 20 }}>
         <div style={{ maxWidth: 460, width: '100%', background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: 16, padding: '36px 28px', textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
           <AlertTriangle size={48} color="var(--accent-rose)" style={{ margin: '0 auto 14px' }} />
-          <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>Chek Topilmadi</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>{missing ? 'Chek topilmadi' : 'Chekni ochib bo‘lmadi'}</h2>
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 24 }}>
-            {error || 'Kiritilgan raqam bo‘yicha tizimda elektron chek mavjud emas yoki muddati o‘tgan.'}
+            {missing ? 'Bu havola bo‘yicha elektron chek yo‘q yoki uning muddati o‘tgan. Havolani to‘liq ko‘chirganingizni tekshiring.' : error}
           </p>
-          <RetryButton variant="primary" onClick={() => window.location.reload()}>Qayta urinish</RetryButton>
+          {!missing && <RetryButton variant="primary" onClick={() => window.location.reload()}>Qayta urinish</RetryButton>}
         </div>
       </div>
     );
@@ -246,7 +240,7 @@ export default function PublicReceiptView() {
             </div>
             <div>
               <span style={{ color: '#64748b', fontSize: 12, display: 'block', marginBottom: 2 }}>Sana va vaqt</span>
-              <strong style={{ color: '#0f172a' }}>{formatDate(receipt.created_at)}</strong>
+              <strong style={{ color: '#0f172a' }}>{formatDateTime(receipt.created_at)}</strong>
             </div>
             <div>
               <span style={{ color: '#64748b', fontSize: 12, display: 'block', marginBottom: 2 }}>Kassir</span>

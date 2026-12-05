@@ -1,10 +1,11 @@
 """Serializers for tenant creation and management."""
 
 from django.contrib.auth import get_user_model
-import re
 from rest_framework import serializers
 
+from api.fields import PhoneNumberField
 from apps.tenants.models import SellerProfile, Tenant
+from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, is_group_destination
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
 from apps.tenants.settings_revision import settings_revision
 
@@ -26,8 +27,11 @@ class ReceiptSettingsMixin:
         return value
 
     def validate_telegram_group_id(self, value):
-        if value and not re.fullmatch(r"-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31}", value):
-            raise serializers.ValidationError("Telegram manzilini raqamli ID yoki @kanal_nomi shaklida kiriting.")
+        # A value saved before this rule existed stays editable around; only a
+        # new or changed destination has to be a group or a channel.
+        unchanged = value == getattr(self.instance, "telegram_group_id", None)
+        if value and not unchanged and not is_group_destination(value):
+            raise serializers.ValidationError(GROUP_DESTINATION_ERROR)
         return value
 
     def get_receipt_settings(self, obj) -> dict:
@@ -52,7 +56,7 @@ User = get_user_model()
 class TenantCreateSerializer(serializers.ModelSerializer):
     """Validate input for creating a tenant with its owner."""
 
-    owner_phone_number = serializers.CharField(max_length=20, required=False, write_only=True)
+    owner_phone_number = PhoneNumberField(required=False, write_only=True)
     # Required e-mail address for the owner to send the password setup magic link.
     owner_email = serializers.EmailField(required=False, allow_blank=False, write_only=True)
     owner_id = serializers.PrimaryKeyRelatedField(
@@ -104,7 +108,27 @@ class TenantMySerializer(serializers.ModelSerializer):
         profile = obj.seller_profile
         if profile is None:
             return None
-        return {"id": profile.id, "official_name": profile.official_name, "status": profile.status}
+        return {
+            "id": profile.id, "official_name": profile.official_name, "status": profile.status,
+            "status_display": profile.get_status_display(),
+        }
+
+
+class TenantActivitySerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    is_active = serializers.BooleanField(read_only=True)
+
+
+class PausedTenantSerializer(serializers.Serializer):
+    """One of the owner's switched-off shops."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    public_code = serializers.CharField(read_only=True)
+    address = serializers.CharField(read_only=True, allow_blank=True)
+    paused_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    # False: the platform closed it (or nobody knows who did), so only the platform opens it.
+    can_resume = serializers.BooleanField(read_only=True)
 
 
 class SellerProfileOutputSerializer(serializers.ModelSerializer):
@@ -244,38 +268,12 @@ class TenantAdminSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
         return None
 
 
-class TenantOwnerSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
+class TenantOwnerSerializer(TenantAdminSerializer):
     """View for the tenant's own owner. Sees everything, edits settings and description."""
 
-    owner_details = serializers.SerializerMethodField()
-    receipt_settings = serializers.SerializerMethodField()
-    settings_revision = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Tenant
-        fields = [
-            "id", "name", "owner", "owner_details", "description", "is_active",
-            "usd_rate", "daily_report_time", "daily_report_target", "shift_report_target",
-            "telegram_group_id", "notify_web_reports", "notify_on_sale", "notify_on_debt",
-            "low_stock_report_target", "low_stock_report_time", "low_stock_frequency",
-            "low_stock_weekday", "low_stock_day_of_month", "notify_web_low_stock",
-            "last_low_stock_report_sent_at",
-            "receipt_header", "receipt_footer", "receipt_phone", "created_at", "address", "receipt_settings",
-        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision"]
+    # What the platform administrator sees, except that the platform names the shop.
+    class Meta(TenantAdminSerializer.Meta):
         read_only_fields = ["id", "name", "owner", "is_active", "last_low_stock_report_sent_at", "created_at"]
-
-    def get_owner_details(self, obj) -> dict | None:
-        if obj.owner:
-            return {
-                "id": obj.owner.id,
-                "phone_number": obj.owner.phone_number,
-                "contact_phone": obj.owner.contact_phone,
-                "email": obj.owner.email,
-                "first_name": obj.owner.first_name,
-                "last_name": obj.owner.last_name,
-                "username": obj.owner.username,
-            }
-        return None
 
 
 class TenantStaffSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
@@ -324,10 +322,7 @@ class TenantChangeOwnerSerializer(serializers.Serializer):
         queryset=User.objects.all(),
         required=False,
     )
-    new_owner_phone_number = serializers.CharField(
-        max_length=20,
-        required=False,
-    )
+    new_owner_phone_number = PhoneNumberField(required=False)
     new_owner_email = serializers.EmailField(
         required=False,
         allow_blank=False,
