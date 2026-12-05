@@ -6,6 +6,9 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+# The jobs install and run third-party packages; their token can only read the repository.
+permissions:
+  contents: read
 jobs:
   automation:
     runs-on: ubuntu-latest
