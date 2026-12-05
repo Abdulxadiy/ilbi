@@ -3,6 +3,8 @@ import { parseMoneyMinor } from '../../domain/money';
 export type CashboxKind = 'open' | 'close' | 'income' | 'expense';
 export type ShiftStatus = { id: number | null; open: boolean; lastReportId: number | null; startedAt: string | null; values: Record<string, string> };
 const keys = ['opening_cash_uzs', 'opening_cash_usd', 'expected_cash_uzs', 'expected_cash_usd', 'suggested_opening_cash_uzs', 'suggested_opening_cash_usd', 'total_sale_cash_uzs', 'total_sale_cash_usd', 'total_sale_card_uzs', 'total_sale_card_usd', 'total_sale_debt_uzs', 'total_sale_debt_usd', 'total_extra_income_uzs', 'total_extra_income_usd', 'total_expenses_uzs', 'total_expenses_usd', 'collected_debt_cash_uzs', 'collected_debt_cash_usd', 'refund_cash_uzs', 'refund_cash_usd'] as const;
+// Card refunds and voided debt beside the shift's sales; a server older than them leaves them out.
+const voidKeys = ['refund_card_uzs', 'refund_card_usd', 'voided_debt_uzs', 'voided_debt_usd'] as const;
 export function amount(value: unknown) {
   if (!['string', 'number'].includes(typeof value)) throw Error('Kassa summasi tasdiqlanmadi.');
   const text = String(value);
@@ -14,6 +16,7 @@ export function parseShift(value: any): ShiftStatus {
   if (value.last_report_id != null && (!Number.isSafeInteger(value.last_report_id) || value.last_report_id < 1)) throw Error('Oxirgi hisobot tasdiqlanmadi.');
   const values: Record<string, string> = {};
   keys.forEach(key => { values[key] = amount(value[key]); });
+  voidKeys.forEach(key => { if (value[key] != null) values[key] = amount(value[key]); });
   return { id: value.shift_id ?? null, open: value.is_open, lastReportId: value.last_report_id ?? null, startedAt: typeof value.shift_start === 'string' ? value.shift_start : null, values };
 }
 export const cashboxEndpoint = (kind: CashboxKind) => kind === 'income' ? '/cashbox/income/' : kind === 'expense' ? '/cashbox/expenses/' : '/cashbox/shift/' + kind + '/';

@@ -40,6 +40,12 @@ describe('Real core API screen contracts', () => {
     expect(() => cashReportHtml({ id: 3, date: '2026-10-27', is_closed: true })).toThrow();
     const html = cashReportHtml({ ...fields, id: 3, date: '2026-10-27', is_closed: true, tenant_name: '<script>alert(1)</script>', actual_cash_uzs: '50.25' });
     expect(html).toContain('&lt;script&gt;'); expect(html).not.toContain('<script>'); expect(html).toContain('50,25');
+    expect(html).not.toContain('Karta qaytarish');
+    const voids = { refund_card_uzs: '12000.00', refund_card_usd: '0.00', voided_debt_uzs: '7500.00', voided_debt_usd: '0.00' };
+    const withVoids = cashReportHtml({ ...fields, ...voids, id: 4, date: '2026-10-27', is_closed: true });
+    expect(withVoids).toMatch(/<td>Karta qaytarish<\/td><td>12\s000<\/td>/);
+    expect(withVoids).toMatch(/<td>Bekor qilingan nasiya<\/td><td>7\s500<\/td>/);
+    expect(() => cashReportHtml({ ...fields, ...voids, voided_debt_usd: 'bad', id: 4, date: '2026-10-27', is_closed: true })).toThrow();
   });
   test('profile sends editable fields only and marks invalid email inline', async () => {
     jest.mocked(request).mockResolvedValue(profile);

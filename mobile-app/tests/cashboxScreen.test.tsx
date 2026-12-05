@@ -54,12 +54,22 @@ describe('Cashbox screen actual API flow', () => {
     await fireEvent.press(screen.getByText('Kassaga kirimni tasdiqlash'));
     expect(submitCashbox).toHaveBeenCalledWith('cashbox:income:0f7f06dc-e740-4f83-b303-e36de43b1abc', { amount: '12.50', currency: 'USD', source: 'Synthetic source', date: '2026-10-27', note: '', expected_shift_id: 19 }, user, tenant);
   });
+  test('card refunds and voided debt show beside the sales only when the server reports them', async () => {
+    const voids = { refund_card_uzs: '12000.00', refund_card_usd: '0.00', voided_debt_uzs: '7500.50', voided_debt_usd: '1.25' };
+    jest.mocked(request).mockImplementation(async path => path.startsWith('/cashbox/shift/current/') ? { ...shift(), ...voids } : path === '/cashbox/capabilities/' ? {} : { results: [], count: 0, next: null });
+    const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
+    await screen.findByText('Smena ochiq · #19');
+    expect(screen.getByText(/^Karta qaytarish: 12\s000 UZS \/ 0 USD$/)).toBeTruthy();
+    expect(screen.getByText(/^Bekor qilingan nasiya: 7\s500,5 UZS \/ 1,25 USD$/)).toBeTruthy();
+  });
   test('old server remains readable but exposes no mutation button', async () => {
     jest.mocked(request).mockImplementation(async path => path.startsWith('/cashbox/shift/current/') ? shift() : path === '/cashbox/capabilities/' ? {} : { results: [], count: 0, next: null });
     const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
     await screen.findByText('Smena ochiq · #19');
     expect(screen.queryByText('Smenani yopish')).toBeNull();
     expect(screen.queryByText('Kassaga kirim')).toBeNull();
+    expect(screen.getByText(/^Naqd qaytarish:/)).toBeTruthy();
+    expect(screen.queryByText(/Karta qaytarish|Bekor qilingan nasiya/)).toBeNull();
   });
   test('unknown write freezes the draft and keeps original payload for retry', async () => {
     jest.mocked(submitCashbox).mockRejectedValueOnce(Error('Disconnected'));

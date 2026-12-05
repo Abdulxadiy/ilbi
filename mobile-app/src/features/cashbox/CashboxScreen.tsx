@@ -63,8 +63,9 @@ function CashboxBody() {
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
             ['total_sale_debt', 'Qarzga savdo'], ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
+            ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],
-          ].map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
+          ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
           {capability.data === true ? <View style={{ gap: 8 }}>
             {can('cashbox.manage_shift') && <Button title={titles[shift.data.open ? 'close' : 'open']} onPress={() => open(shift.data!.open ? 'close' : 'open')} />}
             {shift.data.open && (['income', 'expense'] as const).map(kind => can(cashboxPermission(kind)) && <Button key={kind} title={titles[kind]} variant="secondary" onPress={() => open(kind)} />)}
