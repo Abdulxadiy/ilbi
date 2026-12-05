@@ -6,7 +6,7 @@ import { useConfirm } from '../../../context/ConfirmContext';
 import { useTenant } from '../../../context/TenantContext';
 import { useToast } from '../../../context/ToastContext';
 import { downloadFile } from '../../../utils/downloadFile';
-import { formatDateTime, formatNumber } from '../../../utils/displayFormat';
+import { formatDate, formatDateTime, formatNumber } from '../../../utils/displayFormat';
 import { printInvoiceA4 } from '../../common/InvoiceA4Modal';
 import CustomSelect from '../../common/CustomSelect';
 import IlbiLoader from '../../common/IlbiLoader';
@@ -41,6 +41,30 @@ function StatusBadge({ status }) {
     <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, color: meta.color, background: meta.background }}>
       {meta.label}
     </span>
+  );
+}
+
+/** A completed, cancelled or not-editable document: plain text instead of disabled inputs. */
+function HeaderSummary({ document, kind, showSupplier }) {
+  const rows = [];
+  if (showSupplier) {
+    rows.push(['Ta’minotchi', document.supplier_name
+      ? `${document.supplier_name}${document.supplier_tax_id ? ` · STIR ${document.supplier_tax_id}` : ''}` : '—']);
+  }
+  if (kind !== 'write_off') {
+    rows.push(['Faktura (nakladnoy)', document.invoice_number
+      ? `№ ${document.invoice_number}${document.invoice_date ? `, ${formatDate(document.invoice_date)}` : ''}` : '—']);
+  }
+  rows.push([kind === 'write_off' ? 'Izoh (komissiya, sabab tafsiloti)' : 'Izoh', document.note || '—']);
+  return (
+    <dl className="glass-card" data-testid="document-header" style={{ padding: 18, margin: 0, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+      {rows.map(([label, value]) => (
+        <div key={label} style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+          <dt style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</dt>
+          <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -319,6 +343,14 @@ export default function DocumentEditor({ documentId, newKind }) {
     return <div className="glass-card" style={{ padding: 24 }}>Hujjat turi noto‘g‘ri. <Link to="/inventory/documents">Ro‘yxatga qaytish</Link></div>;
   }
   if (loading) return <div style={{ display: 'grid', placeItems: 'center', minHeight: 240 }}><IlbiLoader size={56} /></div>;
+  if (!document && !loadError && !can(meta.permission)) {
+    return (
+      <div className="glass-card" role="alert" style={{ padding: 24, display: 'grid', gap: 12 }}>
+        <span>“{meta.title}” yaratish uchun ruxsat kerak. Do‘kon egasidan so‘rang.</span>
+        <Link to="/inventory/documents" className="btn btn-secondary" style={{ justifySelf: 'start' }}>Ro‘yxatga qaytish</Link>
+      </div>
+    );
+  }
   if (loadError) {
     return (
       <div className="glass-card" role="alert" style={{ padding: 24, display: 'grid', gap: 12 }}>
@@ -387,9 +419,11 @@ export default function DocumentEditor({ documentId, newKind }) {
         </div>
       )}
 
+      {!editable && document && <HeaderSummary document={document} kind={kind} showSupplier={showSupplier} />}
+      {editable && (
       <div className="glass-card" style={{ padding: 18, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         {showSupplier && (
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Ta’minotchi{kind === 'supplier_return' ? ' *' : ''}</span>
             <div style={{ display: 'flex', gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -397,13 +431,12 @@ export default function DocumentEditor({ documentId, newKind }) {
                   value={header.supplierId}
                   onChange={value => setHeader(current => ({ ...current, supplierId: String(value || '') }))}
                   options={supplierOptions}
-                  disabled={!editable}
                   searchable
                   fullWidth
                   data-api-field="supplier_id"
                 />
               </div>
-              {editable && canManageSuppliers && (
+              {canManageSuppliers && (
                 <button type="button" className="btn btn-secondary" onClick={() => setQuickAddOpen(true)} title="Yangi ta’minotchi qo‘shish" aria-label="Yangi ta’minotchi qo‘shish">
                   <Plus size={16} />
                 </button>
@@ -414,23 +447,24 @@ export default function DocumentEditor({ documentId, newKind }) {
         {kind !== 'write_off' && (
           <label style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Faktura (nakladnoy) raqami</span>
-            <input className="input-field" value={header.invoiceNumber} maxLength={64} disabled={!editable}
+            <input className="input-field" value={header.invoiceNumber} maxLength={64}
               onChange={event => setHeader(current => ({ ...current, invoiceNumber: event.target.value }))} />
           </label>
         )}
         {kind !== 'write_off' && (
           <label style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Faktura sanasi</span>
-            <input className="input-field" type="date" value={header.invoiceDate} disabled={!editable}
+            <input className="input-field" type="date" value={header.invoiceDate}
               onChange={event => setHeader(current => ({ ...current, invoiceDate: event.target.value }))} />
           </label>
         )}
         <label style={{ display: 'grid', gap: 6, gridColumn: kind === 'write_off' ? '1 / -1' : undefined }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{kind === 'write_off' ? 'Izoh (komissiya, sabab tafsiloti)' : 'Izoh'}</span>
-          <input className="input-field" value={header.note} maxLength={2000} disabled={!editable}
+          <input className="input-field" value={header.note} maxLength={2000}
             onChange={event => setHeader(current => ({ ...current, note: event.target.value }))} />
         </label>
       </div>
+      )}
 
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         {editable && (
@@ -472,7 +506,7 @@ export default function DocumentEditor({ documentId, newKind }) {
                       <strong>{line.productName}</strong>{line.variantName ? ` / ${line.variantName}` : ''}
                       <div><small style={{ color: 'var(--text-muted)' }}>SKU {line.sku}{line.barcode ? ` · #${line.barcode}` : ''}</small></div>
                     </td>
-                    {editable && <td style={{ whiteSpace: 'nowrap' }}>{line.stockQuantity ?? '—'} {line.unit}</td>}
+                    {editable && <td style={{ whiteSpace: 'nowrap' }}>{line.stockQuantity != null ? formatNumber(line.stockQuantity, 3) : '—'} {line.unit}</td>}
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {editable ? (
                         <input

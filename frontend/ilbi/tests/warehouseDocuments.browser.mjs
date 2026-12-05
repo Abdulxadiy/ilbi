@@ -145,6 +145,7 @@ try {
   assert.match(completions[0].body.idempotency_key, /^[0-9a-f-]{36}$/);
   assert.equal(await text('[data-testid="document-cost-total"]'), '45 000 UZS');
   assert.equal(await browser.evaluate(`document.querySelectorAll('[data-testid="document-lines"] input').length`), 0);
+  assert.equal(await text('[data-testid="document-header"]'), 'Ta’minotchiYangi Ta’minot · STIR 123456789Faktura (nakladnoy)№ F-77IzohTekshirildi', 'A completed document reads as text, not as disabled inputs');
   const sheet = await text('#printable-warehouse-document');
   for (const part of ['KR-00003', 'Yangi Ta’minot', '123456789', 'F-77', 'Devzira', '45 000 UZS']) assert.ok(sheet.includes(part), `The A4 sheet shows ${part}`);
 
@@ -203,6 +204,9 @@ try {
   assert.deepEqual(resaved.body.lines, [{ product_variant_id: 51, quantity: '4', note: '', id: 100 + 2, batch_code: '', expires_on: null }]);
   assert.equal(await browser.evaluate(`documentsQA.docs.get(5).lines[0].cost_price`), '5000.00', 'The hidden price survives');
   assert.deepEqual(await requests('GET', 'supplier-directory|/inventory/stock/'), [], 'A clerk never asks for suppliers or prices');
+  await browser.call('Page.navigate', { url: `${base}/inventory/documents/new/write_off` });
+  await wait(`document.querySelector('[role="alert"]')?.textContent.includes('“Hisobdan chiqarish dalolatnomasi” yaratish uchun ruxsat kerak')`, 750);
+  assert.equal(await browser.evaluate(`Boolean(document.querySelector(${js(SEARCH)}))`), false, 'No editor for a kind the clerk may not create');
 
   assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
   console.log('warehouse documents: list, scanning, quick-add, save, complete, cancel, supplier directory and the clerk view work in a browser');

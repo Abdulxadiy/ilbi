@@ -92,7 +92,7 @@ export function lineFromServer(line) {
     stockQuantity: line.stock_quantity ?? null,
     salePrice: line.sale_price ?? null,
     quantity: String(Number(line.quantity)),
-    costPrice: line.cost_price != null ? String(line.cost_price) : '',
+    costPrice: line.cost_price != null ? String(Number(line.cost_price)) : '',
     estimatedCost: '',
     batchCode: line.batch_code || '',
     expiresOn: line.expires_on || '',
