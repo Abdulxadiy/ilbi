@@ -16,6 +16,8 @@ import {
   Sliders,
   History,
   Download,
+  FileStack,
+  Truck,
 } from 'lucide-react';
 
 
@@ -73,6 +75,18 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             label: 'Ombor',
             keywords: 'qoldiq kirim harakatlar',
             icon: Boxes,
+          },
+          {
+            to: '/inventory/documents',
+            label: 'Ombor hujjatlari',
+            keywords: 'kirim nakladnoy qaytarish hisobdan chiqarish hujjat',
+            icon: FileStack,
+          },
+          {
+            to: '/suppliers',
+            label: 'Ta’minotchilar',
+            keywords: 'yetkazib beruvchi stir',
+            icon: Truck,
           },
           {
             to: '/sales',

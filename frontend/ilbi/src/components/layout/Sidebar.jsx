@@ -304,7 +304,7 @@ export default function Sidebar({
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/dashboard'}
+              end={item.to === '/dashboard' || item.to === '/inventory'}
               onClick={handleNavClick}
               className={({ isActive }) => `item ${isActive ? 'active' : ''}`}
               title={isEffectiveCollapsed ? item.label : undefined}

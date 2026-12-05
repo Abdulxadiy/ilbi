@@ -137,6 +137,8 @@ jobs:
         run: npm run test:downloads
       - name: Check that long inventory lists are read a page at a time
         run: npm run test:inventory-lists
+      - name: Check warehouse documents (scanning, saving, completing, a clerk without prices)
+        run: npm run test:warehouse-documents
       - name: Check desktop update notices
         run: node tests/updates.browser.mjs
       - run: npm run build

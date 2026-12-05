@@ -724,6 +724,35 @@ export const inventoryApi = {
     }),
 };
 
+// Numbered multi-line warehouse documents (intake, supplier return, write-off).
+// A draft changes no stock; completing it writes every line in one transaction.
+export const documentsApi = {
+  list: (params = {}, options = {}) => request(`/inventory/documents/?${queryString(params)}`, options),
+  get: (id, options = {}) => request(`/inventory/documents/${id}/`, options),
+  create: (data) => request('/inventory/documents/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/inventory/documents/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id, idempotencyKey) => request(`/inventory/documents/${id}/complete/`, {
+    method: 'POST', body: JSON.stringify(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+  }),
+  cancel: (id, reason = '') => request(`/inventory/documents/${id}/cancel/`, {
+    method: 'POST', body: JSON.stringify({ reason }),
+  }),
+  exportExcel: (id) => request(`/inventory/documents/${id}/export/`, { responseType: 'blob' }),
+};
+
+// The shop's supplier cards (name, phones, STIR, legal details).
+export const suppliersApi = {
+  list: (params = {}, options = {}) => request(`/inventory/supplier-directory/?${queryString(params)}`, options),
+  get: (id, options = {}) => request(`/inventory/supplier-directory/${id}/`, options),
+  create: (data) => request('/inventory/supplier-directory/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/inventory/supplier-directory/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  setActive: (id, isActive) => request(`/inventory/supplier-directory/${id}/active/`, {
+    method: 'POST', body: JSON.stringify({ is_active: isActive }),
+  }),
+  historyNames: (options = {}) => request('/inventory/supplier-directory/history/', options),
+  importHistory: () => request('/inventory/supplier-directory/history/', { method: 'POST', body: JSON.stringify({}) }),
+};
+
 export const salesApi = {
   getSales: (pageOrParams = 1, search = '', options = {}) => {
     const params = typeof pageOrParams === 'object' ? pageOrParams : { page: pageOrParams, search };

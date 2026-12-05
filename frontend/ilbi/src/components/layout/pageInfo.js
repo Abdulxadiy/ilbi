@@ -15,6 +15,9 @@ const PUBLIC_TITLES = {
 };
 
 export function pageInfo(pathname, isAdmin = false) {
+  if (pathname.startsWith('/inventory/documents/')) {
+    return { title: 'Ombor hujjati', subtitle: 'Qoralama, yakunlash, chop etish va Excel' };
+  }
   switch (pathname) {
     case '/dashboard':
       return {
@@ -35,6 +38,16 @@ export function pageInfo(pathname, isAdmin = false) {
       return {
         title: 'Ombor',
         subtitle: 'Tovar kirimi, qoldiqlar tahlili va hisobdan chiqarishlar',
+      };
+    case '/inventory/documents':
+      return {
+        title: 'Ombor hujjatlari',
+        subtitle: 'Kirim, ta’minotchiga qaytarish va hisobdan chiqarish hujjatlari',
+      };
+    case '/suppliers':
+      return {
+        title: 'Ta’minotchilar',
+        subtitle: 'Ta’minotchi kartalari: telefonlar, STIR va yuridik ma’lumotlar',
       };
     case '/sales':
       return {
