@@ -1,0 +1,118 @@
+// The name and one-line description of each signed-in page, shown in the page
+// heading and in the browser tab (FE-05), so tabs and history can be told apart.
+
+export const SITE_TITLE = 'ILBI — Savdo va boshqaruv tizimi';
+
+// Public pages keep the titles search engines already know.
+const PUBLIC_TITLES = {
+  '/': 'ILBI — Har bir savdo. Bir butun manzara.',
+  '/download': 'ILBI — Yuklab olish',
+  '/desktop-guide': 'ILBI — Ilovani sozlash',
+  '/login': 'Kirish — ILBI',
+  '/setup-account': 'Hisobni sozlash — ILBI',
+  '/reset-password': 'Parolni tiklash — ILBI',
+  '/accept-terms': 'Foydalanish shartlari — ILBI',
+};
+
+export function pageInfo(pathname, isAdmin = false) {
+  switch (pathname) {
+    case '/dashboard':
+      return {
+        title: isAdmin ? 'Boshqaruv paneli' : 'Ish stoli',
+        subtitle: isAdmin ? 'Hisoblar, do‘konlar, murojaatlar va ma’muriy nazorat' : 'Biznesingizning jonli ko‘rsatkichlari, tushum va qoldiqlar',
+      };
+    case '/pos':
+      return {
+        title: 'Kassa (POS)',
+        subtitle: 'Shtrix-kod skaneri, savat va tezkor to‘lov qabuli',
+      };
+    case '/catalog':
+      return {
+        title: 'Mahsulotlar katalogi',
+        subtitle: 'Barcha tovarlar, narxlar va rasmlar',
+      };
+    case '/inventory':
+      return {
+        title: 'Ombor',
+        subtitle: 'Tovar kirimi, qoldiqlar tahlili va hisobdan chiqarishlar',
+      };
+    case '/sales':
+      return {
+        title: 'Savdolar tarixi',
+        subtitle: 'Cheklar, sotuvlar jurnali, bekor qilishlar va kassa tushumlari',
+      };
+    case '/debts':
+      return {
+        title: 'Mijoz nasiyalari',
+        subtitle: 'Kontragentlar, qarz to‘lovlari, filial tanlovi va xaridlar tarixi',
+      };
+    case '/b2b':
+      return {
+        title: 'B2B tranzaksiyalar',
+        subtitle: 'Kiruvchi B2B fakturalar, qabul qilish, rad etish va tovar qaytishlari',
+      };
+    case '/shifts':
+      return {
+        title: 'Kassa va smena',
+        subtitle: 'Chiqim va kirimlar, smena yopish jurnali',
+      };
+    case '/my-tenants':
+      return {
+        title: 'Mening do‘konlarim',
+        subtitle: 'Har bir do‘konning katalogi, tovar qoldig‘i va kassasi alohida yuritiladi',
+      };
+    case '/tenants':
+      return {
+        title: 'Do‘konlar boshqaruvi',
+        subtitle: 'Platformadagi barcha do‘konlar va ularning faolligi',
+      };
+    case '/employees':
+      return {
+        title: 'Xodimlar',
+        subtitle: 'Do‘kon xodimlari, lavozimlar, ishga olish va bo‘shatish',
+      };
+    case '/services':
+      return {
+        title: 'Xizmatlar va sozlamalar',
+        subtitle: isAdmin ? 'Platforma bildirishnomalari, kirish xavfsizligi va do‘kon sozlamalari' : 'Valyuta kursi, Telegram guruhlar, kassa cheki va hisobotlar avtomatizatsiyasi',
+      };
+    case '/accounts':
+      return { title: 'Hisoblar va kirish', subtitle: 'Barcha hisoblar, login va Telegram ulanishlarini boshqarish' };
+    case '/audit':
+      return {
+        title: 'Audit jurnali',
+        subtitle: 'Barcha ma’muriy va moliyaviy amallar xavfsizlik nazorati',
+      };
+    case '/history':
+      return { title: 'Amallar tarixi', subtitle: 'Sotuv, kirim, tahrir va barcha muhim harakatlar bir joyda' };
+    case '/profile':
+      return {
+        title: 'Mening profilim',
+        subtitle: 'Shaxsiy ma’lumotlar, profilingiz rasmi va xavfsizlik sozlamalari',
+      };
+    case '/docs':
+      return {
+        title: 'Qo‘llanma va hujjatlar',
+        subtitle: 'Tizimni boshqarish bo‘yicha qo‘llanmalar va rasmiy huquqiy kelishuvlar',
+      };
+    case '/support':
+      return {
+        title: isAdmin ? 'Yordam: murojaatlar' : 'Yordam markazi',
+        subtitle: isAdmin
+          ? 'Foydalanuvchilar va mehmonlarning murojaatlarini ko‘rib chiqish'
+          : 'Savollaringiz va takliflaringiz bo‘yicha qo‘llab-quvvatlash xizmati',
+      };
+    case '/seller-profiles/review':
+      return { title: 'Sotuvchi tekshiruvi', subtitle: 'YTT, MChJ va boshqa sotuvchilar taqdim etgan ma’lumotlarni ko‘rib chiqing' };
+    default:
+      return { title: 'ILBI', subtitle: '' };
+  }
+}
+
+/** The browser tab title: the page name first, so a narrow tab still shows it. */
+export function documentTitle(pathname, isAdmin = false) {
+  if (PUBLIC_TITLES[pathname]) return PUBLIC_TITLES[pathname];
+  if (pathname.startsWith('/r/') || pathname.startsWith('/receipt/')) return 'Elektron chek — ILBI';
+  const { title } = pageInfo(pathname, isAdmin);
+  return title && title !== 'ILBI' ? `${title} — ILBI` : SITE_TITLE;
+}
