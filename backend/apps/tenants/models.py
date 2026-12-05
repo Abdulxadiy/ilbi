@@ -98,7 +98,7 @@ class Tenant(models.Model):
     usd_rate = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=12800.00,
+        default=Decimal("12800.00"),
         help_text="Ichki dollar kursi (ko'rgazmali hisoblash uchun)",
     )
     auto_usd_rate = models.BooleanField(default=False, help_text="Ichki hisoblash uchun CBU USD kursidan foydalanish")

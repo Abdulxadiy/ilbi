@@ -48,7 +48,7 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql_psycopg2",
+        "ENGINE": "django.db.backends.postgresql",
         # Falls back to the same defaults as docker-compose.test.yml if
         # .env.test is missing a key, so `pytest` still works even
         # without a fully-filled-in .env.test file.
@@ -74,7 +74,7 @@ REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6380/0")
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # In-memory email backend for fast, isolated test verification via mail.outbox
-EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
 
 # Support throttles share the isolated test Redis, never the application Redis.
 CACHES['support']['LOCATION'] = REDIS_URL

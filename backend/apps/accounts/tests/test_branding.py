@@ -8,7 +8,6 @@ from apps.accounts.services.password_reset_service import send_password_reset_em
 
 @pytest.mark.parametrize("purpose", ["new_owner", "new_employee", "transfer_owner", "reset_password"])
 def test_transactional_email_has_ilbi_copy_and_embedded_logo(purpose, settings):
-    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.DEFAULT_FROM_EMAIL = "ILBI <noreply@example.com>"
     settings.FRONTEND_URL = "https://ilbi.example"
     user = SimpleNamespace(id=1, email="recipient@example.com")

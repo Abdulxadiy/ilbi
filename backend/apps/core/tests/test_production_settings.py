@@ -44,7 +44,7 @@ def inspect_settings(**overrides):
         "['DEBUG','LOCAL_DEMO_LOGIN_ENABLED','SECURE_SSL_REDIRECT','SECURE_SSL_HOST',"
         "'SECURE_PROXY_SSL_HEADER','SESSION_COOKIE_SECURE','CSRF_COOKIE_SECURE',"
         "'CSRF_TRUSTED_ORIGINS','SECURE_HSTS_SECONDS','SECURE_HSTS_INCLUDE_SUBDOMAINS',"
-        "'SECURE_HSTS_PRELOAD','EMAIL_HOST_USER','REDIS_URL','CACHES']}))",
+        "'SECURE_HSTS_PRELOAD','MAILERS','REDIS_URL','CACHES']}))",
         **overrides,
     )
     assert result.returncode == 0, result.stderr
@@ -62,7 +62,7 @@ def test_production_security_and_no_local_dotenv_fallback():
     assert values["SECURE_HSTS_SECONDS"] == 3600
     assert values["SECURE_HSTS_INCLUDE_SUBDOMAINS"] is values["SECURE_HSTS_PRELOAD"] is False
     # A developer's actual .env must never fill missing production values.
-    assert values["EMAIL_HOST_USER"] == ""
+    assert values["MAILERS"] == {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend", "OPTIONS": {}}}
     assert values["REDIS_URL"] == "redis://127.0.0.1:1/0"
     assert values["CACHES"]["default"]["BACKEND"] == "django.core.cache.backends.redis.RedisCache"
     assert values["CACHES"]["default"]["LOCATION"] == values["REDIS_URL"]
@@ -104,6 +104,26 @@ def test_invalid_production_configuration_fails_before_startup(overrides, field)
     assert "ImproperlyConfigured" in result.stderr
     assert field in result.stderr
     assert "synthetic-private-value" not in result.stderr
+
+
+def test_production_mail_reaches_the_smtp_server_from_the_environment():
+    # The same EMAIL_* variables as before MAILERS (Django 6.1), read into the
+    # default mailer; building it opens no connection.
+    result = run(
+        "import django, json; django.setup(); from django.core import mail; m = mail.mailers.default; "
+        "print(json.dumps([type(m).__name__, m.host, m.port, m.username, m.password == 'synthetic-mail-value', "
+        "m.use_tls, m.use_ssl, m.timeout]))",
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="smtp.resend.com",
+        EMAIL_PORT="587",
+        EMAIL_USE_TLS="True",
+        EMAIL_USE_SSL="False",
+        EMAIL_HOST_USER="resend",
+        EMAIL_HOST_PASSWORD="synthetic-mail-value",
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ["EmailBackend", "smtp.resend.com", 587, "resend", True, True, False, 10]
+    assert "RemovedInDjango2028Warning" not in result.stderr
 
 
 def test_minio_media_uses_the_password_it_is_given():
