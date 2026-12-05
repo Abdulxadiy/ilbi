@@ -739,20 +739,18 @@ def change_password_with_old(login: str, old_password: str, new_password: str) -
     user.token_version = getattr(user, 'token_version', 1) + 1
     user.save(update_fields=["password", "token_version"])
 
-    try:
-        from apps.core.models import AuditAction
-        from apps.core.services.audit_service import AuditService
-        AuditService.log(
-            action=AuditAction.PASSWORD_RESET,
-            actor=user,
-            tenant=getattr(user, 'tenant', None),
-            target_model="User",
-            target_id=str(user.id),
-            changes={"token_version": user.token_version},
-            description=f"User {user.username or user.phone_number} changed password via old password verification",
-        )
-    except Exception:
-        pass
+    # The change and its audit entry are saved together or not at all, as in
+    # the token reset below: a password must not change without a record.
+    from apps.core.models import AuditAction
+    from apps.core.services.audit_service import AuditService
+    AuditService.log(
+        action=AuditAction.PASSWORD_RESET,
+        actor=user,
+        target_model="User",
+        target_id=str(user.id),
+        changes={"token_version": user.token_version},
+        description=f"User {user.username or user.phone_number} changed password via old password verification",
+    )
 
     return True, "Parolingiz muvaffaqiyatli yangilandi! Endi yangi parol bilan kirishingiz mumkin.", user
 
@@ -831,7 +829,6 @@ def confirm_password_reset(
     AuditService.log(
         action=AuditAction.PASSWORD_RESET,
         actor=user,
-        tenant=getattr(user, "tenant", None),
         target_model="User",
         target_id=str(user.id),
         changes={"token_version": user.token_version},

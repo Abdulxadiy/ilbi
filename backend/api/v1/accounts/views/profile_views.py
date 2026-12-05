@@ -154,21 +154,18 @@ class ChangePasswordView(APIView):
         user.token_version = getattr(user, 'token_version', 1) + 1
         user.save(update_fields=["password", "token_version"])
 
-        # Audit log
-        try:
-            from apps.core.models import AuditAction
-            from apps.core.services.audit_service import AuditService
-            AuditService.log(
-                action=AuditAction.PASSWORD_RESET,
-                actor=user,
-                tenant=getattr(user, 'tenant', None),
-                target_model="User",
-                target_id=str(user.id),
-                changes={"token_version": user.token_version},
-                description=f"User {user.phone_number or user.username} changed password via profile",
-            )
-        except Exception:
-            pass
+        # The change and its audit entry are saved together or not at all:
+        # a password must not change without a record.
+        from apps.core.models import AuditAction
+        from apps.core.services.audit_service import AuditService
+        AuditService.log(
+            action=AuditAction.PASSWORD_RESET,
+            actor=user,
+            target_model="User",
+            target_id=str(user.id),
+            changes={"token_version": user.token_version},
+            description=f"User {user.phone_number or user.username} changed password via profile",
+        )
 
         return Response(
             {'message': 'Parol muvaffaqiyatli o‘zgartirildi!'},
