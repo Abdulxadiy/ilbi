@@ -2297,3 +2297,30 @@ dialog.doc-image-dialog .doc-image-scroll img.is-zoomed {
     --chart-debt: #92400e;
   }
 }
+
+/* Owner dashboard: five figure cards. They fill whole rows at every width (5, 3 + 2, 2 + 2 + 1, 1),
+   so the fifth card is never left alone, and they follow the room the page really has, not the screen. */
+.dashboard-page { container: dashboard / inline-size; }
+.dashboard-five { display: grid; gap: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dashboard-five > * { min-width: 0; container-type: inline-size; }
+@container dashboard (max-width: 1239px) {
+  .dashboard-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dashboard-five > * { grid-column: span 2; }
+  .dashboard-five > :nth-child(n + 4) { grid-column: span 3; }
+}
+@container dashboard (max-width: 719px) {
+  .dashboard-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-five > *, .dashboard-five > :nth-child(n + 4) { grid-column: span 1; }
+  .dashboard-five > :last-child { grid-column: 1 / -1; }
+}
+@container dashboard (max-width: 459px) {
+  .dashboard-five { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-five > *, .dashboard-five > :nth-child(n + 4), .dashboard-five > :last-child { grid-column: auto; }
+}
+/* The figure shrinks with its card before it would have to break. */
+.dashboard-amount {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px;
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(17px, 10.5cqi, 24px); line-height: 1.25;
+}
+.dashboard-amount__number { white-space: nowrap; }
+.dashboard-amount__unit { font-size: 0.55em; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); }

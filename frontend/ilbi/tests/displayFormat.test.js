@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  formatCompactNumber, formatDate, formatDateTime, formatDateTimeSeconds, formatLongDate, formatMoney, formatNumber,
+  formatCompactNumber, formatDate, formatDateTime, formatDateTimeSeconds, formatExtraUSD, formatLongDate, formatMoney, formatNumber,
   formatShortDateTime,
   formatTime, formatTimeSeconds, formatUSD, formatUZS, shopDayKey, weekdayName,
 } from '../src/utils/displayFormat.js';
@@ -37,6 +37,9 @@ test('a chart axis gets a short number', () => {
   assert.equal(formatCompactNumber(950), '950');
   assert.equal(formatCompactNumber(-4955500), '-5 mln');
   assert.equal(formatCompactNumber(0), '0');
+  // A chart tick at a quarter of the top value keeps its second decimal when asked.
+  assert.equal(formatCompactNumber(3750000, 2), '3,75 mln');
+  assert.equal(formatCompactNumber(3750000), '3,8 mln');
 });
 
 test('money carries its currency in one fixed place', () => {
@@ -47,6 +50,17 @@ test('money carries its currency in one fixed place', () => {
   assert.equal(formatUSD(0), '$0.00');
   assert.equal(formatUSD(-7), '-$7.00');
   assert.equal(formatUSD(1234567.891), '$1,234,567.89');
+});
+
+test('the dollar part of a figure is named only when there are dollars', () => {
+  assert.equal(formatExtraUSD(0), '');
+  assert.equal(formatExtraUSD('0.00'), '');
+  assert.equal(formatExtraUSD(null), '');
+  assert.equal(formatExtraUSD(1250.5), '+ $1,250.50');
+  assert.equal(formatExtraUSD(-7), '− $7.00');
+  // A zero is never signed.
+  assert.equal(formatNumber(-0), '0');
+  assert.equal(formatUZS(-0.004), '0 UZS');
 });
 
 test('a moment is shown as the clock in Tashkent shows it, whatever the computer zone', () => {

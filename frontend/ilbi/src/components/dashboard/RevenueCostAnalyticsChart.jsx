@@ -5,6 +5,7 @@ import {
   Check,
 } from 'lucide-react';
 import { formatNumber, formatCompactNumber } from '../../utils/displayFormat';
+import { chartDayLabel, chartDayTitle, chartRows } from '../../utils/chartPoints';
 
 /**
  * Fritsch-Carlson Monotonic Cubic Hermite Spline algorithm.
@@ -69,6 +70,9 @@ function getMonotoneSplinePath(points) {
   return d;
 }
 
+// Room for the longest axis label, "12,5 mlrd", on one line.
+const Y_AXIS_WIDTH = 68;
+
 export default function RevenueCostAnalyticsChart({
   chartData = [],
   period = 'today',
@@ -131,81 +135,22 @@ export default function RevenueCostAnalyticsChart({
 
   // Prepare normalized points
   const { pointsData, maxY, yTicks } = useMemo(() => {
-    let raw = chartData;
+    const raw = chartRows(chartData, { asLine: chartMode === 'spline', period });
 
-    // Fallback realistic demonstration if no data yet
-    const isMock = !raw || raw.length === 0;
-    if (isMock) {
-      const days = ['01', '02', '03', '04'];
-      const revMock = [0, 7100, 55, 3100];
-      const profMock = [0, 1500, 45, 400];
-      const prevProfMock = [0, 1200, 30, 350];
-
-      raw = days.map((d, i) => ({
-        date: `2026-10-${d}`,
-        revenue_uzs: revMock[i] * 1000,
-        revenue_usd: 0,
-        debt_sales_uzs: 0,
-        debt_sales_usd: 0,
-        total_sales_uzs: revMock[i] * 1000,
-        total_sales_usd: 0,
-        profit_uzs: profMock[i] * 1000,
-        profit_usd: 0,
-        prev_profit_uzs: prevProfMock[i] * 1000,
-        prev_profit_usd: 0,
-        sales_count: i === 2 ? 2 : 12,
-        isDemo: true,
-      }));
-    } else if (raw.length === 1 && period === 'today') {
-      const p = raw[0];
-      const prevProfUzs = Number(p.prev_profit_uzs || 0);
-      const prevProfUsd = Number(p.prev_profit_usd || 0);
-      raw = [
-        {
-          ...p,
-          date: p.date + ' (09:00)',
-          revenue_uzs: Number(p.revenue_uzs || 0) * 0.3,
-          debt_sales_uzs: Number(p.debt_sales_uzs || 0) * 0.3,
-          profit_uzs: Number(p.profit_uzs || 0) * 0.3,
-          prev_profit_uzs: prevProfUzs * 0.25,
-          prev_profit_usd: prevProfUsd * 0.25,
-        },
-        {
-          ...p,
-          date: p.date + ' (14:00)',
-          revenue_uzs: Number(p.revenue_uzs || 0) * 0.7,
-          debt_sales_uzs: Number(p.debt_sales_uzs || 0) * 0.7,
-          profit_uzs: Number(p.profit_uzs || 0) * 0.7,
-          prev_profit_uzs: prevProfUzs * 0.65,
-          prev_profit_usd: prevProfUsd * 0.65,
-        },
-        {
-          ...p,
-          date: p.date + ' (joriy)',
-          prev_profit_uzs: prevProfUzs,
-          prev_profit_usd: prevProfUsd,
-        },
-      ];
-    }
-
-    const parsed = raw.map((item, index) => {
+    const parsed = raw.map((item) => {
       const rev = Number(item.revenue_uzs || 0) + Number(item.revenue_usd || 0) * currencyRate;
       const debt = Number(item.debt_sales_uzs || 0) + Number(item.debt_sales_usd || 0) * currencyRate;
       const totalSales = Number(item.total_sales_uzs || (rev + debt)) + Number(item.total_sales_usd || 0) * currencyRate;
       const prof = Number(item.profit_uzs || 0) + Number(item.profit_usd || 0) * currencyRate;
       const cost = Math.max(0, totalSales - prof);
 
-      // Oldingi davr sof foydasi (Backend prev_profit_uzs / prev_profit_usd)
-      let prevProf = 0;
-      if (item.prev_profit_uzs !== undefined || item.prev_profit_usd !== undefined) {
-        prevProf = Number(item.prev_profit_uzs || 0) + Number(item.prev_profit_usd || 0) * currencyRate;
-      } else {
-        prevProf = Math.max(0, prof * 0.85 + (index % 2 === 0 ? prof * 0.05 : -prof * 0.04));
-      }
+      // The previous period's profit as the server sent it; nothing is estimated when it is absent.
+      const prevProf = Number(item.prev_profit_uzs || 0) + Number(item.prev_profit_usd || 0) * currencyRate;
 
       return {
         raw: item,
-        date: item.date || `Nuqta ${index + 1}`,
+        label: chartDayLabel(item),
+        title: chartDayTitle(item),
         prevDate: item.prev_date || null,
         revenue: rev,
         debt: debt,
@@ -213,9 +158,9 @@ export default function RevenueCostAnalyticsChart({
         cost: cost,
         profit: prof,
         prevProfit: prevProf,
-        sales_count: item.sales_count || 1,
+        sales_count: Number(item.sales_count || 0),
         debt_count: item.debt_count || 0,
-        isDemo: item.isDemo || false,
+        isEmpty: Boolean(item.isEmpty),
       };
     });
 
@@ -241,7 +186,7 @@ export default function RevenueCostAnalyticsChart({
     const ticks = [1, 0.75, 0.5, 0.25, 0].map((ratio) => Math.round(computedMax * ratio));
 
     return { pointsData: parsed, maxY: computedMax, yTicks: ticks };
-  }, [chartData, currencyRate, comparePrevPeriod, showRevenue, showDebt, showCosts, showProfit, period]);
+  }, [chartData, chartMode, currencyRate, comparePrevPeriod, showRevenue, showDebt, showCosts, showProfit, period]);
 
   const count = pointsData.length;
 
@@ -364,7 +309,7 @@ export default function RevenueCostAnalyticsChart({
     const rowWidths = [];
 
     // Header: Date on left, "X TA CHEK" on right
-    const dateStr = activePoint.date || '';
+    const dateStr = activePoint.title || '';
     const countStr = `${activePoint.sales_count || 0} TA CHEK`;
     // Date (~8.5px/char) + Count (~7.5px/char) + gap (16px) + padding (28px) + safety (20px)
     const headerW = dateStr.length * 8.5 + countStr.length * 7.5 + 16 + 28 + 20;
@@ -422,7 +367,7 @@ export default function RevenueCostAnalyticsChart({
       const prevStr = formatUZS
         ? formatUZS(activePoint.prevProfit)
         : `${formatNumber(Math.round(activePoint.prevProfit))} UZS`;
-      const prevDateSuffix = activePoint.prevDate ? ` (${activePoint.prevDate.slice(5)})` : '';
+      const prevDateSuffix = activePoint.prevDate ? ` (${chartDayLabel({ date: activePoint.prevDate })})` : '';
       rowWidths.push(estimateRowW(`Oldingi sof foyda${prevDateSuffix}:`, prevStr, Number(activePoint.raw?.prev_profit_usd || 0)));
     }
 
@@ -523,7 +468,7 @@ export default function RevenueCostAnalyticsChart({
             >
               Tushum va Xarajatlar (Revenue and costs)
             </h3>
-            {pointsData[0]?.isDemo && (
+            {pointsData.every((point) => point.isEmpty) && (
               <span
                 style={{
                   fontSize: 10,
@@ -535,7 +480,7 @@ export default function RevenueCostAnalyticsChart({
                   border: '1px solid rgba(var(--success-rgb), 0.25)',
                 }}
               >
-                Andoza (Demo)
+                Ma’lumot yo‘q
               </span>
             )}
           </div>
@@ -556,7 +501,7 @@ export default function RevenueCostAnalyticsChart({
             }}
           >
             <button
-              onClick={() => setChartMode('spline')}
+              onClick={() => { setChartMode('spline'); setHoveredIdx(null); }}
               title="Silliq chiziqli ko‘rinish"
               style={{
                 background: chartMode === 'spline' ? 'var(--primary)' : 'transparent',
@@ -573,7 +518,7 @@ export default function RevenueCostAnalyticsChart({
               <TrendingUp size={16} />
             </button>
             <button
-              onClick={() => setChartMode('bar')}
+              onClick={() => { setChartMode('bar'); setHoveredIdx(null); }}
               title="Ustunli ko‘rinish (Bar Chart)"
               style={{
                 background: chartMode === 'bar' ? 'var(--primary)' : 'transparent',
@@ -598,7 +543,7 @@ export default function RevenueCostAnalyticsChart({
         {/* Crisp HTML Y-Axis Labels Column (NEVER stretches, 100% crisp native font!) */}
         <div
           style={{
-            width: 54,
+            width: Y_AXIS_WIDTH,
             height: chartHeight,
             display: 'flex',
             flexDirection: 'column',
@@ -620,9 +565,10 @@ export default function RevenueCostAnalyticsChart({
                 color: 'var(--text-muted)',
                 fontFamily: 'var(--font-sans)',
                 lineHeight: 1,
+                whiteSpace: 'nowrap',
               }}
             >
-              {formatCompactNumber(val)}
+              {formatCompactNumber(val, 2)}
             </span>
           ))}
         </div>
@@ -630,6 +576,7 @@ export default function RevenueCostAnalyticsChart({
         {/* Center Chart Drawing Canvas */}
         <div
           ref={chartAreaRef}
+          data-chart-area
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           style={{
@@ -938,7 +885,7 @@ export default function RevenueCostAnalyticsChart({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {activePoint.date}
+                  {activePoint.title}
                 </span>
                 <span
                   style={{
@@ -1054,7 +1001,7 @@ export default function RevenueCostAnalyticsChart({
                     }}
                   >
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap', flexShrink: 0, fontSize: 11.5 }}>
-                      Oldingi sof foyda{activePoint.prevDate ? ` (${activePoint.prevDate.slice(5)})` : ''}:
+                      Oldingi sof foyda{activePoint.prevDate ? ` (${chartDayLabel({ date: activePoint.prevDate })})` : ''}:
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_PROFIT, fontFamily: 'var(--font-sans)', fontWeight: 700, opacity: 0.95, whiteSpace: 'nowrap' }}>
@@ -1094,7 +1041,7 @@ export default function RevenueCostAnalyticsChart({
       {/* Crisp HTML X-Axis Date Labels Row (NEVER stretches, 100% crisp native font!) */}
       <div
         style={{
-          marginLeft: 54, // Aligned with the chart drawing area
+          marginLeft: Y_AXIS_WIDTH, // Aligned with the chart drawing area
           marginTop: 10,
           position: 'relative',
           height: 20,
@@ -1116,7 +1063,7 @@ export default function RevenueCostAnalyticsChart({
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                {d.date.length > 5 ? d.date.slice(5) : d.date}
+                {d.label}
               </div>
             ))}
           </div>
@@ -1126,7 +1073,7 @@ export default function RevenueCostAnalyticsChart({
             const showLabel = count <= 8 || i % Math.ceil(count / 7) === 0 || i === count - 1;
             if (!showLabel) return null;
             const leftPct = count > 1 ? (i / (count - 1)) * 100 : 50;
-            const label = d.date.length > 5 ? d.date.slice(5) : d.date;
+            const label = d.label;
 
             let transform = 'translateX(-50%)';
             if (i === 0) transform = 'translateX(0%)';

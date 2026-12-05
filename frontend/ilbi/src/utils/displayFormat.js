@@ -31,12 +31,12 @@ export function formatNumber(value, maximumFractionDigits = 2, minimumFractionDi
 const SCALES = [[1e9, 'mlrd'], [1e6, 'mln'], [1e3, 'ming']];
 
 /** A chart axis has room for "16,6 mln", not for "16 576 000". */
-export function formatCompactNumber(value) {
+export function formatCompactNumber(value, maximumFractionDigits = 1) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '0';
   // 999 950 rounds to "1 mln", never to "1 000 ming".
   const scale = SCALES.find(([size]) => Math.abs(number) >= size * 0.99995);
-  return scale ? `${formatNumber(number / scale[0], 1)} ${scale[1]}` : formatNumber(number, 0);
+  return scale ? `${formatNumber(number / scale[0], maximumFractionDigits)} ${scale[1]}` : formatNumber(number, 0);
 }
 
 /** Dollars keep the notation of the bank note: "$1,250.00". */
@@ -45,6 +45,13 @@ export function formatUSD(value) {
   const [whole, fraction] = Math.abs(Number.isFinite(number) ? number : 0).toFixed(2).split('.');
   const text = `$${grouped(whole, ',')}.${fraction}`;
   return number < 0 && /[1-9]/.test(text) ? '-' + text : text;
+}
+
+/** The dollar part beside a som figure: "+ $1,250.00", "− $7.00", and nothing for a shop without dollars. */
+export function formatExtraUSD(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || Math.abs(number) < 0.005) return '';
+  return `${number > 0 ? '+' : '−'} ${formatUSD(Math.abs(number))}`;
 }
 
 export function formatUZS(value) {

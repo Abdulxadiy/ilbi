@@ -357,6 +357,31 @@
 .workspace-metric > div:nth-child(2) { flex: 1; min-width: 0; }
 .workspace-metric span, .workspace-metric small { display: block; color: var(--text-muted); font-size: 11px; }
 .workspace-metric strong { display: block; font-size: clamp(17px, 1.4vw, 23px); margin: 7px 0; overflow-wrap: anywhere; }
+/* Figures shrink with their card and never break inside a number; the unit is a small label. */
+.workspace-metric > div:nth-child(2) { container-type: inline-size; }
+.workspace-metric .workspace-figure { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; font-size: clamp(15px, 12.5cqi, 23px); overflow-wrap: normal; }
+.workspace-metric .workspace-figure__number { display: inline; white-space: nowrap; color: inherit; font-size: inherit; }
+.workspace-metric .workspace-figure__unit { display: inline; font-size: .55em; font-weight: 700; letter-spacing: .04em; color: var(--text-muted); }
+/* Five or six figure cards always fill whole rows (5, 3 + 2, 2 + 2 + 1; six as 3 + 3 or one row of 6),
+   following the room the desktop really has, so no card is left alone on a row. */
+.work-desktop { container: work-desktop / inline-size; }
+.workspace-metrics-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.workspace-metrics-grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container work-desktop (min-width: 1500px) { .workspace-metrics-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container work-desktop (max-width: 1239px) {
+  .workspace-metrics-grid.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .workspace-metrics-grid.five > * { grid-column: span 2; }
+  .workspace-metrics-grid.five > :nth-child(n + 4) { grid-column: span 3; }
+}
+@container work-desktop (max-width: 719px) {
+  .workspace-metrics-grid.five, .workspace-metrics-grid.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-metrics-grid.five > *, .workspace-metrics-grid.five > :nth-child(n + 4) { grid-column: span 1; }
+  .workspace-metrics-grid.five > :last-child { grid-column: 1 / -1; }
+}
+@container work-desktop (max-width: 459px) {
+  .workspace-metrics-grid.five, .workspace-metrics-grid.six { grid-template-columns: minmax(0, 1fr); }
+  .workspace-metrics-grid.five > *, .workspace-metrics-grid.five > :nth-child(n + 4), .workspace-metrics-grid.five > :last-child { grid-column: auto; }
+}
 .workspace-metric-icon { width: 40px; height: 40px; display: grid; place-items: center; flex-shrink: 0; border-radius: 12px; color: var(--accent-emerald); background: rgba(var(--success-rgb), .1); }
 .workspace-metric.debt .workspace-metric-icon { color: var(--accent-rose); background: rgba(var(--danger-rgb), .1); }
 .workspace-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 12px; min-width: 0; overflow: hidden; box-shadow: var(--shadow-sm); }

@@ -39,10 +39,21 @@ import RevenueCostAnalyticsChart from '../components/dashboard/RevenueCostAnalyt
 import { InlineCardSparkline } from '../components/dashboard/MiniVisualizers';
 import PhoneInput from '../components/common/PhoneInput';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
-import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime } from '../utils/displayFormat';
+import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime, formatExtraUSD } from '../utils/displayFormat';
 
 const WorkDesktop = React.lazy(() => import('../components/workspace/WorkDesktop'));
 const Reminders = React.lazy(() => import('../components/workspace/Reminders'));
+
+// The big figure of a card. The digits stay on one line at any card width, and the currency is a
+// small label beside them (or under them when the card is narrow) instead of a second line of text.
+function CardAmount({ value }) {
+  return (
+    <>
+      <span className="dashboard-amount__number">{formatNumber(value)}</span>
+      <span className="dashboard-amount__unit">UZS</span>
+    </>
+  );
+}
 
 function TenantDashboard() {
   const { mode } = useWorkspace();
@@ -758,7 +769,7 @@ function TenantDashboard() {
     period={period} setPeriod={setPeriod} currencyRate={currencyRate} /></React.Suspense>;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+    <div className="dashboard-page" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
       {/* ========================================================================= */}
       {/* 1. DO'KONNING UMUMIY HOLATI & BALANSI (TOP SECTION: STORE OVERVIEW)       */}
       {/* Barcha davrlar bo'yicha doimiy moliyaviy aktivlar va balans ko'rsatkichlari */}
@@ -774,13 +785,7 @@ function TenantDashboard() {
         </div>
 
         {/* 5 ta Umumiy Holat Kartochkasi */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 16,
-          }}
-        >
+        <div className="dashboard-five">
           {/* Top Card 1: Jami Nasiyalar Qarzi (Do'konga qaytishi kerak bo'lgan pul) */}
           <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid var(--primary)' }}>
             <div>
@@ -807,17 +812,17 @@ function TenantDashboard() {
                   <BookOpen size={18} color="var(--primary)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(overview.total_debt_uzs)
+                  <CardAmount value={overview.total_debt_uzs} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 600 }}>
-                + {formatUSD(overview.total_debt_usd)}
+                {formatExtraUSD(overview.total_debt_usd)}
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 Do‘kon haqi
@@ -852,11 +857,11 @@ function TenantDashboard() {
                   <Package size={18} color="var(--accent-emerald)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(overview.inventory_cost_value_uzs)
+                  <CardAmount value={overview.inventory_cost_value_uzs} />
                 )}
               </div>
             </div>
@@ -896,11 +901,11 @@ function TenantDashboard() {
                   <Store size={18} color="var(--accent-purple)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(overview.inventory_retail_value_uzs)
+                  <CardAmount value={overview.inventory_retail_value_uzs} />
                 )}
               </div>
             </div>
@@ -940,17 +945,17 @@ function TenantDashboard() {
                   <Award size={18} color="#1d4ed8" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(overview.all_time_profit_uzs)
+                  <CardAmount value={overview.all_time_profit_uzs} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--chart-profit)', fontWeight: 600 }}>
-                + {formatUSD(overview.all_time_profit_usd)}
+                {formatExtraUSD(overview.all_time_profit_usd)}
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 Jamg‘arilgan
@@ -984,17 +989,17 @@ function TenantDashboard() {
                   <TrendingUp size={18} color="var(--chart-revenue)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(overview.all_time_sales_uzs)
+                  <CardAmount value={overview.all_time_sales_uzs} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>
-                + {formatUSD(overview.all_time_sales_usd)}
+                {formatExtraUSD(overview.all_time_sales_usd)}
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 Jami savdo
@@ -1070,13 +1075,7 @@ function TenantDashboard() {
         </div>
 
         {/* 5 ta Davriy KPI Kartochkasi */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 16,
-          }}
-        >
+        <div className="dashboard-five">
           {/* Card 1: Haqiqiy Tushum (Real receipts - Cash & Card) */}
           <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
@@ -1103,23 +1102,23 @@ function TenantDashboard() {
                   <TrendingUp size={16} color="var(--chart-revenue)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(kpi.total_revenue_uzs)
+                  <CardAmount value={kpi.total_revenue_uzs} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--chart-revenue)', fontWeight: 600 }}>
-                + {formatUSD(kpi.total_revenue_usd)}
+                {formatExtraUSD(kpi.total_revenue_usd)}
               </div>
               <InlineCardSparkline
                 data={
                   data?.sales_chart && data.sales_chart.length > 0
                     ? data.sales_chart.map((c) => Number(c.revenue_uzs || 1) / 1000 + 10)
-                    : [12, 18, 15, 24, 21, 29, 35]
+                    : []
                 }
                 color="var(--chart-revenue)"
               />
@@ -1152,23 +1151,23 @@ function TenantDashboard() {
                   <Wallet size={16} color="var(--chart-debt)" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(kpi.debt_sales_uzs)
+                  <CardAmount value={kpi.debt_sales_uzs} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--chart-debt)', fontWeight: 600 }}>
-                + {formatUSD(kpi.debt_sales_usd)}
+                {formatExtraUSD(kpi.debt_sales_usd)}
               </div>
               <InlineCardSparkline
                 data={
                   data?.sales_chart && data.sales_chart.length > 0
                     ? data.sales_chart.map((c) => Number(c.debt_sales_uzs || 1) / 1000 + 8)
-                    : [5, 10, 8, 14, 12, 19, 22]
+                    : []
                 }
                 color="var(--chart-debt)"
               />
@@ -1201,19 +1200,19 @@ function TenantDashboard() {
                   <DollarSign size={16} color="#1d4ed8" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
-                {formatUZS(kpi.net_profit_uzs)}
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
+                <CardAmount value={kpi.net_profit_uzs} />
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--chart-profit)', fontWeight: 600 }}>
-                + {formatUSD(kpi.net_profit_usd)}
+                {formatExtraUSD(kpi.net_profit_usd)}
               </div>
               <InlineCardSparkline
                 data={
                   data?.sales_chart && data.sales_chart.length > 0
                     ? data.sales_chart.map((c) => Number(c.profit_uzs || 1) / 1000 + 8)
-                    : [10, 14, 12, 19, 17, 25, 30]
+                    : []
                 }
                 color="#1d4ed8"
               />
@@ -1246,17 +1245,17 @@ function TenantDashboard() {
                   <TrendingDown size={16} color="#b91c1c" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
                 {loading && !data ? (
                   <IlbiLoader size={32} label="Statistika yuklanmoqda..." />
                 ) : (
-                  formatUZS(costUZS)
+                  <CardAmount value={costUZS} />
                 )}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--chart-cost)', fontWeight: 600 }}>
-                + {formatUSD(costUSD)}
+                {formatExtraUSD(costUSD)}
               </div>
               <InlineCardSparkline
                 data={
@@ -1266,7 +1265,7 @@ function TenantDashboard() {
                         const cProf = Number(c.profit_uzs || 0);
                         return Math.max(1, (cSales - cProf) / 1000 + 5);
                       })
-                    : [14, 18, 12, 16, 20, 15, 17]
+                    : []
                 }
                 color="#b91c1c"
               />
@@ -1299,8 +1298,8 @@ function TenantDashboard() {
                   <ShoppingBag size={16} color="#0f766e" />
                 </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
-                {formatUZS(kpi.total_sales_uzs || kpi.total_revenue_uzs)}
+              <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
+                <CardAmount value={kpi.total_sales_uzs || kpi.total_revenue_uzs} />
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
@@ -1311,7 +1310,7 @@ function TenantDashboard() {
                 data={
                   data?.sales_chart && data.sales_chart.length > 0
                     ? data.sales_chart.map((c) => Number(c.sales_count || 1) * 3 + 6)
-                    : [8, 12, 11, 16, 15, 20, 24]
+                    : []
                 }
                 color="#0f766e"
               />

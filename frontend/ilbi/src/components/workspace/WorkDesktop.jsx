@@ -24,6 +24,18 @@ import { useAuth } from '../../hooks/useAuth';
 import { canUse } from '../../utils/workspace';
 import { formatNumber, formatUSD, formatUZS, formatShortDateTime } from '../../utils/displayFormat';
 
+// The figure of a card: the digits stay on one line and the unit is a small label beside them
+// (or under them in a narrow card) instead of the number breaking in two.
+function Figure({ value, unit = 'UZS', loading }) {
+  if (loading) return <strong>…</strong>;
+  return (
+    <strong className="workspace-figure">
+      <span className="workspace-figure__number">{formatNumber(value)}</span>
+      <span className="workspace-figure__unit">{unit}</span>
+    </strong>
+  );
+}
+
 export default function WorkDesktop({ data, loading, period, setPeriod }) {
   const navigate = useNavigate();
   const { activeTenant } = useTenant();
@@ -57,6 +69,9 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
     : Math.max(0, Number(kpi.total_sales_usd || kpi.total_revenue_usd || 0) - Number(kpi.net_profit_usd || 0));
 
   const money = (val) => formatNumber(Number(val || 0), 2);
+  // The small line under a figure: its dollar part is named only when the shop has dollars there.
+  const usd = (val) => (Math.abs(Number(val) || 0) >= 0.005 ? formatUSD(val) : '');
+  const line = (...parts) => parts.filter(Boolean).join(' · ');
 
   const periods = [
     { key: 'today', label: 'Bugun' },
@@ -136,7 +151,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           </p>
         </div>
 
-        <div className="workspace-metrics-grid">
+        <div className="workspace-metrics-grid five">
           {/* Nasiyalar Qarzi */}
           <div className="workspace-metric debt" onClick={() => navigate('/debts')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
@@ -144,8 +159,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Nasiyalar Qarzi</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.total_debt_uzs)}</strong>
-              <small>{formatUSD(store.total_debt_usd)} · {store.debtors_count ? `${store.debtors_count} ta qarzdor` : 'Do‘kon haqi'}</small>
+              <Figure value={store.total_debt_uzs} loading={loading && !data} />
+              <small>{line(usd(store.total_debt_usd), store.debtors_count ? `${store.debtors_count} ta qarzdor` : 'Do‘kon haqi')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -157,7 +172,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Ombor Qoldig‘i (Tannarx)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.inventory_cost_value_uzs)}</strong>
+              <Figure value={store.inventory_cost_value_uzs} loading={loading && !data} />
               <small>{store.inventory_total_qty ? `${formatNumber(store.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
             </div>
             <ArrowUpRight size={15} />
@@ -170,7 +185,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Kutilayotgan Tushum</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.inventory_retail_value_uzs)}</strong>
+              <Figure value={store.inventory_retail_value_uzs} loading={loading && !data} />
               <small>Ombordagi tovarlar sotuv bahosi</small>
             </div>
             <ArrowUpRight size={15} />
@@ -183,8 +198,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami sof foyda (butun davr)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.all_time_profit_uzs)}</strong>
-              <small>{formatUSD(store.all_time_profit_usd)} · Jamg‘arilgan</small>
+              <Figure value={store.all_time_profit_uzs} loading={loading && !data} />
+              <small>{line(usd(store.all_time_profit_usd), 'Jamg‘arilgan')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -196,8 +211,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Umumiy aylanma (butun davr)</span>
-              <strong>{loading && !data ? '…' : formatUZS(store.all_time_sales_uzs)}</strong>
-              <small>{formatUSD(store.all_time_sales_usd)} · {store.all_time_sales_count ? `${formatNumber(store.all_time_sales_count)} ta chek` : 'Barcha davrlar'}</small>
+              <Figure value={store.all_time_sales_uzs} loading={loading && !data} />
+              <small>{line(usd(store.all_time_sales_usd), store.all_time_sales_count ? `${formatNumber(store.all_time_sales_count)} ta chek` : 'Barcha davrlar')}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -215,7 +230,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           </p>
         </div>
 
-        <div className="workspace-metrics-grid">
+        <div className={`workspace-metrics-grid ${canUse(activeTenant, 'inventory.view_stock') ? 'six' : 'five'}`}>
           {/* Haqiqiy Tushum */}
           <div className="workspace-metric" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
@@ -223,8 +238,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Haqiqiy Tushum</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.total_revenue_uzs)}</strong>
-              <small>Naqd & Karta · {formatUSD(kpi.total_revenue_usd)}</small>
+              <Figure value={kpi.total_revenue_uzs} loading={loading && !data} />
+              <small>{line('Naqd va karta', usd(kpi.total_revenue_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -236,8 +251,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Berilgan Nasiya</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.debt_sales_uzs)}</strong>
-              <small>{kpi.debt_sales_count ? `${kpi.debt_sales_count} ta nasiya cheki` : 'Ushbu davrda'} · {formatUSD(kpi.debt_sales_usd)}</small>
+              <Figure value={kpi.debt_sales_uzs} loading={loading && !data} />
+              <small>{line(kpi.debt_sales_count ? `${kpi.debt_sales_count} ta nasiya cheki` : 'Ushbu davrda', usd(kpi.debt_sales_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -249,8 +264,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Sof Foyda</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.net_profit_uzs)}</strong>
-              <small>Daromad marjasi · {formatUSD(kpi.net_profit_usd)}</small>
+              <Figure value={kpi.net_profit_uzs} loading={loading && !data} />
+              <small>{line('Daromad marjasi', usd(kpi.net_profit_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -262,8 +277,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Chiqim</span>
-              <strong>{loading && !data ? '…' : formatUZS(costUZS)}</strong>
-              <small>Tannarx & xarajatlar · {formatUSD(costUSD)}</small>
+              <Figure value={costUZS} loading={loading && !data} />
+              <small>{line('Tannarx va xarajatlar', usd(costUSD))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
@@ -275,7 +290,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
             </div>
             <div>
               <span>Jami Savdo / Cheklar</span>
-              <strong>{loading && !data ? '…' : formatUZS(kpi.total_sales_uzs || kpi.total_revenue_uzs)}</strong>
+              <Figure value={kpi.total_sales_uzs || kpi.total_revenue_uzs} loading={loading && !data} />
               <small>{formatNumber(kpi.sales_count)} ta chek yopilgan</small>
             </div>
             <ArrowUpRight size={15} />
@@ -289,7 +304,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               </div>
               <div>
                 <span>Kam qolgan tovar</span>
-                <strong>{overview?.low_stock_count == null ? '…' : `${overview.low_stock_count} ta`}</strong>
+                <Figure value={overview?.low_stock_count} unit="ta" loading={overview?.low_stock_count == null} />
                 <small>Qoldiq {overview?.low_stock_threshold ?? 5} birlik yoki kam</small>
               </div>
               <ArrowUpRight size={15} />
@@ -316,7 +331,7 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
               Savdo dinamikasi
             </h2>
           </div>
-          <CompactSalesChart rows={data?.sales_chart || []} />
+          <CompactSalesChart rows={data?.sales_chart || []} period={period} />
         </section>
 
         <Reminders compact />
