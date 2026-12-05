@@ -135,6 +135,14 @@ try {
   await waitFor(`document.body.innerText.includes('Native Contract')`, 'native team directory from sidebar');
   assert.equal(await browser.evaluate(`document.querySelectorAll('[role="tab"]').length`), 5);
   await screenshot('employees-light-390');
+  // Ending the job, blocking and archiving wait behind one menu that explains each; opening it sends nothing.
+  assert.equal(await browser.evaluate(`Boolean(document.querySelector('[aria-label="Ishdan bo‘shatish: Native Contract"]'))`), false);
+  await click('Boshqa amallar: Native Contract');
+  await waitFor(`document.body.innerText.includes('Faol ish munosabati tugatiladi')`, 'explained rarer employee actions');
+  await screenshot('employees-more-actions-390');
+  assert.equal(await browser.evaluate(`window.__parityQa.requests.filter(row => row.method !== 'GET' && row.path.includes('/employees/')).length`), 0);
+  await click('Yopish');
+  await waitFor(`!document.body.innerText.includes('Faol ish munosabati tugatiladi')`, 'closed employee actions menu');
   await click('Tahrirlash: Native Contract');
   await fill('Xodim emaili', 'invalid-email'); await click('Xodimni saqlash');
   await waitFor(`document.querySelector('input[aria-label="Xodim emaili"]')?.getAttribute('aria-invalid') === 'true'`, 'inline email validation');

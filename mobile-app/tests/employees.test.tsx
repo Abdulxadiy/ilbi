@@ -137,16 +137,41 @@ describe('Employee workflows through the real screen', () => {
       return defaultApi(path, options);
     });
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByText('Tahrirlash: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Tahrirlash: Dilshod Aliyev'));
     await fireEvent.changeText(screen.getByLabelText('Xodim emaili'), 'other@example.test');
     await fireEvent.press(screen.getByText('Xodimni saqlash'));
     expect(screen.getByLabelText('Xodim emaili').props['aria-invalid']).toBe(true);
     const body = jest.mocked(request).mock.calls.find(([, options]) => options?.method === 'PATCH')?.[1]?.body;
     expect(body).toEqual({ first_name: 'Dilshod', last_name: 'Aliyev', email: 'other@example.test', position: 'Kassir', contact_phone: '' });
   });
+  test('the card keeps everyday actions; ending, blocking and archiving wait behind one explained menu', async () => {
+    const screen = await renderScreen();
+    await screen.findByText('Dilshod Aliyev');
+    expect(screen.getByLabelText('Tahrirlash: Dilshod Aliyev')).toBeTruthy();
+    expect(screen.getByLabelText('Taklif yuborish: Dilshod Aliyev')).toBeTruthy();
+    for (const label of ['Ishdan bo‘shatish', 'Hisobni bloklash', 'Arxivlash']) expect(screen.queryByLabelText(label + ': Dilshod Aliyev')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Boshqa amallar: Dilshod Aliyev'));
+    for (const label of ['Ishdan bo‘shatish', 'Hisobni bloklash', 'Arxivlash']) expect(screen.getByLabelText(label + ': Dilshod Aliyev')).toBeTruthy();
+    expect(screen.getByText(/Faol ish munosabati tugatiladi/)).toBeTruthy();
+    expect(screen.getByText(/faol sessiyalari bekor qilinadi/)).toBeTruthy();
+    expect(screen.getByText(/do‘kon vakolatlari bekor qilinadi/)).toBeTruthy();
+    expect(screen.queryByLabelText('Hisobni faollashtirish: Dilshod Aliyev')).toBeNull();
+    expect(jest.mocked(request).mock.calls.some(([, options]) => options?.method && options.method !== 'GET')).toBe(false);
+    await fireEvent.press(screen.getByText('Yopish'));
+    expect(screen.queryByLabelText('Ishdan bo‘shatish: Dilshod Aliyev')).toBeNull();
+  });
+  test('a row with no rarer action offers no empty menu', async () => {
+    jest.mocked(request).mockImplementation(async (path, options) => path.includes('/employees/?') ? page([row({ is_owner: true, actions: { edit: true, block: false, invite: false, archive: false, restore: false } })]) : defaultApi(path, options));
+    const screen = await renderScreen();
+    await screen.findByText('Dilshod Aliyev');
+    expect(screen.getByLabelText('Tahrirlash: Dilshod Aliyev')).toBeTruthy();
+    expect(screen.queryByLabelText('Boshqa amallar: Dilshod Aliyev')).toBeNull();
+    expect(screen.queryByLabelText('Taklif yuborish: Dilshod Aliyev')).toBeNull();
+  });
   test('fire uses account ID, waits for confirmation and accepts the thin response', async () => {
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByLabelText('Ishdan bo‘shatish: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Boshqa amallar: Dilshod Aliyev'));
+    await fireEvent.press(screen.getByLabelText('Ishdan bo‘shatish: Dilshod Aliyev'));
     expect(jest.mocked(request).mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
     await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
     expect(request).toHaveBeenCalledWith('/tenants/1/employees/fire/', expect.objectContaining({ method: 'POST', body: { target_user_id: 55 } }));
@@ -157,7 +182,8 @@ describe('Employee workflows through the real screen', () => {
     ['Arxivlash', '/tenants/1/employees/21/', 'DELETE', { reason: 'Owner request' }],
   ])('%s requires a nonempty reason and the selected membership ID', async (label, endpoint, method, body) => {
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByLabelText(label + ': Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Boshqa amallar: Dilshod Aliyev'));
+    await fireEvent.press(screen.getByLabelText(label + ': Dilshod Aliyev'));
     await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
     expect(screen.getByLabelText('Amal sababi').props['aria-invalid']).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Amal sababi'), 'Owner request');
@@ -168,7 +194,8 @@ describe('Employee workflows through the real screen', () => {
     jest.mocked(request).mockImplementation(async (path, options) => path.includes('archived=true') ? page([row({ is_active: false, archived_at: '2026-10-28T09:00:00Z', actions: { restore: true } })]) : defaultApi(path, options));
     const screen = await renderScreen(); await screen.findByText('Dilshod Aliyev');
     await fireEvent.press(screen.getByLabelText('Xodim holati: Arxiv'));
-    await fireEvent.press(await screen.findByLabelText('Arxivdan chiqarish: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Boshqa amallar: Dilshod Aliyev'));
+    await fireEvent.press(screen.getByLabelText('Arxivdan chiqarish: Dilshod Aliyev'));
     expect(screen.getByText(/Faqat arxiv belgisi olib tashlanadi/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Amal sababi'), 'Restoring history');
     await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
@@ -191,7 +218,7 @@ describe('Employee workflows through the real screen', () => {
     let finish!: (value: any) => void;
     jest.mocked(request).mockImplementation((path, options) => options?.method === 'PATCH' ? new Promise(resolve => { finish = resolve; }) : defaultApi(path, options));
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByText('Tahrirlash: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Tahrirlash: Dilshod Aliyev'));
     const pendingSave = fireEvent.press(screen.getByText('Xodimni saqlash'));
     await waitFor(() => expect(finish).toBeDefined());
     mockTenant = { ...mockTenant, id: 2 };
@@ -204,7 +231,7 @@ describe('Employee workflows through the real screen', () => {
   });
   test('stale authentication is checked before writing', async () => {
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByText('Tahrirlash: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Tahrirlash: Dilshod Aliyev'));
     jest.mocked(assertAuthScope).mockImplementation(() => { throw Error('Sessiya o‘zgardi.'); });
     await fireEvent.press(screen.getByText('Xodimni saqlash'));
     expect(screen.getByText('Sessiya o‘zgardi.')).toBeTruthy();
@@ -218,7 +245,7 @@ describe('Employee workflows through the real screen', () => {
       return defaultApi(path, options);
     });
     const screen = await renderScreen();
-    await fireEvent.press(await screen.findByText('Tahrirlash: Dilshod Aliyev'));
+    await fireEvent.press(await screen.findByLabelText('Tahrirlash: Dilshod Aliyev'));
     await fireEvent.press(screen.getByText('Xodimni saqlash'));
     expect(screen.getByText('Xodimni saqlash').parent?.props.accessibilityState?.disabled).not.toBe(false);
     await fireEvent.press(screen.getByText('Natijani tekshirish uchun yangilash'));
