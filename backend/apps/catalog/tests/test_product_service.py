@@ -70,6 +70,26 @@ class TestProductCreate:
             )
 
 
+class TestNextSku:
+    def test_next_sku_follows_the_highest_sku_without_locking_the_catalog(self, tenant):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        category = CategoryFactory(tenant=tenant)
+        for sku in ("000004", "000009", "000002"):
+            ProductVariantFactory(product__category=category, sku=sku)
+        with CaptureQueriesContext(connection) as queries:
+            assert ProductService._next_sku(tenant) == "000010"
+        assert len(queries) == 3  # the shop lock, the highest sku and one probe
+        assert not any("catalog_productvariant" in q["sql"] and "FOR UPDATE" in q["sql"] for q in queries)
+
+    def test_next_sku_skips_taken_skus_when_the_highest_is_not_a_number(self, tenant):
+        category = CategoryFactory(tenant=tenant)
+        for sku in ("000003", "ESKI-1"):
+            ProductVariantFactory(product__category=category, sku=sku)
+        assert ProductService._next_sku(tenant) == "000004"
+
+
 class TestAddVariant:
     def test_add_variant_reuses_products_category_for_code(self, tenant):
         category = CategoryFactory(tenant=tenant, kod="32")

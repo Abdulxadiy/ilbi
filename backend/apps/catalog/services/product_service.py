@@ -25,15 +25,16 @@ class ProductService:
         internal -- never shown to or edited by the owner (mirrors
         CategoryService._next_kod's collision-safe approach)."""
         from apps.tenants.models import Tenant
+        # The shop row lock already serialises every sku allocation of this shop, so the
+        # variants need neither locking nor reading in full: the unique (tenant, sku) index
+        # hands over the highest sku, and the probe below covers any other format. Reading
+        # every sku made each new product in a 10 000-variant catalog read and lock 10 000 rows.
         Tenant.objects.select_for_update().get(pk=tenant.pk)
-        existing = set(
-            ProductVariant.objects.select_for_update()
-            .filter(tenant=tenant)
-            .values_list("sku", flat=True)
-        )
-        n = len(existing) + 1
+        variants = ProductVariant.objects.filter(tenant=tenant)
+        highest = variants.order_by("-sku").values_list("sku", flat=True).first()
+        n = int(highest) + 1 if highest and highest.isascii() and highest.isdigit() else variants.count() + 1
         candidate = f"{n:06d}"
-        while candidate in existing:
+        while variants.filter(sku=candidate).exists():
             n += 1
             candidate = f"{n:06d}"
         return candidate
