@@ -66,7 +66,8 @@ export function parseZReport(text) {
   const reportIdMatch = text.match(/#(\d+)|#Z-(\d+)/i);
   const reportId = reportIdMatch ? (reportIdMatch[1] || reportIdMatch[2]) : null;
 
-  const shop = getMatch(/[🏢🏬]\s*\*Do['’]kon:\*\s*(.+)/);
+  // Emoji are two UTF-16 units, so they are alternatives, not a character class.
+  const shop = getMatch(/(?:🏢|🏬)\s*\*Do['’]kon:\*\s*(.+)/u);
   const datetime = getMatch(/📅\s*\*Sana:\*\s*(.+)/);
   const seller = getMatch(/👤\s*\*Smenani yopdi:\*\s*(.+)/);
 
@@ -74,7 +75,7 @@ export function parseZReport(text) {
   const expectedMatch = text.match(/[•-]\s*Kutilgan:\s*`([^`]+)`(?:\s*\|\s*`([^`]+)`)?/);
   const actualMatch = text.match(/[•-]\s*Haqiqiy:\s*`([^`]+)`(?:\s*\|\s*`([^`]+)`)?/);
   const diffMatch = text.match(/[•-]\s*Tafovut(?:\s*\(Farq\))?:\s*`?([^`—_|\n]+)`?(?:\s*\|\s*`?([^`—_|\n]+)`?)?/);
-  const diffStatus = getMatch(/[✅⚠️]\s*\*Tafovut holati:\*\s*(.+)/);
+  const diffStatus = getMatch(/(?:✅|⚠\uFE0F?)\s*\*Tafovut holati:\*\s*(.+)/u);
   const diffReason = getMatch(/⚠️\s*\*Tafovut izohi:\*\s*(.+)/);
 
   // Sales

@@ -10,6 +10,56 @@ const MONTH_NAMES_UZ = [
 
 const WEEK_DAYS_UZ = ['Dsh', 'Ssh', 'Chsh', 'Psh', 'Jm', 'Sh', 'Ysh'];
 
+// Parse a date safely from a string, Date, number or event-like object.
+function parseDate(val) {
+  if (!val) return null;
+  if (val instanceof Date) {
+    return isNaN(val.getTime()) ? null : val;
+  }
+  let str = val;
+  if (typeof str === 'object' && str !== null) {
+    str = str.target?.value || str.value || '';
+  }
+  if (typeof str === 'number') {
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof str !== 'string') {
+    try {
+      str = String(str);
+    } catch {
+      return null;
+    }
+  }
+  const trimmed = str.trim();
+  if (!trimmed) return null;
+
+  // Handle local date and datetime formats without UTC zone shifts
+  const [datePart, timePart] = trimmed.split(/[T\s]/);
+  const parts = datePart ? datePart.split(/[-/]/) : [];
+  if (parts.length === 3) {
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10) - 1;
+    const d = parseInt(parts[2], 10);
+    let h = 0;
+    let minVal = 0;
+    if (timePart) {
+      const timePieces = timePart.split(':');
+      if (timePieces[0]) h = parseInt(timePieces[0], 10) || 0;
+      if (timePieces[1]) minVal = parseInt(timePieces[1], 10) || 0;
+    }
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      const parsed = new Date(y, m, d, h, minVal);
+      if (!isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
+  }
+
+  const fallback = new Date(trimmed);
+  return isNaN(fallback.getTime()) ? null : fallback;
+}
+
 /**
  * Universal Glassmorphic CustomDatePicker Component
  * Replaces native browser <input type="date"> with a sleek Uzbek-localized calendar.
@@ -40,58 +90,14 @@ export default function CustomDatePicker({
   const validationId = useId();
   useEffect(() => { if (nativeRef.current) fieldChanged(nativeRef.current); }, [value]);
 
-  // Parse initial date or default to current date safely from string, Date, or object
-  const parseDate = (val) => {
-    if (!val) return null;
-    if (val instanceof Date) {
-      return isNaN(val.getTime()) ? null : val;
-    }
-    let str = val;
-    if (typeof str === 'object' && str !== null) {
-      str = str.target?.value || str.value || '';
-    }
-    if (typeof str === 'number') {
-      const d = new Date(str);
-      return isNaN(d.getTime()) ? null : d;
-    }
-    if (typeof str !== 'string') {
-      try {
-        str = String(str);
-      } catch {
-        return null;
-      }
-    }
-    const trimmed = str.trim();
-    if (!trimmed) return null;
-
-    // Handle local date and datetime formats without UTC zone shifts
-    const [datePart, timePart] = trimmed.split(/[T\s]/);
-    const parts = datePart ? datePart.split(/[-/]/) : [];
-    if (parts.length === 3) {
-      const y = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-      const d = parseInt(parts[2], 10);
-      let h = 0;
-      let minVal = 0;
-      if (timePart) {
-        const timePieces = timePart.split(':');
-        if (timePieces[0]) h = parseInt(timePieces[0], 10) || 0;
-        if (timePieces[1]) minVal = parseInt(timePieces[1], 10) || 0;
-      }
-      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
-        const parsed = new Date(y, m, d, h, minVal);
-        if (!isNaN(parsed.getTime())) {
-          return parsed;
-        }
-      }
-    }
-
-    const fallback = new Date(trimmed);
-    return isNaN(fallback.getTime()) ? null : fallback;
-  };
-
   const selectedDate = parseDate(value);
-  const today = new Date();
+  // Read again each time the calendar opens, so a page left open overnight
+  // still marks the right day.
+  const [today, setToday] = useState(() => new Date());
+  const toggleOpen = () => {
+    if (!isOpen) setToday(new Date());
+    setIsOpen(!isOpen);
+  };
 
   // Calendar view state (which month/year is currently being viewed)
   const [viewYear, setViewYear] = useState(selectedDate ? selectedDate.getFullYear() : today.getFullYear());
@@ -101,11 +107,12 @@ export default function CustomDatePicker({
 
   // Update view when value changes from outside
   useEffect(() => {
-    if (selectedDate) {
-      setViewYear(selectedDate.getFullYear());
-      setViewMonth(selectedDate.getMonth());
-      setViewHour(selectedDate.getHours());
-      setViewMinute(selectedDate.getMinutes());
+    const parsed = parseDate(value);
+    if (parsed) {
+      setViewYear(parsed.getFullYear());
+      setViewMonth(parsed.getMonth());
+      setViewHour(parsed.getHours());
+      setViewMinute(parsed.getMinutes());
     }
   }, [value]);
 
@@ -216,6 +223,7 @@ export default function CustomDatePicker({
   };
 
   const handleToday = () => {
+    const today = new Date();
     const todayStr = formatDateStr(
       today.getFullYear(),
       today.getMonth(),
@@ -340,13 +348,13 @@ export default function CustomDatePicker({
         aria-labelledby={labelledBy ? `${labelledBy} ${validationId}` : undefined}
         aria-expanded={isOpen}
         aria-disabled={disabled || undefined}
-        onClick={() => !disabled && setIsOpen(!isOpen)}
+        onClick={() => !disabled && toggleOpen()}
         onKeyDown={(event) => {
           // Enter or Space opens the calendar from the keyboard, as a click does. Keys that land on the
           // clear button inside are that button's own.
           if (disabled || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
           event.preventDefault();
-          setIsOpen(!isOpen);
+          toggleOpen();
         }}
         style={{
           display: 'flex',

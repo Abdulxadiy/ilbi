@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import Modal from './Modal';
 import PriceInput from './PriceInput';
 import CustomSelect from './CustomSelect';
-import { Image as ImageIcon, Upload, Trash2, Plus, Layers, X } from 'lucide-react';
+import { Image as ImageIcon, Upload, Plus, Layers, X } from 'lucide-react';
 
 const emptyVariant = { name: '', unit: 'dona', price_partner: '0', price_min: '0', price_recommended: '0' };
 

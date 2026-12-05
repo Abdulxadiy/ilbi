@@ -132,10 +132,11 @@ export default function RapidStockIntakeModal({
     return [];
   });
 
+  // A permission given while the window is open also brings the shop's suppliers in.
+  const canViewSuppliers = Boolean(activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier'));
   useEffect(() => {
     let live = true;
-    const canView = activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
-    if (canView) {
+    if (canViewSuppliers) {
       inventoryApi.getSuppliers().then((apiList) => {
         if (!live || !Array.isArray(apiList)) return;
         setSavedSuppliers((prev) => {
@@ -153,7 +154,7 @@ export default function RapidStockIntakeModal({
       }).catch(() => {});
     }
     return () => { live = false; };
-  }, [activeTenant?.id]);
+  }, [activeTenant?.id, canViewSuppliers]);
 
   const searchInputRef = useRef(null);
   const rowInputRefs = useRef({});

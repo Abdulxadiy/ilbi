@@ -65,7 +65,7 @@ export default function VoiceRecorder({ onSend, onCancel, isCompact = false }) {
             };
             animFrameRef.current = requestAnimationFrame(updateMeter);
           }
-        } catch (_) {
+        } catch {
           // AudioContext visualizer fallback if browser restricts
         }
 
@@ -119,7 +119,7 @@ export default function VoiceRecorder({ onSend, onCancel, isCompact = false }) {
       if (timerRef.current) clearInterval(timerRef.current);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (audioCtxRef.current) {
-        try { audioCtxRef.current.close(); } catch (_) {}
+        try { audioCtxRef.current.close(); } catch {}
       }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
@@ -131,7 +131,7 @@ export default function VoiceRecorder({ onSend, onCancel, isCompact = false }) {
     if (timerRef.current) clearInterval(timerRef.current);
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     if (audioCtxRef.current) {
-      try { audioCtxRef.current.close(); } catch (_) {}
+      try { audioCtxRef.current.close(); } catch {}
       audioCtxRef.current = null;
     }
     if (streamRef.current) {
@@ -170,7 +170,7 @@ export default function VoiceRecorder({ onSend, onCancel, isCompact = false }) {
     if (recorder.state === 'recording') {
       try {
         recorder.requestData();
-      } catch (_) {}
+      } catch {}
       recorder.stop();
     } else if (recorder.state !== 'inactive') {
       recorder.stop();

@@ -4,7 +4,7 @@ import {
   Search, Plus, ChevronDown, Star, SlidersHorizontal, Calculator, Maximize, Minimize,
   Sun, Moon, Bell, BellRing, Keyboard, LogOut, User, ShoppingCart, PackagePlus,
   Package, CreditCard, FileSpreadsheet, UserPlus, Download, Headphones,
-  Store, Users, ShieldCheck, Sliders, History, BookOpen, Layers, Settings
+  Store, Sliders, BookOpen, Layers, Settings
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../context/TenantContext';

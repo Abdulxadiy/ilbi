@@ -24,8 +24,12 @@ export function usePersistedState(key, defaultValue) {
 
   const currentKeyRef = useRef(key);
   const [loadedKey, setLoadedKey] = useState(key);
+  // The latest default, kept for a key change or a reset. It is updated after the
+  // render, before the key effect below reads it (effects run in this order).
   const defaultValueRef = useRef(defaultValue);
-  defaultValueRef.current = defaultValue;
+  useEffect(() => {
+    defaultValueRef.current = defaultValue;
+  }, [defaultValue]);
 
   // Sync state if key changes (e.g. tenant switches)
   useEffect(() => {

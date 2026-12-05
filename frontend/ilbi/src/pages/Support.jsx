@@ -22,7 +22,6 @@ import {
   Smile,
   CornerUpLeft,
   Plus,
-  Filter,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../context/TenantContext';

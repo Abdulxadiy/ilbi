@@ -369,6 +369,9 @@ export default function ReceiptSlip({
   showQrCode = true,
 }) {
   const { user } = useAuth();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [printedAt] = useState(() => new Date());
 
   const effectivePaperWidth =
     paperWidth ||
@@ -407,7 +410,7 @@ export default function ReceiptSlip({
   };
 
   const formatDate = (dateStr) => {
-    return formatDateTimeSeconds(dateStr || new Date());
+    return formatDateTimeSeconds(dateStr || printedAt);
   };
 
   return (
@@ -437,7 +440,7 @@ export default function ReceiptSlip({
         const config = sale?.receipt_snapshot || {};
         const cur = sale?.currency || 'UZS';
         const isUsd = cur === 'USD';
-        const receiptNo = sale?.receipt_number || sale?.id || `POS-${Date.now()}`;
+        const receiptNo = sale?.receipt_number || sale?.id || `POS-${printedAt.getTime()}`;
         const items = sale?.items || [];
         const totalAmount = Number(sale?.total_amount || 0);
         const identity = savedReceiptIdentity(sale, { store, cashier });

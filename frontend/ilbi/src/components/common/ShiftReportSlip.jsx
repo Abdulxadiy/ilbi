@@ -1,5 +1,5 @@
 import { localStore } from '../../utils/brandStorage.js';
-import React from 'react';
+import React, { useState } from 'react';
 import IlbiLogo from './IlbiLogo';
 import { ReceiptBarcode } from './ReceiptSlip';
 import { useAuth } from '../../hooks/useAuth';
@@ -15,6 +15,9 @@ export default function ShiftReportSlip({
   paperWidth = null,
 }) {
   const { user } = useAuth();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [printedAt] = useState(() => new Date());
 
   const effectivePaperWidth =
     paperWidth ||
@@ -36,7 +39,7 @@ export default function ShiftReportSlip({
   };
 
   const formatDate = (dateStr) => {
-    return formatDateTimeSeconds(dateStr || new Date());
+    return formatDateTimeSeconds(dateStr || printedAt);
   };
 
   const cashSalesUzs = Number(report.total_sale_cash_uzs || 0);
@@ -94,7 +97,7 @@ export default function ShiftReportSlip({
     diffText = `${parts.join(' / ')} (${isKamomad ? 'Kamomad' : 'Ortiqcha'})`;
   }
 
-  const barcodeVal = `Z-${String(report.id || Date.now()).padStart(5, '0')}`;
+  const barcodeVal = `Z-${String(report.id || printedAt.getTime()).padStart(5, '0')}`;
 
   return (
     <div

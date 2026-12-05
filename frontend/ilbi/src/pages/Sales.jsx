@@ -153,7 +153,7 @@ export default function Sales() {
   };
 
   useWorkspaceAction(({ search, id, signal }) => {
-    if (search !== null) setSalesFilters(previous => ({ ...DEFAULT_SALES_FILTERS, search }));
+    if (search !== null) setSalesFilters({ ...DEFAULT_SALES_FILTERS, search });
     if (id) handleOpenDetail({ id }, signal);
   });
 

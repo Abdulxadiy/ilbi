@@ -2,7 +2,7 @@ import { useWorkspaceAction } from '../hooks/useWorkspaceAction';
 import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteVariantSelect from '../components/common/RemoteVariantSelect';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   PackagePlus,
   RefreshCw,
@@ -46,6 +46,15 @@ const DEFAULT_INVENTORY_FILTERS = {
   movementDate: 'all',
   movementSearch: '',
 };
+
+function savedIntakeItemCount(userId, tenantId) {
+  try {
+    const draft = readAccountDraft('stock_intake_full_draft_v1', userId, tenantId, null);
+    return Array.isArray(draft?.items) ? draft.items.length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export default function Inventory() {
   const toast = useToast();
@@ -178,11 +187,12 @@ export default function Inventory() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, activeTenant?.id, deficitSearch, toast, refreshStock, refreshMovements]);
+  }, [activeTab, deficitSearch, toast, refreshStock, refreshMovements]);
 
+  // A different shop needs its own lists, so switching shops loads them again.
   useEffect(() => {
     if (activeTab !== 'stock' && activeTab !== 'movements') loadData();
-  }, [loadData, activeTab]);
+  }, [loadData, activeTab, activeTenant?.id]);
 
   useEffect(() => {
     refreshDeficitCount();
@@ -333,14 +343,10 @@ export default function Inventory() {
     inventoryFilters.movementDate !== 'all';
 
 
-  // Count items in draft for badge display on "+ Tovar Kirimi" button
-  const draftItemsCount = useMemo(() => {
-    try {
-      const draft = readAccountDraft('stock_intake_full_draft_v1', user?.id, activeTenant?.id, null);
-      if (Array.isArray(draft?.items)) return draft.items.length;
-    } catch {}
-    return 0;
-  }, [intakeModalOpen, user?.id, activeTenant?.id]);
+  // Count items in draft for badge display on "+ Tovar Kirimi" button. The draft
+  // lives in browser storage, so it is read on each render, which also brings
+  // the count up to date when the intake window closes.
+  const draftItemsCount = savedIntakeItemCount(user?.id, activeTenant?.id);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # Kinds of findings the backend had when the gate was introduced (ruff 0.17, 2026-12-04).
 # Fixing one means deleting it here and in the workflow; nothing may be added.
 BACKEND_DEBT = {"E501", "I001", "F401", "E702", "E402", "F403", "F841", "S110", "B904", "F811", "F405"}
-# Warnings the web code had on the same day.
-FRONTEND_WARNINGS = 105
+# Warnings the web code still has (105 on 2026-12-04; 62 after FE-02 on 2026-12-05).
+# Like the backend list, this number may only go down.
+FRONTEND_WARNINGS = 62
 
 
 class QualityGateTests(unittest.TestCase):

@@ -11,13 +11,10 @@ import {
   ChevronUp,
   Crown,
   Search,
-  Users,
   RotateCcw,
   TrendingUp,
   Briefcase,
-  ShieldCheck,
   Sparkles,
-  X,
 } from 'lucide-react';
 
 const CATEGORY_META = {
@@ -85,7 +82,7 @@ const PERMISSION_DESCRIPTIONS = {
 };
 
 // Role presets imported from rolePresets.js
-import { ROLE_PRESETS, PRESETS } from './rolePresets.js';
+import { ROLE_PRESETS } from './rolePresets.js';
 
 /**
  * Modern Neumorphic / Smooth Pill Switch

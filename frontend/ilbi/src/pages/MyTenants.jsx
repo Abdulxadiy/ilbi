@@ -1,6 +1,6 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import { localStore, sessionStore } from '../utils/brandStorage.js';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Plus,
@@ -58,7 +58,7 @@ export default function MyTenants() {
     fiscal_provider: '',
   });
 
-  const loadTenants = async () => {
+  const loadTenants = useCallback(async () => {
     setLoading(true);
     try {
       const data = await tenantApi.getMyTenants();
@@ -73,11 +73,11 @@ export default function MyTenants() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     loadTenants();
-  }, []);
+  }, [loadTenants]);
 
   const resumeTenant = async (tenant) => {
     const accepted = await confirm({

@@ -45,9 +45,7 @@ function LayoutContent({ children }) {
 
   // Automatically close mobile menu on route change
   useEffect(() => {
-    if (mobileMenuOpen) {
-      setMobileMenuOpen(false);
-    }
+    setMobileMenuOpen(false);
   }, [location.pathname]);
 
   // Global Reminders & Tasks Listener
@@ -95,7 +93,7 @@ function LayoutContent({ children }) {
   };
 
   const notificationTenantRef = useRef(activeTenant?.id);
-  notificationTenantRef.current = activeTenant?.id;
+  useEffect(() => { notificationTenantRef.current = activeTenant?.id; }, [activeTenant?.id]);
   const notificationPollerRef = useRef(null);
   const historyCursorRef = useRef(null);
   const [hasMoreNotifications, setHasMoreNotifications] = useState(false);

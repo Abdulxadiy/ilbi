@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Printer,
   CheckCircle2,
@@ -32,6 +32,9 @@ export default function ZReportModernView({
   onToggleView = null,
 }) {
   const { user } = useAuth();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [shownAt] = useState(() => new Date());
 
   if (!report) return null;
 
@@ -42,7 +45,7 @@ export default function ZReportModernView({
   const formatUsd = formatUSD;
 
   const formatDate = (dateStr) => {
-    return formatDateTime(dateStr || new Date());
+    return formatDateTime(dateStr || shownAt);
   };
 
   const cashSalesUzs = Number(report.total_sale_cash_uzs || 0);

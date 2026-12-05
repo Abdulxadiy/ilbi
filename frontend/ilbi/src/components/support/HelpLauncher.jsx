@@ -9,7 +9,6 @@ import {
   Paperclip,
   Maximize2,
   Sparkles,
-  MessageSquare,
   Plus,
   Mic,
   Smile,
@@ -98,7 +97,7 @@ function HelpLauncherContent() {
     try {
       const saved = sessionStore.getItem('support_launcher_bottom');
       return saved ? parseInt(saved, 10) : null;
-    } catch (_) {
+    } catch {
       return null;
     }
   });
@@ -145,7 +144,7 @@ function HelpLauncherContent() {
       if (dragRef.current.hasMoved) {
         setCustomBottom((latest) => {
           if (latest) {
-            try { sessionStore.setItem('support_launcher_bottom', String(latest)); } catch (_) {}
+            try { sessionStore.setItem('support_launcher_bottom', String(latest)); } catch {}
           }
           return latest;
         });
@@ -169,7 +168,7 @@ function HelpLauncherContent() {
     e.preventDefault();
     e.stopPropagation();
     setCustomBottom(null);
-    try { sessionStore.removeItem('support_launcher_bottom'); } catch (_) {}
+    try { sessionStore.removeItem('support_launcher_bottom'); } catch {}
   };
 
   // Listen for open event from anywhere in the app

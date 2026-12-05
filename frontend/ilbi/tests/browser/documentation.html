@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uz"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"></head>
+<body><div id="root"></div><script type="module">
+// Synthetic answers only: the test decides when each document arrives, and no real document is saved.
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import AuthContext from '/src/context/authContext.js';
+import { ThemeProvider } from '/src/context/ThemeContext.jsx';
+import { ToastProvider } from '/src/context/ToastContext.jsx';
+import Documentation from '/src/pages/Documentation.jsx';
+import '/src/index.css';
+
+window.docsQA = {
+  loads: [], saves: [], waiting: {},
+  answer(key, body, status = 200) {
+    const next = (this.waiting[key] || []).shift();
+    if (!next) throw Error('No request is waiting for ' + key);
+    next(body, status);
+  },
+};
+localStorage.setItem('ilbi_access_token', `fixture.${btoa(JSON.stringify({ user_id: 1 }))}.fixture`);
+
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, options = {}) => {
+  const url = new URL(input, location.origin), path = url.pathname, method = options.method || 'GET';
+  if (!path.startsWith('/api/')) return nativeFetch(input, options);
+  const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+  if (path === '/api/v1/docs/' && method === 'PUT') {
+    docsQA.saves.push(JSON.parse(options.body));
+    return json({ ok: true });
+  }
+  if (path === '/api/v1/docs/' && !url.searchParams.get('doc')) {
+    return json({ documents: [
+      { key: 'platform_admin_amaliy_qollanma', title: 'Administrator yo‘riqnomasi', category: 'practical' },
+      { key: 'ommaviy_oferta', title: 'Ommaviy oferta', category: 'legal' },
+      { key: 'maxfiylik_siyosati', title: 'Maxfiylik siyosati', category: 'legal' },
+    ] });
+  }
+  if (path === '/api/v1/docs/') {
+    const key = url.searchParams.get('doc');
+    docsQA.loads.push(key);
+    return new Promise(resolve => {
+      (docsQA.waiting[key] ||= []).push((body, status) => resolve(json(body, status)));
+    });
+  }
+  throw Error('Unexpected fixture request: ' + path);
+};
+
+const auth = {
+  user: { id: 1, role: 'platform_admin', first_name: 'Sinov', last_name: 'Admin', username: 'qa-admin', tenants: [] },
+  isOwner: false, isStaff: false, isAdmin: true, isAuthenticated: true, role: 'platform_admin', logout() {},
+  refreshProfile: async () => {},
+};
+createRoot(document.getElementById('root')).render(
+  React.createElement(AuthContext.Provider, { value: auth },
+    React.createElement(ThemeProvider, null, React.createElement(ToastProvider, null, React.createElement(Documentation)))),
+);
+</script></body></html>

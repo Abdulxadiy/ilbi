@@ -13,7 +13,6 @@ import {
   Clock,
   Sparkles,
   Store,
-  RefreshCw,
   Info,
   ArrowRight,
   Check,
@@ -141,8 +140,10 @@ function TenantServices() {
   }, [isAdmin, selectedTenantId, activeTenantId]);
 
   useEffect(() => {
+    const generation = loadGeneration;
     loadTenantData();
-    return () => { loadGeneration.current++; };
+    // Answers to this load are dropped once the shop or the page changes.
+    return () => { generation.current++; };
   }, [loadTenantData]);
 
   // Handle Calculator Changes

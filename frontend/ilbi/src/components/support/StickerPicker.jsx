@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Smile, Briefcase } from 'lucide-react';
+import { Smile, Briefcase } from 'lucide-react';
 
 export const STICKERS = [
   // Biznes va Savdo

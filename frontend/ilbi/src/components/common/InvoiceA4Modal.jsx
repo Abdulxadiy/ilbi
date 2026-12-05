@@ -405,6 +405,9 @@ export default function InvoiceA4Modal({
 }) {
   const { user } = useAuth();
   const { activeTenant } = useTenant();
+  // One moment for anything this document has no date or number for, so it does
+  // not change from one render to the next (or between the preview and the print).
+  const [shownAt] = useState(() => new Date());
 
   // Signature state
   const [signingModalOpen, setSigningModalOpen] = useState(false);
@@ -450,7 +453,7 @@ export default function InvoiceA4Modal({
   const receiptNum = sale.receipt_number || String(sale.id || '');
   const invoiceNumber = receiptNum.startsWith('REC-') ? receiptNum.replace('REC-', 'INV-') : `INV-${receiptNum}`;
 
-  const dateObj = sale.created_at ? new Date(sale.created_at) : new Date();
+  const dateObj = sale.created_at ? new Date(sale.created_at) : shownAt;
   const monthsUz = [
     'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
     'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
