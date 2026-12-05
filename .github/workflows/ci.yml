@@ -38,6 +38,10 @@ jobs:
           uvx --from pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r /tmp/backend-requirements.txt
           uvx --from pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r /tmp/bot-requirements.txt
           npm audit --prefix frontend/ilbi --omit=dev --audit-level=high
+      - name: Audit the desktop build tools
+        # electron-builder 26 and its helpers run on the build machine, not inside the installed app.
+        # Its tar 7 (high) and glob/rimraf chain (moderate) wait for an electron-builder release.
+        run: npm audit --prefix desktop/ilbi --audit-level=critical
   bot:
     runs-on: ubuntu-latest
     steps:
