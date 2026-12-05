@@ -11,6 +11,7 @@ import Pagination from '../components/common/Pagination';
 import DocumentEditor from '../components/inventory/documents/DocumentEditor';
 import { KINDS, STATUSES, serverTotalsText } from '../components/inventory/documents/documentModel';
 import { usePermission } from '../components/inventory/documents/usePermission';
+import { PAYMENT_FILTERS, paymentBadge } from '../components/inventory/suppliers/supplierMoney';
 
 const KIND_TABS = [{ value: 'all', label: 'Hammasi' }, ...Object.entries(KINDS).map(([value, meta]) => ({ value, label: meta.label }))];
 const STATUS_OPTIONS = [{ value: 'all', label: 'Barcha holatlar' }, ...Object.entries(STATUSES).map(([value, meta]) => ({ value, label: meta.label }))];
@@ -24,12 +25,14 @@ function DocumentList() {
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [payment, setPayment] = useState('all');
   const settledSearch = useDebouncedValue(search.trim());
-  const list = usePaginatedList(documentsApi.list, {
-    kind, status, search: settledSearch, date_from: dateFrom, date_to: dateTo,
-  }, { tenantId: activeTenant?.id });
   const showCost = can('catalog.view_cost_price');
   const showSupplier = can('inventory.view_supplier');
+  const list = usePaginatedList(documentsApi.list, {
+    kind, status, search: settledSearch, date_from: dateFrom, date_to: dateTo,
+    ...(showSupplier && payment !== 'all' ? { payment } : {}),
+  }, { tenantId: activeTenant?.id });
   const creatable = Object.entries(KINDS).filter(([, meta]) => can(meta.permission));
 
   return (
@@ -68,6 +71,7 @@ function DocumentList() {
               onChange={event => setSearch(event.target.value)} />
           </div>
           <CustomSelect value={status} onChange={value => setStatus(String(value))} options={STATUS_OPTIONS} fullWidth />
+          {showSupplier && <CustomSelect value={payment} onChange={value => setPayment(String(value))} options={PAYMENT_FILTERS} fullWidth />}
           <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ fontSize: 13, whiteSpace: 'nowrap' }}>Dan</span>
             <input className="input-field" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} aria-label="Sana (dan)" />
@@ -92,21 +96,23 @@ function DocumentList() {
                 <th>Faktura</th>
                 <th>Qatorlar</th>
                 {showCost && <th>Summa</th>}
+                {showSupplier && <th>To‘lov</th>}
                 <th>Tuzdi</th>
                 <th>Sana</th>
               </tr>
             </thead>
             <tbody>
               {list.loading && !list.items.length && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 28 }}><IlbiLoader size={40} inline /></td></tr>
+                <tr><td colSpan={10} style={{ textAlign: 'center', padding: 28 }}><IlbiLoader size={40} inline /></td></tr>
               )}
               {!list.loading && !list.items.length && !list.error && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                <tr><td colSpan={10} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
                   Hujjat topilmadi. Yangi kirim yoki boshqa hujjat yarating.
                 </td></tr>
               )}
               {list.items.map(row => {
                 const statusMeta = STATUSES[row.status] || STATUSES.draft;
+                const badge = paymentBadge(row);
                 return (
                   <tr key={row.id} style={{ cursor: 'pointer' }} tabIndex={0}
                     onClick={() => navigate(`/inventory/documents/${row.id}`)}
@@ -122,6 +128,15 @@ function DocumentList() {
                     <td>{row.invoice_number || '—'}</td>
                     <td>{row.lines_count}</td>
                     {showCost && <td style={{ whiteSpace: 'nowrap' }}>{serverTotalsText(row.cost_totals)}</td>}
+                    {showSupplier && (
+                      <td data-testid="document-payment-status">
+                        {badge ? (
+                          <span style={{ padding: '3px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: badge.color, background: badge.background }}>
+                            {badge.label}
+                          </span>
+                        ) : '—'}
+                      </td>
+                    )}
                     <td>{row.created_by_name}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(row.completed_at || row.created_at)}</td>
                   </tr>

@@ -68,6 +68,7 @@ const PERMISSION_DESCRIPTIONS = {
   view_cost_price: 'Tovarning tannarxi va do‘kon foydasini ko‘rish (Maxfiy)',
   view_supplier: 'Tovarlarni qaysi ta’minotchi keltirganini ko‘rish (Maxfiy)',
   manage_suppliers: 'Ta’minotchi kartalarini qo‘shish, tahrirlash va arxivlash',
+  pay_supplier: 'Ta’minotchiga to‘lov qilish va qaytgan pulni yozish (tannarx ruxsati ham kerak; naqdi kassa smenasidan)',
   view_stock: 'Ombordagi tovarlar qoldig‘i va zaxirani ko‘rish',
   add_stock_intake: 'Omborga tovarlarni tezkor qabul qilish (Kirim)',
   adjust_stock: 'Ombor qoldiqlarini qo‘lda inventarizatsiya/tuzatish',

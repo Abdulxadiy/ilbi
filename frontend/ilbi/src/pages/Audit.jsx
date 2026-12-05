@@ -80,6 +80,8 @@ export default function Audit() {
     warehouse_document_complete: 'Ombor hujjati yakunlandi',
     warehouse_document_cancel: 'Ombor hujjati bekor qilindi',
     supplier_change: 'Ta’minotchi kartasi o‘zgartirildi',
+    supplier_payment: 'Ta’minotchi bilan hisob-kitob',
+    supplier_balance_correction: 'Ta’minotchi balansi tuzatildi',
     tenant_transfer_receive: 'Transfer qabul qilindi',
     tenant_transfer_discrepancy: 'Transfer tafovuti',
     tenant_transfer_return: 'Transfer qaytdi',

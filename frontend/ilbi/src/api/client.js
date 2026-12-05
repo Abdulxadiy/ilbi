@@ -751,6 +751,12 @@ export const suppliersApi = {
   }),
   historyNames: (options = {}) => request('/inventory/supplier-directory/history/', options),
   importHistory: () => request('/inventory/supplier-directory/history/', { method: 'POST', body: JSON.stringify({}) }),
+  // What the shop owes suppliers (needs catalog.view_cost_price).
+  summary: (options = {}) => request('/inventory/supplier-directory/summary/', options),
+  ledger: (id, params = {}, options = {}) => request(`/inventory/supplier-directory/${id}/ledger/?${queryString(params)}`, options),
+  exportLedger: (id, params = {}) => request(`/inventory/supplier-directory/${id}/ledger/export/?${queryString(params)}`, { responseType: 'blob' }),
+  pay: (id, data) => request(`/inventory/supplier-directory/${id}/payments/`, { method: 'POST', body: JSON.stringify(data) }),
+  correct: (id, data) => request(`/inventory/supplier-directory/${id}/corrections/`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export const salesApi = {

@@ -139,6 +139,7 @@ export const ROLE_PRESETS = [
       'view_sale',
       'view_cost_price',
       'view_supplier',
+      'pay_supplier',
       'record_debt_payment',
       'view_product',
       'view_category',

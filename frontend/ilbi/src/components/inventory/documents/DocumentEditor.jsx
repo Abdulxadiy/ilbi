@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, Wallet, XCircle } from 'lucide-react';
 import { documentsApi, inventoryApi, suppliersApi } from '../../../api/client';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useTenant } from '../../../context/TenantContext';
@@ -11,6 +11,8 @@ import { printInvoiceA4 } from '../../common/InvoiceA4Modal';
 import CustomSelect from '../../common/CustomSelect';
 import IlbiLoader from '../../common/IlbiLoader';
 import Modal from '../../common/Modal';
+import SupplierPaymentModal from '../suppliers/SupplierPaymentModal';
+import { amountsText, paymentBadge, remainingTotals } from '../suppliers/supplierMoney';
 import DocumentPrintSheet from './DocumentPrintSheet';
 import VariantSearchBox from './VariantSearchBox';
 import {
@@ -19,7 +21,7 @@ import {
 } from './documentModel';
 import { usePermission } from './usePermission';
 
-const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', note: '' };
+const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '' };
 const PRINT_ID = 'printable-warehouse-document';
 
 function headerFromServer(document) {
@@ -27,6 +29,7 @@ function headerFromServer(document) {
     supplierId: document.supplier ? String(document.supplier) : '',
     invoiceNumber: document.invoice_number || '',
     invoiceDate: document.invoice_date || '',
+    paymentDueOn: document.payment_due_on || '',
     note: document.note || '',
   };
 }
@@ -55,6 +58,7 @@ function HeaderSummary({ document, kind, showSupplier }) {
     rows.push(['Faktura (nakladnoy)', document.invoice_number
       ? `№ ${document.invoice_number}${document.invoice_date ? `, ${formatDate(document.invoice_date)}` : ''}` : '—']);
   }
+  if (kind === 'intake' && showSupplier && document.payment_due_on) rows.push(['To‘lov muddati', formatDate(document.payment_due_on)]);
   rows.push([kind === 'write_off' ? 'Izoh (komissiya, sabab tafsiloti)' : 'Izoh', document.note || '—']);
   return (
     <dl className="glass-card" data-testid="document-header" style={{ padding: 18, margin: 0, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
@@ -98,6 +102,26 @@ function LineBatchSelect({ line, disabled, onChange }) {
         </option>
       ))}
     </select>
+  );
+}
+
+/** A completed intake's debt to its supplier: how much is paid, what is left, and a way to pay it. */
+function PaymentPanel({ document, showCost, canPay, onPay }) {
+  const badge = paymentBadge(document);
+  if (!badge) return null;
+  const left = showCost ? remainingTotals(document) : {};
+  return (
+    <div className="glass-card" data-testid="document-payment" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
+        <span>To‘lov holati: <span style={{ padding: '3px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, color: badge.color, background: badge.background }}>{badge.label}</span></span>
+        {showCost && <span>To‘langan: <strong>{amountsText(document.paid_totals) === '—' ? '0' : amountsText(document.paid_totals)}</strong></span>}
+        {showCost && Object.keys(left).length > 0 && <span>Qoldi: <strong data-testid="document-payment-left">{amountsText(left)}</strong></span>}
+        {document.payment_due_on && <span>Muddat: <strong>{formatDate(document.payment_due_on)}</strong></span>}
+      </div>
+      {canPay && document.payment_status !== 'paid' && (
+        <button type="button" className="btn btn-primary" onClick={onPay}><Wallet size={16} /> To‘lash</button>
+      )}
+    </div>
   );
 }
 
@@ -165,6 +189,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [payingSupplier, setPayingSupplier] = useState(null);
   const completionKey = useRef(null);
   const createdId = useRef(null);
   const quantityRefs = useRef({});
@@ -176,6 +201,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   const showCost = can('catalog.view_cost_price');
   const showSupplier = can('inventory.view_supplier') && kind !== 'write_off';
   const canManageSuppliers = can('inventory.manage_suppliers');
+  const canPay = showCost && showSupplier && can('inventory.pay_supplier');
 
   const applyDocument = useCallback(data => {
     const nextHeader = headerFromServer(data);
@@ -252,6 +278,7 @@ export default function DocumentEditor({ documentId, newKind }) {
     supplier_id: kind === 'write_off' || !showSupplier ? undefined : (header.supplierId ? Number(header.supplierId) : null),
     invoice_number: header.invoiceNumber.trim(),
     invoice_date: header.invoiceDate || null,
+    payment_due_on: kind === 'intake' && showSupplier ? (header.paymentDueOn || null) : undefined,
     note: header.note.trim(),
     lines: lines.map(line => linePayload(line, kind)),
   });
@@ -266,6 +293,7 @@ export default function DocumentEditor({ documentId, newKind }) {
     if (problems.length) { report(problems); return null; }
     const body = payload();
     if (body.supplier_id === undefined) delete body.supplier_id;
+    if (body.payment_due_on === undefined) delete body.payment_due_on;
     const data = document
       ? await documentsApi.update(document.id, body)
       : await documentsApi.create({ ...body, kind, idempotency_key: newKey() });
@@ -322,6 +350,16 @@ export default function DocumentEditor({ documentId, newKind }) {
     const blob = await documentsApi.exportExcel(document.id);
     downloadFile(blob, `ilbi-${document.display_number}.xlsx`);
   });
+
+  const onPay = () => run('pay', async () => {
+    // The card brings the supplier's current balance into the payment form.
+    setPayingSupplier(await suppliersApi.get(document.supplier));
+  });
+
+  const onPaid = () => {
+    setPayingSupplier(null);
+    documentsApi.get(document.id).then(applyDocument).catch(error => toast.error(error.message));
+  };
 
   const onPrint = () => {
     if (!document) return;
@@ -420,6 +458,9 @@ export default function DocumentEditor({ documentId, newKind }) {
       )}
 
       {!editable && document && <HeaderSummary document={document} kind={kind} showSupplier={showSupplier} />}
+      {document?.status === 'completed' && showSupplier && (
+        <PaymentPanel document={document} showCost={showCost} canPay={canPay && Boolean(document.supplier)} onPay={onPay} />
+      )}
       {editable && (
       <div className="glass-card" style={{ padding: 18, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         {showSupplier && (
@@ -456,6 +497,13 @@ export default function DocumentEditor({ documentId, newKind }) {
             <span style={{ fontSize: 13, fontWeight: 600 }}>Faktura sanasi</span>
             <input className="input-field" type="date" value={header.invoiceDate}
               onChange={event => setHeader(current => ({ ...current, invoiceDate: event.target.value }))} />
+          </label>
+        )}
+        {kind === 'intake' && showSupplier && (
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>To‘lov muddati</span>
+            <input className="input-field" type="date" value={header.paymentDueOn} aria-label="To‘lov muddati"
+              onChange={event => setHeader(current => ({ ...current, paymentDueOn: event.target.value }))} />
           </label>
         )}
         <label style={{ display: 'grid', gap: 6, gridColumn: kind === 'write_off' ? '1 / -1' : undefined }}>
@@ -610,6 +658,15 @@ export default function DocumentEditor({ documentId, newKind }) {
           showCost={showCost}
           showSupplier={showSupplier}
           totals={totals}
+        />
+      )}
+
+      {canPay && (
+        <SupplierPaymentModal
+          supplier={payingSupplier}
+          document={payingSupplier ? document : null}
+          onClose={() => setPayingSupplier(null)}
+          onPaid={onPaid}
         />
       )}
 
