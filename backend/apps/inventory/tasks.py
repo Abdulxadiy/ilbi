@@ -89,7 +89,6 @@ def check_and_send_low_stock_reports_task():
     match the current time window, and dispatches send_low_stock_report_for_tenant_task.
     """
     now = timezone.localtime()
-    current_time = now.time()
     today = now.date()
 
     tenants = Tenant.objects.filter(is_active=True)

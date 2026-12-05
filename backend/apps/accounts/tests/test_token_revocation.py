@@ -1,7 +1,7 @@
 import pytest
 from rest_framework.test import APIClient
 from rest_framework import status
-from tests.factories import OwnerFactory, StaffFactory, TenantFactory
+from tests.factories import StaffFactory
 from apps.accounts.services.employee_service import EmployeeService
 from api.v1.accounts.views.misc import issue_tokens
 

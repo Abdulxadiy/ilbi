@@ -1,5 +1,4 @@
 from apps.core.event_clock import EventDateTimeField
-from decimal import Decimal
 from django.db import models
 from apps.core.models import BaseModel
 

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
@@ -19,6 +20,8 @@ from apps.sales.services.debt_service import DebtService
 from apps.sales.taxes import calculate_line
 from apps.tenants.models import SellerProfile
 from apps.tenants.receipt_settings import receipt_settings
+
+logger = logging.getLogger(__name__)
 
 
 class SaleServiceError(Exception):
@@ -270,7 +273,8 @@ class SaleService:
                         if st:
                             stock_qty = st.quantity
                     except Exception:
-                        pass
+                        # The shortage is still reported, only without the amount left.
+                        logger.warning("Could not read the stock left for a shortage message", exc_info=True)
                     product_label = variant.product.name
                     if variant.name and variant.name.lower() != 'standart' and variant.name != variant.product.name:
                         product_label = f"{variant.product.name} ({variant.name})"

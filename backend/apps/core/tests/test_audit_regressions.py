@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 from decimal import Decimal as D
 from threading import Barrier
 from unittest.mock import patch

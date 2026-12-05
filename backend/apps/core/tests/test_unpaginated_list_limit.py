@@ -13,7 +13,7 @@ from apps.inventory.models import Stock, StockBatch, StockMovement, TenantTransf
 from apps.sales.models import Notification, Sale
 from apps.tenants.models import SellerProfile
 from tests.factories import (
-    CategoryFactory, CounterpartyFactory, DebtPaymentFactory, EmployeeFactory, OwnerFactory, ProductFactory,
+    CategoryFactory, CounterpartyFactory, DebtPaymentFactory, EmployeeFactory, ProductFactory,
     ProductVariantFactory, SaleFactory, SaleItemFactory, TenantFactory,
 )
 

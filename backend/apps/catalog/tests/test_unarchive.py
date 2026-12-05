@@ -3,11 +3,11 @@ import datetime
 import pytest
 from rest_framework.test import APIClient
 
-from apps.catalog.models import Product, ProductVariant
+from apps.catalog.models import Product
 from apps.catalog.services import ProductService
 from apps.inventory.models import StockBatch
 from apps.permissions.models import Permission
-from tests.factories import CategoryFactory, EmployeeFactory, StaffFactory, TenantFactory
+from tests.factories import CategoryFactory, EmployeeFactory, StaffFactory
 
 pytestmark = pytest.mark.django_db
 

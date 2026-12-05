@@ -3,10 +3,10 @@ import pytest
 from decimal import Decimal
 from unittest.mock import patch
 
-from apps.sales.models import Counterparty, DebtPayment, Notification
+from apps.sales.models import Notification
 from apps.sales.services import DebtService, DebtServiceError
 from apps.tg_bot.models import TelegramContact
-from tests.factories import CounterpartyFactory, OwnerFactory, StaffFactory, PlatformAdminFactory
+from tests.factories import CounterpartyFactory
 
 pytestmark = pytest.mark.django_db
 

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import datetime, date, timedelta
+from datetime import date
 import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -7,7 +7,7 @@ from rest_framework import status
 
 from apps.analytics.services.analytics_service import AnalyticsService, AnalyticsServiceError
 from apps.permissions.models import Permission
-from apps.sales.models import Sale, SaleItem, Counterparty
+from apps.sales.models import Sale, SaleItem
 from tests.factories import (
     TenantFactory,
     OwnerFactory,

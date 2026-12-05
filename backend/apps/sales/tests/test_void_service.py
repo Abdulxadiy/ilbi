@@ -4,13 +4,9 @@ import pytest
 from django.utils import timezone
 
 from apps.inventory.services import StockService
-from apps.inventory.models import StockMovement
-from apps.sales.models import Sale, SaleItem, SaleVoidLog, Notification
+from apps.sales.models import Sale, SaleItem, SaleVoidLog
 from apps.sales.services import SaleService, VoidService, VoidServiceError
 from tests.factories import (
-    TenantFactory,
-    OwnerFactory,
-    StaffFactory,
     CategoryFactory,
     ProductFactory,
     ProductVariantFactory,

@@ -3,13 +3,12 @@
 
 import os
 from pathlib import Path
-from decimal import Decimal
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from PIL import Image, ImageDraw, ImageFont
 
 from apps.tenants.models import Tenant
-from apps.catalog.models import Product, ProductVariant
+from apps.catalog.models import Product
 
 
 PRODUCTS_METADATA = {

@@ -4,16 +4,14 @@ from datetime import timedelta
 from django.utils import timezone
 from django.test import override_settings
 
-from apps.catalog.models import Category, Product, ProductVariant
 from apps.inventory.services import StockService, StockServiceError
 from apps.inventory.models import StockMovement
-from apps.sales.models import Sale, SaleItem, Notification
+from apps.sales.models import Sale, Notification
 from apps.sales.services import SaleService, SaleServiceError
 from apps.tenants.models import SellerProfile
 from tests.factories import (
     TenantFactory,
     OwnerFactory,
-    StaffFactory,
     CategoryFactory,
     ProductFactory,
     ProductVariantFactory,

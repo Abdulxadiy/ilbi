@@ -11,13 +11,9 @@ from apps.sales.models import Sale, SaleItem
 from apps.sales.services.void_service import VoidService
 from apps.tenants.services import TenantService
 from tests.factories import (
-    CategoryFactory,
-    EmployeeFactory,
     OwnerFactory,
-    PlatformAdminFactory,
     ProductVariantFactory,
     StaffFactory,
-    TenantFactory,
 )
 
 pytestmark = pytest.mark.django_db

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.services import ProductService, ProductServiceError
-from tests.factories import CategoryFactory, ProductFactory, ProductVariantFactory, TenantFactory
+from tests.factories import CategoryFactory, ProductFactory, ProductVariantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -128,7 +128,6 @@ class TestProductArchive:
 import io
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
-from apps.catalog.models import ProductImage
 from apps.core.utils.image_optimizer import optimize_image
 
 
@@ -159,8 +158,8 @@ class TestProductGalleryImages:
         )
 
         img1 = ProductService.add_image(product=product, image_file=self._create_sample_image())
-        img2 = ProductService.add_image(product=product, image_file=self._create_sample_image())
-        img3 = ProductService.add_image(product=product, image_file=self._create_sample_image())
+        ProductService.add_image(product=product, image_file=self._create_sample_image())
+        ProductService.add_image(product=product, image_file=self._create_sample_image())
         assert product.gallery_images.count() == 3
 
         # 4th image must be rejected

@@ -7,7 +7,7 @@ from django.db.models import Sum, Q, F, Case, When, Count, Max, Min
 from django.db.models.functions import Coalesce, TruncDate
 
 from apps.sales.models import Sale, SaleItem, Counterparty, DebtPayment
-from apps.sales.quantities import effective_quantity, effective_quantity_expression
+from apps.sales.quantities import effective_quantity_expression
 from apps.inventory.models import Stock
 from apps.catalog.models import ProductVariant
 
@@ -45,7 +45,7 @@ class AnalyticsService:
                 s_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
                 e_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
             except ValueError:
-                raise AnalyticsServiceError("Sana formati YYYY-MM-DD bo'lishi kerak.")
+                raise AnalyticsServiceError("Sana formati YYYY-MM-DD bo'lishi kerak.") from None
             if s_date > e_date:
                 raise AnalyticsServiceError("start_date end_date dan katta bo'lishi mumkin emas.")
             start_dt = timezone.make_aware(datetime.combine(s_date, time.min))

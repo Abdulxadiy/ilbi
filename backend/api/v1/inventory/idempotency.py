@@ -66,7 +66,7 @@ def keyed_inventory_mutation(resource_kind, operation=None):
             try:
                 key = UUID(str(value))
             except (ValueError, TypeError, AttributeError):
-                raise ValidationError({'idempotency_key': ['Amal uchun haqiqiy UUID kaliti kerak.']})
+                raise ValidationError({'idempotency_key': ['Amal uchun haqiqiy UUID kaliti kerak.']}) from None
             kind = operation or 'stock.' + view.service_method_name
             payload = {name: item for name, item in request.data.items() if name != 'idempotency_key'}
             digest = hashlib.sha256(json.dumps(

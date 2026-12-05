@@ -11,9 +11,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# Kinds of findings the backend had when the gate was introduced (ruff 0.17, 2026-12-04).
-# Fixing one means deleting it here and in the workflow; nothing may be added.
-BACKEND_DEBT = {"E501", "I001", "F401", "E702", "E402", "F403", "F841", "S110", "B904", "F811", "F405"}
+# Kinds of findings the backend still has (ruff 0.17). On 2026-12-04 there were 11;
+# CODE-01 (2026-12-05) fixed the seven that can hide bugs (F401, F403, F405, F811,
+# F841, B904, S110). The rest are layout only. Fixing one means deleting it here and
+# in the workflow; nothing may be added.
+BACKEND_DEBT = {"E501", "I001", "E702", "E402"}
 # Warnings the web code still has (105 on 2026-12-04; 62 after FE-02 on 2026-12-05).
 # Like the backend list, this number may only go down.
 FRONTEND_WARNINGS = 62

@@ -98,7 +98,7 @@ jobs:
       # Every rule the project selects (pyproject.toml: E, F, I, B, S) must pass,
       # except the kinds that existing code still breaks. That list may only get
       # shorter: remove a code once its findings are fixed (audit OPS-12, CODE-01).
-      - run: uv run ruff check . --ignore E501,I001,F401,E702,E402,F403,F841,S110,B904,F811,F405
+      - run: uv run ruff check . --ignore E501,I001,E702,E402
       - run: uv run python manage.py spectacular --settings=config.settings_test --validate --fail-on-warn --file /tmp/schema.yaml
       - name: Tests
         run: uv run pytest -q

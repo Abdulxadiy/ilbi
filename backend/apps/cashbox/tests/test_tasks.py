@@ -5,7 +5,6 @@ from django.utils import timezone
 
 from apps.cashbox.tasks import send_daily_report_for_tenant_task, check_and_send_daily_reports_task
 from apps.tg_bot.models import TelegramContact
-from tests.factories import TenantFactory, OwnerFactory
 
 pytestmark = pytest.mark.django_db
 

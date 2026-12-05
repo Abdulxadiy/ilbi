@@ -290,7 +290,7 @@ class TestEditAndDeleteCategoryAndProduct:
 
     def test_delete_product_hard_deletes_when_no_sales(self, api_client, staff_with_permission, tenant):
         from tests.factories import ProductFactory, ProductVariantFactory
-        from apps.catalog.models import Product, ProductVariant
+        from apps.catalog.models import Product
         prod = ProductFactory(tenant=tenant, name="O'chadigan Tovar")
         ProductVariantFactory(tenant=tenant, product=prod)
         api_client.force_authenticate(user=staff_with_permission)
@@ -301,7 +301,6 @@ class TestEditAndDeleteCategoryAndProduct:
 
     def test_delete_product_archives_when_has_sales(self, api_client, staff_with_permission, tenant):
         from tests.factories import ProductFactory, ProductVariantFactory, SaleFactory, SaleItemFactory
-        from apps.catalog.models import Product
         prod = ProductFactory(tenant=tenant, name="Sotilgan Tovar")
         var = ProductVariantFactory(tenant=tenant, product=prod)
         sale = SaleFactory(tenant=tenant)

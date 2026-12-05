@@ -12,3 +12,20 @@ from .product_views import (
     ProductImageUploadView,
     ProductImageDeleteView,
 )
+
+__all__ = [
+    "CategoryListCreateView",
+    "CategoryDetailView",
+    "CategoryArchiveView",
+    "ProductListCreateView",
+    "ProductDetailView",
+    "ProductArchiveView",
+    "ProductUnarchiveView",
+    "ProductVariantListView",
+    "ProductVariantCreateView",
+    "ProductVariantDetailView",
+    "ProductVariantArchiveView",
+    "ProductVariantUnarchiveView",
+    "ProductImageUploadView",
+    "ProductImageDeleteView",
+]

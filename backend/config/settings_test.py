@@ -42,6 +42,7 @@ os.environ["USE_MINIO"] = "False"
 # call (for the default .env) runs WITHOUT override=True, so it can't
 # clobber the .env.test values we just set.
 from .settings import *  # noqa: F401,F403,E402  (reuse INSTALLED_APPS, REST_FRAMEWORK, etc.)
+from .settings import CACHES  # noqa: E402  (named, because it is changed below)
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 

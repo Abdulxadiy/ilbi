@@ -10,7 +10,6 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.cashbox.models import DailyCashReport
-from apps.inventory.models import Stock
 from apps.inventory.services import StockService
 from apps.permissions.models import Permission
 from apps.sales.models import DebtPayment

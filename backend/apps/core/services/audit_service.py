@@ -2,7 +2,7 @@
 Service layer for recording immutable audit logs across ILBI.
 """
 from typing import Any
-from apps.core.models import AuditLog, AuditAction
+from apps.core.models import AuditLog
 
 
 def get_client_ip(request) -> str | None:

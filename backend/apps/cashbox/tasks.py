@@ -1,12 +1,10 @@
 import logging
-from datetime import datetime
 from decimal import Decimal
 from celery import shared_task
 from django.utils import timezone
 from django.db import transaction
 
 from apps.tenants.models import Tenant
-from apps.cashbox.models import DailyCashReport
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.tg_bot.models import TelegramContact
 from apps.sales.tasks import send_async_telegram_message_task

@@ -1,4 +1,3 @@
-from tests.factories import EmployeeFactory
 from decimal import Decimal
 
 import pytest

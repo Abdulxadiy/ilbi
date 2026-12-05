@@ -8,7 +8,7 @@ from django.core import mail
 from rest_framework.test import APIClient
 
 from apps.accounts.services import password_reset_service as service
-from tests.factories import EmployeeFactory, StaffFactory, TenantFactory
+from tests.factories import EmployeeFactory, StaffFactory
 
 pytestmark = pytest.mark.django_db
 

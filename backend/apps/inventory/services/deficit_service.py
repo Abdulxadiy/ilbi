@@ -2,7 +2,7 @@ import logging
 from decimal import Decimal
 from datetime import timedelta
 from django.utils import timezone
-from django.db.models import Sum, F, DecimalField, Q
+from django.db.models import Sum, DecimalField, Q
 
 from apps.sales.models import Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression

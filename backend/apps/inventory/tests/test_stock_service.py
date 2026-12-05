@@ -4,7 +4,7 @@ import pytest
 
 from apps.inventory.models import Stock, StockMovement
 from apps.inventory.services import StockService, StockServiceError
-from tests.factories import ProductVariantFactory, StaffFactory, TenantFactory
+from tests.factories import ProductVariantFactory, StaffFactory
 
 pytestmark = pytest.mark.django_db
 
