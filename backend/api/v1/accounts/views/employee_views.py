@@ -1,8 +1,8 @@
+"""Views for hiring and firing employees within a tenant."""
+
 from drf_spectacular.utils import extend_schema
 
 from api.schema import optional_pagination
-
-"""Views for hiring and firing employees within a tenant."""
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404

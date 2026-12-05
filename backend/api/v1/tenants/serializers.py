@@ -268,38 +268,12 @@ class TenantAdminSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
         return None
 
 
-class TenantOwnerSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
+class TenantOwnerSerializer(TenantAdminSerializer):
     """View for the tenant's own owner. Sees everything, edits settings and description."""
 
-    owner_details = serializers.SerializerMethodField()
-    receipt_settings = serializers.SerializerMethodField()
-    settings_revision = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Tenant
-        fields = [
-            "id", "name", "owner", "owner_details", "description", "is_active",
-            "usd_rate", "daily_report_time", "daily_report_target", "shift_report_target",
-            "telegram_group_id", "notify_web_reports", "notify_on_sale", "notify_on_debt",
-            "low_stock_report_target", "low_stock_report_time", "low_stock_frequency",
-            "low_stock_weekday", "low_stock_day_of_month", "notify_web_low_stock",
-            "last_low_stock_report_sent_at",
-            "receipt_header", "receipt_footer", "receipt_phone", "created_at", "address", "receipt_settings",
-        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision"]
+    # What the platform administrator sees, except that the platform names the shop.
+    class Meta(TenantAdminSerializer.Meta):
         read_only_fields = ["id", "name", "owner", "is_active", "last_low_stock_report_sent_at", "created_at"]
-
-    def get_owner_details(self, obj) -> dict | None:
-        if obj.owner:
-            return {
-                "id": obj.owner.id,
-                "phone_number": obj.owner.phone_number,
-                "contact_phone": obj.owner.contact_phone,
-                "email": obj.owner.email,
-                "first_name": obj.owner.first_name,
-                "last_name": obj.owner.last_name,
-                "username": obj.owner.username,
-            }
-        return None
 
 
 class TenantStaffSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):

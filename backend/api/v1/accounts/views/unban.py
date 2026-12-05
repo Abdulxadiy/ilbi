@@ -1,6 +1,3 @@
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
-
 """
 View for restoring access to a permanently-banned account.
 
@@ -22,6 +19,10 @@ edge case is deliberately left to shell/DB access for now, same as
 platform_admin creation itself (createsuperuser-only, see roadmap
 "5. Ochiq dizayn" F).
 """
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView

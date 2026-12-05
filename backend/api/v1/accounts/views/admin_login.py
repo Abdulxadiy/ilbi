@@ -1,12 +1,12 @@
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
-
 """
 Admin-panel login for staff / owner / platform_admin: username + password,
 Telegram contact gate, then an OTP as a second factor. Separate from the customer
 phone-OTP login in login.py -- different audience, different
 security requirements.
 """
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from apps.accounts.services import login_throttle, login_ticket_service, otp_services, password_reset_service
 from apps.accounts.services.demo_access_service import DemoAccessService

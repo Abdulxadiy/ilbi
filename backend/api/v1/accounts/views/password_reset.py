@@ -1,6 +1,3 @@
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
-
 """Views for the one-time magic-link password setup / reset flow.
 
 Both endpoints are intentionally *unauthenticated* — a brand-new employee who
@@ -24,6 +21,9 @@ Flow
    verification until 2FA login or their original 24-hour expiry; reset links
    remain single-use.
 """
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny

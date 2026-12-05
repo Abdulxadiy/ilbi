@@ -1,9 +1,9 @@
+"""View for tenant creation and management."""
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
 from api.schema import optional_pagination
-
-"""View for tenant creation and management."""
 
 import logging
 
