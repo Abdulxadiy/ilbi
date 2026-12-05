@@ -12,7 +12,8 @@ try {
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await launchBrowser({ width: 1280, height: 1000 });
-  async function wait(expression) { for (let i = 0; i < 150; i++) { if (await browser.evaluate(`Boolean(${expression})`)) return; await pause(100); } throw Error('Timeout: ' + expression); }
+  // A page that is still loading has no body for a moment: ask again instead of failing at once.
+  async function wait(expression) { for (let i = 0; i < 150; i++) { if (await browser.evaluate(`Boolean(${expression})`).catch(() => false)) return; await pause(100); } throw Error('Timeout: ' + expression); }
   async function visit(mode) { await browser.call('Page.navigate', { url: origin + '/tests/browser/securityPages.html?mode=' + mode }); }
   async function click(label) { await browser.evaluate(`(() => { const button = [...document.querySelectorAll('button')].find(node => node.innerText.trim() === ${JSON.stringify(label)}); if (!button) throw Error('Missing button'); button.click(); })()`); await pause(50); }
   async function fill(field, value) { await browser.evaluate(`(() => { const node = document.querySelector('[data-api-field="${field}"]'); node.focus(); node.select(); })()`); await browser.call('Input.insertText', { text: value }); }
