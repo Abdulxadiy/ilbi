@@ -269,12 +269,14 @@ def documentation_image(request, filename):
     import re
 
     from django.http import FileResponse, Http404
-    if request.method not in ('GET', 'HEAD') or not re.fullmatch(r'[a-z0-9_-]+\.png', filename):
+    # Guides use WebP (about a fifth of the PNG size); PNG stays allowed for older files.
+    match = re.fullmatch(r'[a-z0-9_-]+\.(png|webp)', filename)
+    if request.method not in ('GET', 'HEAD') or not match:
         raise Http404
     path = _get_docs_root() / 'rasmlar' / 'focused' / filename
     if not path.is_file():
         raise Http404
-    response = FileResponse(path.open('rb'), content_type='image/png')
+    response = FileResponse(path.open('rb'), content_type=f'image/{match.group(1)}')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'public, max-age=3600'
     return response

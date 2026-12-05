@@ -4,7 +4,7 @@ Yangilangan: **2026-10-14**. Rasmlar hozirgi interfeysning kerakli qismlaridan, 
 
 ## 1. Tizimga kirish
 
-![Login maydonlari — foydalanuvchi nomi va parol](../rasmlar/focused/login_fields.png)
+![Login maydonlari — foydalanuvchi nomi va parol](../rasmlar/focused/login_fields.webp)
 
 1. Username, telefon yoki emailingizni kiriting.
 2. Shaxsiy parolingizni kiriting va davom eting. Telegram ulanishi so‘ralsa, ekrandagi bot havolasini ochib kontaktingizni ulashing, keyin kelgan OTP’ni kiriting.
@@ -16,11 +16,11 @@ Parol esdan chiqsa login oynasidagi tiklash amalidan foydalaning. Yordam markazi
 1. POS qidiruviga nom yoki shtrix-kod yozing; skaner bilan ham qo‘shish mumkin.
 2. Savatdagi variant, miqdor va narxni tekshiring. Hamkor narxi faqat tegishli holatda qo‘llanadi.
 
-![POS — savatni tekshirgandan keyin to‘lovga o‘tish](../rasmlar/focused/pos_cart.png)
+![POS — savatni tekshirgandan keyin to‘lovga o‘tish](../rasmlar/focused/pos_cart.webp)
 
 1. Savat tayyor bo‘lgach **To‘lovga O‘tish**ni bosing.
 
-![To‘lov oynasi — usul va naqd summa](../rasmlar/focused/pos_payment.png)
+![To‘lov oynasi — usul va naqd summa](../rasmlar/focused/pos_payment.webp)
 
 1. Naqd, karta yoki nasiya turini tanlang. Nasiya uchun mijozni tanlang.
 2. Naqd summani haqiqiy olingan pulga mos kiriting; qaytimni tekshiring va tasdiqlang.
@@ -31,7 +31,7 @@ Hozir chakana POS UZS bilan ishlaydi. Production savdosi fiskal integratsiya tay
 
 Ombor vakolati bo‘lsa **Ombor → + Tovar Kirimi**ni oching.
 
-![Kirim — tovar qidirish va omborga tasdiqlash](../rasmlar/focused/inventory_intake.png)
+![Kirim — tovar qidirish va omborga tasdiqlash](../rasmlar/focused/inventory_intake.webp)
 
 1. Tovar nomi yoki shtrix-kod orqali topib Enter bosing. Miqdor va tannarxni kiriting; kerak bo‘lsa partiya va yaroqlilik sanasini belgilang.
 2. Barcha qatorlarni faktura bilan tekshirib **Partiyani Tasdiqlash**ni bosing. Qoralama bilan tasdiqlangan kirimni aralashtirmang.
@@ -42,14 +42,14 @@ Ombor vakolati bo‘lsa **Ombor → + Tovar Kirimi**ni oching.
 
 Faqat egasi tegishli ruxsat bergan bo‘lsa **Qarzlar → Qarz To‘lash**ni ishlating.
 
-![Qarz to‘lovi — haqiqiy summa va tasdiqlash](../rasmlar/focused/debt_payment.png)
+![Qarz to‘lovi — haqiqiy summa va tasdiqlash](../rasmlar/focused/debt_payment.webp)
 
 1. Summani kiriting, naqd/karta va pul tushgan do‘konni tanlang.
 2. Saqlang va to‘lov tarixini tekshiring. Xatoni tuzatish uchun egaga murojaat qiling.
 
 ## 5. Kun yakuni
 
-![Smenani yopish — haqiqiy naqdni kiritish](../rasmlar/focused/shift_close.png)
+![Smenani yopish — haqiqiy naqdni kiritish](../rasmlar/focused/shift_close.webp)
 
 1. Kassadagi pullarni sanang; olingan natijani kiriting. Farq bo‘lsa sababini yozing.
 2. Smenani yoping va hisobotni tekshiring. Qayta yopishga urinmang; aloqa uzilsa avval holatini yangilang.

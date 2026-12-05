@@ -3,7 +3,7 @@
   "source": "ILBI React UI + isolated synthetic PostgreSQL fixtures",
   "images": [
     {
-      "file": "catalog_tools.png",
+      "file": "catalog_tools.webp",
       "route": "/catalog",
       "annotations": [
         "Excel / CSV",
@@ -13,7 +13,7 @@
       "data": "synthetic"
     },
     {
-      "file": "catalog_create.png",
+      "file": "catalog_create.webp",
       "route": "/catalog",
       "annotations": [
         "Mahsulot nomi",
@@ -23,7 +23,7 @@
       "data": "synthetic"
     },
     {
-      "file": "catalog_import.png",
+      "file": "catalog_import.webp",
       "route": "/catalog",
       "annotations": [
         "Shablonni oling",
@@ -34,7 +34,7 @@
       "data": "synthetic"
     },
     {
-      "file": "catalog_labels.png",
+      "file": "catalog_labels.webp",
       "route": "/catalog",
       "annotations": [
         "Qog‘oz turi",
@@ -45,7 +45,7 @@
       "data": "synthetic"
     },
     {
-      "file": "inventory_intake.png",
+      "file": "inventory_intake.webp",
       "route": "/inventory",
       "annotations": [
         "Qidirish + Enter",
@@ -55,7 +55,7 @@
       "data": "synthetic"
     },
     {
-      "file": "inventory_batches.png",
+      "file": "inventory_batches.webp",
       "route": "/inventory",
       "annotations": [
         "Partiyalar bo‘limi"
@@ -64,7 +64,7 @@
       "data": "synthetic"
     },
     {
-      "file": "pos_cart.png",
+      "file": "pos_cart.webp",
       "route": "/pos",
       "annotations": [
         "To‘lov oynasi"
@@ -73,7 +73,7 @@
       "data": "synthetic"
     },
     {
-      "file": "pos_payment.png",
+      "file": "pos_payment.webp",
       "route": "/pos",
       "annotations": [
         "To‘lov usuli",
@@ -83,7 +83,7 @@
       "data": "synthetic"
     },
     {
-      "file": "debt_payment.png",
+      "file": "debt_payment.webp",
       "route": "/debts",
       "annotations": [
         "To‘lov summasi",
@@ -93,7 +93,7 @@
       "data": "synthetic"
     },
     {
-      "file": "shift_close.png",
+      "file": "shift_close.webp",
       "route": "/shifts",
       "annotations": [
         "Sanab kiritilgan naqd",
@@ -103,7 +103,7 @@
       "data": "synthetic"
     },
     {
-      "file": "employees_actions.png",
+      "file": "employees_actions.webp",
       "route": "/employees",
       "annotations": [
         "Yangi xodim",
@@ -113,7 +113,7 @@
       "data": "synthetic"
     },
     {
-      "file": "tenant_switch.png",
+      "file": "tenant_switch.webp",
       "route": "/catalog",
       "annotations": [
         "Faol do‘kon"
@@ -122,7 +122,7 @@
       "data": "synthetic"
     },
     {
-      "file": "login_fields.png",
+      "file": "login_fields.webp",
       "route": "/login",
       "annotations": [
         "Login / telefon / email",
@@ -132,7 +132,7 @@
       "data": "synthetic"
     },
     {
-      "file": "support_guest.png",
+      "file": "support_guest.webp",
       "route": "/support",
       "annotations": [
         "Murojaat mavzusi",
@@ -142,7 +142,7 @@
       "data": "synthetic"
     },
     {
-      "file": "support_operator.png",
+      "file": "support_operator.webp",
       "route": "/support",
       "annotations": [
         "Suhbatni qabul qiling"
@@ -151,7 +151,7 @@
       "data": "synthetic"
     },
     {
-      "file": "support_reply.png",
+      "file": "support_reply.webp",
       "route": "/support",
       "annotations": [
         "Javob yuborish",

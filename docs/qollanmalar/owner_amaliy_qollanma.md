@@ -4,7 +4,7 @@ Yangilangan: **2026-10-14**. Rasmlar amaldagi interfeysdan, sun’iy demo ma’l
 
 ## 1. Ishni to‘g‘ri do‘kondan boshlang
 
-![Faol do‘kon tanlagichi — boshqa do‘konga o‘tish](../rasmlar/focused/tenant_switch.png)
+![Faol do‘kon tanlagichi — boshqa do‘konga o‘tish](../rasmlar/focused/tenant_switch.webp)
 
 1. Yuqoridagi do‘kon nomini bosing va ishlayotgan do‘koningizni tanlang.
 2. Katalog, ombor, qarz va kassadagi ma’lumotlar shu tanlovga bog‘liq. Amal qilishdan oldin nomni tekshiring.
@@ -13,12 +13,12 @@ Yangi sotuvchi profilini **Mening do‘konlarim**dan yuboring. Profil tasdiqlani
 
 ## 2. Mahsulot yaratish
 
-![Katalogdagi import va yangi mahsulot tugmalari](../rasmlar/focused/catalog_tools.png)
+![Katalogdagi import va yangi mahsulot tugmalari](../rasmlar/focused/catalog_tools.webp)
 
 1. Ko‘p tovarni birga kiritish uchun **Fayldan yuklash**ni tanlang.
 2. Bitta yangi tovar uchun **Yangi Tovar**ni bosing.
 
-![Yangi mahsulot oynasi — nom va kategoriya maydonlari](../rasmlar/focused/catalog_create.png)
+![Yangi mahsulot oynasi — nom va kategoriya maydonlari](../rasmlar/focused/catalog_create.webp)
 
 1. Mahsulot nomini yozing.
 2. Kategoriyani tanlang. Birlik, hamkor, minimal va sotuv narxlarini tekshiring. Boshlang‘ich qoldiq kerak bo‘lsa, kirim tanlovini yoqib miqdor va tannarx kiriting; aks holda tovar omborsiz yaratiladi.
@@ -33,7 +33,7 @@ Eski cheklarga hozirgi katalogdan yangi fiskal rekvizitlar yozilmaydi.
 
 ## 3. Excel/CSV import
 
-![Import oynasi — shablon, fayl va tekshirish](../rasmlar/focused/catalog_import.png)
+![Import oynasi — shablon, fayl va tekshirish](../rasmlar/focused/catalog_import.webp)
 
 1. **Shablonni yuklash**ni bosing va aynan shu ustunlardan foydalaning.
 2. To‘ldirilgan faylni tanlang. Limit: 1 000 qator, 8 MB. Sana `YYYY-MM-DD`, shtrix-kod matn ko‘rinishida bo‘lsin.
@@ -43,7 +43,7 @@ Eski cheklarga hozirgi katalogdan yangi fiskal rekvizitlar yozilmaydi.
 
 Mahsulot kartasidagi **Yorliq chop etish**ni bosing.
 
-![Yorliq oynasi — qog‘oz, o‘lcham va chop etish](../rasmlar/focused/catalog_labels.png)
+![Yorliq oynasi — qog‘oz, o‘lcham va chop etish](../rasmlar/focused/catalog_labels.webp)
 
 1. A4 yoki yorliq printerini tanlang.
 2. Eni, bo‘yi va nusxalar sonini kiriting. Faqat shtrix-kod kerak bo‘lsa nom va narx belgilashlarini o‘chiring.
@@ -53,12 +53,12 @@ Mahsulot kartasidagi **Yorliq chop etish**ni bosing.
 
 **Ombor → + Tovar Kirimi**ni oching.
 
-![Kirim oynasi — qidiruv, qatorlar va tasdiqlash](../rasmlar/focused/inventory_intake.png)
+![Kirim oynasi — qidiruv, qatorlar va tasdiqlash](../rasmlar/focused/inventory_intake.webp)
 
 1. Tovarni skanerlang yoki nomini yozib **Enter** bosing. Qatordagi miqdor va tannarxni fakturaga mos kiriting. Kerak bo‘lsa partiya va yaroqlilik sanasini yozing.
 2. Qatorlar va jami summani tekshirib **Partiyani Tasdiqlash**ni bosing. “Qoralama saqlandi” yozuvi kirim omborga o‘tdi degani emas.
 
-![Omborning partiyalar va yaroqlilik bo‘limi](../rasmlar/focused/inventory_batches.png)
+![Omborning partiyalar va yaroqlilik bo‘limi](../rasmlar/focused/inventory_batches.webp)
 
 1. **Partiyalar va yaroqlilik**ni ochib, kerakli mahsulot va muddat filtrini tanlang. Muddati o‘tgan yoki yaqinlashayotgan partiyalarni tekshiring.
 
@@ -68,11 +68,11 @@ Bir sotuvchining do‘konlari orasidagi ko‘chirish **Transferlar** orqali; bos
 
 Bu misol demo muhitidan. Hozir production POS fiskal integratsiya tayyor bo‘lguncha yopilgan; chakana chek UZS bilan yuritiladi.
 
-![POS savati — to‘lovga o‘tish tugmasi](../rasmlar/focused/pos_cart.png)
+![POS savati — to‘lovga o‘tish tugmasi](../rasmlar/focused/pos_cart.webp)
 
 1. Skaner yoki qidiruv bilan tovar qo‘shing. Savatdagi mahsulot, miqdor va narxlarni tekshirib **To‘lovga O‘tish**ni bosing.
 
-![To‘lov oynasi — usul va qabul qilingan summa](../rasmlar/focused/pos_payment.png)
+![To‘lov oynasi — usul va qabul qilingan summa](../rasmlar/focused/pos_payment.webp)
 
 1. Haqiqiy to‘lov usulini tanlang: naqd, karta yoki nasiya. Nasiya bo‘lsa mijozni tanlang.
 2. Naqd to‘lovda olingan summani kiriting, qaytimni tekshiring va tasdiqlang. USD kalkulyatori alohida hisoblash vositasi.
@@ -87,7 +87,7 @@ Offline chek havolasi serverga sinxronlangandan keyin ishlaydi. Hali yuborilmaga
 
 **Qarzlar**dan mijozni topib **Qarz To‘lash**ni bosing.
 
-![Qarz to‘lovi oynasi — summa va saqlash](../rasmlar/focused/debt_payment.png)
+![Qarz to‘lovi oynasi — summa va saqlash](../rasmlar/focused/debt_payment.webp)
 
 1. Haqiqiy olingan summani kiriting; valyuta, naqd/karta va pul tushgan do‘konni tekshiring.
 2. **To‘lovni Saqlash**ni bosing va tarixga yozilganini tekshiring. Bu amal ruxsatli xodimga ham berilishi mumkin; tuzatish egaga tegishli.
@@ -96,7 +96,7 @@ Offline chek havolasi serverga sinxronlangandan keyin ishlaydi. Hali yuborilmaga
 
 **Kassa va smena → Smenani Yopish (Z-Report)**ni oching.
 
-![Smenani yopish — sanalgan naqd va hisobot](../rasmlar/focused/shift_close.png)
+![Smenani yopish — sanalgan naqd va hisobot](../rasmlar/focused/shift_close.webp)
 
 1. Kassadagi haqiqiy naqdni sanab kiriting. Tafovut chiqsa sababini yozing.
 2. **Smenani Yopish & Z-Chek**ni bosing va hisobotni tekshiring. Telegramga yuborish do‘kon sozlamalariga bog‘liq.
@@ -119,7 +119,7 @@ Xodimga boshqarishni topshirish uchun ruxsatlar ichidagi **Do‘kon sozlamalarin
 (`tenants.manage_settings`)ni bering. Bu ruxsat chek/soliq, kurs va bildirishnoma sozlamalariga,
 shu jumladan sozlangan hisobotlarni qo‘lda jo‘natishga ham amal qiladi; boshqa do‘konga kirish bermaydi.
 
-![Xodimlar — qo‘shish va email taklifi](../rasmlar/focused/employees_actions.png)
+![Xodimlar — qo‘shish va email taklifi](../rasmlar/focused/employees_actions.webp)
 
 1. **Xodim qo‘shish** orqali shaxsiy telefon, lavozim va zarur ruxsatlarni belgilang.
 2. Email mavjud bo‘lsa **Emailga yuborish** orqali xavfsiz taklifni yuboring. Ruxsat tahriri, bloklash, arxivlash va ishdan bo‘shatish tugmalarini vazifasiga mos ishlating.

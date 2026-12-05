@@ -71,7 +71,7 @@ Images: PNG/JPEG/WebP, up to 2 MB and 16 megapixels. Pillow validates and re-enc
 
 The public help guides `yordam_uz`, `yordam_ru` and `yordam_en` supplement role-gated guides. Detailed role manuals remain in Uzbek. The support UI is translated into all three languages; this does not translate messages automatically.
 
-Focused synthetic screenshots are in `docs/rasmlar/focused`. `/api/v1/docs/images/<filename>.png` serves only that directory and a restricted PNG filename. Markdown uses `../rasmlar/focused/<filename>.png`; the viewer opens an enlarged dialog with zoom controls.
+Focused synthetic screenshots are in `docs/rasmlar/focused` as WebP (quality 85), about a fifth of the PNG size. `/api/v1/docs/images/<filename>.webp` serves only that directory and a restricted WebP or PNG filename. Markdown uses `../rasmlar/focused/<filename>.webp`; the viewer opens an enlarged dialog with zoom controls.
 
 ## Validation
 
@@ -93,7 +93,7 @@ AI will use approved documentation, filtered by the requester's role; guests mus
 
 ### Regenerating focused screenshots
 
-`scripts/capture_guides.cjs` captures actual UI regions and adds SVG arrows/number labels in the browser before taking each PNG. It does not manufacture screen contents. It also checks guest → operator replies, language switching and mobile persistence, and writes `docs/rasmlar/focused/manifest.json`.
+`scripts/capture_guides.cjs` captures actual UI regions and adds SVG arrows/number labels in the browser before taking each WebP screenshot (quality 85, through the DevTools protocol, since Playwright itself writes only PNG and JPEG). It does not manufacture screen contents. It also checks guest → operator replies, language switching and mobile persistence, and writes `docs/rasmlar/focused/manifest.json`.
 
 Use a disposable backend with `config.settings_test`-based settings, synthetic data from `seed_demo_platform`, disabled external email/Telegram delivery, and a Vite preview targeting that backend. Never point the script at a real customer instance. The script expects seeded `demo_owner` and `demo_admin` sessions in a private JSON file with this structure:
 
@@ -124,6 +124,6 @@ The app error boundary reloads the page without clearing local storage. Do not c
 
 ## ILBI screenshots and bot profile
 
-The 16 current focused PNG guides are regenerated with `scripts/capture_rebranding_guides.mjs` against an isolated synthetic preview. Set `ILBI_DOCS_AUTH_FILE` to a private fixture file containing `_meta.synthetic=true` and the matching `_meta.origin`; never use real account sessions. The script also verifies mobile login, both loading themes and reduced motion. Unused old full-screen screenshots and their duplicate public copies were removed; the documented `/api/v1/docs/images/` endpoint continues serving focused images.
+The 16 current focused WebP guides are regenerated with `scripts/capture_rebranding_guides.mjs` against an isolated synthetic preview. Set `ILBI_DOCS_AUTH_FILE` to a private fixture file containing `_meta.synthetic=true` and the matching `_meta.origin`; never use real account sessions. The script also verifies mobile login, both loading themes and reduced motion. Unused old full-screen screenshots and their duplicate public copies were removed; the documented `/api/v1/docs/images/` endpoint continues serving focused images.
 
 `branding/ilbi-bot-profile.json` is the reviewed public profile for `@ilbi_bot`. `scripts/update_bot_branding.py` checks the bot identity before applying names, descriptions, commands and avatar; matching updates are skipped. Credentials stay in ignored env files and no chat messages are sent by this command.

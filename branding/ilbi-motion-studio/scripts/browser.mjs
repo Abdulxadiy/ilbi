@@ -62,8 +62,8 @@ export async function launchBrowser({ width = 1920, height = 1080, reducedMotion
       }
       throw new Error(`Page did not initialize: ${url}; ${errors.join('; ')}`);
     },
-    async screenshot() {
-      const result = await call('Page.captureScreenshot', { format: 'png', fromSurface: true, optimizeForSpeed: true });
+    async screenshot({ format = 'png', quality } = {}) {
+      const result = await call('Page.captureScreenshot', { format, ...(quality ? { quality } : {}), fromSurface: true, optimizeForSpeed: true });
       return Buffer.from(result.data, 'base64');
     },
     async resize(width, height) { await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); },

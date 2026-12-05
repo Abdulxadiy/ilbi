@@ -286,16 +286,21 @@ def test_public_guides_exclude_private_manuals_and_images_are_real():
     assert client.get("/api/v1/docs/?doc=yordam_uz").status_code == 200
     assert client.get("/api/v1/docs/images/manifest.json").status_code == 404
     assert client.get("/api/v1/docs/images/missing.png").status_code == 404
-    response = client.get("/api/v1/docs/images/catalog_create.png")
-    assert response.status_code == 200 and response["Content-Type"] == "image/png"
-    response.close()
-    # Relative screenshot references must resolve both in Markdown and in the app.
+    assert client.get("/api/v1/docs/images/catalog_create.gif").status_code == 404
+    response = client.get("/api/v1/docs/images/catalog_create.webp")
+    assert response.status_code == 200 and response["Content-Type"] == "image/webp"
+    assert b"".join(response.streaming_content)[8:12] == b"WEBP"
+    # Relative screenshot references must resolve both in Markdown and in the app,
+    # and stay WebP: the PNG versions were five times heavier on a phone connection.
     import re
 
     root = Path(settings.BASE_DIR).parent / "docs"
+    references = []
     for doc in (root / "qollanmalar").glob("*.md"):
         for reference in re.findall(r"!\[[^\]]*\]\((\.\./rasmlar/focused/[^)]+)\)", doc.read_text()):
             assert (doc.parent / reference).is_file(), (doc.name, reference)
+            references.append(reference)
+    assert references and all(reference.endswith(".webp") for reference in references)
 
 
 def test_forwarded_prefix_cannot_bypass_guest_write_limit():

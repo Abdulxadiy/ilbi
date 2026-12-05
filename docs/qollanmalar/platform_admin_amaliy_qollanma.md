@@ -4,7 +4,7 @@ Yangilangan: **2026-10-16**. Rasmlar avvalgi asosiy oqimlardan, faqat sun’iy d
 
 ## 1. Kirish
 
-![Login — identifikator va parol](../rasmlar/focused/login_fields.png)
+![Login — identifikator va parol](../rasmlar/focused/login_fields.webp)
 
 1. Shaxsiy username, telefon yoki emailni kiriting.
 2. Parol va Telegramdan kelgan OTP’ni kiriting. Admin ham umumiy kirish himoyalariga bo‘ysunadi.
@@ -21,11 +21,11 @@ Bitta egada bir nechta do‘kon bo‘lishi mumkin. Tasdiqlangan sotuvchi profili
 
 **Yordam: Murojaatlar**ni oching. Holat filtri bilan kutilayotgan murojaatlarni tanlang; **Menga biriktirilgan** orqali o‘zingiz olganlarini ko‘ring.
 
-![Operator paneli — suhbatni qabul qilish](../rasmlar/focused/support_operator.png)
+![Operator paneli — suhbatni qabul qilish](../rasmlar/focused/support_operator.webp)
 
 1. Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
 
-![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.png)
+![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.webp)
 
 1. Javobni yozib **Yuborish**ni bosing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
 2. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
@@ -35,7 +35,7 @@ Telegramdagi havola faqat panelga olib keladi; javob shu yerda yoziladi. Operato
 
 ## 4. Xodimni boshqarish
 
-![Xodimlar paneli — qo‘shish va taklif havolasi](../rasmlar/focused/employees_actions.png)
+![Xodimlar paneli — qo‘shish va taklif havolasi](../rasmlar/focused/employees_actions.webp)
 
 1. **Xodim qo‘shish**ni tegishli do‘kon va vakolat doirasida ishlating.
 2. Hisob emaili to‘g‘ri bo‘lsa taklif havolasini yuboring. Bloklash, arxivlash, tiklash va bo‘shatish turli amallar; tarixni saqlagan holda keraklisini tanlang.
