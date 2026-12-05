@@ -397,7 +397,48 @@ try {
   // On a phone the POS shows no floating help button; the menu that is open here has the help centre.
   assert.equal(await chooser.evaluate('getComputedStyle(document.querySelector(".support-launcher")).display'), 'none');
   assert.equal(await chooser.evaluate('Boolean(document.querySelector(".sidebar .sidebar-support-widget"))'), true);
+  // The open drawer holds the focus: its close button has it and the page behind takes none.
+  // Closed, the drawer sits off screen and the keyboard never lands in it (audit UI-17).
+  const press = async (key, keyCode, text) => {
+    await chooser.call('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: keyCode, ...(text ? { text } : {}) });
+    await chooser.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: keyCode });
+  };
+  const drawerState = () => chooser.evaluate(`(() => ({
+    open: document.querySelector('.sidebar').classList.contains('mobile-open'),
+    drawerInert: document.querySelector('.sidebar').inert,
+    pageInert: document.querySelector('.main-content').inert,
+    focus: document.activeElement.getAttribute('aria-label') || document.activeElement.tagName,
+  }))()`);
+  await wait(chooser, 'document.activeElement.getAttribute("aria-label") === "Menyuni yopish"');
+  assert.deepEqual(await drawerState(), { open: true, drawerInert: false, pageInert: true, focus: 'Menyuni yopish' });
+  await press('Escape', 27);
+  await wait(chooser, '!document.querySelector(".sidebar").classList.contains("mobile-open")');
+  assert.deepEqual({ ...await drawerState(), focus: '' }, { open: false, drawerInert: true, pageInert: false, focus: '' });
+  await chooser.evaluate('document.activeElement.blur()');
+  const stops = [];
+  for (let step = 0; step < 6; step++) {
+    await press('Tab', 9);
+    stops.push(await chooser.evaluate('document.activeElement.closest(".sidebar") ? "sidebar" : (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName)'));
+  }
+  assert.ok(!stops.includes('sidebar') && stops.includes('Menyuni ochish'), `Tab stops on a phone: ${stops.join(', ')}`);
+  // Enter on the menu button opens the drawer with the focus inside; Escape brings it back to the button.
+  await chooser.evaluate('document.querySelector("[aria-label=\\"Menyuni ochish\\"]").focus()');
+  await press('Enter', 13, '\r');
+  await wait(chooser, 'document.querySelector(".sidebar").classList.contains("mobile-open") && document.activeElement.getAttribute("aria-label") === "Menyuni yopish"');
+  // The keyboard stays in the open drawer: Shift+Tab past its first control goes to its last one
+  // (the logout button), Tab past the last one back to the first (the logo link).
+  const tab = async shift => {
+    for (const type of ['keyDown', 'keyUp']) await chooser.call('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: shift ? 8 : 0 });
+    return chooser.evaluate('document.activeElement.closest(".sidebar") ? (document.activeElement.getAttribute("aria-label") || document.activeElement.className) : "outside"');
+  };
+  assert.deepEqual([await tab(true), await tab(true), await tab(false)], ['sidebar-brand', 'Chiqish', 'sidebar-brand']);
+  await press('Escape', 27);
+  await wait(chooser, '!document.querySelector(".sidebar").classList.contains("mobile-open")');
+  assert.deepEqual(await drawerState(), { open: false, drawerInert: true, pageInert: false, focus: 'Menyuni ochish' });
   await chooser.resize(1280, 900);
+  await delay(250);
+  assert.deepEqual(await drawerState().then(({ drawerInert, pageInert }) => ({ drawerInert, pageInert })), { drawerInert: false, pageInert: false });
+  console.log('PASS the phone drawer takes the focus only while open, closes on Escape and gives the focus back to the menu button; closed, Tab never lands in it');
   console.log('PASS an owner of several shops chooses the shop in place and the page opens for it; sidebar tools stay inside the panel when expanded, compact and on a phone; the help launcher keeps to the page margin');
   await release(chooser);
 

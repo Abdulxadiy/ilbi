@@ -16,6 +16,7 @@ import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import NotificationCard from '../notifications/NotificationCard';
 import FloatingNotificationToast from '../notifications/FloatingNotificationToast';
 import { usePersistedState } from '../../hooks/usePersistedState';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { pageInfo } from './pageInfo.js';
 import { WorkspaceProvider, useWorkspace } from '../../context/WorkspaceContext';
 import '../../styles/workspace.css';
@@ -43,11 +44,31 @@ function LayoutContent({ children }) {
   // Responsive Sidebar States
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState('ilbi_sidebar_collapsed', false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Up to 768 px the sidebar is a drawer (index.css). Closed, it sits off screen and takes no
+  // focus; open, it is the only part of the page that does (audit UI-17).
+  const drawerScreen = useMediaQuery('(max-width: 768px)');
+  const drawerOpen = drawerScreen && mobileMenuOpen;
+  const drawerOpener = useRef(null);
+  const openMobileMenu = () => {
+    drawerOpener.current = document.activeElement;
+    setMobileMenuOpen(true);
+  };
 
-  // Automatically close mobile menu on route change
+  // Close the drawer on a route change and when the screen grows past the drawer width
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, drawerScreen]);
+
+  // A closed drawer gives the focus back to the button that opened it, unless it went elsewhere
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const opener = drawerOpener.current;
+    return () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || Boolean(active.closest?.('.sidebar'));
+      if (lost && opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    };
+  }, [drawerOpen]);
 
   // Global Reminders & Tasks Listener
   const [initiallyCreatingReminder, setInitiallyCreatingReminder] = useState(false);
@@ -259,7 +280,7 @@ function LayoutContent({ children }) {
   return (
     <div className={`app-layout workspace-${mode} ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
+      {drawerOpen && (
         <div
           className="mobile-drawer-backdrop"
           onClick={() => setMobileMenuOpen(false)}
@@ -275,18 +296,19 @@ function LayoutContent({ children }) {
           unreadCount={unreadCount}
           isCollapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-          mobileOpen={mobileMenuOpen}
+          drawer={drawerScreen}
+          mobileOpen={drawerOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Main Content Area */}
-      <div className="main-content">
+      <div className="main-content" inert={drawerOpen}>
         <Header
           title={title}
           subtitle={subtitle}
           onOpenShiftModal={() => setShiftModalOpen(true)}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenMobileMenu={openMobileMenu}
           onOpenNotifications={() => isAdmin ? navigate('/support') : setNotifModalOpen(true)}
           onOpenReminders={() => setRemindersModalOpen(true)}
           unreadCount={unreadCount}
