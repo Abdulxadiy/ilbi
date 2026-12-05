@@ -1,4 +1,5 @@
 import asyncio
+import html
 import logging
 import os
 import re
@@ -20,18 +21,37 @@ logger = logging.getLogger("ilbi_bot")
 bot = Bot(token=TELEGRAM_BOT_TOKEN)
 dp = Dispatcher()
 
-# Security: Rate limiting in-memory cache {chat_id: last_timestamp}
+# Flood guard for contact sharing: {chat_id: when it last shared}, oldest first.
 _rate_limit_cache: dict[int, float] = {}
 RATE_LIMIT_SECONDS = 3.0
+# A flood of new chats can not grow the memory past this many entries.
+RATE_LIMIT_MAX_CHATS = 10_000
 
 
-def is_rate_limited(chat_id: int) -> bool:
-    now = time.time()
-    last_time = _rate_limit_cache.get(chat_id, 0)
-    if now - last_time < RATE_LIMIT_SECONDS:
+def is_rate_limited(chat_id: int, now: float | None = None) -> bool:
+    """True when this chat shared a contact less than RATE_LIMIT_SECONDS ago.
+
+    Chats whose wait is over are dropped from the front of the cache, so it
+    holds only the last few seconds and never more than RATE_LIMIT_MAX_CHATS.
+    """
+    now = time.monotonic() if now is None else now
+    while _rate_limit_cache:
+        oldest = next(iter(_rate_limit_cache))
+        if now - _rate_limit_cache[oldest] < RATE_LIMIT_SECONDS:
+            break
+        del _rate_limit_cache[oldest]
+    if chat_id in _rate_limit_cache:
         return True
     _rate_limit_cache[chat_id] = now
+    while len(_rate_limit_cache) > RATE_LIMIT_MAX_CHATS:
+        del _rate_limit_cache[next(iter(_rate_limit_cache))]
     return False
+
+
+def masked_phone(phone_number: str | None) -> str:
+    """A phone number as the logs may show it: only its last two digits."""
+    digits = re.sub(r"\D", "", phone_number or "")
+    return f"***{digits[-2:]}" if len(digits) > 2 else "***"
 
 
 def get_contact_keyboard() -> ReplyKeyboardMarkup:
@@ -49,13 +69,15 @@ async def start_handler(message: types.Message):
     No deep-link parameter required. Simply welcoming the user and requesting contact.
     """
     first_name = message.from_user.first_name if message.from_user else "Foydalanuvchi"
+    # HTML, not Markdown: a name is the person's own text, and "_", "*" or "["
+    # in it would break Markdown formatting. html.escape shows it as written.
     text = (
-        f"Assalomu alaykum, *{first_name}*!\n\n"
-        "🔐 *ILBI* platformasining rasmiy 2-bosqichli xavfsizlik (2FA) boti.\n\n"
+        f"Assalomu alaykum, <b>{html.escape(first_name)}</b>!\n\n"
+        "🔐 <b>ILBI</b> platformasining rasmiy 2-bosqichli xavfsizlik (2FA) boti.\n\n"
         "Platformaga xavfsiz kirish va tasdiqlash kodlarini (OTP) qabul qilish uchun "
-        "pastdagi *«📱 Telefon raqamni ulashish»* tugmasini bosing."
+        "pastdagi <b>«📱 Telefon raqamni ulashish»</b> tugmasini bosing."
     )
-    await message.answer(text, parse_mode="Markdown", reply_markup=get_contact_keyboard())
+    await message.answer(text, parse_mode="HTML", reply_markup=get_contact_keyboard())
 
 
 @dp.message(Command("help"))
@@ -109,8 +131,11 @@ async def contact_handler(message: types.Message):
     # Prevents 2FA hijacking by forwarding someone else's contact card.
     if message.contact.user_id != from_user.id:
         logger.warning(
-            f"Security Alert: User {from_user.id} ({from_user.username}) tried to submit "
-            f"another user's contact: {message.contact.phone_number} (owner: {message.contact.user_id})"
+            "Security Alert: User %s (%s) tried to submit another user's contact %s (owner: %s)",
+            from_user.id,
+            from_user.username,
+            masked_phone(message.contact.phone_number),
+            message.contact.user_id,
         )
         await message.answer(
             "❌ *Xavfsizlik xatosi!*\n\n"
@@ -160,7 +185,7 @@ async def contact_handler(message: types.Message):
                 return
         response.raise_for_status()
 
-        logger.info(f"Successfully linked phone {phone_number} to chat_id {chat_id} in ILBI")
+        logger.info("Linked phone %s to chat_id %s in ILBI", masked_phone(phone_number), chat_id)
         await message.answer(
             "✅ *Raqamingiz muvaffaqiyatli ulandi!*\n\n"
             f"📱 Raqam: `{phone_number}`\n"
@@ -170,7 +195,7 @@ async def contact_handler(message: types.Message):
             reply_markup=ReplyKeyboardRemove(),
         )
     except requests.RequestException as e:
-        logger.error(f"Failed to register contact in ILBI for chat_id {chat_id}: {e}")
+        logger.error("Failed to register contact in ILBI for chat_id %s: %s", chat_id, e)
         await message.answer(
             "❌ Server bilan bog‘lanishda xatolik yuz berdi. Iltimos, bir ozdan so‘ng qayta urinib ko‘ring.",
             reply_markup=get_contact_keyboard(),
