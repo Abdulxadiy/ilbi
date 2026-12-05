@@ -1240,7 +1240,12 @@ export default function RevenueCostAnalyticsChart({
             )}
             O‘tgan davr (sof foyda)
           </span>
-          <div
+          {/* A real switch: reachable with Tab, toggled with Enter or Space, and it says whether it is on. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={comparePrevPeriod}
+            aria-label="O‘tgan davr (sof foyda)"
             onClick={(e) => {
               e.preventDefault();
               setComparePrevPeriod(!comparePrevPeriod);
@@ -1252,9 +1257,13 @@ export default function RevenueCostAnalyticsChart({
               background: comparePrevPeriod ? COLOR_PROFIT : 'var(--bg-chip)',
               position: 'relative',
               transition: 'background 200ms ease',
+              border: 'none',
+              padding: 0,
+              flexShrink: 0,
+              cursor: 'pointer',
             }}
           >
-            <div
+            <span
               style={{
                 width: 14,
                 height: 14,
@@ -1267,7 +1276,7 @@ export default function RevenueCostAnalyticsChart({
                 boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
               }}
             />
-          </div>
+          </button>
         </label>
       </div>
     </div>

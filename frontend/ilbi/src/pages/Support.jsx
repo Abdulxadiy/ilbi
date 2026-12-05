@@ -504,16 +504,18 @@ function SupportCenter({ user, authenticated, operator }) {
                   size="sm"
                   fullWidth
                 />
-                <label
+                <button
+                  type="button"
                   className={`support-mine-pill ${mine ? 'active' : ''}`}
+                  aria-pressed={mine}
                   onClick={() => {
                     setPage(1);
                     setMine(!mine);
                   }}
                 >
-                  <span className="support-mine-check">{mine ? '✓' : ''}</span>
+                  <span className="support-mine-check" aria-hidden="true">{mine ? '✓' : ''}</span>
                   <span>{t.mine}</span>
-                </label>
+                </button>
               </div>
             ) : (
               <button
