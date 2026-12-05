@@ -7,6 +7,7 @@ from django.db.models import Sum, DecimalField, Q
 from apps.sales.models import Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression
 from apps.catalog.models import ProductVariant
+from apps.tg_bot.formatting import escape_html
 
 logger = logging.getLogger(__name__)
 
@@ -131,43 +132,43 @@ class DeficitService:
     def format_telegram_deficit_report(cls, tenant, deficit_items: list[dict]) -> str:
         now_str = timezone.localtime().strftime("%Y-%m-%d | %H:%M")
         lines = [
-            "⚠️ *KAMAYIB QOLGAN TOVARLAR (DEFITSIT HISOBOTI)*",
-            f"🏢 *Do'kon:* {tenant.name}",
-            f"📅 *Sana:* {now_str}",
-            "🔍 *Mezon:* So'nggi 30 kunda 10+ sotilgan, hozirda ≤5 dona qolgan",
+            "⚠️ <b>KAMAYIB QOLGAN TOVARLAR (DEFITSIT HISOBOTI)</b>",
+            f"🏢 <b>Do'kon:</b> {escape_html(tenant.name)}",
+            f"📅 <b>Sana:</b> {now_str}",
+            "🔍 <b>Mezon:</b> So'nggi 30 kunda 10+ sotilgan, hozirda ≤5 dona qolgan",
             "",
         ]
 
         if not deficit_items:
             lines.extend([
-                "✅ *Kamchilik tovarlar mavjud emas!*",
+                "✅ <b>Kamchilik tovarlar mavjud emas!</b>",
                 "Barcha talabgir mahsulotlarning ombordagi qoldig'i 5 donadan ortiq.",
             ])
             return "\n".join(lines)
 
-        lines.append(f"📦 *KAMCHILIK TOVARLAR (Jami: {len(deficit_items)} ta):*")
+        lines.append(f"📦 <b>KAMCHILIK TOVARLAR (Jami: {len(deficit_items)} ta):</b>")
         lines.append("")
 
         for idx, item in enumerate(deficit_items[:25], start=1):
             name = item["full_name"]
-            code_str = f" | Kod: `{item['code']}`" if item.get("code") else ""
+            code_str = f" | Kod: <code>{escape_html(item['code'])}</code>" if item.get("code") else ""
             sold = item["total_sold_last_month"]
             stock = item["current_stock"]
             unit = item["unit"]
 
             if stock <= 0:
-                stock_str = f"🚨 *0 {unit}* (Tugagan!)"
+                stock_str = f"🚨 <b>0 {escape_html(unit)}</b> (Tugagan!)"
             else:
-                stock_str = f"⚠️ *{stock:.0f} {unit}* qolgan"
+                stock_str = f"⚠️ <b>{stock:.0f} {escape_html(unit)}</b> qolgan"
 
-            lines.append(f"*{idx}. {name}*{code_str}")
-            lines.append(f"   • 30 kundagi sotuv: `{sold:.0f} {unit}`")
+            lines.append(f"<b>{idx}. {escape_html(name)}</b>{code_str}")
+            lines.append(f"   • 30 kundagi sotuv: <code>{sold:.0f} {escape_html(unit)}</code>")
             lines.append(f"   • Ombordagi qoldiq: {stock_str}")
             lines.append("")
 
         if len(deficit_items) > 25:
-            lines.append(f"_...va yana {len(deficit_items) - 25} ta kamchilik tovarlar mavjud._")
+            lines.append(f"<i>...va yana {len(deficit_items) - 25} ta kamchilik tovarlar mavjud.</i>")
             lines.append("")
 
-        lines.append("💡 _Omborga tovar kirimi qilinib, qoldiq 5 tadan oshgach, ushbu tovar avtomatik ravishda kamchiliklar ro'yxatidan chiqadi._")
+        lines.append("💡 <i>Omborga tovar kirimi qilinib, qoldiq 5 tadan oshgach, ushbu tovar avtomatik ravishda kamchiliklar ro'yxatidan chiqadi.</i>")
         return "\n".join(lines)

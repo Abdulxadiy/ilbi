@@ -8,6 +8,7 @@ from apps.core import event_clock as timezone
 from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
 from apps.tenants.models import Tenant
+from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.models import TelegramContact
 
 
@@ -284,7 +285,7 @@ class CashboxService:
                     telegram_msg = cls.format_daily_telegram_report(report)
                     for c_id in dest_chat_ids:
                         from apps.sales.tasks import send_async_telegram_message_task
-                        transaction.on_commit(lambda chat_id=c_id, text=telegram_msg: send_async_telegram_message_task.delay(chat_id, text), robust=True)
+                        transaction.on_commit(lambda chat_id=c_id, text=telegram_msg: send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML"), robust=True)
 
             return report
 
@@ -419,58 +420,58 @@ class CashboxService:
         has_diff = report.discrepancy_uzs != 0 or report.discrepancy_usd != 0
 
         lines = [
-            "📊 *KUNLIK Z-HISOBOT (SMENA YOPILDI)*",
-            f"🏢 *Do'kon:* {report.tenant.name}",
-            f"📅 *Sana:* {report.date} | {timezone.localtime(report.closed_at).strftime('%H:%M')}",
-            f"👤 *Smenani yopdi:* {seller_name}",
+            "📊 <b>KUNLIK Z-HISOBOT (SMENA YOPILDI)</b>",
+            f"🏢 <b>Do'kon:</b> {escape_html(report.tenant.name)}",
+            f"📅 <b>Sana:</b> {report.date} | {timezone.localtime(report.closed_at).strftime('%H:%M')}",
+            f"👤 <b>Smenani yopdi:</b> {escape_html(seller_name)}",
             "",
-            "💵 *KASSA NAQD PULI:*",
-            f"• Boshlang‘ich: `{_fmt_uzs(report.opening_cash_uzs)}` | `{_fmt_usd(report.opening_cash_usd)}`",
-            f"• Qarzdan naqd kirim: `{_fmt_uzs(report.collected_debt_cash_uzs)}` | `{_fmt_usd(report.collected_debt_cash_usd)}`",
-            f"• Naqd qaytarish: `{_fmt_uzs(report.refund_cash_uzs)}` | `{_fmt_usd(report.refund_cash_usd)}`",
-            f"• Kutilgan: `{_fmt_line_amounts(report.expected_cash_uzs, report.expected_cash_usd)}`",
-            f"• Haqiqiy: `{_fmt_line_amounts(report.actual_cash_uzs, report.actual_cash_usd)}`",
+            "💵 <b>KASSA NAQD PULI:</b>",
+            f"• Boshlang‘ich: <code>{_fmt_uzs(report.opening_cash_uzs)}</code> | <code>{_fmt_usd(report.opening_cash_usd)}</code>",
+            f"• Qarzdan naqd kirim: <code>{_fmt_uzs(report.collected_debt_cash_uzs)}</code> | <code>{_fmt_usd(report.collected_debt_cash_usd)}</code>",
+            f"• Naqd qaytarish: <code>{_fmt_uzs(report.refund_cash_uzs)}</code> | <code>{_fmt_usd(report.refund_cash_usd)}</code>",
+            f"• Kutilgan: <code>{_fmt_line_amounts(report.expected_cash_uzs, report.expected_cash_usd)}</code>",
+            f"• Haqiqiy: <code>{_fmt_line_amounts(report.actual_cash_uzs, report.actual_cash_usd)}</code>",
         ]
 
         if not has_diff:
-            lines.append("• Tafovut: `0.00 UZS`")
-            lines.append("✅ *Tafovut holati:* Tafovut mavjud emas (Kassa to'liq)")
+            lines.append("• Tafovut: <code>0.00 UZS</code>")
+            lines.append("✅ <b>Tafovut holati:</b> Tafovut mavjud emas (Kassa to'liq)")
         else:
             diff_parts = []
             if report.discrepancy_uzs != 0:
                 diff_parts.append(_fmt_uzs(report.discrepancy_uzs))
             if report.discrepancy_usd != 0:
                 diff_parts.append(_fmt_usd(report.discrepancy_usd))
-            diff_str = " | ".join(f"`{p}`" for p in diff_parts)
+            diff_str = " | ".join(f"<code>{p}</code>" for p in diff_parts)
             is_kamomad = (report.discrepancy_uzs < 0 or report.discrepancy_usd < 0)
             status_text = "Kamomad aniqlandi" if is_kamomad else "Ortiqchalik aniqlandi"
             lines.append(f"• Tafovut: {diff_str} ({'Kamomad' if is_kamomad else 'Ortiqcha'})")
-            lines.append(f"⚠️ *Tafovut holati:* {status_text}")
+            lines.append(f"⚠️ <b>Tafovut holati:</b> {status_text}")
             if report.discrepancy_reason:
-                lines.append(f"⚠️ *Tafovut izohi:* {report.discrepancy_reason}")
+                lines.append(f"⚠️ <b>Tafovut izohi:</b> {escape_html(report.discrepancy_reason)}")
 
         # SAVDOLAR: Faqat o'sha kuni amalga oshirilgan (mavjud / > 0) to'lov turlari
         sales_lines = []
         c_uzs = Decimal(str(report.total_sale_cash_uzs or 0))
         c_usd = Decimal(str(report.total_sale_cash_usd or 0))
         if c_uzs != 0 or c_usd != 0:
-            sales_lines.append(f"• Naqd: `{_fmt_line_amounts(c_uzs, c_usd)}`")
+            sales_lines.append(f"• Naqd: <code>{_fmt_line_amounts(c_uzs, c_usd)}</code>")
 
         card_uzs = Decimal(str(report.total_sale_card_uzs or 0))
         card_usd = Decimal(str(report.total_sale_card_usd or 0))
         if card_uzs != 0 or card_usd != 0:
-            sales_lines.append(f"• Karta: `{_fmt_line_amounts(card_uzs, card_usd)}`")
+            sales_lines.append(f"• Karta: <code>{_fmt_line_amounts(card_uzs, card_usd)}</code>")
 
         debt_uzs = Decimal(str(report.total_sale_debt_uzs or 0))
         debt_usd = Decimal(str(report.total_sale_debt_usd or 0))
         if debt_uzs != 0 or debt_usd != 0:
-            sales_lines.append(f"• Nasiya: `{_fmt_line_amounts(debt_uzs, debt_usd)}`")
+            sales_lines.append(f"• Nasiya: <code>{_fmt_line_amounts(debt_uzs, debt_usd)}</code>")
 
         if not sales_lines:
             sales_lines.append("• Savdolar mavjud emas (0.00 UZS)")
 
         lines.append("")
-        lines.append("📈 *SAVDOLAR:*")
+        lines.append("📈 <b>SAVDOLAR:</b>")
         lines.extend(sales_lines)
 
         # Qo'shimcha kirimlar tafsiloti (faqat mavjud bo'lsa)
@@ -478,10 +479,10 @@ class CashboxService:
         has_incomes = len(incomes) > 0 or Decimal(str(report.total_extra_income_uzs or 0)) != 0 or Decimal(str(report.total_extra_income_usd or 0)) != 0
         if has_incomes:
             lines.append("")
-            lines.append(f"📥 *QO'SHIMCHA KIRIMLAR:* `{_fmt_line_amounts(report.total_extra_income_uzs, report.total_extra_income_usd, prefix='+')}`")
+            lines.append(f"📥 <b>QO'SHIMCHA KIRIMLAR:</b> <code>{_fmt_line_amounts(report.total_extra_income_uzs, report.total_extra_income_usd, prefix='+')}</code>")
             for inc in incomes:
-                note_part = f" — _{inc.note}_" if inc.note else ""
-                lines.append(f"   • *{inc.source}:* `+{Decimal(str(inc.amount)):,.2f} {inc.currency}`{note_part}")
+                note_part = f" — <i>{escape_html(inc.note)}</i>" if inc.note else ""
+                lines.append(f"   • <b>{escape_html(inc.source)}:</b> <code>+{Decimal(str(inc.amount)):,.2f} {inc.currency}</code>{note_part}")
 
         # Chiqimlar / Xarajatlar tafsiloti (faqat mavjud bo'lsa)
         expenses = list(report.expenses.all().order_by("created_at"))
@@ -490,15 +491,15 @@ class CashboxService:
             lines.append("")
             total_exp_uzs = -abs(Decimal(str(report.total_expenses_uzs or 0)))
             total_exp_usd = -abs(Decimal(str(report.total_expenses_usd or 0))) if Decimal(str(report.total_expenses_usd or 0)) != 0 else Decimal(0)
-            lines.append(f"📤 *XARAJATLAR / CHIQIMLAR:* `{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}`")
+            lines.append(f"📤 <b>XARAJATLAR / CHIQIMLAR:</b> <code>{_fmt_line_amounts(total_exp_uzs, total_exp_usd)}</code>")
             for exp in expenses:
-                note_part = f" — _{exp.note}_" if exp.note else ""
-                lines.append(f"   • *{exp.category}:* `-{Decimal(str(exp.amount)):,.2f} {exp.currency}`{note_part}")
+                note_part = f" — <i>{escape_html(exp.note)}</i>" if exp.note else ""
+                lines.append(f"   • <b>{escape_html(exp.category)}:</b> <code>-{Decimal(str(exp.amount)):,.2f} {exp.currency}</code>{note_part}")
 
         if report.staff_notes:
             lines.extend([
                 "",
-                f"📝 *Xodim qo'shimchasi:* {report.staff_notes}",
+                f"📝 <b>Xodim qo'shimchasi:</b> {escape_html(report.staff_notes)}",
             ])
 
         return "\n".join(lines)

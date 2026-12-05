@@ -29,12 +29,15 @@ def auto_expire_transfers_task():
     autoretry_for=(Exception,),
     retry_kwargs={"max_retries": 3, "countdown": 5},
 )
-def send_async_telegram_message_task(chat_id: str, text: str):
+def send_async_telegram_message_task(chat_id: str, text: str, parse_mode: str | None = "Markdown"):
     """
     Asynchronous task to send Telegram messages with automatic retry.
+
+    The reports are HTML and say so. Markdown stays the default for messages
+    queued before that, which carry no parse mode.
     """
     logger.info(f"Sending async Telegram message to {chat_id}")
-    success = send_telegram_message(chat_id=chat_id, text=text)
+    success = send_telegram_message(chat_id=chat_id, text=text, parse_mode=parse_mode)
     if not success:
         logger.warning(f"Telegram message delivery failed for {chat_id}")
         raise RuntimeError('Telegram xabari yetkazilmadi; qayta yuboriladi.')
@@ -52,5 +55,6 @@ def notify_sale_task(sale_id):
     if contact is None:
         return False
     text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {sale.get_payment_type_display()}"
-    send_async_telegram_message_task.delay(contact.chat_id, text)
+    # Plain text: shop names may hold characters that Markdown would read as formatting.
+    send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode=None)
     return True

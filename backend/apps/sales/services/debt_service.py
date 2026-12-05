@@ -7,6 +7,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 from apps.core.formatting import format_money, format_number, format_usd
 from apps.sales.models import Counterparty, DebtPayment, Notification
+from apps.tg_bot.formatting import escape_html
 
 
 class DebtServiceError(Exception):
@@ -256,11 +257,11 @@ class DebtService:
             limit_str = format_usd(cls.THRESHOLD_USD)
 
         lines = [
-            "⚠️ *QARZ CHEGARASI OGOHLANTIRISHI!*",
-            f"🏢 *Do'kon:* {tenant_name}",
-            f"👤 *Mijoz / Kontragent:* {cp_name}",
-            f"📞 *Telefon:* `{phone}`",
-            f"💰 *Umumiy qarzdorlik:* `{balance_str}`",
+            "⚠️ <b>QARZ CHEGARASI OGOHLANTIRISHI!</b>",
+            f"🏢 <b>Do'kon:</b> {escape_html(tenant_name)}",
+            f"👤 <b>Mijoz / Kontragent:</b> {escape_html(cp_name)}",
+            f"📞 <b>Telefon:</b> <code>{escape_html(phone)}</code>",
+            f"💰 <b>Umumiy qarzdorlik:</b> <code>{balance_str}</code>",
             "",
             f"⚠️ Belgilangan qarz limiti ({limit_str}) dan oshdi!",
         ]
@@ -288,10 +289,12 @@ class DebtService:
 
         try:
             from apps.sales.tasks import send_async_telegram_message_task
-            transaction.on_commit(lambda: send_async_telegram_message_task.delay(contact.chat_id, text), robust=True)
+            transaction.on_commit(
+                lambda: send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode="HTML"), robust=True
+            )
         except Exception:
             from apps.tg_bot.services import send_telegram_message
-            send_telegram_message(contact.chat_id, text)
+            send_telegram_message(contact.chat_id, text, parse_mode="HTML")
 
     @classmethod
     def check_threshold_and_notify(cls, counterparty: Counterparty):
