@@ -90,6 +90,7 @@ def send_daily_report_for_tenant_task(tenant_id: int):
 
     if not sales_lines:
         sales_lines.append("• Savdolar mavjud emas (0.00 UZS)")
+    sales_lines.extend(CashboxService.void_lines(status, _fmt_line_amounts))
 
     lines.append("")
     lines.append("📈 <b>SAVDOLAR:</b>")

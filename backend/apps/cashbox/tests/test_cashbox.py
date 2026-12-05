@@ -218,3 +218,67 @@ def test_cashbox_api_views(api_client, tenant, owner, platform_admin):
     detail_resp = api_client.get(f"{REPORTS_URL}{report_id}/")
     assert detail_resp.status_code == status.HTTP_200_OK
     assert detail_resp.data["discrepancy_reason"] == "Kassada pul yo'q edi"
+
+
+def test_voided_card_and_debt_sales_show_beside_the_shift_sales(tenant, owner, settings, api_client):
+    """A voided card or debt sale used to stay in the shift as if sold, with no line saying so."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from api.v1.cashbox.serializers import DailyCashReportSerializer
+    from apps.inventory.services import StockService
+    from apps.sales.services import SaleService, VoidService
+    from tests.factories import CategoryFactory, CounterpartyFactory, ProductFactory, ProductVariantFactory
+
+    settings.DEBUG = True  # local nonfiscal sales sandbox; the production fiscal gate stays on
+    variant = ProductVariantFactory(
+        tenant=tenant, product=ProductFactory(tenant=tenant, category=CategoryFactory(tenant=tenant, currency="UZS"))
+    )
+    StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal("20"), cost_price=Decimal("5000"), created_by=owner)
+    customer = CounterpartyFactory(tenant=tenant)
+
+    def sell(payment_type, quantity="1"):
+        return SaleService.create_sale(
+            tenant=tenant, user=owner, payment_type=payment_type,
+            counterparty=customer if payment_type == "debt" else None,
+            items_data=[{"product_variant_id": variant.id, "quantity": quantity, "unit_price": "12000.00"}],
+        )[0]
+
+    def zero_in_usd(values, *names):
+        return all(values[f"{name}_usd"] == Decimal("0") for name in names)
+
+    card, debt, later_debt = sell("card", "2"), sell("debt"), sell("debt")
+    VoidService.void_sale_item(sale_item=card.items.get(), user=owner, quantity=Decimal("1"), reason="Qaytdi")
+    VoidService.void_sale(sale=debt, user=owner, reason="Xato kiritildi")
+    status_now = CashboxService.get_current_shift_status(tenant)
+    assert (status_now["total_sale_card_uzs"], status_now["refund_card_uzs"]) == (Decimal("24000.00"), Decimal("12000.00"))
+    assert (status_now["total_sale_debt_uzs"], status_now["voided_debt_uzs"]) == (Decimal("24000.00"), Decimal("12000.00"))
+    assert zero_in_usd(status_now, "refund_card", "voided_debt")
+    assert status_now["expected_cash_uzs"] == Decimal("0.00")  # neither touches the drawer
+
+    first = CashboxService.close_shift(tenant=tenant, user=owner, actual_cash_uzs=Decimal("0"), actual_cash_usd=Decimal("0"))
+    data = DailyCashReportSerializer(first).data
+    assert (data["refund_card_uzs"], data["voided_debt_uzs"]) == ("12000.00", "12000.00")
+    assert "• Karta qaytarish: `12,000.00 UZS` | `$0.00`" in CashboxService.format_daily_report_message(first)
+    telegram = CashboxService.format_daily_telegram_report(first)
+    assert "• Karta qaytarish: <code>12,000.00 UZS</code>" in telegram
+    assert "• Bekor qilingan nasiya: <code>12,000.00 UZS</code>" in telegram
+
+    # A debt void needs no open shift; it goes to the first report closed after it.
+    VoidService.void_sale(sale=later_debt, user=owner, reason="Mijoz qaytardi")
+    CashboxService.open_shift(tenant=tenant, user=owner)
+    assert CashboxService.get_current_shift_status(tenant)["voided_debt_uzs"] == Decimal("12000.00")
+    api_client.force_authenticate(user=owner)
+    api_client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+    with CaptureQueriesContext(connection) as one_report:
+        assert api_client.get(REPORTS_URL, {"page": 1}).status_code == 200
+    second = CashboxService.close_shift(tenant=tenant, user=owner, actual_cash_uzs=Decimal("0"), actual_cash_usd=Decimal("0"))
+    with CaptureQueriesContext(connection) as two_reports:
+        rows = api_client.get(REPORTS_URL, {"page": 1}).data["results"]
+    assert len(two_reports) == len(one_report)
+    assert [(row["id"], row["refund_card_uzs"], row["voided_debt_uzs"]) for row in rows] == [
+        (second.id, "0.00", "12000.00"), (first.id, "12000.00", "12000.00"),
+    ]
+    detail = api_client.get(f"{REPORTS_URL}{second.id}/").data
+    assert (detail["refund_card_uzs"], detail["voided_debt_uzs"]) == ("0.00", "12000.00")
+    assert "Karta qaytarish" not in CashboxService.format_daily_telegram_report(second)
