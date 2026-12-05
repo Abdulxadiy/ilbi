@@ -249,12 +249,14 @@ class StockService:
         )
 
     @classmethod
-    def supplier_return(cls, *, tenant, product_variant, quantity, created_by, note="", batch_id=None) -> StockMovement:
+    def supplier_return(
+        cls, *, tenant, product_variant, quantity, created_by, note="", batch_id=None, supplier=""
+    ) -> StockMovement:
         return cls.apply_movement(
             tenant=tenant, product_variant=product_variant,
             type=StockMovement.TYPE_YETKAZIB_BERUVCHIGA_QAYTARISH, quantity=quantity,
             direction=_FIXED_DIRECTION_BY_TYPE[StockMovement.TYPE_YETKAZIB_BERUVCHIGA_QAYTARISH],
-            created_by=created_by, note=note, batch_id=batch_id,
+            created_by=created_by, note=note, batch_id=batch_id, supplier=supplier,
         )
 
     @classmethod

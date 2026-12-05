@@ -108,7 +108,17 @@ class DesktopMiddleware:
                 except Exception:
                     return JsonResponse({"detail": "Offline sessiya muddati tugagan."}, status=401)
             # Cross-store actions and external services require live confirmation.
-            remote_only = path.startswith(("support/", "platform/", "inventory/transfers/", "sales/b2b/", "internal/"))
+            remote_only = path.startswith(
+                (
+                    "support/",
+                    "platform/",
+                    "inventory/transfers/",
+                    "inventory/documents/",
+                    "inventory/supplier-directory/",
+                    "sales/b2b/",
+                    "internal/",
+                )
+            )
             if remote_only or (request.method not in {"GET", "HEAD", "OPTIONS"} and not allowed(request.method, path)):
                 from .models import LocalOperation
 

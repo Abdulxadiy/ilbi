@@ -75,6 +75,9 @@ class AuditAction(models.TextChoices):
     B2B_RETURN_PENDING = "b2b_return_pending", "B2B Return Pending"
     B2B_RETURN_RECEIVE = "b2b_return_receive", "B2B Return Receive"
     B2B_RETURN_DISCREPANCY_CLOSE = "b2b_return_discrepancy_close", "B2B Return Discrepancy Close"
+    WAREHOUSE_DOCUMENT_COMPLETE = "warehouse_document_complete", "Ombor hujjati yakunlandi"
+    WAREHOUSE_DOCUMENT_CANCEL = "warehouse_document_cancel", "Ombor hujjati bekor qilindi"
+    SUPPLIER_CHANGE = "supplier_change", "Ta’minotchi kartasi o‘zgartirildi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):

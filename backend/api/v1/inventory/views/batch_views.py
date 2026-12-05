@@ -133,9 +133,14 @@ class StockSupplierListView(InventoryAPIView):
             .values_list("supplier", flat=True)
             .distinct()
         )
+        from apps.inventory.models import Supplier
+
+        directory = list(
+            Supplier.objects.filter(tenant=self.tenant, is_active=True).values_list("name", flat=True)
+        )
         seen = set()
         unique_suppliers = []
-        for s in batch_suppliers + movement_suppliers:
+        for s in directory + batch_suppliers + movement_suppliers:
             clean = (s or "").strip()
             if clean and clean.lower() not in seen:
                 seen.add(clean.lower())

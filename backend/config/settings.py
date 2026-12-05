@@ -229,6 +229,8 @@ SPECTACULAR_SETTINGS = {
         'DebtPaymentTypeEnum': [('cash', 'Naqd'), ('card', 'Karta'), ('none', 'Hisob tuzatish')],
         'DebtAdjustmentKindEnum': ['credit_refund', 'correction'],
         'ReportTargetEnum': 'apps.tenants.models.Tenant.TARGET_CHOICES',
+        'WarehouseDocumentKindEnum': 'apps.inventory.models.WarehouseDocument.KIND_CHOICES',
+        'WarehouseDocumentStatusEnum': 'apps.inventory.models.WarehouseDocument.STATUS_CHOICES',
     },
 }
 

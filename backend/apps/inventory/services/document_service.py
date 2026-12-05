@@ -1,0 +1,340 @@
+import re
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db import transaction
+from django.db.models import Max
+from django.utils import timezone
+
+from apps.core.models import AuditAction
+from apps.core.services.audit_service import AuditService
+from apps.inventory.models import Stock, StockBatch, WarehouseDocument, WarehouseDocumentLine
+
+from .stock_service import StockService, StockServiceError, whole_pieces_error
+
+MAX_LINES = 500
+KIND_PERMISSIONS = {
+    WarehouseDocument.KIND_INTAKE: "inventory.add_stock_intake",
+    WarehouseDocument.KIND_SUPPLIER_RETURN: "inventory.adjust_stock",
+    WarehouseDocument.KIND_WRITE_OFF: "inventory.adjust_stock",
+}
+_NOT_ENOUGH = re.compile(r"Not enough stock: ([\d.]+) available, ([\d.]+) requested\.")
+
+
+class WarehouseDocumentError(Exception):
+    """A document cannot be saved or completed as it stands. The message is for the user."""
+
+
+def _plain(value):
+    text = format(value.normalize(), "f") if isinstance(value, Decimal) else str(value)
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _user_message(exc):
+    text = str(exc)
+    match = _NOT_ENOUGH.fullmatch(text)
+    if match:
+        return f"omborda {_plain(Decimal(match[1]))} bor, {_plain(Decimal(match[2]))} chiqarilmoqda."
+    return text
+
+
+class WarehouseDocumentService:
+    @staticmethod
+    def required_permission(kind):
+        try:
+            return KIND_PERMISSIONS[kind]
+        except KeyError:
+            raise WarehouseDocumentError("Hujjat turi noto‘g‘ri.") from None
+
+    # -- drafts -----------------------------------------------------------
+
+    @classmethod
+    def _check_lines(cls, kind, lines):
+        if len(lines) > MAX_LINES:
+            raise WarehouseDocumentError(f"Bitta hujjatda ko‘pi bilan {MAX_LINES} ta qator bo‘lishi mumkin.")
+        for position, line in enumerate(lines, start=1):
+            variant = line["product_variant"]
+            label = f"{position}-qator ({variant})"
+            quantity = line["quantity"]
+            if quantity <= 0:
+                raise WarehouseDocumentError(f"{label}: miqdor noldan katta bo‘lishi kerak.")
+            message = whole_pieces_error(variant, quantity)
+            if message:
+                raise WarehouseDocumentError(f"{label}: “dona” tovar miqdori butun son bo‘lishi kerak.")
+            batch = line.get("batch")
+            if kind == WarehouseDocument.KIND_INTAKE:
+                if batch is not None:
+                    raise WarehouseDocumentError(f"{label}: kirimda mavjud partiya tanlanmaydi.")
+                if line.get("reason"):
+                    raise WarehouseDocumentError(f"{label}: sabab faqat hisobdan chiqarishda yoziladi.")
+            else:
+                if line.get("batch_code") or line.get("expires_on"):
+                    raise WarehouseDocumentError(f"{label}: yangi partiya faqat kirimda yoziladi.")
+                if line.get("cost_price") is not None:
+                    raise WarehouseDocumentError(f"{label}: chiqim qiymati partiyalardan olinadi.")
+                if batch is not None and (
+                    batch.product_variant_id != variant.pk or batch.tenant_id != variant.tenant_id
+                ):
+                    raise WarehouseDocumentError(f"{label}: partiya shu tovarga tegishli emas.")
+                if kind == WarehouseDocument.KIND_SUPPLIER_RETURN and line.get("reason"):
+                    raise WarehouseDocumentError(f"{label}: sabab faqat hisobdan chiqarishda yoziladi.")
+
+    @staticmethod
+    def _replace_lines(document, lines):
+        # A client that may not see purchase prices sends a saved line back with its
+        # id and without "cost_price"; that line keeps the price already entered.
+        previous = {line.pk: line for line in document.lines.all()}
+        document.lines.all().delete()
+
+        def cost_of(line):
+            if "cost_price" in line:
+                return line["cost_price"]
+            kept = previous.get(line.get("id"))
+            if kept is not None and kept.product_variant_id == line["product_variant"].pk:
+                return kept.cost_price
+            return None
+
+        WarehouseDocumentLine.objects.bulk_create(
+            [
+                WarehouseDocumentLine(
+                    document=document,
+                    position=position,
+                    product_variant=line["product_variant"],
+                    quantity=line["quantity"],
+                    cost_price=cost_of(line),
+                    batch_code=(line.get("batch_code") or "").strip(),
+                    expires_on=line.get("expires_on"),
+                    batch=line.get("batch"),
+                    reason=line.get("reason") or "",
+                    note=(line.get("note") or "").strip(),
+                )
+                for position, line in enumerate(lines, start=1)
+            ]
+        )
+
+    @staticmethod
+    def _check_supplier(document_tenant, kind, supplier):
+        if supplier is None:
+            return
+        if supplier.tenant_id != document_tenant.pk:
+            raise WarehouseDocumentError("Ta’minotchi shu do‘konga tegishli emas.")
+        if kind == WarehouseDocument.KIND_WRITE_OFF:
+            raise WarehouseDocumentError("Hisobdan chiqarish hujjatida ta’minotchi bo‘lmaydi.")
+        if not supplier.is_active:
+            raise WarehouseDocumentError("Ta’minotchi arxivlangan. Avval uni tiklang.")
+
+    @classmethod
+    @transaction.atomic
+    def create_draft(
+        cls, *, tenant, kind, created_by, supplier=None, invoice_number="", invoice_date=None, note="", lines=()
+    ):
+        cls.required_permission(kind)
+        lines = list(lines)
+        cls._check_supplier(tenant, kind, supplier)
+        cls._check_lines(kind, lines)
+        from apps.tenants.models import Tenant
+
+        # The tenant row lock serializes numbering, exactly as sale receipt numbers do.
+        Tenant.objects.select_for_update(of=("self",)).get(pk=tenant.pk)
+        last = WarehouseDocument.objects.filter(tenant=tenant, kind=kind).aggregate(n=Max("number"))["n"] or 0
+        document = WarehouseDocument.objects.create(
+            tenant=tenant,
+            kind=kind,
+            number=last + 1,
+            supplier=supplier,
+            invoice_number=(invoice_number or "").strip(),
+            invoice_date=invoice_date,
+            note=(note or "").strip(),
+            created_by=created_by,
+        )
+        cls._replace_lines(document, lines)
+        return document
+
+    @staticmethod
+    def _locked(document):
+        locked = WarehouseDocument.objects.select_for_update().get(pk=document.pk, tenant_id=document.tenant_id)
+        if locked.status != WarehouseDocument.STATUS_DRAFT:
+            raise WarehouseDocumentError(
+                "Hujjat yakunlangan yoki bekor qilingan. Uni o‘zgartirib bo‘lmaydi; xatoni yangi hujjat bilan tuzating."
+            )
+        return locked
+
+    @classmethod
+    @transaction.atomic
+    def update_draft(cls, document, *, fields, lines=None):
+        document = cls._locked(document)
+        if "supplier" in fields:
+            cls._check_supplier(document.tenant, document.kind, fields["supplier"])
+            document.supplier = fields["supplier"]
+        for name in ("invoice_number", "note"):
+            if name in fields:
+                setattr(document, name, (fields[name] or "").strip())
+        if "invoice_date" in fields:
+            document.invoice_date = fields["invoice_date"]
+        if lines is not None:
+            lines = list(lines)
+            cls._check_lines(document.kind, lines)
+            cls._replace_lines(document, lines)
+        document.save()
+        return document
+
+    # -- completion ---------------------------------------------------------
+
+    @staticmethod
+    def _movement_note(document, line):
+        parts = [f"Hujjat {document.display_number}"]
+        if document.supplier_name:
+            parts.append(f"Ta’minotchi: {document.supplier_name}")
+        if document.invoice_number:
+            parts.append(f"Faktura: {document.invoice_number}")
+        if line.reason:
+            parts.append(line.get_reason_display())
+        if line.note:
+            parts.append(line.note)
+        return " | ".join(parts)
+
+    @staticmethod
+    def _consumed_cost(movement):
+        """Average cost of the batches an outgoing movement took, or the last known cost."""
+        total = Decimal("0")
+        for allocation in movement.batch_allocations.select_related("batch"):
+            if allocation.batch.cost_price is None:
+                total = None
+                break
+            total += allocation.quantity * allocation.batch.cost_price
+        if total is not None and movement.quantity:
+            return (total / movement.quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        stock = Stock.objects.filter(
+            tenant_id=movement.tenant_id, product_variant_id=movement.product_variant_id
+        ).first()
+        return stock.last_cost_price if stock else None
+
+    @classmethod
+    @transaction.atomic
+    def complete(cls, document, *, user):
+        document = cls._locked(document)
+        lines = list(document.lines.select_related("product_variant", "product_variant__product", "batch"))
+        if not lines:
+            raise WarehouseDocumentError("Hujjatda kamida bitta qator bo‘lishi kerak.")
+        if document.supplier_id:
+            cls._check_supplier(document.tenant, document.kind, document.supplier)
+        if document.kind == WarehouseDocument.KIND_SUPPLIER_RETURN and not document.supplier_id:
+            raise WarehouseDocumentError("Qaytarish hujjatida ta’minotchini tanlang.")
+        document.supplier_name = document.supplier.name if document.supplier_id else ""
+        kind = document.kind
+        # A fixed lock order (variant, then position) avoids deadlocks with other writers.
+        for line in sorted(lines, key=lambda row: (row.product_variant_id, row.position)):
+            label = f"{line.position}-qator ({line.product_variant})"
+            note = cls._movement_note(document, line)
+            try:
+                if kind == WarehouseDocument.KIND_INTAKE:
+                    if line.cost_price is None:
+                        raise WarehouseDocumentError(f"{label}: kirim narxini kiriting.")
+                    movement = StockService.intake(
+                        tenant=document.tenant,
+                        product_variant=line.product_variant,
+                        quantity=line.quantity,
+                        cost_price=line.cost_price,
+                        created_by=user,
+                        note=note,
+                        batch_code=line.batch_code,
+                        expires_on=line.expires_on,
+                        supplier=document.supplier_name,
+                    )
+                elif kind == WarehouseDocument.KIND_SUPPLIER_RETURN:
+                    movement = StockService.supplier_return(
+                        tenant=document.tenant,
+                        product_variant=line.product_variant,
+                        quantity=line.quantity,
+                        created_by=user,
+                        note=note,
+                        batch_id=line.batch_id,
+                        supplier=document.supplier_name,
+                    )
+                else:
+                    movement = StockService.write_off(
+                        tenant=document.tenant,
+                        product_variant=line.product_variant,
+                        quantity=line.quantity,
+                        created_by=user,
+                        note=note,
+                        batch_id=line.batch_id,
+                    )
+            except StockServiceError as exc:
+                raise WarehouseDocumentError(f"{label}: {_user_message(exc)}") from None
+            except StockBatch.DoesNotExist:
+                raise WarehouseDocumentError(f"{label}: tanlangan partiya topilmadi.") from None
+            line.movement = movement
+            update = ["movement"]
+            if kind != WarehouseDocument.KIND_INTAKE:
+                line.cost_price = cls._consumed_cost(movement)
+                update.append("cost_price")
+            line.save(update_fields=update)
+        document.status = WarehouseDocument.STATUS_COMPLETED
+        document.completed_by = user
+        document.completed_at = timezone.now()
+        document.save()
+        totals = document_cost_totals(lines)
+        AuditService.log(
+            action=AuditAction.WAREHOUSE_DOCUMENT_COMPLETE,
+            actor=user,
+            tenant=document.tenant,
+            target_model="WarehouseDocument",
+            target_id=str(document.pk),
+            changes={
+                "number": document.display_number,
+                "kind": kind,
+                "lines": len(lines),
+                "supplier": document.supplier_name,
+                "cost_totals": {currency: str(amount) for currency, amount in totals.items()},
+            },
+            description=f"{document.get_kind_display()} {document.display_number} yakunlandi ({len(lines)} qator)",
+        )
+        return document
+
+    @classmethod
+    @transaction.atomic
+    def cancel(cls, document, *, user, reason=""):
+        document = cls._locked(document)
+        document.status = WarehouseDocument.STATUS_CANCELLED
+        document.cancelled_by = user
+        document.cancelled_at = timezone.now()
+        document.cancel_reason = (reason or "").strip()
+        document.save()
+        AuditService.log(
+            action=AuditAction.WAREHOUSE_DOCUMENT_CANCEL,
+            actor=user,
+            tenant=document.tenant,
+            target_model="WarehouseDocument",
+            target_id=str(document.pk),
+            changes={"number": document.display_number, "kind": document.kind, "reason": document.cancel_reason},
+            description=f"{document.get_kind_display()} {document.display_number} qoralamasi bekor qilindi",
+        )
+        return document
+
+
+def line_unit_cost(line, stock_costs=None):
+    """The cost used for a line's value: its own (intake, or a completed outgoing line),
+    otherwise an estimate from the chosen batch or the variant's last cost."""
+    if line.cost_price is not None:
+        return line.cost_price
+    if line.document.kind == WarehouseDocument.KIND_INTAKE or line.movement_id:
+        return None
+    if line.batch_id and line.batch is not None and line.batch.cost_price is not None:
+        return line.batch.cost_price
+    if stock_costs is not None:
+        return stock_costs.get(line.product_variant_id)
+    stock = Stock.objects.filter(
+        tenant_id=line.product_variant.tenant_id, product_variant_id=line.product_variant_id
+    ).first()
+    return stock.last_cost_price if stock else None
+
+
+def document_cost_totals(lines, stock_costs=None):
+    totals = {}
+    for line in lines:
+        cost = line_unit_cost(line, stock_costs)
+        if cost is None:
+            continue
+        currency = line.product_variant.currency
+        totals[currency] = totals.get(currency, Decimal("0")) + (line.quantity * cost).quantize(Decimal("0.01"))
+    return totals

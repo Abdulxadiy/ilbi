@@ -12,7 +12,20 @@ from .views.movement_views import (
     SupplierReturnCreateView,
     WriteOffCreateView,
 )
+from .views.document_views import (
+    WarehouseDocumentCancelView,
+    WarehouseDocumentCompleteView,
+    WarehouseDocumentDetailView,
+    WarehouseDocumentExportView,
+    WarehouseDocumentListCreateView,
+)
 from .views.stock_views import DeficitStockListView, StockDetailView, StockListView
+from .views.supplier_views import (
+    SupplierDirectoryActiveView,
+    SupplierDirectoryDetailView,
+    SupplierDirectoryListCreateView,
+    SupplierHistoryView,
+)
 from .views.transfer_views import (
     TenantTransferCloseDiscrepancyView,
     TenantTransferListCreateView,
@@ -26,6 +39,15 @@ urlpatterns = [
     path("stock/export/", StockExportView.as_view(), name="stock-export"),
     path("batches/", StockBatchListView.as_view(), name="stock-batches"),
     path("suppliers/", StockSupplierListView.as_view(), name="stock-suppliers"),
+    path("supplier-directory/", SupplierDirectoryListCreateView.as_view(), name="supplier-directory"),
+    path("supplier-directory/history/", SupplierHistoryView.as_view(), name="supplier-directory-history"),
+    path("supplier-directory/<int:supplier_id>/", SupplierDirectoryDetailView.as_view(), name="supplier-directory-detail"),
+    path("supplier-directory/<int:supplier_id>/active/", SupplierDirectoryActiveView.as_view(), name="supplier-directory-active"),
+    path("documents/", WarehouseDocumentListCreateView.as_view(), name="warehouse-documents"),
+    path("documents/<int:document_id>/", WarehouseDocumentDetailView.as_view(), name="warehouse-document-detail"),
+    path("documents/<int:document_id>/complete/", WarehouseDocumentCompleteView.as_view(), name="warehouse-document-complete"),
+    path("documents/<int:document_id>/cancel/", WarehouseDocumentCancelView.as_view(), name="warehouse-document-cancel"),
+    path("documents/<int:document_id>/export/", WarehouseDocumentExportView.as_view(), name="warehouse-document-export"),
     path("stock/", StockListView.as_view(), name="stock-list"),
     path("stock/<int:product_variant_id>/", StockDetailView.as_view(), name="stock-detail"),
     path("deficits/", DeficitStockListView.as_view(), name="deficit-stock-list"),
