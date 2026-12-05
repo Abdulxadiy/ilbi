@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useTenant } from '../context/TenantContext';
 import { authApi, resolveAvatarUrl } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -26,6 +27,9 @@ import { showFormErrors } from '../utils/formValidation.js';
 
 export default function Profile() {
   const { user, refreshProfile } = useAuth();
+  const { activeTenant } = useTenant();
+  // The profile lists every shop the person works in; there is no single "tenant_name" to show.
+  const shops = Array.isArray(user?.tenants) ? user.tenants : [];
   const toast = useToast();
   const confirm = useConfirm();
   const fileInputRef = useRef(null);
@@ -340,8 +344,9 @@ export default function Profile() {
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {user?.tenant_name && (
+              {activeTenant?.name && (
                 <span
+                  title="Hozir ochiq do‘kon"
                   style={{
                     padding: '2px 8px',
                     borderRadius: 4,
@@ -353,8 +358,8 @@ export default function Profile() {
                     gap: 5,
                   }}
                 >
-                  <Store size={13} />
-                  <span>{user.tenant_name}</span>
+                  <Store size={13} aria-hidden="true" />
+                  <span>{activeTenant.name}</span>
                 </span>
               )}
               {user?.is_phone_verified && (
@@ -579,24 +584,49 @@ export default function Profile() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
-              Do‘kon Bog‘lanmasi
-            </label>
-            <input
-              type="text"
-              disabled
-              value={user?.tenant_name || 'Biriktirilmagan'}
+            <span id="profile-shops-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+              {shops.length === 1 ? 'Do‘koningiz' : 'Do‘konlaringiz'}
+            </span>
+            <ul
+              aria-labelledby="profile-shops-label"
               style={{
-                width: '100%',
-                padding: '11px 14px',
+                listStyle: 'none',
+                margin: 0,
+                padding: '7px 8px',
+                minHeight: 44,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 6,
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-subtle)',
                 background: 'var(--bg-chip)',
                 color: 'var(--text-muted)',
                 fontSize: 14,
-                cursor: 'not-allowed',
               }}
-            />
+            >
+              {shops.length ? shops.map((shop) => (
+                <li
+                  key={shop.id}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '3px 8px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Store size={13} aria-hidden="true" />
+                  <span>{shop.name}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {shop.is_owner ? 'egasi' : 'xodim'}{String(shop.id) === String(activeTenant?.id) ? ' · hozir ochiq' : ''}
+                  </span>
+                </li>
+              )) : <li style={{ padding: '3px 6px' }}>Hech qaysi do‘konga biriktirilmagan</li>}
+            </ul>
           </div>
 
           <div>
