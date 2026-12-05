@@ -315,6 +315,23 @@ def test_forbidden_replay_routes():
     assert allowed("POST", "catalog/products/1000000000000/variants/")
 
 
+def test_warehouse_documents_and_supplier_cards_are_live_only():
+    # Not in the desktop replica: the register reads them from the cloud and never queues them.
+    from apps.desktop_sync.middleware import LIVE_ONLY_PREFIXES
+
+    for path in [
+        "inventory/documents/",
+        "inventory/documents/5/",
+        "inventory/documents/5/complete/",
+        "inventory/documents/5/export/",
+        "inventory/supplier-directory/",
+        "inventory/supplier-directory/3/active/",
+    ]:
+        assert path.startswith(LIVE_ONLY_PREFIXES)
+        for method in ("POST", "PATCH"):
+            assert not allowed(method, path)
+
+
 def test_id_rewrite_preserves_money_and_barcode():
     result = rewrite(
         {

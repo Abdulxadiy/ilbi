@@ -17,6 +17,19 @@ from .local import aliases_for, enqueue, get_state, runtime_lock
 from .protocol import allowed, preconditions, record_changes, title_for
 from .transport import Vault, cloud_request, server_url
 
+# Cross-store actions and external services require live confirmation. Warehouse
+# documents and supplier cards live only in the cloud (they are not in the desktop
+# replica), so the register reads and writes them there, never in its empty local tables.
+LIVE_ONLY_PREFIXES = (
+    "support/",
+    "platform/",
+    "inventory/transfers/",
+    "inventory/documents/",
+    "inventory/supplier-directory/",
+    "sales/b2b/",
+    "internal/",
+)
+
 
 class DesktopMiddleware:
     def __init__(self, get_response):
@@ -107,18 +120,7 @@ class DesktopMiddleware:
                     return JsonResponse(local_tokens(user, device, authentication.register))
                 except Exception:
                     return JsonResponse({"detail": "Offline sessiya muddati tugagan."}, status=401)
-            # Cross-store actions and external services require live confirmation.
-            remote_only = path.startswith(
-                (
-                    "support/",
-                    "platform/",
-                    "inventory/transfers/",
-                    "inventory/documents/",
-                    "inventory/supplier-directory/",
-                    "sales/b2b/",
-                    "internal/",
-                )
-            )
+            remote_only = path.startswith(LIVE_ONLY_PREFIXES)
             if remote_only or (request.method not in {"GET", "HEAD", "OPTIONS"} and not allowed(request.method, path)):
                 from .models import LocalOperation
 
