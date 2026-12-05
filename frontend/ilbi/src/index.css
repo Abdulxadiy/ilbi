@@ -918,11 +918,17 @@ input[type="number"] {
     border: 2px solid var(--bg-card);
   }
 
-  /* The quick-action menu opens under the "+" button, which is no longer at
-     the right edge: line it up with the header's edge so it stays on screen. */
+  /* The quick-action menu hangs from the header itself, under the first row and
+     at its right edge, so it stays on screen wherever the "+" button ends up
+     (an offset from the button assumed the bell always sits right of it). */
+  .app-header .header-actions-row > .workspace-dropdown {
+    position: static !important;
+  }
+
   .app-header .workspace-dropdown-panel {
-    right: -48px !important;
-    max-width: calc(100vw - 48px);
+    top: 58px !important;
+    right: 12px !important;
+    max-width: calc(100% - 24px);
   }
 
   /* The shop name gives way (with "…") before the shift is pushed to a
