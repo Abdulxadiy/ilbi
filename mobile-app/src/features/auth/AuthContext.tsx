@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview, previewUser } from '../../dev/preview';
 import { clearTokens, endServerSession, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setSessionPersistence, setTokens } from '../../api/client';
 import { getServerScope } from '../../api/environment';
-import { ApiError } from '../../api/errors';
+import { ApiError, failureDetails } from '../../api/errors';
 import { chooseTenant, validateProfile } from './profile';
 import { revokePushInstallation } from '../notifications/pushRegistration';
 import { parseSetupChallenge, type SetupChallenge } from './setupModel';
@@ -74,10 +74,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!getAccessToken() && getRefreshToken()) await refreshAccessToken();
       if (!getAccessToken()) { resetSession(); return; }
       await loadProfile();
-    } catch (error: any) {
-      if (error.code === 'SESSION_CHANGED') return;
-      if (error.status === 401) { try { await clearTokens(); } finally { resetSession(); } }
-      else { setUser(null); setActiveTenant(null); setSessionError(error.message || 'Sessiyani tekshirib bo‘lmadi. Qayta urinib ko‘ring.'); }
+    } catch (error) {
+      const details = failureDetails(error);
+      if (details.code === 'SESSION_CHANGED') return;
+      if (details.status === 401) { try { await clearTokens(); } finally { resetSession(); } }
+      else { setUser(null); setActiveTenant(null); setSessionError(details.message || 'Sessiyani tekshirib bo‘lmadi. Qayta urinib ko‘ring.'); }
       throw error;
     }
   }, [loadProfile, resetSession]);
@@ -92,7 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await initializeAuthFromStorage();
           if (getAccessToken() || getRefreshToken()) await refreshProfile();
         }
-      } catch (error: any) { if (active && error.status !== 401) setSessionError(error.message || 'Sessiya yuklanmadi.'); }
+      } catch (error) { const details = failureDetails(error); if (active && details.status !== 401) setSessionError(details.message || 'Sessiya yuklanmadi.'); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; sequence.current += 1; };
@@ -138,7 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (response.access && response.refresh) {
       await setTokens(response.access, response.refresh);
       if (epoch !== loginEpoch.current) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
-      try { await loadProfile(); } catch (error: any) { if (error.code !== 'SESSION_CHANGED') { setUser(null); setActiveTenant(null); setSessionError(error.message); } throw error; }
+      try { await loadProfile(); } catch (error) { const details = failureDetails(error); if (details.code !== 'SESSION_CHANGED') { setUser(null); setActiveTenant(null); setSessionError(details.message); } throw error; }
       return { otpRequired: false };
     }
     if (!response.login_ticket) throw new ApiError('Kirishni davom ettirib bo‘lmadi.', 502);

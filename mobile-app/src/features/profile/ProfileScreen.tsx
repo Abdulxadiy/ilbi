@@ -15,6 +15,7 @@ import { pickImageUpload } from '../../api/imageUpload';
 import { formError } from '../../api/validation';
 import { getServerScope } from '../../api/environment';
 import { positiveId } from '../reports/model';
+import { failureDetails } from '../../api/errors';
 
 function parseAccount(value: any) {
   if (!value || typeof value !== 'object') throw Error('Profil ma’lumotlari tasdiqlanmadi.');
@@ -66,8 +67,8 @@ function ProfileForm({ profile, reload }: { profile: any; reload: () => Promise<
       });
       assertAuthScope(scope);
       await refreshProfile();
-    } catch (err: any) {
-      setAvatarError(err?.message || 'Profil rasmini yuklashda xatolik yuz berdi.');
+    } catch (err) {
+      setAvatarError(failureDetails(err).message || 'Profil rasmini yuklashda xatolik yuz berdi.');
     } finally {
       avatarLock.current = false;
       setAvatarUploading(false);
@@ -85,8 +86,8 @@ function ProfileForm({ profile, reload }: { profile: any; reload: () => Promise<
       await request('/auth/profile/avatar/', { method: 'DELETE' });
       assertAuthScope(scope);
       await refreshProfile();
-    } catch (err: any) {
-      setAvatarError(err?.message || 'Rasmni o‘chirishda xatolik yuz berdi.');
+    } catch (err) {
+      setAvatarError(failureDetails(err).message || 'Rasmni o‘chirishda xatolik yuz berdi.');
     } finally {
       avatarLock.current = false;
       setAvatarUploading(false);
@@ -118,9 +119,10 @@ function ProfileForm({ profile, reload }: { profile: any; reload: () => Promise<
       if (newPassword !== confirmPassword) fields.confirm_password = 'Yangi parollar mos kelmadi.';
       if (Object.keys(fields).length) throw formError(fields);
       try { return await request('/auth/change-password/', { method: 'POST', body: { old_password: oldPassword, new_password: newPassword } }); }
-      catch (failure: any) {
+      catch (failure) {
         // Servers before the error code answered with this sentence only.
-        if (failure.status === 400 && (failure.data?.code === 'wrong_current_password' || /joriy parol/i.test(failure.message || ''))) throw formError({ old_password: failure.message });
+        const details = failureDetails(failure);
+        if (details.status === 400 && (details.data?.code === 'wrong_current_password' || /joriy parol/i.test(details.message || ''))) throw formError({ old_password: details.message });
         throw failure;
       }
     });

@@ -11,6 +11,7 @@ import { Page, Notice } from '../../components/ui/Page';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { parseSetupChallenge, parseSetupInfo, setupToken, type SetupInfo } from './setupModel';
+import { failureDetails } from '../../api/errors';
 
 export function SetupAccountScreen() {
   const params = useLocalSearchParams<{ token?: string | string[] }>();
@@ -35,8 +36,9 @@ function SetupBody({ incoming }: { incoming: string }) {
       const parsed = parseSetupInfo(await request('/auth/password-reset/verify/', { method: 'POST', body: { token }, skipTenant: true, expectedServerScope: scope.server }));
       if (!current(operation)) return;
       checkedToken.current = token; setInfo(parsed); setRecheck(false); setUsername(''); setPassword(''); setConfirm('');
-    } catch (failure: any) {
-      if (mounted.current && operation === sequence.current) { capture(failure, ['NETWORK', 'TIMEOUT', 'SESSION_CHANGED'].includes(failure.code) ? {} : { token: 'Emaildagi to‘liq va amaldagi ILBI havolasini kiriting.' }); setError(safeDisplayText(failure.message, 'Havola tekshirilmadi.', [link, password, confirm])); }
+    } catch (failure) {
+      const details = failureDetails(failure);
+      if (mounted.current && operation === sequence.current) { capture(failure, ['NETWORK', 'TIMEOUT', 'SESSION_CHANGED'].includes(details.code) ? {} : { token: 'Emaildagi to‘liq va amaldagi ILBI havolasini kiriting.' }); setError(safeDisplayText(details.message, 'Havola tekshirilmadi.', [link, password, confirm])); }
     } finally { if (mounted.current && operation === sequence.current) { lock.current = false; setBusy(false); } }
   }, [link, password, confirm, scope, current, clear, capture]);
   // Only an incoming email link is inspected automatically; typing/pasting never sends a password.
@@ -68,12 +70,13 @@ function SetupBody({ incoming }: { incoming: string }) {
       setPassword(''); setConfirm(''); setLink(''); checkedToken.current = '';
       adoptSetupChallenge(result);
       router.replace('/login');
-    } catch (failure: any) {
+    } catch (failure) {
+      const details = failureDetails(failure);
       if (mounted.current && operation === sequence.current) {
         form.capture(failure);
-        const needsRecheck = sent && (['NETWORK', 'TIMEOUT'].includes(failure.code) || failure.data?.detail === 'setup_already_started' || !failure.status);
+        const needsRecheck = sent && (['NETWORK', 'TIMEOUT'].includes(details.code) || details.data?.detail === 'setup_already_started' || !details.status);
         if (needsRecheck) { setRecheck(true); setPassword(''); setConfirm(''); }
-        setError(safeDisplayText(failure.message, 'Hisob sozlanmadi. Havolani qayta tekshiring.', [checkedToken.current, password, confirm]));
+        setError(safeDisplayText(details.message, 'Hisob sozlanmadi. Havolani qayta tekshiring.', [checkedToken.current, password, confirm]));
       }
     } finally { if (mounted.current && operation === sequence.current) { lock.current = false; setBusy(false); } }
   };

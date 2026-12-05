@@ -3,6 +3,7 @@ import { request } from '../api/client';
 import { observeResource } from '../api/invalidation';
 import { getServerScope } from '../api/environment';
 import { useAuth } from '../features/auth/AuthContext';
+import { failureDetails } from '../api/errors';
 const identity = <T,>(value: any): T => value;
 export function useApiResource<T>(endpoint: string | null, parse: (value: any) => T = identity, options?: { skipTenant?: boolean; expectedServerScope?: string; headers?: Record<string, string> }) {
   const { user, activeTenant } = useAuth();
@@ -19,8 +20,9 @@ export function useApiResource<T>(endpoint: string | null, parse: (value: any) =
       const value = parse(await request(endpoint, { ...options, signal: abort.signal }));
       if (latest.current !== key || current !== sequence.current || abort.signal.aborted) return null;
       setState({ key, data: value, loading: false, error: '' }); return value;
-    } catch (error: any) {
-      if (latest.current === key && current === sequence.current && !abort.signal.aborted) setState(previous => ({ ...previous, data: error.status === 404 ? null : previous.data, key, loading: false, error: error.message || 'Ma’lumotlar yuklanmadi.' }));
+    } catch (error) {
+      const details = failureDetails(error);
+      if (latest.current === key && current === sequence.current && !abort.signal.aborted) setState(previous => ({ ...previous, data: details.status === 404 ? null : previous.data, key, loading: false, error: details.message || 'Ma’lumotlar yuklanmadi.' }));
       return null;
     }
   }, [endpoint, key, parse, cancel, options]);

@@ -13,6 +13,7 @@ import { request, assertAuthScope, captureAuthScope } from '../../api/client';
 import { useScopedQuery } from '../../hooks/useScopedQuery';
 import { usePagedResource } from '../../hooks/usePagedResource';
 import { cashReportHtml, formatAmount, parseCashReport, parseDashboard, type CashReport } from './model';
+import { failureDetails } from '../../api/errors';
 
 const periods = [['today', 'Bugun'], ['this_week', 'Haftalik'], ['this_month', 'Oylik'], ['this_year', 'Yillik']] as const;
 export const ReportsScreen: React.FC = () => {
@@ -37,7 +38,7 @@ export const ReportsScreen: React.FC = () => {
       const { uri } = await Print.printToFileAsync({ html });
       assertAuthScope(scope);
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Z-hisobotni ulashish', UTI: 'com.adobe.pdf' });
-    } catch (failure: any) { setShareError(failure.message || 'Hisobotni ulashib bo‘lmadi.'); }
+    } catch (failure) { setShareError(failureDetails(failure).message || 'Hisobotni ulashib bo‘lmadi.'); }
     finally { exportLock.current = false; setSharing(false); }
   };
   const kpi = analytics.data?.kpi;

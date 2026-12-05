@@ -4,12 +4,13 @@ import { confirmFinancialIdentity, getFinancialIntent, rejectFinancialIdentity, 
 import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { assertB2BResult, b2bBody, b2bCommand, commandFromB2BIntent, type B2BDraft, type B2BPayload } from './model';
+import { failureDetails } from '../../api/errors';
 
 export type AcceptedB2B = { operation: string; payload: B2BPayload; key: string; result: any; userId: number; tenantId: number; scope: ReturnType<typeof captureAuthScope> };
 export async function requireB2BCapability() {
   let value;
   try { value = await request('/sales/b2b/capabilities/'); }
-  catch (error: any) { if ([404, 405].includes(error.status)) throw Error('B2B amallari uchun serverni yangilash kerak. Amal yuborilmadi.'); throw error; }
+  catch (error) { if ([404, 405].includes(failureDetails(error).status)) throw Error('B2B amallari uchun serverni yangilash kerak. Amal yuborilmadi.'); throw error; }
   if (value?.b2b_mutations !== 1 || !Array.isArray(value.operations) || !['accept', 'reject', 'receive', 'close_discrepancy'].every(kind => value.operations.includes(kind))) throw Error('Server xavfsiz B2B amallarini qo‘llamaydi. Amal yuborilmadi.');
 }
 function permission(user: UserProfile, tenant: UserTenant, kind: string) {
@@ -32,10 +33,11 @@ export async function submitB2B(draft: B2BDraft, user: UserProfile, tenant: User
   if (previous?.status === 'confirmed') result = previous.result;
   else {
     try { result = await request(command.endpoint, { method: 'POST', body: b2bBody(command.payload, identity.idempotency_key) }); assertAuthScope(scope); }
-    catch (error: any) {
-      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(error.status)) {
+    catch (error) {
+      const details = failureDetails(error);
+      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
         assertAuthScope(scope);
-        await rejectFinancialIdentity(command.operation, user.id, tenant.id, identity.idempotency_key, error.message); onRecorded?.(false);
+        await rejectFinancialIdentity(command.operation, user.id, tenant.id, identity.idempotency_key, details.message); onRecorded?.(false);
       }
       throw error;
     }

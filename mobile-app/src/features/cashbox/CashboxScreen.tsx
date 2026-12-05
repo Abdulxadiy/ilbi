@@ -23,6 +23,7 @@ import { formatAmount, positiveId } from '../reports/model';
 import { CashboxAcceptedButUnrecorded, submitCashbox } from './commands';
 import { CashboxCategories } from './CashboxCategories';
 import { amount, cashboxPermission, parseShift, type CashboxKind, type ShiftStatus } from './model';
+import { failureDetails } from '../../api/errors';
 
 const statusPath = '/cashbox/shift/current/?compact=true';
 const titles: Record<CashboxKind, string> = { open: 'Smenani ochish', close: 'Smenani yopish', income: 'Kassaga kirim', expense: 'Kassadan xarajat' };
@@ -126,7 +127,7 @@ function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; ki
       }
       await submitCashbox(operation, payload, user, activeTenant);
       assertAuthScope(scope); done.current = true; onComplete();
-    } catch (failure: any) {
+    } catch (failure) {
       try { assertAuthScope(scope); } catch { return; }
       if (failure instanceof CashboxAcceptedButUnrecorded) setAccepted(failure);
       else {
@@ -136,7 +137,7 @@ function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; ki
           if (!intent || intent.status === 'rejected') { frozen.current = null; setLocked(false); }
         } catch { /* Unknown local storage outcome retains the immutable draft. */ }
       }
-      fields.capture(failure); setError(failure.message || 'Kassa amali tasdiqlanmadi.');
+      fields.capture(failure); setError(failureDetails(failure).message || 'Kassa amali tasdiqlanmadi.');
     } finally { submitting.current = false; setBusy(false); }
   };
   const disabled = busy || locked;

@@ -4,6 +4,7 @@ import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { useAuth } from '../auth/AuthContext';
 import { inboxUrl, mergeInbox, parseInboxPage, type InboxNotification } from './inbox';
+import { failureDetails } from '../../api/errors';
 
 type State = { key: string; rows: InboxNotification[]; unreadCount: number; cursor: number | null; loading: boolean; loadingMore: boolean; error: string; checkedAt: number | null };
 type Inbox = Omit<State, 'key' | 'cursor'> & { enabled: boolean; hasMore: boolean; busy: string; refresh: () => Promise<void>; loadMore: () => Promise<void>; fetchOne: (id: number) => Promise<InboxNotification | null>; markRead: (id: number) => Promise<boolean>; markAllRead: () => Promise<boolean>; remove: (id: number) => Promise<boolean>; clear: () => Promise<boolean> };
@@ -39,7 +40,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         assertAuthScope(scope);
         setState(old => ({ key, rows: mode === 'refresh' ? result.rows : mergeInbox(old.key === key ? old.rows : [], result.rows), unreadCount: result.unreadCount,
           cursor: mode === 'poll' && previous.checkedAt ? old.cursor : result.cursor, loading: false, loadingMore: false, error: '', checkedAt: Date.now() }));
-      } catch (error: any) { if (valid()) { blockedUntil.current = Date.now() + Math.max(0, Number(error.retryAfterMs) || 0); setState(old => ({ ...old, key, loading: false, loadingMore: false, error: error.message || 'Bildirishnomalar yuklanmadi.' })); } }
+      } catch (error) { const details = failureDetails(error); if (valid()) { blockedUntil.current = Date.now() + Math.max(0, Number(details.retryAfterMs) || 0); setState(old => ({ ...old, key, loading: false, loadingMore: false, error: details.message || 'Bildirishnomalar yuklanmadi.' })); } }
     })();
     pending.current = operation;
     void operation.finally(() => { if (pending.current === operation) pending.current = null; });
@@ -76,8 +77,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           unreadCount: ['clear', 'read-all'].includes(kind) ? 0 : Math.max(0, old.unreadCount - (unread ? 1 : 0)), cursor: kind === 'clear' ? null : old.cursor, error: '', loading: false, loadingMore: false };
       });
       return true;
-    } catch (error: any) {
-      if (latest.current === key) setState(old => ({ ...old, key, loading: false, loadingMore: false, error: error.message || 'Amal bajarilmadi. Qayta urining.' }));
+    } catch (error) {
+      if (latest.current === key) setState(old => ({ ...old, key, loading: false, loadingMore: false, error: failureDetails(error).message || 'Amal bajarilmadi. Qayta urining.' }));
       return false;
     } finally { if (action.current === lock && latest.current === key) { action.current = ''; setBusy(''); } }
   }, [cancel, enabled, key]);
@@ -89,7 +90,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       assertAuthScope(scope); if (latest.current !== key) return null;
       setState(old => ({ ...(old.key === key ? old : empty(key)), rows: mergeInbox(old.key === key ? old.rows : [], [row]) }));
       return row;
-    } catch (error: any) { if (latest.current === key) setState(old => ({ ...old, key, error: error.message || 'Bildirishnoma ochilmadi.' })); return null; }
+    } catch (error) { if (latest.current === key) setState(old => ({ ...old, key, error: failureDetails(error).message || 'Bildirishnoma ochilmadi.' })); return null; }
   }, [enabled, key, user]);
   const visible = state.key === key && enabled ? state : empty(key);
   const value = useMemo<Inbox>(() => ({ ...visible, enabled, hasMore: visible.cursor !== null, busy, refresh: () => load('refresh'), loadMore: () => load('older'), fetchOne,

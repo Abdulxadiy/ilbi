@@ -4,6 +4,7 @@ import { getServerScope } from '../../api/environment';
 import { useAuth } from '../auth/AuthContext';
 import type { CartItem } from '../cart/CartContext';
 import { buildRetailQuote, type RetailQuote } from './quote';
+import { failureDetails } from '../../api/errors';
 export function useRetailQuote(items: CartItem[], partner: boolean) {
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.id;
@@ -26,8 +27,8 @@ export function useRetailQuote(items: CartItem[], partner: boolean) {
       if (!Array.isArray(variants)) throw Error('Qoldiqlar tasdiqlanmadi.');
       const quote = buildRetailQuote(rows, variants, tenant.receipt_settings, partner);
       setState({ key, quote, error: '', loading: false }); return quote;
-    } catch (error: any) {
-      if (current === sequence.current && latest.current === key && !controller.signal.aborted) setState({ key, quote: null, error: error.message, loading: false });
+    } catch (error) {
+      if (current === sequence.current && latest.current === key && !controller.signal.aborted) setState({ key, quote: null, error: failureDetails(error).message, loading: false });
       throw error;
     }
   }, [tenantId, cart, key, partner]);

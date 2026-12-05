@@ -19,6 +19,7 @@ import { useAuth } from '../auth/AuthContext';
 import { usePermissions } from '../auth/usePermissions';
 import { CatalogProduct, parseProduct, VariantDraft, variantDraft, variantPayload } from './editorModel';
 import { CatalogVariant } from './model';
+import { failureDetails } from '../../api/errors';
 
 function VariantFields({ value, onChange, disabled = false, errors = {}, clearField }: { value: VariantDraft; onChange: (value: VariantDraft) => void; disabled?: boolean; errors?: FieldErrors; clearField?: (key: string) => void }) {
   const input = (key: keyof VariantDraft, label: string, numeric = false, limit = 64) => <Input key={key} label={label} value={value[key]} editable={!disabled} error={errors[key]} onChangeText={text => { clearField?.(key); onChange({ ...value, [key]: text }); }} keyboardType={numeric ? 'decimal-pad' : 'default'} maxLength={limit} autoCapitalize="none" />;
@@ -67,8 +68,8 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
       const fields: any = { name: name.trim(), category_id: category.id };
       if (!product) {
         let payload;
-        try { payload = variantPayload(draft); } catch (failure: any) {
-          const detail = failure.data?.error?.details;
+        try { payload = variantPayload(draft); } catch (failure) {
+          const detail = failureDetails(failure).data?.error?.details;
           if (detail?.name) { detail.variant_name = detail.name; delete detail.name; }
           throw failure;
         }
@@ -102,8 +103,8 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
       assertAuthScope(scope);
       setSaved('Rasm yuklandi.');
       onSaved();
-    } catch (err: any) {
-      setImageError(err.message || 'Rasmni yuklab bo‘lmadi.');
+    } catch (err) {
+      setImageError(failureDetails(err).message || 'Rasmni yuklab bo‘lmadi.');
     } finally {
       imageLock.current = false;
       setImageUploading(false);

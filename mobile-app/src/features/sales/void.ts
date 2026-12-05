@@ -6,12 +6,13 @@ import { hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { quantityMilli } from '../../domain/quantity';
 import { assertVoidResult, commandFromIntent, parseSavedSale, voidCommand, type VoidDraft, type VoidCommand } from './model';
+import { failureDetails } from '../../api/errors';
 
 export type AcceptedVoid = { command: VoidCommand; key: string; result: any; userId: number; tenantId: number; scope: ReturnType<typeof captureAuthScope> };
 export async function requireVoidCapability() {
   let capability;
   try { capability = await request('/sales/capabilities/'); }
-  catch (error: any) { if (error.status === 404 || error.status === 405) throw Error('Xavfsiz qaytarish uchun serverni yangilash kerak. Hech qanday bekor qilish yuborilmadi.'); throw error; }
+  catch (error) { const details = failureDetails(error); if (details.status === 404 || details.status === 405) throw Error('Xavfsiz qaytarish uchun serverni yangilash kerak. Hech qanday bekor qilish yuborilmadi.'); throw error; }
   if (capability?.sale_void_idempotency !== 1) throw Error('Server xavfsiz qayta so‘rashni qo‘llamaydi. Hech qanday bekor qilish yuborilmadi.');
 }
 export async function acknowledgeVoid(record: AcceptedVoid) {
@@ -47,10 +48,11 @@ export async function submitVoid(draft: VoidDraft, user: UserProfile, tenant: Us
   let response: any;
   try {
     response = await request(command.endpoint, { method: 'POST', body: payload }); assertAuthScope(scope);
-  } catch (error: any) {
-    if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(error.status)) {
-      try { assertAuthScope(scope); await rejectFinancialIdentity(command.operation, user.id, tenant.id, payload.idempotency_key, error.message); onRecorded?.(false); }
-      catch { throw Error((error.message || 'Amal bajarilmadi.') + ' Mahalliy jurnalni tekshiring; asl yozuv saqlandi.'); }
+  } catch (error) {
+    const details = failureDetails(error);
+    if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
+      try { assertAuthScope(scope); await rejectFinancialIdentity(command.operation, user.id, tenant.id, payload.idempotency_key, details.message); onRecorded?.(false); }
+      catch { throw Error((details.message || 'Amal bajarilmadi.') + ' Mahalliy jurnalni tekshiring; asl yozuv saqlandi.'); }
     }
     throw error;
   }

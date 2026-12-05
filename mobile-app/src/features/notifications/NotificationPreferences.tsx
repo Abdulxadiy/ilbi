@@ -8,6 +8,7 @@ import { usePermissions } from '../auth/usePermissions';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePush } from './PushProvider';
 import type { PushCategories } from './pushRegistration';
+import { failureDetails } from '../../api/errors';
 
 type Preferences = { id: number; notify_web_reports: boolean; notify_web_low_stock: boolean };
 const parse = (value: any): Preferences => {
@@ -26,7 +27,7 @@ export function NotificationPreferences() {
     try {
       await request('/tenants/current/', { method: 'PATCH', body: { [field]: value } });
       assertAuthScope(scope); await reload();
-    } catch (error: any) { try { assertAuthScope(scope); setFailure(error.message || 'Sozlama saqlanmadi.'); } catch {} }
+    } catch (error) { try { assertAuthScope(scope); setFailure(failureDetails(error).message || 'Sozlama saqlanmadi.'); } catch {} }
     finally { setSaving(''); }
   };
   return <View style={styles.section}>

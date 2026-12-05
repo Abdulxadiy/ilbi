@@ -4,6 +4,7 @@ import { confirmFinancialIdentity, getFinancialIntent, PendingOperationError, re
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { hasPermission } from '../auth/permissions';
 import { acceptedImport, parseImportJob, parseImportPayload, type ImportPayload } from './importModel';
+import { failureDetails } from '../../api/errors';
 
 export type AcceptedImport = { operation: string; key: string; result: ReturnType<typeof acceptedImport>; userId: number; tenantId: number; scope: ReturnType<typeof captureAuthScope> };
 const context = (user: UserProfile, tenant: UserTenant) => ({ actorId: user.id, tenantId: tenant.id });
@@ -42,9 +43,10 @@ export async function commitCustomerImport(raw: ImportPayload, user: UserProfile
   let value = previous?.status === 'confirmed' ? previous.result : null;
   if (!value) {
     try { value = await request(`/sales/counterparties/import/${payload.job_id}/commit/`, { method: 'POST', body: {}, timeoutMs: 60000 }); assertAuthScope(scope); }
-    catch (failure: any) {
-      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(failure.status)) {
-        assertAuthScope(scope); await rejectFinancialIdentity(operation, user.id, tenant.id, identity.idempotency_key, failure.message); onRecorded?.(false);
+    catch (failure) {
+      const details = failureDetails(failure);
+      if (previous?.status !== 'pending' && [400, 403, 404, 422].includes(details.status)) {
+        assertAuthScope(scope); await rejectFinancialIdentity(operation, user.id, tenant.id, identity.idempotency_key, details.message); onRecorded?.(false);
       }
       throw failure;
     }

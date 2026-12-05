@@ -23,6 +23,7 @@ import { documentDate, documentHtml, documentPrintOptions, invoiceTitle, parseDo
 import type { SavedSale } from '../sales/model';
 import { saleStatuses } from '../sales/model';
 import { observeResource } from '../../api/invalidation';
+import { failureDetails } from '../../api/errors';
 
 export const ReceiptScreen: React.FC = () => {
   const params = useLocalSearchParams<{ saleId?: string; mode?: string }>();
@@ -59,7 +60,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
       if (!validId) return;
       setLoadError('');
       try { const value = await freshSale(abort.signal); if (!abort.signal.aborted && sequence === loadSequence.current) setSaleRecord(value); }
-      catch (error: any) { if (!abort.signal.aborted && sequence === loadSequence.current) setLoadError(error.message || 'Chek yuklanmadi.'); }
+      catch (error) { if (!abort.signal.aborted && sequence === loadSequence.current) setLoadError(failureDetails(error).message || 'Chek yuklanmadi.'); }
     };
     reloadRef.current = () => { void load(); };
     void load();
@@ -85,7 +86,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
     const check = () => { assertAuthScope(scope); if (!mounted.current || epoch !== focusEpoch.current || sequence !== loadSequence.current) throw Error('Hujjat o‘zgargan. Qayta tekshiring.'); };
     busyRef.current = true; setBusy(true); setLoadError(''); setPdfReady(false);
     try { const current = await freshSale(); check(); setSaleRecord(current); await run(current, check); }
-    catch (error: any) { if (mounted.current && epoch === focusEpoch.current) { setPdfReady(false); setLoadError(error.message || 'Hujjat amali bajarilmadi.'); } }
+    catch (error) { if (mounted.current && epoch === focusEpoch.current) { setPdfReady(false); setLoadError(failureDetails(error).message || 'Hujjat amali bajarilmadi.'); } }
     finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   };
   const createPdf = async (current: SavedSale, check: () => void) => {

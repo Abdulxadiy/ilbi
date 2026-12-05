@@ -14,6 +14,7 @@ import { useNotifications } from './NotificationsContext';
 import { NotificationPreferences } from './NotificationPreferences';
 import { notificationCategory, notificationDestination, type InboxNotification } from './inbox';
 import { safeDisplayText } from '../../security/presentation';
+import { failureDetails } from '../../api/errors';
 
 export function NotificationsScreen() {
   const { colors } = useTheme(), navigation = useAppNavigation(), { canOpen } = usePermissions(), inbox = useNotifications();
@@ -39,7 +40,7 @@ export function NotificationsScreen() {
     const target = notificationDestination(row);
     if (!target || !canOpen(target.module)) return;
     if (!row.is_read && !await inbox.markRead(row.id)) return;
-    try { navigation.navigate(target.module, target.params); } catch (error: any) { setTargetError(error.message || 'Bo‘lim ochilmadi.'); }
+    try { navigation.navigate(target.module, target.params); } catch (error) { setTargetError(failureDetails(error).message || 'Bo‘lim ochilmadi.'); }
   };
   const remove = async () => {
     if (!confirm) return;

@@ -2,6 +2,7 @@ import { positiveId, requiredDecimal } from '../reports/model';
 import { quantityMilli } from '../../domain/quantity';
 import { parseMoneyMinor } from '../../domain/money';
 import { formError } from '../../api/validation';
+import { failureDetails } from '../../api/errors';
 export const saleStatuses = { completed: 'Yakunlangan', partially_voided: 'Qisman qaytarilgan', voided: 'Bekor qilingan', b2b_pending: 'B2B: kutilmoqda', b2b_partially_accepted: 'B2B: qisman qabul', b2b_accepted: 'B2B: qabul qilingan', b2b_rejected: 'B2B: rad etilgan', b2b_return_pending: 'B2B: qaytarish kutilmoqda' };
 export type SaleLine = { id: number; product_name: string; product_variant_name?: string; quantity: string; voided_quantity: string; unit_price: string; total_price: string; unit: string; status: string; [key: string]: any };
 export type SavedSale = { id: number; receipt_number: string; currency: 'UZS' | 'USD'; status: keyof typeof saleStatuses; total_amount: string; refunded_amount: string; net_amount: string; items: SaleLine[]; b2b_target_tenant: number | null; created_at: string; payment_type: 'cash' | 'card' | 'debt'; [key: string]: any };
@@ -29,7 +30,7 @@ export function voidCommand(draft: VoidDraft): VoidCommand {
   if (draft.itemId != null) {
     positiveId(draft.itemId);
     try { const milli = quantityMilli(draft.quantity || ''); quantity = `${milli / 1000n}.${(milli % 1000n).toString().padStart(3, '0')}`; }
-    catch (error: any) { fields.quantity = error.message; }
+    catch (error) { fields.quantity = failureDetails(error).message; }
   }
   if (Object.keys(fields).length) throw formError(fields);
   const itemId = draft.itemId;

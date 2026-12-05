@@ -19,6 +19,7 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { useApiAction } from '../../hooks/useApiAction';
 import { PermissionSelector } from './PermissionSelector';
 import { canTeamOperate, employeeAcknowledgement, employeeBase, employeeBody, employeeDraft, employeeName, parseEmployee, parsePermissionChoices, teamManager, teamOperation, type Employee, type EmployeeDraft, type TeamOperation } from './model';
+import { failureDetails } from '../../api/errors';
 
 const operationLabels: Record<TeamOperation, string> = { fire: 'Ishdan bo‘shatish', block: 'Hisobni bloklash', unblock: 'Hisobni faollashtirish', archive: 'Arxivlash', restore: 'Arxivdan chiqarish', invite: 'Taklif yuborish' };
 const operationHints: Record<TeamOperation, string> = {
@@ -81,8 +82,8 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
       received = true;
       assertManager();
       return verify(value);
-    } catch (error: any) {
-      if ((received || ['NETWORK', 'TIMEOUT'].includes(error.code)) && mounted.current) setReviewRequired(true);
+    } catch (error) {
+      if ((received || ['NETWORK', 'TIMEOUT'].includes(failureDetails(error).code)) && mounted.current) setReviewRequired(true);
       throw error;
     }
   };

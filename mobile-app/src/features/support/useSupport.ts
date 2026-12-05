@@ -5,6 +5,7 @@ import { assertAuthScope, captureAuthScope } from '../../api/client';
 import { parseMessagePage, SupportMessage } from './model';
 import { startSupportPolling } from './polling';
 import { SupportSession } from './session';
+import { failureDetails } from '../../api/errors';
 export function useSupportActivity() {
   const [focused, setFocused] = useState(false), [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
@@ -19,7 +20,7 @@ export function useSupportWrite() {
     if (lock.current || retryAt > Date.now()) return { ok: false, error: null };
     lock.current = true; setBusy(true); setError(null); const scope = captureAuthScope();
     try { const value = await task(); assertAuthScope(scope); return { ok: true, value }; }
-    catch (failure: any) { setError(failure); if (failure.retryAfterMs > 0) setRetryAt(Date.now() + failure.retryAfterMs); return { ok: false, error: failure }; }
+    catch (failure) { const details = failureDetails(failure); setError(failure); if (details.retryAfterMs > 0) setRetryAt(Date.now() + details.retryAfterMs); return { ok: false, error: failure }; }
     finally { lock.current = false; setBusy(false); }
   };
   return { busy, error, run, blocked: retryAt > 0, clearError: () => setError(null) };

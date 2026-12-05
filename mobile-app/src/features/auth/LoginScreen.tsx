@@ -23,6 +23,7 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { LoginHero } from './LoginHero';
 import { safeDisplayText } from '../../security/presentation';
 import { readRememberedLogin } from './rememberedLogin';
+import { failureDetails } from '../../api/errors';
 
 // The server marks a wrong login or password with the code invalid_credentials, so its wording can change
 // without breaking this check. Servers released before that code answered with an English sentence instead.
@@ -138,18 +139,19 @@ export const LoginScreen: React.FC = () => {
     setLoading(true);
     try {
       await login(username.trim(), password, remember);
-    } catch (err: any) {
+    } catch (err) {
+      const details = failureDetails(err);
       if (wrongCredentials(err)) {
         form.setErrors({ password: 'Login yoki parol noto‘g‘ri' });
         setError(null);
-      } else if ([400, 401].includes(err.status)) {
-        const msg = err.message || 'Login yoki parol noto‘g‘ri';
-        if (err.status === 400) form.capture(err, { password: msg });
+      } else if ([400, 401].includes(details.status)) {
+        const msg = details.message || 'Login yoki parol noto‘g‘ri';
+        if (details.status === 400) form.capture(err, { password: msg });
         else form.setErrors({ password: msg });
         setError(null);
       } else {
         form.capture(err);
-        setError(err.message || 'Kirishda xatolik yuz berdi');
+        setError(details.message || 'Kirishda xatolik yuz berdi');
       }
     } finally {
       authSubmission.current = false;
@@ -169,10 +171,11 @@ export const LoginScreen: React.FC = () => {
     setLoading(true);
     try {
       await verifyOtp(code);
-    } catch (err: any) {
-      if (err.code === 'SESSION_CHANGED') return;
-      if (!['NETWORK', 'TIMEOUT'].includes(err.code) && (!err.status || [400, 401, 422].includes(err.status))) form.setErrors({ verification_code: err.message || 'Kod noto‘g‘ri yoki muddati tugagan' });
-      else setError(err.message || 'Tasdiqlash bajarilmadi. Qayta urinib ko‘ring.');
+    } catch (err) {
+      const details = failureDetails(err);
+      if (details.code === 'SESSION_CHANGED') return;
+      if (!['NETWORK', 'TIMEOUT'].includes(details.code) && (!details.status || [400, 401, 422].includes(details.status))) form.setErrors({ verification_code: details.message || 'Kod noto‘g‘ri yoki muddati tugagan' });
+      else setError(details.message || 'Tasdiqlash bajarilmadi. Qayta urinib ko‘ring.');
     } finally {
       authSubmission.current = false;
       setLoading(false);
@@ -198,8 +201,8 @@ export const LoginScreen: React.FC = () => {
     try {
       await sendOtp();
       setOtpCode(''); form.clear('verification_code'); lastAutoCode.current = null;
-    } catch (err: any) {
-      setError(err.message || 'Kodni yuborib bo‘lmadi');
+    } catch (err) {
+      setError(failureDetails(err).message || 'Kodni yuborib bo‘lmadi');
     } finally {
       authSubmission.current = false;
       setLoading(false);
@@ -226,10 +229,10 @@ export const LoginScreen: React.FC = () => {
       if (generation !== recoveryGeneration.current) return;
       if (res?.has_email === false) setForgotStep('old_password');
       setForgotSuccess(res?.detail || 'Parolni tiklash havolasi emailingizga yuborildi.');
-    } catch (err: any) {
+    } catch (err) {
       if (generation !== recoveryGeneration.current) return;
       recoveryForm.capture(err);
-      setForgotError(err?.message || 'Tiklash so‘rovini yuborib bo‘lmadi');
+      setForgotError(failureDetails(err).message || 'Tiklash so‘rovini yuborib bo‘lmadi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -261,10 +264,10 @@ export const LoginScreen: React.FC = () => {
       if (res?.username) setUsername(res.username);
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
-    } catch (err: any) {
+    } catch (err) {
       if (generation !== recoveryGeneration.current) return;
       recoveryForm.capture(err);
-      setForgotError(err?.message || 'Parolni yangilashda xatolik yuz berdi');
+      setForgotError(failureDetails(err).message || 'Parolni yangilashda xatolik yuz berdi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -303,21 +306,22 @@ export const LoginScreen: React.FC = () => {
       setUsername(forgotIdentifier.trim());
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
-    } catch (err: any) {
+    } catch (err) {
+      const details = failureDetails(err);
       if (generation !== recoveryGeneration.current) return;
-      if (err?.status === 428 && err?.data?.error === 'otp_required') {
+      if (details.status === 428 && details.data?.error === 'otp_required') {
         // The password was right; nothing has changed yet. The server has
         // sent (or very recently sent) the code this account signs in with.
-        const where = typeof err.data.phone_hint === 'string' && err.data.phone_hint ? ' (' + err.data.phone_hint + ')' : '';
+        const where = typeof details.data.phone_hint === 'string' && details.data.phone_hint ? ' (' + details.data.phone_hint + ')' : '';
         setForgotCode('');
-        setForgotCodeNote(err.data.retry_after_seconds
+        setForgotCodeNote(details.data.retry_after_seconds
           ? 'Tasdiqlash kodi yaqinda Telegramga yuborilgan' + where + '. O‘sha kodni kiriting.'
           : '6 xonali tasdiqlash kodi Telegramga yuborildi' + where + '.');
         return;
       }
-      if (err?.data?.error === 'invalid_otp') recoveryForm.setErrors({ verification_code: err.message });
+      if (details.data?.error === 'invalid_otp') recoveryForm.setErrors({ verification_code: details.message });
       else recoveryForm.capture(err);
-      setForgotError(err?.message || 'Parolni almashtirishda xatolik yuz berdi');
+      setForgotError(details.message || 'Parolni almashtirishda xatolik yuz berdi');
     } finally {
       if (generation === recoveryGeneration.current) setForgotLoading(false);
     }
@@ -560,8 +564,8 @@ export const LoginScreen: React.FC = () => {
                     try {
                       await setApiBaseUrl(serverUrl);
                       setError(null);
-                    } catch (err: any) {
-                      setError(err.message);
+                    } catch (err) {
+                      setError(failureDetails(err).message);
                     }
                   }}
                 />

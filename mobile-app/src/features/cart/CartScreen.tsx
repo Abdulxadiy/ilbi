@@ -15,6 +15,7 @@ import { CartItem, useCart } from './CartContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { CustomerPickerSheet } from '../checkout/CustomerPickerSheet';
+import { failureDetails } from '../../api/errors';
 
 export const CartScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -91,7 +92,7 @@ export const CartScreen: React.FC = () => {
         <TextInput accessibilityLabel="Yangi miqdor" value={quantityText} aria-invalid={Boolean(quantityError)} onChangeText={value => { setQuantityText(value); setQuantityError(''); }} keyboardType="decimal-pad" style={{ color: colors.text, backgroundColor: quantityError ? colors.dangerSurface : colors.surface, borderColor: quantityError ? colors.danger : colors.border, borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 20 }} />
         {quantityError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{quantityError}</Text> : null}
         <Text style={{ color: colors.textSecondary, marginVertical: 10 }}>Masalan: 0,125 kg. Ko‘pi bilan 3 kasr xonasi.</Text>
-        <Button title="Miqdorni qo‘llash" onPress={() => { try { if (quantityItem) updateQuantity(quantityItem.variantId, parseQuantity(quantityText)); setQuantityItem(null); } catch (error: any) { setQuantityError(error.message); } }} />
+        <Button title="Miqdorni qo‘llash" onPress={() => { try { if (quantityItem) updateQuantity(quantityItem.variantId, parseQuantity(quantityText)); setQuantityItem(null); } catch (error) { setQuantityError(failureDetails(error).message); } }} />
       </BottomSheet>
       {/* Toast Notification */}
       <Toast
@@ -158,7 +159,7 @@ export const CartScreen: React.FC = () => {
             value={partner || false}
             onValueChange={value => {
               try { setPartner(value); }
-              catch (error: any) { setToastMessage(error.message, 'error'); }
+              catch (error) { setToastMessage(failureDetails(error).message, 'error'); }
             }}
           />
         </View>

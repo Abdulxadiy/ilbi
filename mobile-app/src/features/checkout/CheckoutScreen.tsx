@@ -20,6 +20,7 @@ import { withFinancialIdentity, confirmFinancialIdentity, rejectFinancialIdentit
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { formError } from '../../api/validation';
 import { Input } from '../../components/ui/Input';
+import { failureDetails } from '../../api/errors';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt';
 
@@ -61,8 +62,8 @@ const CheckoutBody: React.FC = () => {
     try {
       await confirmFinancialIdentity(operation, user?.id, activeTenant?.id, key, sale);
       clearCart(); setCompletionWarning(null);
-    } catch (error: any) {
-      setCompletionWarning('Savdo serverda tasdiqlandi, qurilmaga yozish yakunlanmadi. Savdoni qayta yaratmang. ' + (error.message || 'Qayta saqlang.'));
+    } catch (error) {
+      setCompletionWarning('Savdo serverda tasdiqlandi, qurilmaga yozish yakunlanmadi. Savdoni qayta yaratmang. ' + (failureDetails(error).message || 'Qayta saqlang.'));
     }
   };
   const handleCompleteSale = async () => {
@@ -107,14 +108,15 @@ const CheckoutBody: React.FC = () => {
       };
       setConfirmedSale(accepted); setConfirmationIntent({ operation, key: identity });
       await persistConfirmation(accepted, operation, identity);
-    } catch (err: any) {
+    } catch (err) {
+      const details = failureDetails(err);
       validation.capture(err);
       let storageFailure = '';
-      if (identity && user && activeTenant && err.status >= 400 && err.status < 500 && ![408, 409, 425, 429].includes(err.status)) {
-        try { await rejectFinancialIdentity(operation, user.id, activeTenant.id, identity, err.message); }
+      if (identity && user && activeTenant && details.status >= 400 && details.status < 500 && ![408, 409, 425, 429].includes(details.status)) {
+        try { await rejectFinancialIdentity(operation, user.id, activeTenant.id, identity, details.message); }
         catch { storageFailure = ' Amalning rad etilgan holati qurilmaga yozilmadi; avvalgi yozuv saqlandi.'; }
       }
-      setError((err.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
+      setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
     } finally { submitting.current = false; setLoading(false); }
   };
 

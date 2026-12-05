@@ -21,6 +21,7 @@ import { formatQuantity } from '../../domain/quantity';
 import { formatAmount } from '../reports/model';
 import { b2bHtml, b2bStatus, parseB2BDetail, parseB2BSale, pendingQuantity, type B2BKind, type B2BSale } from './model';
 import { B2BActionSheet } from './B2BActionSheet';
+import { failureDetails } from '../../api/errors';
 
 export function B2BScreen() { const { user, activeTenant } = useAuth(), params = useLocalSearchParams<{ saleId?: string }>(); return <B2BBody key={[getServerScope(), user?.id, activeTenant?.id, params.saleId || ''].join(':')} />; }
 function B2BBody() {
@@ -43,7 +44,7 @@ function B2BBody() {
       if (!await Sharing.isAvailableAsync()) throw Error('Ushbu qurilmada fayl ulashish mavjud emas.');
       const { uri } = await Print.printToFileAsync({ html: b2bHtml(latest) }); assertAuthScope(scope);
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'B2B hujjatini ulashish', UTI: 'com.adobe.pdf' });
-    } catch (error: any) { setShareError(error.message || 'Hujjat ulashilmadi.'); }
+    } catch (error) { setShareError(failureDetails(error).message || 'Hujjat ulashilmadi.'); }
     finally { shareLock.current = false; setSharing(false); }
   };
   const sale = detail.data?.sale, pending = sale && ['b2b_pending', 'b2b_partially_accepted'].includes(sale.status) && sale.items.some(line => pendingQuantity(line) > 0n);

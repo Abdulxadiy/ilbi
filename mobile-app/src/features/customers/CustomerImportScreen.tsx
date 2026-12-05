@@ -13,6 +13,7 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { acknowledgeCustomerImport, commitCustomerImport, previewCustomerImport, type AcceptedImport } from './importCommands';
 import { importFields, importMoney, parseImportJob, type ImportJob } from './importModel';
 import { downloadCustomerTemplate, pickSpreadsheet, releasePickedSpreadsheet, spreadsheetBody, type PickedSpreadsheet } from './importFiles';
+import { failureDetails } from '../../api/errors';
 
 export function CustomerImportScreen() {
   const { user, activeTenant } = useAuth();
@@ -29,7 +30,7 @@ function CustomerImport() {
     processing.current = true; setBusy(true); setError(''); setMessage('');
     const scope = captureAuthScope(user.id, activeTenant.id);
     try { assertAuthScope(scope); await work(); }
-    catch (failure: any) { if (mounted.current) { setError(failure.message || 'Import yakunlanmadi.'); if (failure instanceof PendingOperationError) setNeedsReview(true); } }
+    catch (failure) { if (mounted.current) { setError(failureDetails(failure).message || 'Import yakunlanmadi.'); if (failure instanceof PendingOperationError) setNeedsReview(true); } }
     finally { processing.current = false; if (mounted.current) setBusy(false); else if (picked.current) void releasePickedSpreadsheet(picked.current); }
   };
   const choose = () => run(async () => {
@@ -54,17 +55,18 @@ function CustomerImport() {
       const result = acceptedRecord.current ? await acknowledgeCustomerImport(acceptedRecord.current) : await commitCustomerImport(job.payload, user!, activeTenant!, record => { acceptedRecord.current = record; if (mounted.current) setAccepted(true); }, pending => { frozen.current = pending; if (mounted.current) setLocked(pending); });
       completed.current = true;
       if (mounted.current) { setDone(result); setJob(null); }
-    } catch (failure: any) {
-      if (mounted.current && !frozen.current && !acceptedRecord.current && Array.isArray(failure.data?.rows)) {
+    } catch (failure) {
+      const details = failureDetails(failure);
+      if (mounted.current && !frozen.current && !acceptedRecord.current && Array.isArray(details.data?.rows)) {
         // A definitive fresh rejection can provide revalidated row errors.
         const originalRows = new Set(job.rows.map(row => row.row_number));
-        if (failure.data.rows.length !== originalRows.size || new Set(failure.data.rows.map((row: any) => row?.row_number)).size !== originalRows.size || failure.data.rows.some((row: any) => !originalRows.has(row?.row_number))) {
+        if (details.data.rows.length !== originalRows.size || new Set(details.data.rows.map((row: any) => row?.row_number)).size !== originalRows.size || details.data.rows.some((row: any) => !originalRows.has(row?.row_number))) {
           // Error sanitization may bound a long response. Never reinterpret a
           // truncated error array as a smaller, valid financial import.
           setJob({ ...job, payload: null });
           throw Error('Server qator xatolarini to‘liq qaytarmadi. Faylni tuzatib, qayta tekshiring.');
         }
-        const updated = parseImportJob({ id: job.id, rows: failure.data.rows, expires_at: job.expires_at, completed_at: null, operation_context: { protocol: 'ilbi-counterparty-import-v1', actor_id: user!.id, tenant_id: activeTenant!.id, job_id: job.id } }, job.scope);
+        const updated = parseImportJob({ id: job.id, rows: details.data.rows, expires_at: job.expires_at, completed_at: null, operation_context: { protocol: 'ilbi-counterparty-import-v1', actor_id: user!.id, tenant_id: activeTenant!.id, job_id: job.id } }, job.scope);
         setJob({ ...updated, payload: null });
       }
       throw failure;
