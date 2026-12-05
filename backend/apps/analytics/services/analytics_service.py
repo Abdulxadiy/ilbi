@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from collections import defaultdict
 from django.utils import timezone
 from django.contrib.auth import get_user_model
@@ -14,6 +14,13 @@ from apps.catalog.models import ProductVariant
 
 class AnalyticsServiceError(Exception):
     pass
+
+
+# The report builds one row per day of the period, so a custom period is bounded:
+# without a limit one request for 0002..9998 needs minutes and gigabytes.
+MAX_CUSTOM_PERIOD_DAYS = 731
+EARLIEST_REPORT_DATE = date(2000, 1, 1)
+LATEST_REPORT_DATE = date(2100, 12, 31)
 
 
 class AnalyticsService:
@@ -48,6 +55,14 @@ class AnalyticsService:
                 raise AnalyticsServiceError("Sana formati YYYY-MM-DD bo'lishi kerak.") from None
             if s_date > e_date:
                 raise AnalyticsServiceError("start_date end_date dan katta bo'lishi mumkin emas.")
+            if s_date < EARLIEST_REPORT_DATE or e_date > LATEST_REPORT_DATE:
+                raise AnalyticsServiceError(
+                    f"Sana {EARLIEST_REPORT_DATE.isoformat()} va {LATEST_REPORT_DATE.isoformat()} oralig‘ida bo‘lishi kerak."
+                )
+            if (e_date - s_date).days + 1 > MAX_CUSTOM_PERIOD_DAYS:
+                raise AnalyticsServiceError(
+                    f"Hisobot oralig‘i ko‘pi bilan {MAX_CUSTOM_PERIOD_DAYS} kun (2 yil) bo‘lishi mumkin."
+                )
             start_dt = timezone.make_aware(datetime.combine(s_date, time.min))
             end_dt = timezone.make_aware(datetime.combine(e_date, time.max))
         else:
