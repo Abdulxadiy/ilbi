@@ -1,5 +1,6 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import { localStore } from '../utils/brandStorage.js';
+import { countsPieces, settleCartQuantity } from '../utils/cartQuantity.js';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useScrollHint } from '../hooks/useScrollHint';
 import {
@@ -414,6 +415,10 @@ export default function POS() {
       }
       if (qty > available) {
         toast.error(`"${item.variant.product_name || item.variant.name || 'Tovar'}" uchun omborda yetarli qoldiq yo‘q (Mavjud: ${available}, Savatda: ${qty}).`);
+        return;
+      }
+      if (countsPieces(item.variant.unit) && !Number.isInteger(qty)) {
+        toast.error(`"${item.variant.product_name || item.variant.name || 'Tovar'}" dona bilan sotiladi: miqdor butun son bo‘lishi kerak.`);
         return;
       }
     }
@@ -1361,7 +1366,7 @@ export default function POS() {
                       <input data-api-field="quantity"
                         type="number"
                         min="1"
-                        step={item.variant.unit === 'dona' ? '1' : 'any'}
+                        step={countsPieces(item.variant.unit) ? '1' : 'any'}
                         value={item.quantity ?? ''}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) => {
@@ -1376,12 +1381,10 @@ export default function POS() {
                           }
                         }}
                         onBlur={() => {
-                          const available = Number(item.variant.stock_quantity ?? 0);
-                          if (!item.quantity || Number(item.quantity) <= 0) {
-                            updateItemQuantity(item.variant.id, 1);
-                          } else if (available > 0 && Number(item.quantity) > available) {
-                            updateItemQuantity(item.variant.id, available);
-                            toast.warning(`"${item.variant.product_name || item.variant.name}" omborda faqat ${available} ta mavjud!`);
+                          const settled = settleCartQuantity(item.quantity, item.variant.unit, item.variant.stock_quantity);
+                          if (settled.quantity !== item.quantity) updateItemQuantity(item.variant.id, settled.quantity);
+                          if (settled.capped) {
+                            toast.warning(`"${item.variant.product_name || item.variant.name}" omborda faqat ${settled.quantity} ta mavjud!`);
                           }
                         }}
                         title="Soni (qo‘lda kiritish mumkin)"
@@ -1898,7 +1901,7 @@ export default function POS() {
                             {item.variant.product_name}
                           </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: 11, marginLeft: 4 }}>
-                            ({formatQuantity(item.quantity, item.variant.unit_type)})
+                            ({formatQuantity(item.quantity, item.variant.unit)})
                           </span>
                         </div>
                         <span style={{ fontWeight: 700, color: 'var(--accent-emerald)' }}>
@@ -2030,7 +2033,7 @@ export default function POS() {
                             {item.variant.product_name}
                           </span>
                           <span style={{ color: 'var(--text-muted)', fontSize: 11, marginLeft: 4 }}>
-                            ({formatQuantity(item.quantity, item.variant.unit_type)})
+                            ({formatQuantity(item.quantity, item.variant.unit)})
                           </span>
                         </div>
                         <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
