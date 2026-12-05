@@ -553,7 +553,7 @@ export default function Shifts() {
               <span>Kassadan Chiqimlar</span>
             </div>
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-rose)' }}>
-              -{formatNumber(Number(shiftStatus?.total_expenses_uzs || 0))} UZS
+              {formatNumber(-Number(shiftStatus?.total_expenses_uzs || 0))} UZS
             </div>
           </div>
         </div>
