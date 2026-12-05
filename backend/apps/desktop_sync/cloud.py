@@ -34,6 +34,7 @@ from .snapshots import authorize
 class SyncConflict(APIException):
     status_code = 409
     default_detail = "Ma’lumotlar o‘zgargan. Operatsiyani tekshirish kerak."
+    default_code = "sync_conflict"
 
 
 def device_uuid(value):

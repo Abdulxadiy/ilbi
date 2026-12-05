@@ -4,7 +4,8 @@ Malformed input is the sender's mistake, never the server's (audit BUG-01..07).
 Every route is called with methods it does not serve, with JSON bodies that
 are not objects and with junk in each query parameter its module reads. Any
 5xx answer fails the test and names the request, so a new endpoint is covered
-the moment it is added to the URL configuration.
+the moment it is added to the URL configuration. So does any JSON error answer
+without a ``detail`` sentence and a ``code`` (audit CODE-04, ``api/exceptions.py``).
 """
 import inspect
 import json
@@ -40,6 +41,7 @@ JUNK_QUERY_VALUES = ("abc", "-1", "99999999999999999999999", "²", "2024-13-45",
 MISSING_ID = 999999999
 OVERSIZED_ID = 99999999999999999999999
 _PARAMETER = re.compile(r"<(?:(\w+):)?(\w+)>")
+_ERROR_CODE = re.compile(r"[a-z][a-z0-9_]*")
 _QUERY_NAME = re.compile(r"""(?:query_params|GET)(?:\.get|\.getlist)?\(?\[?["'](\w+)["']""")
 
 
@@ -128,14 +130,25 @@ def api(monkeypatch):
                 response = client.generic(
                     method, url, raw_body if raw_body is not None else "{}", content_type="application/json", **headers
                 )
+            request = f"{response.status_code} {role} {method} {url} query={query!r} body={raw_body!r}"
             if response.status_code >= 500:
-                self.failures.append(
-                    f"{response.status_code} {role} {method} {url} query={query!r} body={raw_body!r}"
-                )
+                self.failures.append(request)
+            elif response.status_code >= 400 and "json" in response.get("Content-Type", ""):
+                body = response.json()
+                if not (
+                    isinstance(body, dict)
+                    and isinstance(body.get("detail"), str)
+                    and body["detail"].strip()
+                    and isinstance(body.get("code"), str)
+                    and _ERROR_CODE.fullmatch(body["code"])
+                ):
+                    self.failures.append(f"{request} -> error answer without detail and code: {body!r}"[:400])
             return response
 
-        def assert_no_server_errors(self):
-            assert not self.failures, f"{len(self.failures)} server errors:\n" + "\n".join(self.failures[:40])
+        def assert_clean(self):
+            assert not self.failures, (
+                f"{len(self.failures)} server errors or misshapen error answers:\n" + "\n".join(self.failures[:40])
+            )
 
     Api.failures = []
     return Api()
@@ -155,7 +168,7 @@ def test_every_route_answers_every_method_without_a_server_error(api):
                         continue  # keep the fixture objects for the remaining calls
                     api.call(role, method, url)
 
-    api.assert_no_server_errors()
+    api.assert_clean()
 
 
 def test_non_object_json_bodies_are_client_errors(api):
@@ -166,7 +179,7 @@ def test_non_object_json_bodies_are_client_errors(api):
                 for body in NON_OBJECT_BODIES:
                     api.call(role, method, url, raw_body=body)
 
-    api.assert_no_server_errors()
+    api.assert_clean()
 
 
 def test_junk_query_values_are_client_errors(api):
@@ -180,7 +193,7 @@ def test_junk_query_values_are_client_errors(api):
                 for value in JUNK_QUERY_VALUES:
                     api.call(role, "GET", url, query={name: value})
 
-    api.assert_no_server_errors()
+    api.assert_clean()
 
 
 @pytest.mark.parametrize("body", NON_OBJECT_BODIES)
@@ -196,6 +209,7 @@ def test_nul_in_a_query_string_is_refused_before_the_view(api):
         response = api.call("owner", "GET", url, query={"search": "a\x00b"})
         assert response.status_code == 400
         assert response.json()["error"]["code"] == "validation_error"
+    api.assert_clean()
 
 
 def test_unsupported_method_is_405_for_members_and_strangers(api):

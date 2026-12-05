@@ -167,6 +167,11 @@ REST_FRAMEWORK = {
         'apps.accounts.authentication.CustomJWTAuthentication',
     ),
     'EXCEPTION_HANDLER': 'api.exceptions.custom_exception_handler',
+    # Every error answer leaves with `detail` and `code` (see api/exceptions.py).
+    'DEFAULT_RENDERER_CLASSES': (
+        'api.renderers.ApiJSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ),
     'DEFAULT_PARSER_CLASSES': (
         'api.parsers.ObjectJSONParser',
         'rest_framework.parsers.FormParser',

@@ -27,7 +27,7 @@ import { safeDisplayText } from '../../security/presentation';
 // without breaking this check. Servers released before that code answered with an English sentence instead.
 function wrongCredentials(err: any): boolean {
   if (err?.status !== 401) return false;
-  return err.data?.error === 'invalid_credentials' || /username or password incorrect/i.test(err.message || '');
+  return err.data?.code === 'invalid_credentials' || /username or password incorrect/i.test(err.message || '');
 }
 
 export const LoginScreen: React.FC = () => {

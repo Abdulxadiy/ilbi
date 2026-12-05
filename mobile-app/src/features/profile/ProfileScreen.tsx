@@ -119,7 +119,8 @@ function ProfileForm({ profile, reload }: { profile: any; reload: () => Promise<
       if (Object.keys(fields).length) throw formError(fields);
       try { return await request('/auth/change-password/', { method: 'POST', body: { old_password: oldPassword, new_password: newPassword } }); }
       catch (failure: any) {
-        if (failure.status === 400 && /joriy parol/i.test(failure.message || '')) throw formError({ old_password: failure.message });
+        // Servers before the error code answered with this sentence only.
+        if (failure.status === 400 && (failure.data?.code === 'wrong_current_password' || /joriy parol/i.test(failure.message || ''))) throw formError({ old_password: failure.message });
         throw failure;
       }
     });

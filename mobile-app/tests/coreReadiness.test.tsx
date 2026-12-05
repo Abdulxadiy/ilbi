@@ -8,6 +8,7 @@ import { InventoryScreen } from '../src/features/inventory/InventoryScreen';
 import { DocumentsScreen } from '../src/features/documents/DocumentsScreen';
 import { HistoryScreen } from '../src/features/history/HistoryScreen';
 import { request } from '../src/api/client';
+import { ApiError } from '../src/api/errors';
 import { cashReportHtml, parseDashboard } from '../src/features/reports/model';
 import * as ImagePicker from 'expo-image-picker';
 let mockTenant = { id: 1, name: 'Store', is_owner: true, permissions: [] as string[] };
@@ -63,6 +64,22 @@ describe('Real core API screen contracts', () => {
     await fireEvent.press(screen.getByText('Parolni yangilash'));
     expect(jest.mocked(request)).toHaveBeenCalledWith('/auth/change-password/', { method: 'POST', body: { old_password: 'old-password', new_password: 'new-password' } });
     expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+  test('a wrong current password is marked on its field by the server code, whatever the words', async () => {
+    jest.mocked(request).mockImplementation(async path => {
+      if (path === '/auth/profile/') return profile;
+      throw new ApiError('Kiritilgan qiymat mos kelmadi.', 400, { detail: 'Kiritilgan qiymat mos kelmadi.', code: 'wrong_current_password' });
+    });
+    const screen = await render(<ThemeProvider><ProfileScreen /></ThemeProvider>);
+    await screen.findByText('Shaxsiy ma’lumotlar');
+    await fireEvent.changeText(screen.getByLabelText('Joriy parol'), 'wrong-password');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parol'), 'new-password');
+    await fireEvent.changeText(screen.getByLabelText('Yangi parolni takrorlang'), 'new-password');
+    await fireEvent.press(screen.getByText('Parolni yangilash'));
+    await waitFor(() => expect(screen.getByLabelText('Joriy parol').props['aria-invalid']).toBe(true));
+    expect(screen.getByText('Kiritilgan qiymat mos kelmadi.')).toBeTruthy();
+    expect(screen.getByLabelText('Yangi parol').props['aria-invalid']).toBe(false);
+    expect(mockLogout).not.toHaveBeenCalled();
   });
   test('profile avatar upload sends only the selected file and refreshes the account', async () => {
     jest.mocked(request).mockResolvedValue(profile);

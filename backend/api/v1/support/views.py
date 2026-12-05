@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from api.exceptions import error_response
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
 from apps.accounts.services.tenant_context_service import resolve_active_context
@@ -149,13 +150,9 @@ class SupportView(APIView):
         support_table = any(f'"{table}"' in str(exc) for table in ("support_conversation", "support_message"))
         if isinstance(exc, ProgrammingError) and missing_table and support_table:
             logger.error("Support tables are missing; apply the support migrations before serving chat requests.")
-            return Response(
-                {
-                    "error": {
-                        "code": "support_not_ready",
-                        "message": "Support is temporarily unavailable. Try again shortly.",
-                    }
-                },
+            return error_response(
+                "Yordam xizmati vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring.",
+                "support_not_ready",
                 status=503,
                 headers={"Retry-After": "30"},
             )

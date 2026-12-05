@@ -14,6 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.exceptions import error_response
 from api.schema import DocumentUpdateInputSerializer
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
@@ -180,34 +181,22 @@ class DocumentationView(APIView):
             return Response({"documents": accessible, "user_role": role}, status=status.HTTP_200_OK)
 
         if doc_key not in DOCS_MAP:
-            return Response(
-                {"error": f"'{doc_key}' nomli hujjat topilmadi."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return error_response("Bunday hujjat topilmadi.", "document_not_found", status=404)
 
         meta = DOCS_MAP[doc_key]
         if "public" not in meta["roles"]:
             if not user.is_authenticated or role not in meta["roles"]:
-                return Response(
-                    {"error": "Sizda ushbu qo'llanmani ko'rish huquqi mavjud emas."},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+                return error_response("Sizda ushbu qo'llanmani ko'rish huquqi mavjud emas.", "permission_denied", status=403)
 
         file_path = docs_root / meta["file"]
         if not file_path.exists():
-            return Response(
-                {"error": "Hujjat fayli tizimda topilmadi."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return error_response("Hujjat fayli tizimda topilmadi.", "document_file_missing", status=404)
 
         try:
             content = file_path.read_text(encoding="utf-8")
         except Exception as exc:
             logger.error('Document read failed: document=%s error=%s', doc_key, type(exc).__name__)
-            return Response(
-                {"error": "Hujjatni hozir ochib bo‘lmadi. Keyinroq qayta urinib ko‘ring."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return error_response("Hujjatni hozir ochib bo‘lmadi. Keyinroq qayta urinib ko‘ring.", "document_read_failed", status=500)
 
         return Response(
             {
@@ -224,37 +213,22 @@ class DocumentationView(APIView):
     def put(self, request):
         user = request.user
         if not user.is_authenticated or getattr(user, "role", None) != "platform_admin":
-            return Response(
-                {"error": "Faqat Platform Administratori qo'llanmalarni o'zgartirishi mumkin."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            return error_response("Faqat Platform Administratori qo'llanmalarni o'zgartirishi mumkin.", "permission_denied", status=403)
 
         doc_key = request.data.get("doc")
         content = request.data.get("content")
 
         if not doc_key or content is None:
-            return Response(
-                {"error": "'doc' va 'content' maydonlari majburiy."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return error_response("'doc' va 'content' maydonlari majburiy.", "document_fields_required")
 
         if doc_key not in DOCS_MAP:
-            return Response(
-                {"error": f"'{doc_key}' nomli hujjat mavjud emas."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return error_response("Bunday hujjat yo‘q.", "unknown_document")
 
         if not isinstance(content, str) or "\x00" in content:
-            return Response(
-                {"error": "'content' matn bo‘lishi kerak."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return error_response("'content' matn bo‘lishi kerak.", "content_not_text")
         encoded = content.encode("utf-8", errors="replace")
         if len(encoded) > MAX_DOCUMENT_BYTES:
-            return Response(
-                {"error": f"Hujjat hajmi {MAX_DOCUMENT_BYTES // 1024} KB dan oshmasin."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return error_response(f"Hujjat hajmi {MAX_DOCUMENT_BYTES // 1024} KB dan oshmasin.", "document_too_large")
 
         docs_root = _get_docs_root()
         meta = DOCS_MAP[doc_key]
@@ -279,10 +253,7 @@ class DocumentationView(APIView):
                     _write_whole(file_path, encoded)
         except Exception as exc:
             logger.error('Document write failed: document=%s error=%s', doc_key, type(exc).__name__)
-            return Response(
-                {"error": "Hujjatni hozir saqlab bo‘lmadi. Keyinroq qayta urinib ko‘ring."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return error_response("Hujjatni hozir saqlab bo‘lmadi. Keyinroq qayta urinib ko‘ring.", "document_save_failed", status=500)
 
         return Response(
             {

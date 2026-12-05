@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.exceptions import error_response
 from api.schema import AvatarUploadInputSerializer, PasswordChangeInputSerializer
 from api.v1.accounts.serializers import (
     UserProfileSerializer,
@@ -88,17 +89,15 @@ class UserAvatarUploadView(APIView):
     @extend_schema(request=AvatarUploadInputSerializer, responses={200: UserProfileSerializer})
     def post(self, request):
         if 'avatar' not in request.FILES:
-            return Response(
-                {'error': 'Avatar fayli topilmadi'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            message = 'Avatar fayli topilmadi.'
+            return error_response(message, 'avatar_required', details={'avatar': [message]})
 
         serializer = AvatarUploadInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             avatar_file = optimize_image(serializer.validated_data['avatar'], max_dimension=640)
         except ValidationError as exc:
-            return Response({'avatar': exc.messages}, status=400)
+            return error_response(' '.join(exc.messages), 'invalid_image', details={'avatar': exc.messages})
         user = set_user_avatar(user_id=request.user.pk, image=avatar_file)
 
         out = UserProfileSerializer(user, context={'request': request})
@@ -126,30 +125,23 @@ class ChangePasswordView(APIView):
         new_password = request.data.get('new_password')
 
         if not old_password or not new_password:
-            return Response(
-                {'error': 'Joriy parol va yangi parol kiritilishi shart.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return error_response('Joriy parol va yangi parol kiritilishi shart.', 'password_required')
 
         if len(new_password) < 8:
-            return Response(
-                {'error': 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            message = 'Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak.'
+            return error_response(message, 'password_too_short', details={'new_password': [message]})
 
         user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
         if not user.is_active or user.token_version != request.user.token_version:
             return Response({'detail': 'Sessiya bekor qilingan.'}, status=status.HTTP_401_UNAUTHORIZED)
         if not user.check_password(old_password):
-            return Response(
-                {'error': 'Joriy parol noto‘g‘ri kiritildi.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            message = 'Joriy parol noto‘g‘ri kiritildi.'
+            return error_response(message, 'wrong_current_password', details={'old_password': [message]})
 
         try:
             validate_password(new_password, user)
         except ValidationError as exc:
-            return Response({'new_password': exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            return error_response(' '.join(exc.messages), 'weak_password', details={'new_password': exc.messages})
         user.set_password(new_password)
         user.token_version = getattr(user, 'token_version', 1) + 1
         user.save(update_fields=["password", "token_version"])

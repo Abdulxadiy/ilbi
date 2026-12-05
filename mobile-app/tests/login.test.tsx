@@ -215,7 +215,7 @@ describe('Telegram login interface', () => {
 
   test('a wrong login or password is recognised by its code, whatever the server says in words', async () => {
     mockStep = 'credentials';
-    mockLogin.mockRejectedValueOnce(new ApiError('Kirish ma’lumotlari mos kelmadi.', 401, { error: 'invalid_credentials', detail: 'Kirish ma’lumotlari mos kelmadi.' }));
+    mockLogin.mockRejectedValueOnce(new ApiError('Kirish ma’lumotlari mos kelmadi.', 401, { detail: 'Kirish ma’lumotlari mos kelmadi.', code: 'invalid_credentials', error: 'invalid_credentials' }));
     const screen = await render(<ThemeProvider><LoginScreen /></ThemeProvider>);
     await fireEvent.changeText(screen.getByLabelText('Foydalanuvchi nomi yoki telefon'), 'synthetic-login-test');
     await fireEvent.changeText(screen.getByLabelText('Parol'), 'Synthetic-Test-Password-Only!');

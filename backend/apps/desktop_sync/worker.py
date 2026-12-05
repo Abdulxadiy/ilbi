@@ -38,7 +38,13 @@ def error_message(value):
     if isinstance(value, list):
         return "; ".join(error_message(item) for item in value)[:1500]
     if isinstance(value, dict):
-        for key in ("reason", "detail", "details", "error", "message"):
+        if "reason" in value:
+            return error_message(value["reason"])
+        legacy = value.get("error")
+        if isinstance(legacy, dict) and legacy.get("details"):
+            # A validation answer: its field messages say more than its summary.
+            return error_message(legacy["details"])
+        for key in ("detail", "details", "error", "message"):
             if key in value:
                 return error_message(value[key])
         return "; ".join(error_message(item) for item in value.values())[:1500]

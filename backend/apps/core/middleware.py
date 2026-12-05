@@ -2,6 +2,8 @@
 
 from django.http import JsonResponse
 
+from api.exceptions import error_body
+
 
 class RejectNulQueryMiddleware:
     """Answer 400 to a query string that carries a NUL character.
@@ -18,8 +20,5 @@ class RejectNulQueryMiddleware:
         query = request.META.get("QUERY_STRING", "")
         if "%00" in query or "\x00" in query:
             message = "So‘rov parametrlarida ruxsat etilmagan belgi bor."
-            return JsonResponse(
-                {"error": {"code": "validation_error", "message": message, "details": None}, "detail": message},
-                status=400,
-            )
+            return JsonResponse(error_body(message, "validation_error"), status=400)
         return self.get_response(request)
