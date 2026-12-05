@@ -81,6 +81,8 @@ class ProductListCreateView(CatalogAPIView):
             Product.objects.filter(tenant=self.tenant, is_active=not is_archived)
             .select_related("category")
             .prefetch_related(variant_prefetch, "gallery_images")
+            # A stable order: pages must not repeat or skip a row, and an edited row keeps its place.
+            .order_by("id")
         )
         search = request.query_params.get("search")
         if search:

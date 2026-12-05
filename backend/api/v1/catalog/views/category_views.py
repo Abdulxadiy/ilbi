@@ -30,7 +30,8 @@ class CategoryListCreateView(CatalogAPIView):
 
     @extend_schema(request=None, responses={200: optional_pagination(CategoryOutputSerializer)})
     def get(self, request):
-        categories = Category.objects.filter(tenant=self.tenant, is_active=True)
+        # A stable order: pages must not repeat or skip a row, and an edited row keeps its place.
+        categories = Category.objects.filter(tenant=self.tenant, is_active=True).order_by("id")
         search = request.query_params.get("search")
         if search:
             s = search.strip()
