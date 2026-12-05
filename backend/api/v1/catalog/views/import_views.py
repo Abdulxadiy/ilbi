@@ -100,13 +100,20 @@ class CatalogImportCommitView(CatalogAPIView):
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, job_id):
-        get_object_or_404(CatalogImportJob, pk=job_id, tenant=self.tenant, created_by=request.user)
+        job = get_object_or_404(CatalogImportJob, pk=job_id, tenant=self.tenant, created_by=request.user)
         try:
             result = CatalogImportService.commit(job_id=job_id, tenant=self.tenant, user=request.user, request=request)
         except (ProductServiceError, CategoryServiceError, StockServiceError, IntegrityError) as exc:
+            job.refresh_from_db(fields=["completed_at", "result"])
+            saved = CatalogImportService.saved_rows(job)
             return Response(
                 {
-                    "detail": "Import saqlanmadi. Faylni qayta tekshiring.",
+                    "detail": (
+                        f"Import to‘liq saqlanmadi: dastlabki {saved} ta qator saqlandi. Sababini bartaraf qilib, "
+                        "yana saqlang: import saqlanmagan qatordan davom etadi."
+                        if saved
+                        else "Import saqlanmadi. Faylni qayta tekshiring."
+                    ),
                     "reason": str(exc) if not isinstance(exc, IntegrityError) else "Takror ma’lumot.",
                 },
                 status=400,
