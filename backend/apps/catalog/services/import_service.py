@@ -10,7 +10,7 @@ from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.models.import_model import CatalogImportJob
 from apps.catalog.services import CategoryService, ProductService
 from apps.core.spreadsheets import read_import_file
-from apps.inventory.services import StockService
+from apps.inventory.services import StockService, fractional_pieces
 from apps.tenants.models import Tenant
 
 HEADERS = {
@@ -115,6 +115,8 @@ class CatalogImportService:
                     errors["name"] = "Mavjud mahsulotga variant qo‘shishga ruxsat yo‘q."
             if data["quantity"] > 0 and not allowed["inventory.add_stock_intake"]:
                 errors["quantity"] = "Boshlang‘ich qoldiq uchun ombor kirimi ruxsati kerak."
+            elif fractional_pieces(data["unit"], data["quantity"]):
+                errors["quantity"] = "“Dona” tovar miqdori butun son bo‘lishi kerak."
             if data["quantity"] > 0 and "cost_price" not in row["data"]:
                 errors["cost_price"] = "Qoldiq kiritilsa tannarxni kiriting (0 ham mumkin)."
             checked.append({**row, "errors": errors})

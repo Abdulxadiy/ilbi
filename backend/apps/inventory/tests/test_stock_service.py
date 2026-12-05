@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from apps.catalog.models import ProductVariant
 from apps.inventory.models import Stock, StockMovement
 from apps.inventory.services import StockService, StockServiceError
 from tests.factories import ProductVariantFactory, StaffFactory
@@ -115,3 +116,65 @@ class TestCustomerReturnAndAdjust:
             direction=StockMovement.DIRECTION_IN, created_by=StaffFactory(),
         )
         assert Stock.objects.get(product_variant=variant).quantity == Decimal("4.000")
+
+
+def legacy_dona(tenant, user, quantity, gone):
+    """A “dona” stock holding a fraction recorded before whole pieces were required."""
+    variant = ProductVariantFactory(tenant=tenant, unit="kg")
+    StockService.intake(tenant=tenant, product_variant=variant, quantity=quantity, cost_price=Decimal("1000"), created_by=user)
+    StockService.write_off(tenant=tenant, product_variant=variant, quantity=gone, created_by=user)
+    ProductVariant.objects.filter(pk=variant.pk).update(unit="dona")
+    variant.refresh_from_db()
+    return variant
+
+
+class TestDonaMovesInWholePieces:
+    def test_a_fractional_dona_movement_is_rejected_and_kg_stays_fractional(self, tenant):
+        user = StaffFactory()
+        dona = ProductVariantFactory(tenant=tenant)
+        with pytest.raises(StockServiceError, match="“dona” tovar miqdori butun son"):
+            StockService.intake(
+                tenant=tenant, product_variant=dona, quantity=Decimal("2.5"), cost_price=Decimal("1000"), created_by=user
+            )
+        assert not StockMovement.objects.filter(product_variant=dona).exists()
+        StockService.intake(
+            tenant=tenant, product_variant=dona, quantity=Decimal("2.000"), cost_price=Decimal("1000"), created_by=user
+        )
+        half = {"tenant": tenant, "product_variant": dona, "quantity": Decimal("0.5"), "created_by": user}
+        for move in (
+            lambda: StockService.supplier_return(**half),
+            lambda: StockService.customer_return(**half),
+            lambda: StockService.write_off(**half),
+            lambda: StockService.adjust(**half, direction="out"),
+            lambda: StockService.adjust(**half, direction="in"),
+        ):
+            with pytest.raises(StockServiceError, match="butun son"):
+                move()
+        assert Stock.objects.get(product_variant=dona).quantity == Decimal("2")
+
+        kg = ProductVariantFactory(tenant=tenant, unit="kg")
+        StockService.intake(tenant=tenant, product_variant=kg, quantity=Decimal("2.5"), cost_price=Decimal("1000"), created_by=user)
+        StockService.write_off(tenant=tenant, product_variant=kg, quantity=Decimal("0.25"), created_by=user)
+        assert Stock.objects.get(product_variant=kg).quantity == Decimal("2.25")
+
+    def test_a_fraction_recorded_before_can_be_cleared_by_a_count_or_a_write_off(self, tenant):
+        user = StaffFactory()
+        counted = legacy_dona(tenant, user, Decimal("3"), Decimal("0.833"))  # 2.167 left
+        with pytest.raises(StockServiceError, match="butun son"):
+            StockService.adjust(
+                tenant=tenant, product_variant=counted, quantity=Decimal("0.5"), direction="out", created_by=user
+            )
+        StockService.adjust(tenant=tenant, product_variant=counted, quantity=Decimal("0.167"), direction="out", created_by=user)
+        assert Stock.objects.get(product_variant=counted).quantity == Decimal("2")
+
+        topped_up = legacy_dona(tenant, user, Decimal("3"), Decimal("0.4"))  # 2.6 left
+        StockService.adjust(tenant=tenant, product_variant=topped_up, quantity=Decimal("0.4"), direction="in", created_by=user)
+        assert Stock.objects.get(product_variant=topped_up).quantity == Decimal("3")
+
+        written_off = legacy_dona(tenant, user, Decimal("3"), Decimal("0.4"))  # 2.6 left
+        with pytest.raises(StockServiceError, match="butun son"):
+            StockService.write_off(tenant=tenant, product_variant=written_off, quantity=Decimal("0.5"), created_by=user)
+        # Whole pieces still move while the fraction waits; then the fraction goes with a piece.
+        StockService.supplier_return(tenant=tenant, product_variant=written_off, quantity=Decimal("1"), created_by=user)
+        StockService.write_off(tenant=tenant, product_variant=written_off, quantity=Decimal("1.6"), created_by=user)
+        assert Stock.objects.get(product_variant=written_off).quantity == Decimal("0")

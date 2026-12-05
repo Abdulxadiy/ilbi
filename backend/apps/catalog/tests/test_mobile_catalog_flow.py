@@ -61,7 +61,7 @@ def test_mobile_catalog_edits_preserve_negotiated_receipt_and_history(owner, ten
     from tests.factories import CategoryFactory, ProductFactory, ProductVariantFactory
     category = CategoryFactory(tenant=tenant)
     product = ProductFactory(tenant=tenant, category=category, name='Original name')
-    variant = ProductVariantFactory(tenant=tenant, product=product, name='Original variant', price_min=Decimal('10'), price_partner=Decimal('9'), price_recommended=Decimal('12'))
+    variant = ProductVariantFactory(tenant=tenant, product=product, name='Original variant', unit='kg', price_min=Decimal('10'), price_partner=Decimal('9'), price_recommended=Decimal('12'))
     StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal('5'), cost_price=Decimal('1'), created_by=owner)
     client = APIClient()
     client.force_authenticate(user=owner)

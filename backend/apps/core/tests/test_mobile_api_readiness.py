@@ -34,8 +34,8 @@ def client_for(user, tenant=None):
     return client
 
 
-def variant_for(tenant):
-    return ProductVariantFactory(tenant=tenant, product__tenant=tenant, product__category__tenant=tenant)
+def variant_for(tenant, **extra):
+    return ProductVariantFactory(tenant=tenant, product__tenant=tenant, product__category__tenant=tenant, **extra)
 
 
 def sale_for(tenant, owner, *, currency="UZS", amount="12.50"):
@@ -144,7 +144,7 @@ def test_mobile_debt_card_payment_currency_and_original_key_replay(tenant, owner
 
 
 def test_mobile_stock_batches_movement_and_sensitive_cost_contract(tenant, owner):
-    variant = variant_for(tenant)
+    variant = variant_for(tenant, unit="kg")  # a fractional stock: sold by weight
     StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal("2.750"), cost_price=Decimal("11.25"), created_by=owner, batch_code="MOBILE-CORE")
     owner_client = client_for(owner, tenant)
     stock = owner_client.get("/api/v1/inventory/stock/", {"page": 1, "page_size": 50})

@@ -136,6 +136,32 @@ class TestSaleServiceCreation:
         StockBatch.objects.filter(product_variant=var, quantity__gt=0).update(cost_price=None)
         assert sell("2") == Decimal("9500.00")
 
+    def test_dona_goods_are_sold_in_whole_pieces(self, tenant, staff, owner):
+        cat = CategoryFactory(tenant=tenant, currency="UZS")
+        dona = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat))
+        kg = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, category=cat), unit="kg")
+        for variant in (dona, kg):
+            StockService.intake(
+                tenant=tenant, product_variant=variant, quantity=Decimal("3"), cost_price=Decimal("1000"), created_by=owner
+            )
+
+        def sell(dona_quantity):
+            return SaleService.create_sale(
+                tenant=tenant, user=staff, payment_type="cash",
+                items_data=[
+                    {"product_variant_id": kg.id, "quantity": "0.5"},
+                    {"product_variant_id": dona.id, "quantity": dona_quantity},
+                ],
+            )[0]
+
+        with pytest.raises(SaleServiceError, match="“dona” tovar miqdori butun son"):
+            sell("0.333")
+        assert not Sale.objects.filter(tenant=tenant).exists()
+        assert not StockMovement.objects.filter(tenant=tenant, type=StockMovement.TYPE_SOTUV).exists()
+
+        sale = sell("2.000")
+        assert sorted(sale.items.values_list("quantity", flat=True)) == [Decimal("0.500"), Decimal("2.000")]
+
     def test_single_currency_sale_creates_one_receipt(self, tenant, staff, uzs_variant):
         sales = SaleService.create_sale(
             tenant=tenant,

@@ -96,6 +96,23 @@ def test_duplicate_and_invalid_rows_block_entire_import(client, tenant):
     assert not Product.objects.filter(tenant=tenant).exists()
 
 
+def test_a_fractional_dona_quantity_is_flagged_in_the_preview(client, tenant):
+    response = client.post(
+        PREVIEW,
+        {
+            "file": csv_file(
+                "mahsulot,kategoriya,sotuv_narxi,birlik,miqdor,tannarx\n"
+                "Ruchka,Kanselyariya,2000,dona,2.5,1000\n"
+                "Daftar,Kanselyariya,5000,dona,3,3000\n"
+                "Guruch,Oziq-ovqat,15000,kg,2.5,11000\n"
+            )
+        },
+    )
+    assert response.status_code == 201, response.data
+    errors = [row["errors"] for row in response.data["rows"]]
+    assert errors == [{"quantity": "“Dona” tovar miqdori butun son bo‘lishi kerak."}, {}, {}]
+
+
 def test_import_adds_multiple_variants_to_one_product_and_flags_archived_category(client, tenant):
     data = "mahsulot,kategoriya,sotuv_narxi,variant\nKo‘ylak,Kiyim,10000,Oq\nKo‘ylak,Kiyim,12000,Qora\n"
     preview = client.post(PREVIEW, {"file": csv_file(data)})

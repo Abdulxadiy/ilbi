@@ -13,7 +13,7 @@ pytestmark = pytest.mark.django_db
 def test_mobile_wire_contracts(owner, tenant):
     category = CategoryFactory(tenant=tenant, currency="UZS")
     product = ProductFactory(tenant=tenant, category=category, name="Mobile contract rice")
-    variant = ProductVariantFactory(tenant=tenant, product=product, price_partner=Decimal("10.00"), price_min=Decimal("10.00"), price_recommended=Decimal("11.50"))
+    variant = ProductVariantFactory(tenant=tenant, product=product, unit="kg", price_partner=Decimal("10.00"), price_min=Decimal("10.00"), price_recommended=Decimal("11.50"))
     StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal("50.125"), cost_price=Decimal("5.00"), created_by=owner)
     customer = CounterpartyFactory(tenant=tenant, name="Contract customer")
     client = APIClient()

@@ -225,3 +225,49 @@ class TestVoidSaleItem:
                 quantity=Decimal("5.000"),
                 reason="Ko'proq qaytarish",
             )
+
+
+class TestDonaIsReturnedInWholePieces:
+    def test_a_whole_line_is_not_split_into_fractions(self, tenant, staff, stocked_variant):
+        sale = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": stocked_variant.id, "quantity": "3"}]
+        )[0]
+        item = sale.items.get()
+        with pytest.raises(VoidServiceError, match="“dona” tovar miqdori butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.5"), reason="Mijoz qaytardi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("1"), reason="Mijoz qaytardi")
+        item.refresh_from_db()
+        assert item.voided_quantity == Decimal("1.000")
+
+    def test_a_fractional_line_sold_before_the_rule_can_still_be_returned(self, tenant, staff, owner):
+        from apps.catalog.models import ProductVariant
+
+        variant = ProductVariantFactory(
+            tenant=tenant,
+            unit="kg",
+            product=ProductFactory(tenant=tenant, category=CategoryFactory(tenant=tenant, currency="UZS")),
+        )
+        StockService.intake(
+            tenant=tenant, product_variant=variant, quantity=Decimal("5"), cost_price=Decimal("1000"), created_by=owner
+        )
+        old = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": variant.id, "quantity": "2.5"}]
+        )[0]
+        voided_as_a_whole = SaleService.create_sale(
+            tenant=tenant, user=staff, items_data=[{"product_variant_id": variant.id, "quantity": "0.333"}]
+        )[0]
+        ProductVariant.objects.filter(pk=variant.pk).update(unit="dona")
+        item = old.items.get()
+
+        with pytest.raises(VoidServiceError, match="butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("1.5"), reason="Qaytdi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("2"), reason="Qaytdi")
+        with pytest.raises(VoidServiceError, match="butun son"):
+            VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.25"), reason="Qaytdi")
+        VoidService.void_sale_item(sale_item=item, user=staff, quantity=Decimal("0.5"), reason="Qaytdi")
+        VoidService.void_sale(sale=voided_as_a_whole, user=staff, reason="Qaytdi")
+
+        item.refresh_from_db()
+        assert item.status == SaleItem.STATUS_VOIDED
+        variant.stock.refresh_from_db()
+        assert variant.stock.quantity == Decimal("5.000")

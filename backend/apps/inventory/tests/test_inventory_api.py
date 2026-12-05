@@ -146,7 +146,7 @@ class TestStockDetailForAFreshVariant:
 class TestBatchIntakeApi:
     def test_batch_intake_success(self, api_client, staff_with_full_inventory_access, tenant):
         v1 = ProductVariantFactory(tenant=tenant)
-        v2 = ProductVariantFactory(tenant=tenant)
+        v2 = ProductVariantFactory(tenant=tenant, unit="kg")  # takes a fractional quantity
         api_client.force_authenticate(user=staff_with_full_inventory_access)
 
         payload = {

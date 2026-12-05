@@ -11,7 +11,7 @@ from django.db import transaction
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
-from apps.inventory.services import StockService, StockServiceError
+from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
 from apps.inventory.services.batch_service import BatchService
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
@@ -183,6 +183,8 @@ class SaleService:
             qty = Decimal(str(item['quantity']))
             if qty <= 0:
                 raise SaleServiceError(f"{variant.name} uchun miqdor 0 dan katta bo'lishi shart.")
+            if message := whole_pieces_error(variant, qty):
+                raise SaleServiceError(message)
             if variant.currency != Sale.CURRENCY_UZS:
                 raise SaleServiceError("POS savdosi faqat UZS’da rasmiylashtiriladi. USD kurs kalkulyatori savdoga qo‘shilmaydi.")
 
