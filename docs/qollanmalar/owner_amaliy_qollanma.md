@@ -94,7 +94,7 @@ Offline chek havolasi serverga sinxronlangandan keyin ishlaydi. Hali yuborilmaga
 
 ## 8. Smenani yopish
 
-**Kassa & Smena → Smenani Yopish (Z-Report)**ni oching.
+**Kassa va smena → Smenani Yopish (Z-Report)**ni oching.
 
 ![Smenani yopish — sanalgan naqd va hisobot](../rasmlar/focused/shift_close.png)
 
@@ -105,7 +105,7 @@ Ochilgan Z-hisobotdagi **Ulashish** orqali uning PDF nusxasini ham saqlash mumki
 
 ## 9. Xodim va yordam
 
-**Xizmatlar & Sozlamalar → Chek va soliqlar** bo‘limida do‘konning soliq rejimi, QQS maqomi va stavkasi,
+**Xizmatlar va sozlamalar → Chek va soliqlar** bo‘limida do‘konning soliq rejimi, QQS maqomi va stavkasi,
 narxga QQS kiritilganligi yoki ustiga qo‘shilishi, AOS hamda foyda solig‘i sozlanadi. AOS va foyda solig‘i
 sotuvchining sozlamalari sifatida saqlanadi; xaridor to‘loviga qo‘shilmaydi va bitta chekdan hisoblanmaydi.
 Chekning manzili, telefon va matnlari, 58/80 mm qog‘ozi, kassir/mijoz nomi va mahsulot bo‘yicha QQS ko‘rinishi

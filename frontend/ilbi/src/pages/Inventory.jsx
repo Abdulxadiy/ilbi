@@ -963,7 +963,7 @@ export default function Inventory() {
                   {canViewSupplier && (
                     <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Ta’minotchi</th>
                   )}
-                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi Tan Narxi</th>
+                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Oxirgi tan narxi</th>
                   <th style={{ padding: '14px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>Mavjud Qoldiq</th>
                   <th style={{ padding: '14px 20px', textAlign: 'center', whiteSpace: 'nowrap' }}>Amallar</th>
                 </tr>
@@ -1702,7 +1702,7 @@ export default function Inventory() {
 
             <div style={{ display: 'grid', gridTemplateColumns: canViewSupplier && selectedStockDetail.supplier ? 'repeat(auto-fit, minmax(130px, 1fr))' : '1fr 1fr', gap: 12 }}>
               <div style={{ padding: '14px 16px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Oxirgi Tan Narxi</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Oxirgi tan narxi</div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
                   {selectedStockDetail.last_cost_price ? `${formatNumber(Number(selectedStockDetail.last_cost_price))} UZS` : 'Kiritilmagan'}
                 </div>

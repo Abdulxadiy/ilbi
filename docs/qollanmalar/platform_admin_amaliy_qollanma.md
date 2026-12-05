@@ -44,7 +44,7 @@ Bloklangan hisobni ochishdan oldin shaxs va murojaatni tekshiring. Mehmon chatid
 
 ## 5. Qo‘llanmani yangilash
 
-1. **Qo‘llanma & Hujjatlar**dan kerakli rol qo‘llanmasini oching.
+1. **Qo‘llanma va hujjatlar**dan kerakli rol qo‘llanmasini oching.
 2. **Qo‘llanmani Tahrirlash**ni bosing; faqat amaldagi jarayonni yozing.
 3. Matnni saqlang va oddiy o‘quvchi ko‘rinishida tekshiring. Rasmga bosilganda kattalashtirish ochilishini tekshiring.
 
@@ -54,7 +54,7 @@ Bitta rasm bitta vazifani tushuntirsin. Kichik tugma uchun butun ekran tasvirini
 
 **Boshqaruv paneli** platformaning umumiy holatini ko‘rsatadi: hisoblar, faol/bloklangan do‘konlar, kutayotgan yordam murojaatlari va sotuvchi tekshiruvlari. Kartaga bosib tegishli bo‘limga o‘ting. So‘nggi ma’muriy amallar auditdan olinadi.
 
-**Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar (Jamoa)** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
+**Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
 
 Hisobni bloklash barcha do‘konlardagi kirishga ta’sir qiladi. Sabab va o‘z admin parolingiz talab qilinadi; tarix o‘chmaydi. Administrator hisobini bu oynadan bloklash mumkin emas. Jamoaning a’zoligi, ruxsatlari, arxivlash va ishdan bo‘shatish o‘z amallari bilan boshqariladi.
 
@@ -74,7 +74,7 @@ Tiklash amali sabab va admin bilan platforma auditida qayd etiladi. O‘zgartiri
 
 ## 8. Yordam xabarlarini Telegramda olish
 
-1. **Xizmatlar & Sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
+1. **Xizmatlar va sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
 2. **Telegram orqali xabardor qilish**ni yoqing.
 3. Shaxsiy chat, guruh yoki ikkalasini tanlang. Shaxsiy chat uchun adminning login raqami botga ulangan bo‘lishi kerak. Guruh uchun botni qo‘shib, yozish ruxsatini bering va manfiy raqamli guruh chat ID sini kiriting.
 4. Sozlamalarni saqlang. **Sinov xabari**ni bosib, Telegramdan kelganini tekshiring. “Navbatga qo‘yildi” tasdiq xabarni yetkazib bo‘ldi degani emas.

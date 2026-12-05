@@ -104,10 +104,10 @@ export default function Audit() {
         <ShieldCheck size={26} color="var(--primary)" />
         <div>
           <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-            Audit jurnali
+            Yozuvlar o‘zgartirilmaydi
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-            Amallar ilova darajasida append-only saqlanadi. Muhim o‘zgarishlar, ijrochi va vaqtini shu yerda kuzating.
+            Har bir muhim amal kim va qachon bajargani bilan saqlanadi; ilova orqali yozuvni tahrirlab ham, o‘chirib ham bo‘lmaydi.
           </p>
         </div>
       </div>

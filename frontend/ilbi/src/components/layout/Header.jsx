@@ -70,7 +70,7 @@ export default function Header({
                 whiteSpace: 'nowrap',
               }}
             >
-              Platforma Nazorati
+              Platforma nazorati
             </span>
           </div>
         ) : canViewCashbox ? (
@@ -125,7 +125,7 @@ export default function Header({
                 whiteSpace: 'nowrap',
               }}
             >
-              {isShiftOpen ? 'Smena Ochiq' : 'Smena Yopiq'}
+              {isShiftOpen ? 'Smena ochiq' : 'Smena yopiq'}
             </span>
           </div>
         ) : null}</>;

@@ -220,43 +220,43 @@ function LayoutContent({ children }) {
         };
       case '/pos':
         return {
-          title: 'Tezkor Kassa (POS) Sotuv',
+          title: 'Kassa (POS)',
           subtitle: 'Shtrix-kod skaneri, savat va tezkor to‘lov qabuli',
         };
       case '/catalog':
         return {
-          title: 'Mahsulotlar Katalogi',
+          title: 'Mahsulotlar katalogi',
           subtitle: 'Barcha tovarlar, narxlar va rasmlar',
         };
       case '/inventory':
         return {
-          title: 'Ombor & Harakatlar Tarixi',
+          title: 'Ombor',
           subtitle: 'Tovar kirimi, qoldiqlar tahlili va hisobdan chiqarishlar',
         };
       case '/sales':
         return {
-          title: 'Savdolar Tarixi',
+          title: 'Savdolar tarixi',
           subtitle: 'Cheklar, sotuvlar jurnali, bekor qilishlar va kassa tushumlari',
         };
       case '/debts':
         return {
-          title: 'Mijoz Nasiyalari & Qarzdorlik',
+          title: 'Mijoz nasiyalari',
           subtitle: 'Kontragentlar, qarz to‘lovlari, filial tanlovi va xaridlar tarixi',
         };
       case '/b2b':
         return {
-          title: 'B2B Tranzaksiyalar & Hamkorlik',
+          title: 'B2B tranzaksiyalar',
           subtitle: 'Kiruvchi B2B fakturalar, qabul qilish, rad etish va tovar qaytishlari',
         };
       case '/shifts':
         return {
-          title: 'Kassa Smenalari & Z-Hisobotlar',
+          title: 'Kassa va smena',
           subtitle: 'Chiqim va kirimlar, smena yopish jurnali',
         };
       case '/my-tenants':
         return {
-          title: 'Filiallar Boshqaruvi',
-          subtitle: 'Do‘konning barcha filiallari, manzillari va savdo nuqtalari',
+          title: 'Mening do‘konlarim',
+          subtitle: 'Har bir do‘konning katalogi, tovar qoldig‘i va kassasi alohida yuritiladi',
         };
       case '/tenants':
         return {
@@ -265,40 +265,42 @@ function LayoutContent({ children }) {
         };
       case '/employees':
         return {
-          title: 'Xodimlar & Jamoa Boshqaruvi',
+          title: 'Xodimlar',
           subtitle: 'Do‘kon xodimlari, lavozimlar, ishga olish va bo‘shatish',
         };
       case '/services':
         return {
-          title: 'Xizmatlar & Sozlamalar',
+          title: 'Xizmatlar va sozlamalar',
           subtitle: isAdmin ? 'Platforma bildirishnomalari, kirish xavfsizligi va do‘kon sozlamalari' : 'Valyuta kursi, Telegram guruhlar, kassa cheki va hisobotlar avtomatizatsiyasi',
         };
       case '/accounts':
-        return { title: 'Hisoblar & Kirish', subtitle: 'Barcha hisoblar, login va Telegram ulanishlarini boshqarish' };
+        return { title: 'Hisoblar va kirish', subtitle: 'Barcha hisoblar, login va Telegram ulanishlarini boshqarish' };
       case '/audit':
         return {
-          title: 'O‘zgarmas Audit Jurnali',
+          title: 'Audit jurnali',
           subtitle: 'Barcha ma’muriy va moliyaviy amallar xavfsizlik nazorati',
         };
       case '/history':
         return { title: 'Amallar tarixi', subtitle: 'Sotuv, kirim, tahrir va barcha muhim harakatlar bir joyda' };
       case '/profile':
         return {
-          title: 'Foydalanuvchi Profili',
+          title: 'Mening profilim',
           subtitle: 'Shaxsiy ma’lumotlar, profilingiz rasmi va xavfsizlik sozlamalari',
         };
       case '/docs':
         return {
-          title: 'Foydalanish Qo‘llanmasi & Hujjatlar',
+          title: 'Qo‘llanma va hujjatlar',
           subtitle: 'Tizimni boshqarish bo‘yicha qo‘llanmalar va rasmiy huquqiy kelishuvlar',
         };
       case '/support':
         return {
-          title: isAdmin ? 'Yordam: Murojaatlar Boshqaruvi' : 'Yordam Markazi',
+          title: isAdmin ? 'Yordam: murojaatlar' : 'Yordam markazi',
           subtitle: isAdmin
             ? 'Foydalanuvchilar va mehmonlarning murojaatlarini ko‘rib chiqish'
             : 'Savollaringiz va takliflaringiz bo‘yicha qo‘llab-quvvatlash xizmati',
         };
+      case '/seller-profiles/review':
+        return { title: 'Sotuvchi tekshiruvi', subtitle: 'YTT, MChJ va boshqa sotuvchilar taqdim etgan ma’lumotlarni ko‘rib chiqing' };
       default:
         return { title: 'ILBI', subtitle: '' };
     }

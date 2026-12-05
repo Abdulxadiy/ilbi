@@ -1,6 +1,6 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, RefreshCw, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, RefreshCw, Search, XCircle } from 'lucide-react';
 import { tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
 import Pagination from '../components/common/Pagination';
@@ -108,15 +108,8 @@ export default function SellerProfileReviews() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 22, display: 'flex', alignItems: 'center', gap: 9 }}>
-            <ShieldCheck size={23} /> Sotuvchi profillarini tekshirish
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '6px 0 0' }}>
-            YTT, MChJ va boshqa sotuvchilar taqdim etgan ma’lumotlarni ko‘rib chiqing.
-          </p>
-        </div>
+      {/* The title and description are in the page header. */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn-secondary" onClick={() => setRevision((value) => value + 1)} disabled={loading}>
           <RefreshCw size={16} /> Yangilash
         </button>

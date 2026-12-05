@@ -364,7 +364,7 @@ export default function Sales() {
             }}
           >
             <CreditCard size={15} style={{ color: 'var(--accent-amber)' }} />
-            <span>Mijoz Nasiyalari</span>
+            <span>Mijoz nasiyalari</span>
             <ArrowUpRight size={13} style={{ color: 'var(--text-muted)' }} />
           </Link>
 

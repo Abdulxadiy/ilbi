@@ -207,16 +207,6 @@ export default function Profile() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900, margin: '0 auto', width: '100%' }}>
-      {/* Header Banner */}
-      <div>
-        <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-          Foydalanuvchi Profili
-        </h2>
-        <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0 }}>
-          Shaxsiy ma’lumotlaringiz, profilingiz rasmi va xavfsizlik sozlamalari
-        </p>
-      </div>
-
       {/* Profile Overview Card */}
       <div
         className="glass-card"

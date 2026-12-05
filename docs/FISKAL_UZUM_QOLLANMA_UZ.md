@@ -140,7 +140,7 @@ Quyidagilar loyiha takliflari; hali tayyor funksiyalar emas.
 
 ### 9.1. Do‘kon fiskal ulanishi — 2.2
 
-Har do‘kon uchun sotuvchi/provayder, muhit, ro‘yxatdan o‘tgan kassa rekviziti va tekshirish holatini alohida yuritish. **Xizmatlar & Sozlamalar**da oynasi va `tenants.manage_fiscal_connection` ruxsati qo‘shilishi rejalashtirilgan. Bu ruxsat seller review yoki haqiqiy savdoni ochish vakolatini bermaydi. Foydalanuvchi ulanishni qo‘lda tasdiqlangan deb yoqa olmaydi; muhim rekvizit almashsa qayta tekshirish kerak bo‘ladi.
+Har do‘kon uchun sotuvchi/provayder, muhit, ro‘yxatdan o‘tgan kassa rekviziti va tekshirish holatini alohida yuritish. **Xizmatlar va sozlamalar**da oynasi va `tenants.manage_fiscal_connection` ruxsati qo‘shilishi rejalashtirilgan. Bu ruxsat seller review yoki haqiqiy savdoni ochish vakolatini bermaydi. Foydalanuvchi ulanishni qo‘lda tasdiqlangan deb yoqa olmaydi; muhim rekvizit almashsa qayta tekshirish kerak bo‘ladi.
 
 ### 9.2. Operatsiya, rezerv va yuborish
 

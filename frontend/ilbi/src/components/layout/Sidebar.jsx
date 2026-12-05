@@ -52,12 +52,12 @@ export default function Sidebar({
   const navItems = allNavItems.filter((item) => item.to !== '/download');
 
   const filteredItems = navItems.filter((item) =>
-    item.label.toLowerCase().includes(filterQuery.toLowerCase())
+    [item.label, item.keywords].join(' ').toLowerCase().includes(filterQuery.toLowerCase())
   );
 
   const roleLabel =
     user?.role === 'owner'
-      ? 'Do‘kon Egasi'
+      ? 'Do‘kon egasi'
       : user?.role === 'platform_admin'
       ? 'Administrator'
       : 'Kassir / Xodim';

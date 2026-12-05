@@ -62,7 +62,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
 
   const roleLabel =
     user?.role === 'owner'
-      ? 'Do‘kon Egasi'
+      ? 'Do‘kon egasi'
       : user?.role === 'platform_admin'
       ? 'Administrator'
       : 'Kassir / Xodim';
@@ -109,7 +109,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
     { label: 'Yangi mijoz', icon: UserPlus, url: '/debts?workspace_action=new_customer', allowed: canUse(activeTenant, 'sales.manage_counterparty') },
     { label: 'Qarz to‘lovi', icon: CreditCard, tool: 'debt_payment', allowed: canUse(activeTenant, 'sales.record_debt_payment') },
     { label: 'XLSX import', icon: FileSpreadsheet, tool: 'imports', allowed: canUse(activeTenant, 'catalog.add_product', 'sales.manage_counterparty') },
-    { label: 'Eslatma & Topshiriq', icon: BellRing, tool: 'new_reminder', allowed: Boolean(activeTenant) },
+    { label: 'Eslatma va topshiriq', icon: BellRing, tool: 'new_reminder', allowed: Boolean(activeTenant) },
   ].filter(item => !isAdmin && item.allowed);
 
   // Group navigation items cleanly
@@ -340,12 +340,12 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
                 {(isOwner || isAdmin || user?.permissions?.includes('tenants.manage_settings')) && (
                   <NavLink to="/services" onClick={closeMenus}>
                     <Sliders size={16} />
-                    <span>Xizmatlar & Sozlamalar</span>
+                    <span>Xizmatlar va sozlamalar</span>
                   </NavLink>
                 )}
                 <NavLink to="/docs" onClick={closeMenus}>
                   <BookOpen size={16} />
-                  <span>Qo‘llanma & Hujjatlar</span>
+                  <span>Qo‘llanma va hujjatlar</span>
                 </NavLink>
                 <div className="workspace-menu-divider" />
                 <button
@@ -385,7 +385,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
               to="/docs"
               onClick={closeMenus}
               className={({ isActive }) => `workspace-nav-link ${isActive ? 'active' : ''}`}
-              title="Qo‘llanma & Hujjatlar"
+              title="Qo‘llanma va hujjatlar"
             >
               <BookOpen size={16} />
               <span>Qo‘llanma</span>

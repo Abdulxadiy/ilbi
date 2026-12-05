@@ -228,10 +228,10 @@ function TenantServices() {
   };
 
   const tabs = [
-    { key: 'currency', label: 'Valyuta & Kurs', icon: Coins },
-    { key: 'telegram', label: 'Telegram & Bildirishnomalar', icon: Send },
+    { key: 'currency', label: 'Valyuta va kurs', icon: Coins },
+    { key: 'telegram', label: 'Telegram va bildirishnomalar', icon: Send },
     { key: 'receipt', label: 'Chek va soliqlar', icon: Receipt },
-    { key: 'automation', label: 'Avtomatlashtirish & Xizmatlar', icon: Cpu },
+    { key: 'automation', label: 'Avtomatlashtirish va xizmatlar', icon: Cpu },
   ];
 
   if (loading && !tenant) {
@@ -285,7 +285,7 @@ function TenantServices() {
           </div>
           <div>
             <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Xizmatlar & Do‘kon Sozlamalari
+              Sozlanayotgan do‘kon
             </h2>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
               {isAdmin ? 'Tanlangan do‘konning' : 'Do‘koningizning'} kurs kalkulyatori, Telegram va chek sozlamalari
@@ -317,7 +317,7 @@ function TenantServices() {
             }}
           >
             <Store size={15} color="var(--primary)" />
-            <span>{tenant?.name || 'Mening Do‘konim'}</span>
+            <span>{tenant?.name || 'Mening do‘konim'}</span>
           </div>
         )}
       </div>

@@ -239,8 +239,8 @@ function TenantDashboard() {
   const periods = [
     { key: 'today', label: 'Bugun' },
     { key: 'this_week', label: 'So‘nggi 7 kun' },
-    { key: 'this_month', label: 'Shu Oy' },
-    { key: 'this_year', label: 'Shu Yil' },
+    { key: 'this_month', label: 'Shu oy' },
+    { key: 'this_year', label: 'Shu yil' },
   ];
 
   // =========================================================================
@@ -284,7 +284,7 @@ function TenantDashboard() {
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px', fontSize: 13 }}
             >
               <ShieldCheck size={16} color="var(--accent-cyan)" />
-              <span>Audit Jurnali</span>
+              <span>Audit jurnali</span>
             </button>
             <button
               onClick={() => navigate('/tenants')}

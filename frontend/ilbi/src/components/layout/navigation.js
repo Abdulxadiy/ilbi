@@ -41,7 +41,7 @@ export function getNavigation({ user, isOwner, isAdmin }) {
       : []),
     ...(isAdmin
       ? [
-          { to: '/accounts', label: 'Hisoblar & Kirish', icon: Users },
+          { to: '/accounts', label: 'Hisoblar va kirish', icon: Users, keywords: 'login telegram' },
           {
             to: '/tenants',
             label: 'Do‘konlar',
@@ -49,7 +49,8 @@ export function getNavigation({ user, isOwner, isAdmin }) {
           },
           {
             to: '/seller-profiles/review',
-            label: 'Sotuvchi Tekshiruvi',
+            label: 'Sotuvchi tekshiruvi',
+            keywords: 'ytt mchj profil',
             icon: ShieldCheck,
           },
         ]
@@ -63,32 +64,38 @@ export function getNavigation({ user, isOwner, isAdmin }) {
           },
           {
             to: '/catalog',
-            label: 'Katalog & Tovar',
+            label: 'Katalog',
+            keywords: 'tovar mahsulot narx',
             icon: Package,
           },
           {
             to: '/inventory',
-            label: 'Ombor & Qoldiq',
+            label: 'Ombor',
+            keywords: 'qoldiq kirim harakatlar',
             icon: Boxes,
           },
           {
             to: '/sales',
-            label: 'Savdolar Tarixi',
+            label: 'Savdolar tarixi',
+            keywords: 'chek sotuv',
             icon: Receipt,
           },
           {
             to: '/debts',
-            label: 'Mijoz Nasiyalari',
+            label: 'Mijoz nasiyalari',
+            keywords: 'qarz nasiya kontragent',
             icon: CreditCard,
           },
           {
             to: '/b2b',
-            label: 'B2B Tranzaksiyalar',
+            label: 'B2B tranzaksiyalar',
+            keywords: 'hamkor faktura',
             icon: Building2,
           },
           {
             to: '/shifts',
-            label: 'Kassa & Smena',
+            label: 'Kassa va smena',
+            keywords: 'z-hisobot chiqim kirim',
             icon: Coins,
           },
         ]
@@ -99,27 +106,28 @@ export function getNavigation({ user, isOwner, isAdmin }) {
           ...(isOwner ? [{ to: '/my-tenants', label: 'Mening do‘konlarim', icon: Store }] : []),
           {
             to: '/employees',
-            label: 'Xodimlar (Jamoa)',
+            label: 'Xodimlar',
+            keywords: 'jamoa',
             icon: Users,
           },
           {
             to: '/audit',
-            label: 'Audit Jurnali',
+            label: 'Audit jurnali',
             icon: ShieldCheck,
           },
         ]
       : []),
     ...(isAdmin || isOwner || userPerms.includes('tenants.manage_settings')
-      ? [{ to: '/services', label: 'Xizmatlar & Sozlamalar', icon: Sliders }] : []),
+      ? [{ to: '/services', label: 'Xizmatlar va sozlamalar', icon: Sliders, keywords: 'valyuta kurs telegram chek' }] : []),
     {
       to: '/support',
-      label: isAdmin ? 'Yordam: Murojaatlar' : 'Yordam markazi',
+      label: isAdmin ? 'Yordam: murojaatlar' : 'Yordam markazi',
       icon: Headphones,
       isSupportWidget: !isAdmin,
     },
     {
       to: '/docs',
-      label: 'Qo‘llanma & Hujjatlar',
+      label: 'Qo‘llanma va hujjatlar',
       icon: BookOpen,
     },
     {
@@ -129,7 +137,8 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     },
     {
       to: '/profile',
-      label: 'Mening Profilim',
+      label: 'Mening profilim',
+      keywords: 'parol',
       icon: User,
     },
   ];

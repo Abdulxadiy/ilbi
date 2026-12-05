@@ -572,7 +572,7 @@ export default function POS() {
             }}
           >
             <Package size={16} />
-            <span>Katalog & Tovarlar</span>
+            <span>Katalog</span>
           </button>
           <button
             type="button"

@@ -37,7 +37,7 @@ export default function WorkspaceSearch({ onClose, navItems }) {
   const current = snapshot?.query === clean && snapshot?.tenant === activeTenant?.id ? snapshot : null;
   const isSearching = clean.length >= 2 && !current && !isAdmin && activeTenant;
 
-  const pages = navItems.filter(item => !clean || item.label.toLocaleLowerCase().includes(clean.toLocaleLowerCase())).map(item => ({
+  const pages = navItems.filter(item => !clean || [item.label, item.keywords].join(' ').toLocaleLowerCase().includes(clean.toLocaleLowerCase())).map(item => ({
     type: 'page', title: item.label, url: item.to, icon: item.icon,
   }));
   const rows = [...(current?.results || []), ...pages];

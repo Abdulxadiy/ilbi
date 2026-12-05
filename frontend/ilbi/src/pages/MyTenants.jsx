@@ -218,43 +218,7 @@ export default function MyTenants() {
 
   return (
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: '16px 20px 48px' }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              background: 'var(--primary-light)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--primary)',
-              boxShadow: '0 2px 10px rgba(var(--primary-rgb), 0.2)',
-            }}
-          >
-            <Store size={22} />
-          </div>
-          <div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 24,
-                fontWeight: 800,
-                color: 'var(--text-primary)',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Mening do‘konlarim
-            </h1>
-            <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--text-muted)' }}>
-              Har bir do‘konning katalogi, tovar qoldig‘i va kassasi alohida yuritiladi.
-            </p>
-          </div>
-        </div>
-      </div>
-
+      {/* The page title and its description are in the page header. */}
       {/* Stores List Section */}
       <section style={{ marginBottom: 36 }}>
         <div
