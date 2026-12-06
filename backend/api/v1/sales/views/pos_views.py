@@ -1,4 +1,4 @@
-"""Till settings and carts emptied without a sale (F-16).
+"""Till settings (F-16 cart alerts, F-03 discount limit) and carts emptied without a sale.
 
 Both live only in the cloud (not in the desktop replica), so the desktop register
 forwards ``sales/pos-settings/`` and ``sales/cart-alerts/`` live; see LIVE_ONLY_PREFIXES.
@@ -17,6 +17,7 @@ from api.v1.sales.serializers import (
     PosSettingsSerializer,
 )
 from apps.accounts.services.permission_service import PermissionService
+from apps.sales.discounts import PERMISSION as DISCOUNT_PERMISSION
 from apps.sales.services.cart_alert_service import CartAlertError, CartAlertService, pos_settings
 
 from ._base import SalesAPIView
@@ -34,13 +35,17 @@ class PosSettingsView(SalesAPIView):
         from apps.tg_bot.models import TelegramContact
 
         owner = self.tenant.owner
+        is_owner = self.tenant.owner_id == request.user.pk
         return {
             "cart_alert_target": row.cart_alert_target,
+            "max_discount_percent": row.max_discount_percent,
             "can_manage": PermissionService.has_permission(request.user, SETTINGS_PERMISSION, tenant=self.tenant),
             "owner_telegram_linked": bool(
                 owner and owner.phone_number and TelegramContact.objects.filter(phone_number=owner.phone_number).exists()
             ),
             "telegram_group_set": bool((self.tenant.telegram_group_id or "").strip()),
+            "can_give_discount": PermissionService.has_permission(request.user, DISCOUNT_PERMISSION, tenant=self.tenant),
+            "discount_limit_percent": None if is_owner else row.max_discount_percent,
         }
 
     @extend_schema(request=None, responses={200: PosSettingsOutputSerializer})

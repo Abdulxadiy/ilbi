@@ -80,6 +80,9 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
     refund_card_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     voided_debt_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     voided_debt_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    # F-03: what came off the shift's sales (CashboxService.with_discount_totals).
+    discount_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    discount_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
 
     class Meta:
         model = DailyCashReport
@@ -107,6 +110,8 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
             'total_sale_card_usd',
             'total_sale_debt_uzs',
             'total_sale_debt_usd',
+            'discount_uzs',
+            'discount_usd',
             'total_extra_income_uzs',
             'total_extra_income_usd',
             'total_expenses_uzs',
@@ -128,7 +133,7 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         from apps.cashbox.services.cashbox_service import CashboxService
 
-        for key, value in CashboxService.void_totals(instance).items():
+        for key, value in {**CashboxService.void_totals(instance), **CashboxService.discount_totals(instance)}.items():
             setattr(instance, key, value)
         return super().to_representation(instance)
 

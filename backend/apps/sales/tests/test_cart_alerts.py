@@ -109,7 +109,11 @@ def test_the_shop_chooses_where_the_alert_goes(tenant, owner, django_capture_on_
     settings_client = client_for(owner, tenant)
     hints = settings_client.get(SETTINGS)
     assert hints.status_code == 200
-    assert hints.data == {"cart_alert_target": "none", "can_manage": True, "owner_telegram_linked": True, "telegram_group_set": True}
+    assert hints.data == {
+        "cart_alert_target": "none", "max_discount_percent": "10.00", "can_manage": True,
+        "owner_telegram_linked": True, "telegram_group_set": True,
+        "can_give_discount": True, "discount_limit_percent": None,
+    }
     saved = settings_client.patch(SETTINGS, {"cart_alert_target": "both"}, format="json")
     assert saved.status_code == 200, saved.data
     assert saved.data["cart_alert_target"] == "both"

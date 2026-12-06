@@ -1,4 +1,6 @@
 import logging
+from decimal import Decimal
+
 from celery import shared_task
 from apps.core.formatting import format_money
 from apps.sales.services.b2b_transfer_service import B2BTransferService
@@ -55,6 +57,8 @@ def notify_sale_task(sale_id):
     if contact is None:
         return False
     text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {sale.get_payment_type_display()}"
+    if discount := sale.discount_snapshot:
+        text += f"\nChegirma: {format_money(Decimal(discount['amount']), sale.currency)}"
     # Plain text: shop names may hold characters that Markdown would read as formatting.
     send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode=None)
     return True

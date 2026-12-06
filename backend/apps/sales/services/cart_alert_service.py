@@ -149,12 +149,20 @@ class CartAlertService:
 
     @staticmethod
     @transaction.atomic
-    def update_settings(tenant, *, actor, cart_alert_target) -> PosSettings:
+    def update_settings(tenant, *, actor, cart_alert_target=None, max_discount_percent=None) -> PosSettings:
+        """Change the till settings given; each change goes to the audit log."""
         row, _ = PosSettings.objects.select_for_update().get_or_create(tenant=tenant)
-        old = row.cart_alert_target
-        if old == cart_alert_target:
+        changes, notes = {}, []
+        if cart_alert_target is not None and cart_alert_target != row.cart_alert_target:
+            changes["cart_alert_target"] = {"old": row.cart_alert_target, "new": cart_alert_target}
+            row.cart_alert_target = cart_alert_target
+            notes.append(f"To‘lovsiz savat xabari: {row.get_cart_alert_target_display()}")
+        if max_discount_percent is not None and max_discount_percent != row.max_discount_percent:
+            changes["max_discount_percent"] = {"old": str(row.max_discount_percent), "new": str(max_discount_percent)}
+            row.max_discount_percent = max_discount_percent
+            notes.append(f"Xodimlar uchun eng katta chegirma: {max_discount_percent.normalize():f}%")
+        if not changes:
             return row
-        row.cart_alert_target = cart_alert_target
         row.updated_by = actor
         row.save()
         AuditService.log(
@@ -163,7 +171,7 @@ class CartAlertService:
             tenant=tenant,
             target_model="PosSettings",
             target_id=str(tenant.pk),
-            changes={"cart_alert_target": {"old": old, "new": cart_alert_target}},
-            description=f"To‘lovsiz savat xabari: {row.get_cart_alert_target_display()}",
+            changes=changes,
+            description="; ".join(notes),
         )
         return row

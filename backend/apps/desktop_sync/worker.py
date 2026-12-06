@@ -161,6 +161,8 @@ def sync_once():
                     set_state("actors", actors)
                     set_state("device", device)
                     set_state("revision", data["snapshot"].get("revision", 0))
+                    if isinstance(data.get("pos_policy"), dict):
+                        set_state("pos_policy", data["pos_policy"])
                     set_state("lease_refreshed", timezone.now().isoformat())
                     set_state("last_sync", timezone.now().isoformat())
                     if data.get("grant_key"):

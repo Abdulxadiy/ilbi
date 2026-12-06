@@ -236,6 +236,8 @@ SPECTACULAR_SETTINGS = {
         # Stock movements keep their old enum name next to the supplier payment's direction.
         'DirectionEnum': 'apps.inventory.models.StockMovement.DIRECTION_CHOICES',
         'SupplierPaymentDirectionEnum': 'api.v1.inventory.supplier_ledger_serializers.DIRECTION_CHOICES',
+        # F-03: a till discount is a percent or an amount.
+        'DiscountKindEnum': ['percent', 'amount'],
     },
 }
 

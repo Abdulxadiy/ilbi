@@ -209,6 +209,8 @@ def enroll_job(job, *, pending, access, refresh, tenant_id, register):
             device["tenant_id"] = result["snapshot"]["tenant_id"]
             set_state("device", device)
             set_state("revision", result["snapshot"].get("revision", 0))
+            if isinstance(result.get("pos_policy"), dict):
+                set_state("pos_policy", result["pos_policy"])
             tokens = save_actor(result, pending, access, refresh, register)
             audit("offline_enabled", pending["user_id"], register)
         job.update(stage="ready", message="Offline ishlash tayyor.", tokens=tokens, missing_images=len(missing))
