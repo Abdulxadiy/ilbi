@@ -839,6 +839,8 @@ export const salesApi = {
     const qs = new URLSearchParams(params).toString();
     return request(`/sales/counterparties/${counterpartyId}/sales/${qs ? '?' + qs : ''}`, options);
   },
+  // Nasiya daftari: every customer's payments, filtered like its Excel file (sales/debt-payments/export/).
+  getDebtPaymentJournal: (params = {}, options = {}) => request(`/sales/debt-payments/?${queryString(params)}`, options),
   getCounterpartyPayments: (id, params = { page: 1 }, options = {}) => request(
     `/sales/counterparties/${id}/payments/?${queryString(typeof params === 'object' ? params : { page: params })}`, options,
   ),
