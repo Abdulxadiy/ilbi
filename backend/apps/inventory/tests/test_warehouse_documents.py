@@ -342,10 +342,16 @@ def test_excel_export_lists_every_line(owner_client, tenant, supplier):
     assert response["Content-Disposition"] == 'attachment; filename="ilbi-KR-00001.xlsx"'
     workbook = load_workbook(BytesIO(response.content))
     sheet = workbook["KR-00001"]
-    rows = list(sheet.iter_rows(values_only=True))
-    assert rows[0][:2] == ("Mahsulot", "№")
-    assert len(rows) == 3
-    assert rows[1][7] == 10 and rows[2][7] == 20
+    assert sheet["A1"].value == "Kirim hujjati KR-00001"
+    assert sheet["A2"].value == f"{tenant.name} · Holat: Qoralama · Ta’minotchi: Baraka Savdo · Faktura raqami: NK-77 · Faktura sanasi: 01.12.2026"
+    from tests.excel import footer, table
+
+    header, rows = table(sheet)
+    assert header[:2] == ("Mahsulot", "№")
+    assert len(rows) == 2
+    assert rows[0][7] == 10 and rows[1][7] == 20
+    kirim = header.index("Kirim summasi")
+    assert footer(sheet)["Jami · UZS"][kirim] == 270000
     summary = [row for row in workbook["Hisobot"].iter_rows(values_only=True)]
     assert ("Ta’minotchi", "Baraka Savdo") in summary
     assert ("Kirim summasi · UZS", 270000) in summary

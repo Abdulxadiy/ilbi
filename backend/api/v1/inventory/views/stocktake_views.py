@@ -482,13 +482,22 @@ def stocktake_export(view, request, document):
             "Shtrix-kod": "@",
         },
         widths={"Mahsulot": 44, "Variant": 24, "Kategoriya": 22, "Shtrix-kod": 22, "Izoh": 30},
+        heading=True,
         report={
             "tenant": view.tenant.name,
+            "heading": f"Inventarizatsiya dalolatnomasi {document.display_number}",
             "scope": f"Inventarizatsiya {document.display_number}",
             "details": details,
+            "heading_details": [(label, value) for label, value in details if label in {"Holat", "Qism"}],
             "groups": [
-                {"title": "Farq summasi · valyutalar bo‘yicha", "key": currency_column, "columns": amount_columns},
+                {
+                    "title": "Farq summasi · valyutalar bo‘yicha",
+                    "key": currency_column,
+                    "columns": amount_columns,
+                    "footer_label": "Farq summasi",
+                },
             ],
+            "footer": [0],
             "notes": notes,
         },
     )

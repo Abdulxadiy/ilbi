@@ -10,6 +10,7 @@ from apps.core.models import AuditAction, AuditLog
 from apps.inventory.models import StockMovement, Supplier, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import StockService
 from apps.inventory.services.stocktake_service import ZEROED_NOTE
+from tests.excel import footer, table
 from tests.factories import CategoryFactory, ProductVariantFactory, TenantFactory
 
 from .test_warehouse_documents import client_for, quantity, staff_with
@@ -394,14 +395,16 @@ def test_the_excel_act_shows_differences_and_hides_cost_without_permission(tenan
     exported = owner.get(f"{URL}{doc_id}/export/")
     assert exported.status_code == 200
     sheet = load_workbook(io.BytesIO(exported.content)).worksheets[0]
-    header = [cell.value for cell in sheet[1]]
-    values = dict(zip(header, [cell.value for cell in sheet[2]], strict=True))
+    assert sheet["A1"].value.startswith("Inventarizatsiya dalolatnomasi ")
+    header, rows = table(sheet)
+    values = dict(zip(header, rows[0], strict=True))
     assert (values["Kutilgan"], values["Sanalgan"], values["Farq"]) == (10, 7, -3)
     assert values["Farq (tannarx)"] == -27000 and values["Farq (sotuv narxi)"] == -36000
+    assert footer(sheet)["Farq summasi · UZS"][header.index("Farq (tannarx)")] == -27000
 
     viewer = client_for(staff_with(tenant, "inventory.view_stock"))
     hidden = load_workbook(io.BytesIO(viewer.get(f"{URL}{doc_id}/export/").content)).worksheets[0]
-    assert "Tannarx" not in [cell.value for cell in hidden[1]]
+    assert "Tannarx" not in table(hidden)[0]
     detail = viewer.get(f"{URL}{doc_id}/").data
     assert "stocktake_cost" not in detail and detail["stocktake"]["shortage_lines"] == 1
 

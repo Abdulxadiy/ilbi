@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from apps.inventory.models import Stock, StockBatch, StockMovement
 from apps.permissions.models import Permission
+from tests.excel import table
 from tests.factories import CategoryFactory, EmployeeFactory, ProductFactory, ProductVariantFactory, StaffFactory
 
 pytestmark = pytest.mark.django_db
@@ -90,10 +91,10 @@ def test_stock_filters_sort_before_pagination_and_export_all_matches(client, row
     assert result['count'] == 1
     export = client.get('/api/v1/inventory/stock/export/', params)
     assert export.status_code == 200
-    sheet = load_workbook(io.BytesIO(export.content), read_only=True).active
-    exported = list(sheet.values)
-    assert len(exported) == 32  # all matching rows, not just page two
-    assert [row[6] for row in exported[1:]] == list(range(31, 0, -1))
+    sheet = load_workbook(io.BytesIO(export.content)).active
+    _, exported = table(sheet)
+    assert len(exported) == 31  # all matching rows, not just page two
+    assert [row[6] for row in exported] == list(range(31, 0, -1))
     empty_category = CategoryFactory(tenant=rows[0].tenant)
     assert client.get(STOCK, {'category': empty_category.pk, 'page': 1}).data['count'] == 0
     assert client.get(STOCK, {'category': 'bad', 'page': 1}).status_code == 400
@@ -110,12 +111,11 @@ def test_full_stock_export_ignores_filters_and_pages_but_keeps_tenant_scope(clie
     })
     assert response.status_code == 200
     workbook = load_workbook(io.BytesIO(response.content))
-    exported = list(workbook.active.values)
-    assert len(exported) == 32
-    headers = exported[0]
-    assert {row[3] for row in exported[1:]} == {v.sku for v in rows[:-1]}
-    assert exported[1][6] == 0
-    assert exported[1][headers.index('Holat')] == 'Arxivlangan'
+    headers, exported = table(workbook.active)
+    assert len(exported) == 31
+    assert {row[3] for row in exported} == {v.sku for v in rows[:-1]}
+    assert exported[0][6] == 0
+    assert exported[0][headers.index('Holat')] == 'Arxivlangan'
     metadata = dict(workbook['Hisobot'].values)
     assert metadata['Qamrov'] == 'Butun ombor'
     assert metadata['Qatorlar soni'] == 31
