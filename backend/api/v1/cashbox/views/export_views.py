@@ -12,7 +12,7 @@ from rest_framework.exceptions import ValidationError
 
 from api.permissions import HasEmployeePermission, IsOwner
 from api.v1.cashbox.views.cashbox_views import _BaseCashboxAPIView, filter_cashbox_rows
-from api.v1.exports import export_details
+from api.v1.exports import export_details, person_name as person
 from apps.cashbox.models import CashExpense, CashIncome, DailyCashReport
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.core.spreadsheets import MAX_EXPORT_ROWS, MONEY_FORMAT, XLSX_MIME, excel_response
@@ -30,11 +30,6 @@ class CashboxExportQuerySerializer(serializers.Serializer):
         if attrs.get("date_from") and attrs.get("date_to") and attrs["date_from"] > attrs["date_to"]:
             raise ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo‘lmasin."})
         return attrs
-
-
-def person(user):
-    """A staff member as the page names them: full name, else login, else phone."""
-    return " ".join(part for part in (user.first_name, user.last_name) if part).strip() or user.username or user.phone_number
 
 
 def shift_label(entry):

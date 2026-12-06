@@ -1,5 +1,5 @@
 from django.urls import path
-from api.v1.exports import StockExportView
+from api.v1.exports import StockExportView, StockMovementExportView
 from .views.batch_views import StockBatchListView, StockSupplierListView
 from .views.operation_views import InventoryOperationsCapabilitiesView, InventoryTransferOptionsView
 
@@ -87,6 +87,7 @@ urlpatterns = [
     path("deficits/", DeficitStockListView.as_view(), name="deficit-stock-list"),
 
     path("movements/", StockMovementListView.as_view(), name="movement-list"),
+    path("movements/export/", StockMovementExportView.as_view(), name="movement-export"),
     path("intake/", StockIntakeCreateView.as_view(), name="stock-intake"),
     path("intake/batch/", StockBatchIntakeCreateView.as_view(), name="stock-batch-intake"),
     path("adjust/", StockAdjustCreateView.as_view(), name="stock-adjust"),
