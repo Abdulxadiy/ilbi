@@ -83,7 +83,7 @@ export function pageInfo(pathname, isAdmin = false) {
     case '/reports':
       return {
         title: 'Hisobotlar',
-        subtitle: 'Kunma-kun umumiy hisobot: kirim, savdo, to‘lovlar, xarajat va sof foyda, Excel bilan',
+        subtitle: 'Kunma-kun va oylik (davr) hisobotlari: savdo, foyda, tovarlar, sotuvchilar, xarajatlar, Excel bilan',
       };
     case '/my-tenants':
       return {
