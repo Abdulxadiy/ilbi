@@ -756,7 +756,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan guruhga jo‘natadi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Telegramga kunlik hisobot yuborilmaydi' },
                 ].map((opt) => {
                   const isChecked = formData.daily_report_target === opt.value;
@@ -813,7 +813,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Guruhga hamda egasining shaxsiy Telegramiga jo‘natadi' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Faqat do‘kon guruhiga yuboriladi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasiga yuboriladi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasiga yuboriladi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Smena yopilganda Telegramga hisobot bormaydi' },
                 ].map((opt) => {
                   const isChecked = formData.shift_report_target === opt.value;
@@ -870,7 +870,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan faqat guruhga jo‘natadi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Telegramga kamchiliklar haqida hisobot yuborilmaydi' },
                 ].map((opt) => {
                   const isChecked = formData.low_stock_report_target === opt.value;
