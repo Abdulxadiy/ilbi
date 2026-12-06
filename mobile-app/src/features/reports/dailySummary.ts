@@ -1,13 +1,13 @@
 import { isIsoDate } from '../../domain/date';
+import type { DayRange } from '../../domain/dateRange';
 import { requiredDecimal } from './model';
+import type { ExcelFile } from './excelFile';
 
 // Day-by-day summary report (F-27): the server's figures, checked before they are shown.
 export type DailyCurrency = 'UZS' | 'USD';
-export type DailyPeriod = 'today' | 'week' | 'month' | 'last_month';
-export type DailyRange = { dateFrom: string; dateTo: string };
-export const DAILY_PERIODS: { value: DailyPeriod; label: string }[] = [
-  { value: 'today', label: 'Bugun' }, { value: 'week', label: '7 kun' }, { value: 'month', label: 'Shu oy' }, { value: 'last_month', label: 'O‘tgan oy' },
-];
+export type DailyRange = DayRange;
+/** The longest period the day-by-day and period reports accept (the server's limit). */
+export const REPORT_MAX_DAYS = 366;
 export const MONEY_KEYS = [
   'intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount',
   'gross_profit', 'expenses', 'write_offs', 'net_profit',
@@ -27,28 +27,17 @@ export const DAILY_LINES: { key: MoneyKey | 'receipts'; label: string }[] = [
 ];
 const WEEKDAYS = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
 
-/** The shop's calendar day (Tashkent), "2026-12-06". */
-export function shopToday(now = Date.now()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
-}
 const utc = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
-const dayKey = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-export function dailyRange(period: DailyPeriod, today: string): DailyRange {
-  const at = new Date(utc(today));
-  if (period === 'today') return { dateFrom: today, dateTo: today };
-  if (period === 'week') return { dateFrom: dayKey(utc(today) - 6 * 86400000), dateTo: today };
-  if (period === 'last_month') {
-    return { dateFrom: dayKey(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() - 1, 1)), dateTo: dayKey(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 0)) };
-  }
-  return { dateFrom: today.slice(0, 8) + '01', dateTo: today };
-}
 export function dailySummaryPath(range: DailyRange, currency: DailyCurrency, excel = false): string {
   const query = 'date_from=' + range.dateFrom + '&date_to=' + range.dateTo + '&currency=' + currency;
   return '/analytics/daily-summary/' + (excel ? 'export/' : '') + '?' + query;
 }
 export function dailyFileName(range: DailyRange, currency: DailyCurrency): string {
   return 'ilbi-kunlik-hisobot-' + range.dateFrom + '-' + range.dateTo + '-' + currency + '.xlsx';
+}
+export function dailyExcel(range: DailyRange, currency: DailyCurrency): ExcelFile {
+  return { path: dailySummaryPath(range, currency, true), fileName: dailyFileName(range, currency), dialogTitle: 'Kunma-kun hisobotni saqlash' };
 }
 
 function record(value: unknown, what: string): Record<string, unknown> {

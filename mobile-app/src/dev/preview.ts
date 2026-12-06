@@ -4,6 +4,7 @@ import { createPreviewB2B } from './previewB2B';
 import { createPreviewCashbox } from './previewCashbox';
 import { createPreviewCartAlerts } from './previewCartAlerts';
 import { createPreviewDailySummary } from './previewDailySummary';
+import { createPreviewPeriodReport } from './previewPeriodReport';
 import { createPreviewStocktake } from './previewStocktake';
 import { createPreviewStoreSettings } from './previewStoreSettings';
 import { createPreviewSupport } from './previewSupport';
@@ -75,6 +76,7 @@ const cashboxRequest = createPreviewCashbox(previewUser.id, previewUser.tenants[
 const stocktakeRequest = createPreviewStocktake(products, previewUser.id);
 const cartAlertRequest = createPreviewCartAlerts();
 const dailySummaryRequest = createPreviewDailySummary();
+const periodReportRequest = createPreviewPeriodReport();
 
 export async function previewRequest(endpoint: string, options: { method?: string; body?: any; headers?: HeadersInit }): Promise<any> {
   if (!isDesignPreview) throw Error('Design preview is disabled');
@@ -87,6 +89,8 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   if (cartAlertResult.handled) return cartAlertResult.data;
   const dailySummaryResult = dailySummaryRequest(url, method);
   if (dailySummaryResult.handled) return dailySummaryResult.data;
+  const periodReportResult = periodReportRequest(url, method);
+  if (periodReportResult.handled) return periodReportResult.data;
   const cashboxResult = cashboxRequest(url, method, body);
   if (cashboxResult.handled) return cashboxResult.data;
   const storeResult = storePreview.request(url, method, body, options.headers);

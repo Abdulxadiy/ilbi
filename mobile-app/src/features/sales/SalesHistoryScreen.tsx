@@ -19,22 +19,29 @@ import { getServerScope } from '../../api/environment';
 import { formatAmount } from '../reports/model';
 import { SaleVoidSheet, type VoidTarget } from './SaleVoidSheet';
 import { quantityMilli } from '../../domain/quantity';
-import { parseSavedSale, saleStatuses, validDate, type SavedSale } from './model';
+import { parseSavedSale, saleStatuses, type SavedSale } from './model';
+import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
+import { rangeLabel, rangeParams, type DayRange, type RangeChoice } from '../../domain/dateRange';
+import { ExcelShareButton } from '../reports/ExcelShareButton';
+import { salesExcel, salesFilterSummary } from './salesExcel';
 
-type Filters = { status: string; payment_type: string; currency: string; date_from: string; date_to: string; counterparty_id: string; counterparty_name: string };
+type Filters = { status: string; payment_type: string; currency: string; counterparty_id: string; counterparty_name: string };
 const parseCapabilities = (value: any) => ({ supported: value?.sale_void_idempotency === 1 });
-const emptyFilters: Filters = { status: '', payment_type: '', currency: '', date_from: '', date_to: '', counterparty_id: '', counterparty_name: '' };
+const emptyFilters: Filters = { status: '', payment_type: '', currency: '', counterparty_id: '', counterparty_name: '' };
+const allDays = { choice: 'all' as RangeChoice, range: { dateFrom: '', dateTo: '' } as DayRange };
 export function SalesHistoryScreen() {
   const { user, activeTenant } = useAuth(), params = useLocalSearchParams<{ saleId?: string }>();
   return <SalesHistoryBody key={[getServerScope(), user?.id, activeTenant?.id, params.saleId].join(':')} initialSaleId={params.saleId} />;
 }
 function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
-  const { colors } = useTheme(), navigation = useAppNavigation(), { can } = usePermissions();
+  const { colors } = useTheme(), navigation = useAppNavigation(), { can, isOwner } = usePermissions();
   const [search, setSearch] = useState(''), query = useDebounced(search.trim());
   const [filters, setFilters] = useState<Filters>(emptyFilters), [draft, setDraft] = useState<Filters>(emptyFilters), [showFilters, setShowFilters] = useState(false);
+  const [days, setDays] = useState(allDays), [showExcel, setShowExcel] = useState(false);
   const validation = useFormErrors();
   const params = new URLSearchParams({ search: query });
   Object.entries(filters).forEach(([key, value]) => { if (value && key !== 'counterparty_name') params.set(key, value); });
+  Object.entries(rangeParams(days.range)).forEach(([key, value]) => params.set(key, value));
   const sales = usePagedResource(can('sales.view_sale') ? '/sales/?' + params.toString() : null, parseSavedSale);
   const parsedId = initialSaleId && /^[1-9]\d*$/.test(initialSaleId) && Number.isSafeInteger(Number(initialSaleId)) ? Number(initialSaleId) : null;
   const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null), [notice, setNotice] = useState('');
@@ -44,9 +51,6 @@ function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
   const closeDetail = () => { setSelectedId(null); if (initialSaleId) router.setParams({ saleId: undefined }); };
   const apply = () => {
     const fields: Record<string, string> = {};
-    if (!validDate(draft.date_from)) fields.date_from = 'Boshlanish sanasini YYYY-MM-DD shaklida kiriting.';
-    if (!validDate(draft.date_to)) fields.date_to = 'Tugash sanasini YYYY-MM-DD shaklida kiriting.';
-    if (!fields.date_from && !fields.date_to && draft.date_from && draft.date_to && draft.date_from > draft.date_to) fields.date_to = 'Tugash sanasi boshlanish sanasidan oldin bo‘lmasin.';
     if (draft.counterparty_id && (!/^[1-9]\d*$/.test(draft.counterparty_id) || !Number.isSafeInteger(Number(draft.counterparty_id)))) fields.counterparty_id = 'Ro‘yxatdan mijozni tanlang.';
     validation.setErrors(fields);
     if (!Object.keys(fields).length) { setFilters({ ...draft }); setShowFilters(false); }
@@ -62,8 +66,13 @@ function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
       </> : <>
         <View style={{ padding: 16, gap: 12 }}>
           <Input label="Savdolardan qidirish" value={search} onChangeText={setSearch} maxLength={200} placeholder="Chek, mijoz yoki sotuvchi" />
-          <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Savdo filtrlari" variant="secondary" onPress={() => { setDraft({ ...filters }); validation.clear(); setShowFilters(true); }} /><Button title="Filtrlarni tozalash" variant="ghost" onPress={() => { setFilters(emptyFilters); setSearch(''); }} /></View>
-          <Notice>Jami: {sales.count} ta savdo{filters.date_from ? ' · ' + filters.date_from + ' dan' : ''}{filters.date_to ? ' · ' + filters.date_to + ' gacha' : ''}</Notice>
+          <DateRangeFilter label="Sana" allowAll value={days.range} choice={days.choice} onChange={(range, choice) => setDays({ range, choice })} testID="sales-dates" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button title="Savdo filtrlari" variant="secondary" onPress={() => { setDraft({ ...filters }); validation.clear(); setShowFilters(true); }} />
+            {isOwner && <Button title="Excel" accessibilityLabel="Savdolarni Excelga olish" variant="secondary" onPress={() => setShowExcel(true)} />}
+            <Button title="Filtrlarni tozalash" variant="ghost" onPress={() => { setFilters(emptyFilters); setSearch(''); setDays(allDays); }} />
+          </View>
+          <Notice>Jami: {sales.count} ta savdo · {rangeLabel(days.range)}</Notice>
           {initialSaleId && !parsedId ? <Notice error>Savdo raqami noto‘g‘ri.</Notice> : null}
         </View>
         <FlatList data={sales.rows} keyExtractor={sale => String(sale.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={sales.loading} onRefresh={sales.reload}
@@ -83,10 +92,17 @@ function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
       <ChoiceField label="To‘lov turi" value={draft.payment_type} onChange={value => setDraft(previous => ({ ...previous, payment_type: value }))} options={[{ value: '', label: 'Barchasi' }, { value: 'cash', label: 'Naqd' }, { value: 'card', label: 'Karta' }, { value: 'debt', label: 'Nasiya' }]} />
       <ChoiceField label="Savdo valyutasi" value={draft.currency} onChange={value => setDraft(previous => ({ ...previous, currency: value }))} options={[{ value: '', label: 'UZS va USD' }, { value: 'UZS', label: 'UZS' }, { value: 'USD', label: 'USD' }]} />
       {can('sales.manage_counterparty') || can('sales.record_debt_payment') ? <ApiPicker label="Savdo mijozi" endpoint="/sales/counterparties/" optional error={validation.errors.counterparty_id} value={draft.counterparty_id ? { id: Number(draft.counterparty_id), name: draft.counterparty_name } : null} onChange={value => { setDraft(previous => ({ ...previous, counterparty_id: value ? String(value.id) : '', counterparty_name: value?.name || '' })); validation.clear('counterparty_id'); }} /> : null}
-      <Input label="Boshlanish sanasi" placeholder="YYYY-MM-DD" value={draft.date_from} maxLength={10} error={validation.errors.date_from} onChangeText={value => { setDraft(previous => ({ ...previous, date_from: value })); validation.clear('date_from'); }} />
-      <Input label="Tugash sanasi" placeholder="YYYY-MM-DD" value={draft.date_to} maxLength={10} error={validation.errors.date_to} onChangeText={value => { setDraft(previous => ({ ...previous, date_to: value })); validation.clear('date_to'); }} />
       <Button title="Filtrlarni qo‘llash" onPress={apply} />
     </BottomSheet>
+    {/* Owner-only on the server too: the files follow the list's search, filters and days. */}
+    {isOwner && <BottomSheet title="Savdolar Excelga" visible={showExcel} scrollable onClose={() => setShowExcel(false)}>
+      <View style={{ gap: 12 }}>
+        <Notice>Fayl ro‘yxatdagi filtrlar bo‘yicha tuziladi: {salesFilterSummary({ query, range: days.range, ...filters })}.</Notice>
+        <ExcelShareButton title="Excel: cheklar" file={salesExcel(params, days.range, false)} testID="sales-excel-receipts" />
+        <ExcelShareButton title="Excel: tovarlar bilan" file={salesExcel(params, days.range, true)} testID="sales-excel-lines" />
+        <Notice>“Tovarlar bilan” faylida har bir chek qatori alohida: tovar, miqdor, chegirma va qaytarilgan miqdor. Bitta faylda ko‘pi bilan 20 000 qator; ko‘p bo‘lsa, sanani toraytiring.</Notice>
+      </View>
+    </BottomSheet>}
   </>;
 }
 function SaleDetails({ sale, canVoid, voidSupported, onRetryCapability, onVoid }: { sale: SavedSale; canVoid: boolean; voidSupported: boolean; onRetryCapability: () => Promise<void>; onVoid: (target: VoidTarget) => void }) {
