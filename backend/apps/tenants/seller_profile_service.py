@@ -39,6 +39,9 @@ class SellerProfileService:
             changes={"status": profile.status, "legal_form": profile.legal_form},
             description=f"Seller profile submitted: {profile.id}",
         )
+        from apps.platform_alerts.services import seller_profile_submitted
+
+        seller_profile_submitted(profile)
         return profile
 
     @staticmethod

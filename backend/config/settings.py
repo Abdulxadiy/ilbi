@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     'apps.support',
     'apps.desktop_sync',
     'apps.notifications',
+    'apps.platform_alerts',
 ]
 
 # Disabled until Firebase credentials, migrations, worker and acceptance are ready.
@@ -279,6 +280,9 @@ MAILERS = {
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "ILBI <noreply@ilbi.uz>")
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+# The Celery container reaches the HTTPS edge here for the platform health probe
+# (the compose service "frontend"); empty = the public host itself.
+PLATFORM_HEALTH_EDGE_HOST = os.getenv("PLATFORM_HEALTH_EDGE_HOST", "")
 
 # Media (catalog product/variant images -- 9-bosqich).
 # MinIO isn't in docker-compose yet (12-bosqich, still open in the
