@@ -1,5 +1,5 @@
 /** Synthetic day-by-day report (F-27) for the design preview. Every figure is made up from the day's number. */
-const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'gross_profit', 'expenses', 'write_offs'] as const;
+const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount', 'gross_profit', 'expenses', 'write_offs'] as const;
 const NOTES = [
   { label: 'Savdo', text: 'Kun ichidagi cheklar summasi, keyin qaytarilgan tovarlarsiz. Bosh sahifadagi savdo bilan bir xil hisoblanadi.' },
   { label: 'Xarajat', text: 'Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda.' },
@@ -16,7 +16,7 @@ function row(key: string, currency: string) {
     const sales = (1200000 + day * 85000) * scale;
     receipts = currency === 'USD' ? Math.ceil(day / 10) : 20 + day;
     Object.assign(values, { sales, cash: sales * 0.55, card: sales * 0.3, debt: sales * 0.15, gross_profit: sales * 0.22,
-      returned: day % 5 === 0 ? 45000 * scale : 0, debt_collected: day % 2 ? 150000 * scale : 0,
+      returned: day % 5 === 0 ? 45000 * scale : 0, debt_collected: day % 2 ? 150000 * scale : 0, discount: day % 3 === 0 ? 27000 * scale : 0,
       expenses: (day % 7 === 1 ? 350000 : 60000) * scale, write_offs: day % 6 === 2 ? 38000 * scale : 0 });
   }
   if (day % 3 === 1) values.intake = 2400000 * scale;

@@ -6,7 +6,7 @@ import { isDesignPreview } from '../../dev/preview';
 import React, { useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Barcode, Info, MoreVertical, Pencil, Plus, Scan, ShoppingBag, Trash2, User as UserIcon, X } from 'lucide-react-native';
+import { Barcode, Info, MoreVertical, Pencil, Percent, Plus, Scan, ShoppingBag, Trash2, User as UserIcon, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -16,6 +16,9 @@ import { useTheme } from '../../theme/ThemeContext';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { CustomerPickerSheet } from '../checkout/CustomerPickerSheet';
 import { failureDetails } from '../../api/errors';
+import { cartPlanLines, formatPercent, lineLabel, planCart, type DiscountRequest } from './discounts';
+import { DiscountSheet, type DiscountTarget } from './DiscountSheet';
+import { useDiscountPolicy } from './useDiscountPolicy';
 
 export const CartScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -32,6 +35,9 @@ export const CartScreen: React.FC = () => {
     removeItem,
     discardCart,
     setCustomer,
+    setItemDiscount,
+    receiptDiscount,
+    setReceiptDiscount,
     loadCanonicalFixture,
   } = useCart();
 
@@ -45,6 +51,32 @@ export const CartScreen: React.FC = () => {
   const { message: toastMessage, type: toastType, show: setToastMessage } = useFeedback();
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [activeItemMenu, setActiveItemMenu] = useState<number | null>(null);
+
+  // Discounts (F-03): counted like the server; the limit is the shop's, the owner has none.
+  const policy = useDiscountPolicy();
+  const [discountFor, setDiscountFor] = useState<{ variantId: number | null; target: DiscountTarget } | null>(null);
+  const plan = planCart(cartPlanLines(items), receiptDiscount, {}, policy.limit);
+  const previewDiscount = (draft: DiscountRequest | null) => {
+    const variantId = discountFor?.variantId ?? null;
+    const next = variantId === null
+      ? planCart(cartPlanLines(items), draft, {}, policy.limit)
+      : planCart(cartPlanLines(items, { variantId, discount: draft }), receiptDiscount, {}, policy.limit);
+    const saved = variantId === null ? next.saved.receipt : next.lines.get(variantId)?.saved.line ?? 0;
+    return { saved, total: next.total, problem: next.problem?.message ?? null };
+  };
+  const openLineDiscount = (item: CartItem) => {
+    setActiveItemMenu(null);
+    setDiscountFor({ variantId: item.variantId, target: { title: 'Tovar chegirmasi', label: lineLabel(item.productName, item.variantName), current: item.discount ?? null } });
+  };
+  const openReceiptDiscount = () => setDiscountFor({ variantId: null, target: { title: 'Chek chegirmasi', label: 'Butun chekka: tovarlar o‘rtasida summasiga qarab bo‘linadi.', current: receiptDiscount } });
+  const applyDiscount = (discount: DiscountRequest | null) => {
+    if (!discountFor) return;
+    if (discountFor.variantId === null) setReceiptDiscount(discount);
+    else setItemDiscount(discountFor.variantId, discount);
+    setDiscountFor(null);
+    setToastMessage(discount ? 'Chegirma qo‘llandi' : 'Chegirma olib tashlandi', 'success');
+  };
+  const money = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
   // Open price edit sheet
   const handleOpenPriceSheet = (item: CartItem) => {
@@ -258,6 +290,11 @@ export const CartScreen: React.FC = () => {
                     <Text style={[styles.productUnit, { color: colors.textSecondary }]}>
                       {item.unit}
                     </Text>
+                    {(plan.lines.get(item.variantId)?.saved.line ?? 0) > 0 ? (
+                      <Text testID={'line-discount-' + item.variantId} style={[styles.productUnit, { color: colors.success, fontWeight: '700' }]}>
+                        {item.discount?.kind === 'percent' ? 'Chegirma ' + formatPercent(item.discount.value) + '%' : 'Chegirma'}: −{money(plan.lines.get(item.variantId)!.saved.line)}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
 
@@ -291,7 +328,9 @@ export const CartScreen: React.FC = () => {
                 {/* Line Total */}
                 <View style={styles.colTotal}>
                   <Text style={[styles.lineTotalText, { color: colors.text }]}>
-                    {(Number(taxLine(item.quantity, item.unitPrice, { is_vat_payer: false, vat_rate: '0.00', price_includes_vat: true }).totalMinor) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 })}
+                    {plan.lines.has(item.variantId)
+                      ? money(plan.lines.get(item.variantId)!.gross - plan.lines.get(item.variantId)!.saved.line)
+                      : (Number(taxLine(item.quantity, item.unitPrice, { is_vat_payer: false, vat_rate: '0.00', price_includes_vat: true }).totalMinor) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 })}
                   </Text>
                 </View>
 
@@ -330,6 +369,14 @@ export const CartScreen: React.FC = () => {
                       >
                         <Text style={[styles.menuActionText, { color: colors.text }]}>-1 kamaytirish</Text>
                       </TouchableOpacity>
+                      {policy.canDiscount || item.discount ? (
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.productName + ': chegirma'}
+                          onPress={() => openLineDiscount(item)}
+                          style={styles.menuAction}
+                        >
+                          <Text style={[styles.menuActionText, { color: colors.text }]}>Chegirma</Text>
+                        </TouchableOpacity>
+                      ) : null}
                       <TouchableOpacity accessibilityRole="button"
                         onPress={() => {
                           removeItem(item.variantId);
@@ -348,6 +395,27 @@ export const CartScreen: React.FC = () => {
         </View>
       )}
 
+      {/* Discounts on the receipt (F-03): the button, what came off, and why it cannot be given */}
+      {items.length > 0 && (policy.canDiscount || receiptDiscount || plan.saved.amount > 0 || plan.problem) ? (
+        <View testID="cart-discounts" style={[styles.discountBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          {policy.canDiscount || receiptDiscount ? (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chek chegirmasi" onPress={openReceiptDiscount} style={[styles.receiptDiscountBtn, { borderColor: colors.border }]}>
+              <Percent size={14} color={colors.textSecondary} />
+              <Text style={{ color: colors.text, fontSize: 13 }}>
+                {receiptDiscount ? 'Chek chegirmasi' + (receiptDiscount.kind === 'percent' ? ' ' + formatPercent(receiptDiscount.value) + '%' : '') + ': −' + money(plan.saved.receipt) : 'Chek chegirmasi'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {plan.saved.amount > 0 ? (
+            <Text testID="cart-discount-summary" style={{ color: colors.textSecondary, fontSize: 13 }}>
+              Chegirmasiz: {money(plan.totalBefore)} · <Text style={{ color: colors.success, fontWeight: '700' }}>Chegirma: −{money(plan.saved.amount)}</Text>
+            </Text>
+          ) : null}
+          {plan.problem ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>Chegirmani tuzating: {plan.problem.message}</Text> : null}
+          {policy.canDiscount && policy.limit !== null ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>Sizga ruxsat: har bir tovarga ko‘pi bilan {formatPercent(policy.limit)}% chegirma.</Text> : null}
+        </View>
+      ) : null}
+
       {/* Sticky Bottom Total & Checkout Bar (Board 22A & 22C) */}
       <View
         style={[
@@ -360,15 +428,15 @@ export const CartScreen: React.FC = () => {
       >
         <View style={styles.totalWrapper}>
           <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>Jami:</Text>
-          <Text style={[styles.totalAmountText, { color: colors.text }]}>
-            {totalAmount.toLocaleString('ru-RU')} so&#39;m
+          <Text testID="cart-total" style={[styles.totalAmountText, { color: colors.text }]}>
+            {(items.length ? plan.total : totalAmount).toLocaleString('ru-RU')} so&#39;m
           </Text>
         </View>
 
         <Button
           title="To'lovga o'tish"
           icon={<ShoppingBag size={18} color={colors.primaryActionText} />}
-          disabled={items.length === 0}
+          disabled={items.length === 0 || Boolean(plan.problem)}
           onPress={() => navigation.navigate('Checkout')}
           style={styles.checkoutBtn}
         />
@@ -458,6 +526,16 @@ export const CartScreen: React.FC = () => {
           </View>
         ) : null}
       </BottomSheet>
+
+      {/* Discount Sheet (F-03): a line's own or the whole receipt's */}
+      <DiscountSheet
+        key={discountFor ? String(discountFor.variantId ?? 'receipt') : 'closed'}
+        target={discountFor?.target ?? null}
+        onClose={() => setDiscountFor(null)}
+        preview={previewDiscount}
+        onApply={discount => applyDiscount(discount)}
+        onRemove={() => applyDiscount(null)}
+      />
 
       {/* Customer Picker Sheet */}
       <CustomerPickerSheet
@@ -703,6 +781,23 @@ const styles = StyleSheet.create({
   menuActionText: {
     fontSize: typography.size.xs,
     fontWeight: typography.weight.medium,
+  },
+  discountBar: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: 4,
+    borderTopWidth: 1,
+  },
+  receiptDiscountBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: radius.sm,
   },
   stickyBottomBar: {
     flexDirection: 'row',

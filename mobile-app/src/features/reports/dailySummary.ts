@@ -9,7 +9,7 @@ export const DAILY_PERIODS: { value: DailyPeriod; label: string }[] = [
   { value: 'today', label: 'Bugun' }, { value: 'week', label: '7 kun' }, { value: 'month', label: 'Shu oy' }, { value: 'last_month', label: 'O‘tgan oy' },
 ];
 export const MONEY_KEYS = [
-  'intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected',
+  'intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount',
   'gross_profit', 'expenses', 'write_offs', 'net_profit',
 ] as const;
 export type MoneyKey = (typeof MONEY_KEYS)[number];
@@ -20,6 +20,7 @@ export type DailySummary = { currency: DailyCurrency; dateFrom: string; dateTo: 
 export const DAILY_LINES: { key: MoneyKey | 'receipts'; label: string }[] = [
   { key: 'sales', label: 'Savdo' }, { key: 'receipts', label: 'Cheklar' }, { key: 'returned', label: 'Qaytarildi' },
   { key: 'cash', label: 'Naqd' }, { key: 'card', label: 'Karta' }, { key: 'debt', label: 'Nasiya' }, { key: 'debt_collected', label: 'Qaytgan qarz' },
+  { key: 'discount', label: 'Chegirma' },
   { key: 'gross_profit', label: 'Yalpi foyda' }, { key: 'expenses', label: 'Xarajat' }, { key: 'write_offs', label: 'Hisobdan chiqarildi (tannarx)' },
   { key: 'net_profit', label: 'Sof foyda' }, { key: 'intake', label: 'Kirim (tannarx)' }, { key: 'supplier_returns', label: 'Ta’minotchiga qaytarildi (tannarx)' },
   { key: 'supplier_paid', label: 'Ta’minotchiga to‘landi' },
@@ -58,7 +59,8 @@ function figures(value: unknown): DailyFigures {
   const row = record(value, 'hisobot qatori');
   const receipts = Number(row.receipts);
   if (!Number.isSafeInteger(receipts) || receipts < 0) throw Error('Cheklar soni tasdiqlanmadi.');
-  const money = Object.fromEntries(MONEY_KEYS.map(key => [key, requiredDecimal(row[key])])) as Record<MoneyKey, string>;
+  // A server from before till discounts (F-03) sends no discount column: none were given there.
+  const money = Object.fromEntries(MONEY_KEYS.map(key => [key, key === 'discount' && row[key] == null ? '0.00' : requiredDecimal(row[key])])) as Record<MoneyKey, string>;
   return { receipts, ...money };
 }
 function day(value: unknown): string {

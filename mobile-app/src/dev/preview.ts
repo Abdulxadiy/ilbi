@@ -1,4 +1,5 @@
 import { createPreviewCore } from './previewCore';
+import { planCart, type DiscountRequest } from '../features/cart/discounts';
 import { createPreviewB2B } from './previewB2B';
 import { createPreviewCashbox } from './previewCashbox';
 import { createPreviewCartAlerts } from './previewCartAlerts';
@@ -44,11 +45,27 @@ const intents = new Map<string, any>();
 function makeSale(payload: any, id: number) {
   const items = (payload.items || products.map(p => ({ product_variant_id: p.id, quantity: p.quantity, unit_price: p.id === 1 ? 11500 : p.price_recommended }))).map((line: any, index: number) => {
     const product = products.find(p => p.id === Number(line.product_variant_id));
-    return { ...line, id: id * 1000 + index + 1, product_variant: Number(line.product_variant_id), product_name: product?.product_name || 'Demo tovar', product_variant_name: product?.name || 'Standart', voided_quantity: '0.000', status: 'active', unit: product?.unit || 'dona', total_price: Number(line.quantity) * Number(line.unit_price) };
+    const { discount: _asked, ...rest } = line;
+    return { ...rest, id: id * 1000 + index + 1, product_variant: Number(line.product_variant_id), product_name: product?.product_name || 'Demo tovar', product_variant_name: product?.name || 'Standart', voided_quantity: '0.000', status: 'active', unit: product?.unit || 'dona', total_price: Number(line.quantity) * Number(line.unit_price) };
   });
+  // Till discounts (F-03), counted as the server counts them and saved as it saves them.
+  const asked = (payload.items || []) as { product_variant_id: number; discount?: DiscountRequest }[];
+  const plan = planCart(items.map((line: any) => ({ key: line.product_variant, label: line.product_name, quantity: line.quantity, price: line.unit_price,
+    discount: asked.find(row => Number(row.product_variant_id) === line.product_variant)?.discount ?? null })), payload.discount ?? null);
+  if (plan.problem) throw Object.assign(Error(plan.problem.message), { status: 400 });
+  const fixed = (value: number) => value.toFixed(2);
+  let discount: Record<string, string | null> | null = null;
+  if (plan.saved.amount > 0) {
+    for (const line of items) {
+      const money = plan.lines.get(line.product_variant)!, request = asked.find(row => Number(row.product_variant_id) === line.product_variant)?.discount;
+      line.total_price = money.total;
+      if (money.saved.amount > 0) line.discount = { kind: request?.kind ?? null, value: request ? fixed(Number(request.value)) : null, line: fixed(money.saved.line), receipt: fixed(money.saved.receipt), amount: fixed(money.saved.amount) };
+    }
+    discount = { kind: payload.discount?.kind ?? null, value: payload.discount ? fixed(Number(payload.discount.value)) : null, lines: fixed(plan.saved.lines), receipt: fixed(plan.saved.receipt), amount: fixed(plan.saved.amount), total_before: fixed(plan.totalBefore) };
+  }
   const total = items.reduce((sum: number, line: any) => sum + line.total_price, 0);
   return { id, receipt_number: 'DEMO-' + id, receipt_snapshot: storePreview.receiptSnapshot(), currency: 'UZS', status: 'completed', b2b_target_tenant: null, items, total_amount: total, refunded_amount: '0.00', net_amount: total,
-    counterparty: payload.counterparty_id || 1, counterparty_name: 'Ali Valiyev', payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), _preview: true };
+    counterparty: payload.counterparty_id || 1, counterparty_name: 'Ali Valiyev', payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
 }
 sales.set(1043, makeSale({}, 1043));
 const coreRequest = createPreviewCore({ user: previewUser, customers, sales, products });

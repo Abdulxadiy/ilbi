@@ -2,7 +2,7 @@ import { parseMoneyMinor } from '../domain/money';
 
 /** Synthetic, opt-in design service only; never substitutes for a real cashbox response. */
 export function createPreviewCashbox(actor: number, tenant: number) {
-  const fields = ['opening_cash', 'total_sale_cash', 'total_sale_card', 'total_sale_debt', 'total_extra_income', 'total_expenses', 'collected_debt_cash', 'refund_cash', 'expected_cash'];
+  const fields = ['opening_cash', 'total_sale_cash', 'total_sale_card', 'total_sale_debt', 'discount', 'total_extra_income', 'total_expenses', 'collected_debt_cash', 'refund_cash', 'expected_cash'];
   const zeros = () => Object.fromEntries(fields.flatMap(field => ['uzs', 'usd'].map(code => [field + '_' + code, '0.00'])));
   const money = (minor: bigint) => `${minor < 0n ? '-' : ''}${(minor < 0n ? -minor : minor) / 100n}.${((minor < 0n ? -minor : minor) % 100n).toString().padStart(2, '0')}`;
   const clone = (value: any) => JSON.parse(JSON.stringify(value));

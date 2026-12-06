@@ -13,6 +13,7 @@ import { formatAmount } from '../reports/model';
 import type { SavedSale, SaleLine, VoidDraft } from './model';
 import { acknowledgeVoid, submitVoid, type AcceptedVoid } from './void';
 import { failureDetails } from '../../api/errors';
+import { itemDiscountView, voidRefund } from '../cart/discounts';
 export type VoidTarget = { sale: SavedSale; line?: SaleLine };
 export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, activeTenant } = useAuth(), navigation = useAppNavigation(), fields = useFormErrors();
@@ -42,6 +43,8 @@ export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget;
         {pending ? <Notice>Asl qaytarish jurnalga saqlandi. Natija aniqlanmaguncha sabab va miqdor o‘zgartirilmaydi.</Notice> : null}
         <Notice>{target.line ? target.line.product_name : 'Savdodagi qolgan barcha tovarlar omborga qaytariladi.'}</Notice>
         <Notice>Qolgan savdo summasi: {formatAmount(target.sale.net_amount)} {target.sale.currency}. Yakuniy qaytarish summasini server hisoblaydi.</Notice>
+        {target.line && itemDiscountView(target.line) ? <Notice>Bu qatorga chegirma berilgan: pul chegirmadan keyingi narxda qaytadi.</Notice> : null}
+        {target.line && voidRefund(target.line, quantity) !== null ? <Notice>Qaytariladigan pul: {formatAmount(voidRefund(target.line, quantity)!.toFixed(2))} {target.sale.currency}</Notice> : null}
         {target.line && <Input label="Qaytariladigan miqdor" value={quantity} keyboardType="decimal-pad" editable={!busy && !pending} error={fields.errors.quantity} onChangeText={value => { setQuantity(value); fields.clear('quantity'); }} suffix={target.line.unit} />}
         <Input label="Qaytarish sababi" value={reason} multiline maxLength={1000} editable={!busy && !pending} error={fields.errors.reason} onChangeText={value => { setReason(value); fields.clear('reason'); }} />
       </>}
