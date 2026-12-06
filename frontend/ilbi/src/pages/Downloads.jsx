@@ -10,6 +10,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import IlbiLogo from '../components/common/IlbiLogo';
+import DownloadCarousel from '../components/downloadPage/DownloadCarousel';
+import PlatformIcon from '../components/downloadPage/PlatformIcon';
 import RecoveryNotice, { RetryButton } from '../components/common/RecoveryNotice';
 import { desktopRequest } from '../components/sync/desktopApi';
 import { useAuth } from '../hooks/useAuth';
@@ -17,9 +19,20 @@ import { mobileReleaseURL, releaseSize, releaseURL } from '../utils/downloads';
 import { version } from '../../package.json';
 import './Downloads.css';
 
-const platforms = ['android', 'ios', 'windows', 'linux'];
-const platformLabels = { android: 'Android', ios: 'iPhone va iPad', windows: 'Windows', linux: 'Linux' };
+const platforms = ['windows', 'linux', 'android'];
+const PLATFORM_NAMES = { windows: 'Windows', linux: 'Linux', android: 'Android' };
 const downloadAnchors = ['#linux-install', ...platforms.map(platform => '#download-' + platform)];
+
+// The card the carousel opens on: a linked card first, then the visitor's own system.
+function preferredPlatform(hash) {
+  const linked = hash.startsWith('#download-') ? hash.slice('#download-'.length) : '';
+  if (platforms.includes(linked)) return linked;
+  const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent || '';
+  if (/Android/i.test(agent)) return 'android';
+  if (/iPhone|iPad|iPod|Windows|Macintosh/i.test(agent)) return 'windows';
+  if (/Linux|X11/i.test(agent) && !/CrOS/i.test(agent)) return 'linux';
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 680px)').matches ? 'android' : 'windows';
+}
 
 function formatLastChecked(date) {
   if (!date) return 'Hali tekshirilmadi';
@@ -56,7 +69,7 @@ export default function Downloads() {
   };
   useEffect(() => {
     if (activeTab !== 'downloads' || !downloadAnchors.includes(hash)) return;
-    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start', inline: 'center' }));
     return () => cancelAnimationFrame(frame);
   }, [activeTab, hash, state.loading]);
 
@@ -185,13 +198,11 @@ export default function Downloads() {
   const linux = state.manifest?.linux;
   const mobile = state.manifest?.mobile;
   const android = mobile?.android || (mobile?.url ? mobile : null);
-  const ios = mobile?.ios;
   const windowsURL = releaseURL(windows?.url, state.origin);
   const linuxURL = releaseURL(linux?.url, state.origin);
   const androidURL = state.origin ? mobileReleaseURL(android?.url, state.origin, 'android') : null;
-  const iosURL = state.origin ? mobileReleaseURL(ios?.url, state.origin, 'ios') : null;
-  const available = { android: androidURL, ios: iosURL, windows: windowsURL, linux: linuxURL };
-  const releases = { android, ios, windows, linux };
+  const available = { android: androidURL, windows: windowsURL, linux: linuxURL };
+  const releases = { android, windows, linux };
   const downloadFailure = state.error ? <RecoveryNotice className="downloads-notice" title="Yuklamalar ro‘yxati ochilmadi" actions={<>
     <RetryButton loading={state.loading} onClick={() => setAttempt(value => value + 1)}>Qayta tekshirish</RetryButton>
     {bridge?.openDownloads && <button className="btn btn-secondary downloads-open-site" type="button" onClick={() => {
@@ -247,7 +258,7 @@ export default function Downloads() {
           </p>
           <div className="updates-platform-list" aria-label="Qurilmalar uchun ILBI yuklamalari">
             {platforms.map(platform => <button key={platform} className="updates-platform-link" data-platform={platform} type="button" onClick={() => setTab('downloads', platform)}>
-              <strong>{platformLabels[platform]}</strong>
+              <strong><PlatformIcon platform={platform} size={18} />{PLATFORM_NAMES[platform]}</strong>
               <span>{state.loading ? 'Tekshirilmoqda…' : state.error ? 'Ro‘yxat olinmadi' : available[platform] ? `v${releases[platform].version}${releases[platform].buildNumber ? ` · Yig‘ilma ${releases[platform].buildNumber}` : ''}` : 'Paket hali chiqarilmagan'}</span>
               <small>{available[platform] ? 'Yuklamani ko‘rish' : 'Ma’lumotni ko‘rish'} <ArrowLeft size={13} aria-hidden="true" style={{ transform: 'rotate(180deg)' }} /></small>
             </button>)}
@@ -378,7 +389,7 @@ export default function Downloads() {
                   <div className="updates-status-icon-wrap"><RefreshCw size={24} /></div>
                   <div>
                     <h3 className="updates-status-title">{updateStatus.phase === 'catalog' ? 'Rasmiy yuklamalar tekshirildi' : 'Yangilanish hali tekshirilmagan'}</h3>
-                    <p className="updates-status-desc">{updateStatus.message || (isDesktop ? 'O‘rnatilgan nusxani rasmiy reliz bilan solishtirish uchun tekshirish tugmasini bosing.' : 'Android, iPhone va kompyuter uchun yuklamalarni shu sahifada ko‘ring. O‘rnatilgan ilova versiyasi uning ichida tekshiriladi.')}</p>
+                    <p className="updates-status-desc">{updateStatus.message || (isDesktop ? 'O‘rnatilgan nusxani rasmiy reliz bilan solishtirish uchun tekshirish tugmasini bosing.' : 'Android telefon va kompyuter uchun yuklamalarni shu sahifada ko‘ring. O‘rnatilgan ilova versiyasi uning ichida tekshiriladi.')}</p>
                     {updateStatus.lastChecked && <div className="updates-status-time">Oxirgi tekshiruv: {formatLastChecked(updateStatus.lastChecked)}</div>}
                   </div>
                 </div>
@@ -405,7 +416,7 @@ export default function Downloads() {
               </div>
               <div>
                 <h3>Telefon yoki kompyuter uchun ILBI</h3>
-                <p>Android, iPhone va iPad, Windows hamda Linux uchun paketlar va ularning mavjudligini ko‘ring.</p>
+                <p>Windows, Linux va Android uchun paketlar va ularning mavjudligini ko‘ring.</p>
               </div>
             </div>
             <button
@@ -424,41 +435,31 @@ export default function Downloads() {
           <h1>Yuklab olish</h1>
           <p className="downloads-intro">Qurilmangiz uchun rasmiy ILBI ilovasini tanlang. Kompyuter va mobil ilova versiyalari alohida yuritiladi.</p>
           {downloadFailure}
-          <div className="downloads-grid">
-            <article className="downloads-card" id="download-windows" data-platform="windows"><div className="downloads-platform-icon"><img src="/brand/ilbi-desktop.svg" width="52" height="52" alt="ILBI ilovasi belgisi" /></div>
+          <DownloadCarousel label="Qurilmalar uchun ILBI yuklamalari" initial={preferredPlatform(hash)} items={[
+            { id: 'windows', name: 'Windows', node: <article className="downloads-card" id="download-windows" data-platform="windows"><div className="downloads-platform-icon is-windows"><PlatformIcon platform="windows" size={30} /></div>
               <div className="downloads-card-heading"><h2>Windows uchun ILBI</h2><span>v{windows?.version || version}</span></div>
               <p>Klassik va Tezkor ish stoli. Savdo, ombor, nasiya va sinxronlash navbati bir dasturda.</p>
-              <div className="downloads-details"><span>Windows · 64 bit</span>{releaseSize(windows?.bytes) && <span>{releaseSize(windows.bytes)}</span>}{windowsURL && windows?.channel === 'preview' && <span className="downloads-preview">Sinov nusxasi</span>}</div>
+              <div className="downloads-details"><span>Windows · 64 bit</span>{releaseSize(windows?.bytes) && <span>{releaseSize(windows.bytes)}</span>}</div>
               {windowsURL ? <a className="btn btn-primary downloads-button" href={windowsURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Windows uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>{state.loading ? 'Tekshirilmoqda…' : 'Yuklab olish hali ochilmagan'}</button>}
-              {windowsURL && windows?.channel === 'preview' && <small>Sinov nusxasi. Ishlab chiqarishdagi POS savdosi fiskal integratsiya tayyor bo‘lgach ochiladi.</small>}
-            </article>
-            <article className="downloads-card" id="download-linux" data-platform="linux"><div className="downloads-platform-icon"><img src="/brand/ilbi-desktop.svg" width="52" height="52" alt="ILBI Linux ilovasi belgisi" /></div>
+            </article> },
+            { id: 'linux', name: 'Linux', node: <article className="downloads-card" id="download-linux" data-platform="linux"><div className="downloads-platform-icon is-linux"><PlatformIcon platform="linux" size={30} /></div>
               <div className="downloads-card-heading"><h2>Linux uchun ILBI</h2><span>v{linux?.version || version}</span></div>
               <p>Arch Linux va Ubuntu 22.04+ uchun. Python va mahalliy baza ilovaning ichida; virtual mashina kerak emas.</p>
-              <div className="downloads-details"><span>Linux · x86_64</span>{releaseSize(linux?.bytes) && <span>{releaseSize(linux.bytes)}</span>}{linuxURL && linux?.channel === 'preview' && <span className="downloads-preview">Sinov nusxasi</span>}</div>
+              <div className="downloads-details"><span>Linux · x86_64</span>{releaseSize(linux?.bytes) && <span>{releaseSize(linux.bytes)}</span>}</div>
               {linuxURL ? <a className="btn btn-primary downloads-button" href={linuxURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Linux uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>{state.loading ? 'Tekshirilmoqda…' : 'Linux yuklamasi hali ochilmagan'}</button>}
               <small>Arxiv va oddiy o‘rnatuvchi. <a href="#linux-install">Linux’da o‘rnatish — 4 qadam</a></small>
-              {linuxURL && linux?.channel === 'preview' && <small>Sinov nusxasi. POS savdosiga mavjud fiskal integratsiya cheklovi amal qiladi.</small>}
-            </article>
-            <article className="downloads-card" id="download-android" data-platform="android"><div className="downloads-platform-icon"><img src="/brand/ilbi-icon-512.png" width="52" height="52" alt="ILBI mobil ilovasi belgisi" /></div>
+            </article> },
+            { id: 'android', name: 'Android', node: <article className="downloads-card" id="download-android" data-platform="android"><div className="downloads-platform-icon is-android"><PlatformIcon platform="android" size={32} /></div>
               <div className="downloads-card-heading"><h2>Android uchun ILBI</h2><span>{androidURL ? `v${android.version}` : 'Hozircha mavjud emas'}</span></div>
               <p>Telefon va planshetda savdo hamda do‘kon boshqaruvi. Mobil ilova platformadan alohida versiyalanadi.</p>
-              <div className="downloads-details"><span>Android</span>{android?.buildNumber && <span>Yig‘ilma {android.buildNumber}</span>}{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}{androidURL && android?.channel === 'preview' && <span className="downloads-preview">Sinov nusxasi</span>}</div>
+              <div className="downloads-details"><span>Android</span>{android?.buildNumber && <span>Yig‘ilma {android.buildNumber}</span>}{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}</div>
               {androidURL ? <a className="btn btn-primary downloads-button" href={androidURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Android uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>Android yuklamasi hali joylanmagan</button>}
               {androidURL && <small>{androidURL.startsWith('https://play.google.com/') ? 'Google Play’da o‘rnatish yoki yangilashni tugating.' : 'APK’ni yuklab, qurilmada oching.'} Mavjud ILBI’ni o‘chirish shart emas.</small>}
-            </article>
-            <article className="downloads-card" id="download-ios" data-platform="ios"><div className="downloads-platform-icon"><img src="/brand/ilbi-icon-512.png" width="52" height="52" alt="ILBI iPhone ilovasi belgisi" /></div>
-              <div className="downloads-card-heading"><h2>iPhone va iPad uchun ILBI</h2><span>{iosURL ? `v${ios.version}` : 'Hozircha mavjud emas'}</span></div>
-              <p>{iosURL ? 'iPhone va iPad uchun rasmiy ILBI. Tayyor ilovani quyidagi havoladan oching.' : 'iPhone va iPad uchun native paket hali chiqarilmagan. O‘rnatish usuli va tayyor paket havolasi shu yerda ko‘rsatiladi.'}</p>
-              <div className="downloads-details"><span>iOS · iPadOS</span>{ios?.buildNumber && <span>Yig‘ilma {ios.buildNumber}</span>}{iosURL && ios?.channel === 'preview' && <span className="downloads-preview">Sinov nusxasi</span>}</div>
-              {iosURL ? <a className="btn btn-primary downloads-button" href={iosURL} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} />Ilovalar do‘konida ochish</a>
-                : <button type="button" className="btn btn-primary downloads-button" disabled>iPhone ilovasi hali joylanmagan</button>}
-              {!iosURL && <><Link className="btn btn-secondary downloads-ios-web" to={isAuthenticated ? '/dashboard' : '/login'}>Brauzerda ILBI’ni ochish</Link><small>Hozir Safari orqali veb-versiyadan foydalanishingiz mumkin. Bu native iPhone paketini o‘rnatmaydi.</small></>}
-            </article>
-          </div>
+            </article> },
+          ]} />
           <section className="downloads-linux-install" id="linux-install" aria-labelledby="linux-install-heading"><h2 id="linux-install-heading">Linux’da o‘rnatish — 4 qadam</h2><ol>
             <li>Yuklangan <code>.tar.gz</code> arxivni papkaga oching.</li>
             <li>Ichidagi <strong>ILBI</strong> papkasida o‘ng tugma → <strong>Terminalda ochish</strong>.</li>
