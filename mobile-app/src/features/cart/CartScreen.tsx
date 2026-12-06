@@ -30,7 +30,7 @@ export const CartScreen: React.FC = () => {
     updateItemPrice,
     updateQuantity,
     removeItem,
-    clearCart,
+    discardCart,
     setCustomer,
     loadCanonicalFixture,
   } = useCart();
@@ -83,9 +83,9 @@ export const CartScreen: React.FC = () => {
       />
 
       <BottomSheet visible={confirmClear} onClose={() => setConfirmClear(false)} title="Savatni tozalash">
-        <Text style={{ color: colors.text, marginBottom: 16 }}>{totalTypes} tur tovar va to‘lov qoralamasi tozalanadi. Natijasi noma’lum yuborilgan amallar jurnalda saqlanadi.</Text>
+        <Text style={{ color: colors.text, marginBottom: 16 }}>{totalTypes} tur tovar va to‘lov qoralamasi tozalanadi. To‘lovsiz tozalangan savat do‘kon jurnaliga yoziladi. Natijasi noma’lum yuborilgan amallar jurnalda saqlanadi.</Text>
         <Button title="Savatni saqlab qolish" variant="secondary" onPress={() => setConfirmClear(false)} />
-        <Button title="Ha, savatni tozalash" variant="danger" onPress={() => { clearCart(); setConfirmClear(false); }} style={{ marginTop: 12 }} />
+        <Button title="Ha, savatni tozalash" variant="danger" onPress={() => { discardCart(); setConfirmClear(false); }} style={{ marginTop: 12 }} />
       </BottomSheet>
       <BottomSheet scrollable visible={Boolean(quantityItem)} onClose={() => setQuantityItem(null)} title="Miqdorni o‘zgartirish">
         <Text style={{ color: colors.text, marginBottom: 10 }}>{quantityItem?.productName} · {quantityItem?.unit}</Text>

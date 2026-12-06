@@ -6,7 +6,7 @@ const mockUpdatePrice = jest.fn(), mockUpdateQuantity = jest.fn(), mockClear = j
 jest.mock('../src/features/cart/CartContext', () => ({ useCart: () => ({
   items: [{ variantId: 1, productName: 'Sut 1 L', unit: 'L', quantity: 2, unitPrice: 12000, defaultPrice: 12000 }],
   customer: null, totalQuantity: 2, totalTypes: 1, totalAmount: 24000,
-  updateItemPrice: mockUpdatePrice, updateQuantity: mockUpdateQuantity, removeItem: jest.fn(), clearCart: mockClear, setCustomer: jest.fn(), loadCanonicalFixture: jest.fn(),
+  updateItemPrice: mockUpdatePrice, updateQuantity: mockUpdateQuantity, removeItem: jest.fn(), clearCart: jest.fn(), discardCart: mockClear, setCustomer: jest.fn(), loadCanonicalFixture: jest.fn(),
 }) }));
 describe('Negotiated price entry', () => {
   beforeEach(() => jest.clearAllMocks());

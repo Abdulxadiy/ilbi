@@ -3,12 +3,15 @@ import type { CartItem, SelectedCustomer } from './CartContext';
 import { scopedKey, getServerScope } from '../../api/environment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isIsoDate } from '../../domain/date';
+import type { WatchLine } from './cartAlert';
 
 export interface PaymentDraft { method: 'cash' | 'card' | 'debt'; cashReceived: string; dueDate: string; }
 export const emptyPayment = (): PaymentDraft => ({ method: 'cash', cashReceived: '', dueDate: '' });
 export interface CartDraft {
   version: 3; id: string; payment: PaymentDraft; server: string; userId: number; tenantId: number;
   items: CartItem[]; customer: SelectedCustomer | null; partner?: boolean;
+  /** What the cart has held since it was last empty (F-16); read back through parseWatch. */
+  watch?: WatchLine[];
 }
 export const cartDraftKey = (userId: number, tenantId: number) => scopedKey('cart', userId, tenantId);
 export function validateCartDraft(input: unknown, userId: number, tenantId: number): CartDraft {
@@ -26,8 +29,8 @@ export function validateCartDraft(input: unknown, userId: number, tenantId: numb
   if (draft.version === 3 && (typeof draft.id !== 'string' || !draft.id || !draft.payment || !['cash', 'card', 'debt'].includes(draft.payment.method) || typeof draft.payment.cashReceived !== 'string' || typeof draft.payment.dueDate !== 'string')) throw Error('To‘lov qoralamasi tasdiqlanmadi. Asl nusxa saqlandi.');
   return draft.version === 3 ? draft : newDraft(userId, tenantId, draft.items, draft.customer, { partner: draft.partner });
 }
-export function newDraft(userId: number, tenantId: number, items: CartItem[] = [], customer: SelectedCustomer | null = null, options: Partial<Pick<CartDraft, 'id' | 'payment' | 'partner'>> = {}): CartDraft {
-  return { version: 3, id: options.id || Crypto.randomUUID(), payment: options.payment || emptyPayment(), partner: options.partner || false, server: getServerScope(), userId, tenantId, items, customer };
+export function newDraft(userId: number, tenantId: number, items: CartItem[] = [], customer: SelectedCustomer | null = null, options: Partial<Pick<CartDraft, 'id' | 'payment' | 'partner' | 'watch'>> = {}): CartDraft {
+  return { version: 3, id: options.id || Crypto.randomUUID(), payment: options.payment || emptyPayment(), partner: options.partner || false, server: getServerScope(), userId, tenantId, items, customer, ...(options.watch?.length ? { watch: options.watch } : {}) };
 }
 export async function readCartDraft(userId: number, tenantId: number): Promise<CartDraft | null> {
   const raw = await AsyncStorage.getItem(cartDraftKey(userId, tenantId));
