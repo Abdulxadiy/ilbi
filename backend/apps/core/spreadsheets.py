@@ -41,6 +41,7 @@ CENTERED_COLUMNS = {
     "Qoldiq",
     "Valyuta",
     "Holat",
+    "Tafovut holati",
     "Chek",
     "Telefon",
     "Vaqt (Toshkent)",
@@ -174,6 +175,14 @@ def _report_sheet(workbook, title, report, row_count, totals):
                 line(f"{label} · {key}", sums[column], number_format=group.get("format", MONEY_FORMAT))
         if not values:
             line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
+    # Breakdowns a page already computed (such as expenses by kind), each under its own heading.
+    for section in report.get("sections", []):
+        line("")
+        line(section["title"], section.get("value_header", "Jami"), heading=True)
+        for label, value in section["lines"]:
+            line(label, value, number_format=section.get("format", MONEY_FORMAT))
+        if not section["lines"]:
+            line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
     if row_count == 0 and not report.get("notes"):
         line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
     if report.get("notes"):
@@ -279,7 +288,8 @@ def excel_response(
 
     ``heading`` puts a title block (report, shop, filters, time) over the table, for exports that
     people read and print; import templates leave it off so their first row stays the header.
-    ``report["footer"]`` lists the summary groups whose totals are also written under the table.
+    ``report["footer"]`` lists the summary groups whose totals are also written under the table;
+    ``report["sections"]`` adds titled breakdowns (label, value) to the summary sheet.
     """
     workbook = new_workbook(title, report.get("tenant", "") if report else title)
     row_count, totals = write_table_sheet(
