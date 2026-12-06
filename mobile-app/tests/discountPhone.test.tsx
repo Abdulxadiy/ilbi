@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { ThemeProvider } from '../src/theme/ThemeContext';
 import { request } from '../src/api/client';
 import { CartScreen } from '../src/features/cart/CartScreen';
@@ -129,6 +130,18 @@ describe('the cart (F-03)', () => {
     await fireEvent.changeText(screen.getByLabelText('Chegirma qiymati'), '5000');
     await fireEvent.press(screen.getByText('Chegirmani qo‘llash'));
     expect(mockCart.setReceiptDiscount).toHaveBeenCalledWith({ kind: 'amount', value: '5000' });
+  });
+
+  test('the open row menu is drawn above the rows after it, so its four actions can be pressed', async () => {
+    mockCart = shopCart({ items: [olma, asal], receiptDiscount: null });
+    const screen = await render(<ThemeProvider><CartScreen /></ThemeProvider>);
+    type Host = { props: { style?: unknown; accessibilityLabel?: string }; children: (Host | string)[] | null };
+    const all = (node: Host | string | null): Host[] => (!node || typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)]);
+    const raised = () => all(screen.toJSON() as Host).filter(node => StyleSheet.flatten(node.props.style as never)?.zIndex === 2);
+    expect(raised()).toHaveLength(0);
+    await fireEvent.press(screen.getByLabelText('Olma: amallar'));
+    expect(raised()).toHaveLength(1);
+    expect(all(raised()[0]).some(node => node.props.accessibilityLabel === 'Olma: chegirma')).toBe(true);
   });
 
   test('without the permission there is nothing to press', async () => {
