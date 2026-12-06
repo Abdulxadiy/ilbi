@@ -31,6 +31,7 @@ from .views.stocktake_views import (
     StocktakeZeroUncountedView,
 )
 from .views.supplier_views import (
+    SupplierBalancesExportView,
     SupplierBalanceSummaryView,
     SupplierCorrectionView,
     SupplierDirectoryActiveView,
@@ -59,6 +60,7 @@ urlpatterns = [
     path("supplier-directory/<int:supplier_id>/", SupplierDirectoryDetailView.as_view(), name="supplier-directory-detail"),
     path("supplier-directory/<int:supplier_id>/active/", SupplierDirectoryActiveView.as_view(), name="supplier-directory-active"),
     path("supplier-directory/summary/", SupplierBalanceSummaryView.as_view(), name="supplier-directory-summary"),
+    path("supplier-directory/export/", SupplierBalancesExportView.as_view(), name="supplier-directory-export"),
     path("supplier-directory/<int:supplier_id>/ledger/", SupplierLedgerView.as_view(), name="supplier-ledger"),
     path("supplier-directory/<int:supplier_id>/ledger/export/", SupplierLedgerExportView.as_view(), name="supplier-ledger-export"),
     path("supplier-directory/<int:supplier_id>/payments/", SupplierPaymentView.as_view(), name="supplier-payments"),
