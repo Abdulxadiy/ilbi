@@ -34,6 +34,7 @@
     "test:date-filters": "node tests/dateFilters.browser.mjs",
     "test:period-report": "node tests/periodReport.browser.mjs",
     "test:sales-filters": "node tests/salesFilters.browser.mjs",
+    "test:cash-filters": "node tests/cashFilters.browser.mjs",
     "test:discount": "node tests/discount.browser.mjs",
     "test:counterparty-import": "node tests/counterpartyImport.browser.mjs",
     "test:workspace": "node tests/workspace.browser.mjs",

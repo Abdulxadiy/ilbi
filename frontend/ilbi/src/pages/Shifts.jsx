@@ -28,7 +28,10 @@ import ZReportModernView from '../components/common/ZReportModernView';
 import { printReceiptSlip } from '../components/common/ReceiptSlip';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import usePersistedState from '../hooks/usePersistedState';
-import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
+import DateRangeFilter from '../components/common/DateRangeFilter';
+import ExcelExportButton from '../components/common/ExcelExportButton';
+import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
+import { formatNumber, formatUSD, formatDate, formatDateTime, shopDayKey } from '../utils/displayFormat';
 
 const expenseStorageKey = (tenantId) => `ilbi_custom_expense_categories:${tenantId || 'pending'}`;
 const incomeStorageKey = (tenantId) => `ilbi_custom_income_sources:${tenantId || 'pending'}`;
@@ -43,6 +46,19 @@ const DEFAULT_EXPENSE_CATEGORIES = [
   'Kantselyariya / Paketlar',
   'Boshqa xarajat',
 ];
+
+// The days chosen above the cash lists: 'all', a preset of DateRangeFilter, or 'custom' (startDate–endDate).
+const DEFAULT_CASH_RANGE = { datePreset: 'all', startDate: '', endDate: '' };
+
+// Each list's own Excel file, made from the same search and days.
+const CASH_EXPORTS = {
+  reports: { endpoint: '/cashbox/reports/export/', file: 'ilbi-z-hisobotlar', label: 'Excel: Z-hisobotlar',
+    title: 'Tanlangan kunlardagi Z-hisobotlar: savdo, kirim-chiqim, kutilgan va sanalgan naqd, tafovut' },
+  expenses: { endpoint: '/cashbox/expenses/export/', file: 'ilbi-kassa-chiqimlari', label: 'Excel: chiqimlar',
+    title: 'Tanlangan kunlardagi kassa chiqimlari, toifalar bo‘yicha jami bilan' },
+  income: { endpoint: '/cashbox/income/export/', file: 'ilbi-kassa-kirimlari', label: 'Excel: kirimlar',
+    title: 'Tanlangan kunlardagi qo‘shimcha kirimlar, manbalar bo‘yicha jami bilan' },
+};
 
 const DEFAULT_INCOME_SOURCES = [
   'Qo‘shimcha xizmat',
@@ -67,8 +83,18 @@ export default function Shifts() {
   const [shiftStatus, setShiftStatus] = useState(null);
   const [search, setSearch] = useState('');
   const settledSearch = useDebouncedValue(search.trim());
+  const [cashRange, setCashRange] = usePersistedState(`ilbi_cash_filters_v1:${activeTenant?.id || 'pending'}`, DEFAULT_CASH_RANGE);
+  // "Bugun" stays today tomorrow too; hand-picked days stay as picked.
+  const range = rangeOfChoice(cashRange.datePreset, cashRange.startDate, cashRange.endDate, shopDayKey());
+  const chooseRange = (picked, { preset = 'custom' } = {}) => setCashRange({
+    datePreset: preset,
+    startDate: preset === 'custom' ? picked.dateFrom : '',
+    endDate: preset === 'custom' ? picked.dateTo : '',
+  });
+  const listFilters = { search: settledSearch || undefined, date_from: range.dateFrom || undefined, date_to: range.dateTo || undefined };
+  const cashExport = CASH_EXPORTS[activeTab];
   const fetchPage = { reports: cashboxApi.getReports, expenses: cashboxApi.getExpenses, income: cashboxApi.getIncome }[activeTab];
-  const list = usePaginatedList(fetchPage, { search: settledSearch, tab: activeTab }, { tenantId: activeTenant?.id });
+  const list = usePaginatedList(fetchPage, { ...listFilters, tab: activeTab }, { tenantId: activeTenant?.id });
   const reports = activeTab === 'reports' ? list.items : [];
   const expenses = activeTab === 'expenses' ? list.items : [];
   const incomes = activeTab === 'income' ? list.items : [];
@@ -633,7 +659,20 @@ export default function Shifts() {
         </button>
       </div>
 
-      <input className="input-field" aria-label="Kassa tarixidan qidirish" placeholder="Kassa tarixidan qidirish..." value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="glass-card" data-testid="cash-filters" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <input className="input-field" aria-label="Kassa tarixidan qidirish" placeholder="Kassa tarixidan qidirish..." value={search}
+            onChange={e => setSearch(e.target.value)} style={{ flex: '1 1 240px', minWidth: 0 }} />
+          <ExcelExportButton endpoint={cashExport.endpoint} params={listFilters} disabled={loading}
+            filename={rangeFileName(cashExport.file, range.dateFrom, range.dateTo)} label={cashExport.label} title={cashExport.title} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+          <DateRangeFilter value={range} onChange={chooseRange} allowAll label="Sana" />
+          <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
+            Topildi: <strong style={{ color: 'var(--text-primary)' }}>{loading ? '…' : list.total}</strong> ta
+          </div>
+        </div>
+      </div>
       {/* Main Table Views */}
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
