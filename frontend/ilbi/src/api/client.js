@@ -435,6 +435,8 @@ export const analyticsApi = {
   // Day-by-day summary (F-27): { date_from, date_to, currency }.
   getDailySummary: (params = {}, options = {}) => request(`/analytics/daily-summary/?${queryString(params)}`, options),
   exportDailySummary: (params = {}) => request(`/analytics/daily-summary/export/?${queryString(params)}`, { responseType: 'blob' }),
+  getPeriodReport: (params = {}, options = {}) => request(`/analytics/period-report/?${queryString(params)}`, options),
+  exportPeriodReport: (params = {}) => request(`/analytics/period-report/export/?${queryString(params)}`, { responseType: 'blob' }),
 };
 
 export const tenantApi = {

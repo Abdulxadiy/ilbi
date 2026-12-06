@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { FileSpreadsheet, Info } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { FileSpreadsheet } from 'lucide-react';
 import { analyticsApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
 import IlbiLoader from '../components/common/IlbiLoader';
 import DateRangeFilter from '../components/common/DateRangeFilter';
+import PeriodReport from '../components/reports/PeriodReport';
+import { Figure, ReportNotes, SummaryCard } from '../components/reports/ReportParts';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { downloadFile } from '../utils/downloadFile';
-import { formatDate, formatMoney, formatNumber, shopDayKey, weekdayName } from '../utils/displayFormat';
+import { formatMoney, formatNumber, shopDayKey, weekdayName } from '../utils/displayFormat';
+import { dayDate, periodReportFileName } from '../utils/periodReport';
 import {
   COLUMN_GROUPS,
   MAX_REPORT_DAYS,
@@ -18,28 +22,27 @@ import {
   reportFileName,
 } from '../utils/dailySummary';
 
-const dayDate = key => formatDate(`${key}T12:00:00Z`);
-
-function Figure({ value, currency, count = false }) {
-  const number = Number(value);
-  if (!number) return <span style={{ color: 'var(--text-muted)' }}>0</span>;
-  // Som are shown whole unless they have tiyin; dollars always with cents.
-  const text = count ? formatNumber(number, 0) : formatNumber(number, 2, currency === 'USD' ? 2 : 0);
-  return <span style={number < 0 ? { color: 'var(--danger, #b91c1c)' } : undefined}>{text}</span>;
-}
-
-function SummaryCard({ title, value, currency, note, tone }) {
-  const negative = Number(value) < 0;
-  return (
-    <div className="glass-card" style={{ padding: 16, display: 'grid', gap: 6, minWidth: 0 }}>
-      <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>{title}</span>
-      <strong style={{ fontSize: 22, lineHeight: 1.2, color: negative ? 'var(--danger, #b91c1c)' : tone || 'var(--text-primary)', overflowWrap: 'anywhere' }}>
-        {formatMoney(value, currency)}
-      </strong>
-      {note && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{note}</span>}
-    </div>
-  );
-}
+// The two reports on this page share the period and the currency.
+const VIEWS = {
+  daily: {
+    label: 'Kunma-kun',
+    title: 'Kunma-kun umumiy hisobot',
+    text: 'Har kuni: kirim, ta’minotchiga to‘lov, savdo va to‘lov turlari, qaytgan qarz, xarajat va sof foyda.',
+    excel: 'Excel',
+    load: analyticsApi.getDailySummary,
+    download: analyticsApi.exportDailySummary,
+    fileName: reportFileName,
+  },
+  period: {
+    label: 'Davr hisoboti',
+    title: 'Davr (oylik) hisoboti',
+    text: 'Tanlangan oy yoki davr bir joyda: savdo, foyda, tovarlar, kategoriyalar, sotuvchilar, to‘lov turlari va xarajatlar. Excel faylida har biri alohida varaqda.',
+    excel: 'Excel (to‘liq hisobot)',
+    load: analyticsApi.getPeriodReport,
+    download: analyticsApi.exportPeriodReport,
+    fileName: periodReportFileName,
+  },
+};
 
 function DailyTable({ report, days }) {
   const sticky = { position: 'sticky', left: 0, zIndex: 1, background: 'var(--bg-card)' };
@@ -102,27 +105,37 @@ export default function Reports() {
   const toast = useToast();
   const can = usePermission();
   const { activeTenant } = useTenant();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('hisobot') === 'davr' ? 'period' : 'daily';
+  const kind = VIEWS[view];
   const [period, setPeriod] = useState(() => presetRange('month', shopDayKey()));
   const [currency, setCurrency] = useState('UZS');
   const [onlyActive, setOnlyActive] = useState(false);
-  const [result, setResult] = useState({ key: null, tenantId: null, report: null, error: null });
+  const [result, setResult] = useState({ key: null, view: null, tenantId: null, report: null, error: null });
   const [exporting, setExporting] = useState(false);
   const allowed = can('analytics.view_dashboard') && can('catalog.view_cost_price');
   const { dateFrom, dateTo } = period;
   const problem = periodProblem(dateFrom, dateTo);
   const params = { date_from: dateFrom, date_to: dateTo, currency };
   const tenantId = activeTenant?.id ?? null;
-  const requestKey = JSON.stringify([tenantId, dateFrom, dateTo, currency]);
+  const requestKey = JSON.stringify([view, tenantId, dateFrom, dateTo, currency]);
 
   useEffect(() => {
     if (!allowed || problem) return undefined;
     // A newer period cancels the older request, so it cannot overwrite it.
     const controller = new AbortController();
-    analyticsApi.getDailySummary({ date_from: dateFrom, date_to: dateTo, currency }, { signal: controller.signal })
-      .then(report => { if (!controller.signal.aborted) setResult({ key: requestKey, tenantId, report, error: null }); })
-      .catch(error => { if (!controller.signal.aborted) setResult({ key: requestKey, tenantId, report: null, error }); });
+    VIEWS[view].load({ date_from: dateFrom, date_to: dateTo, currency }, { signal: controller.signal })
+      .then(report => { if (!controller.signal.aborted) setResult({ key: requestKey, view, tenantId, report, error: null }); })
+      .catch(error => { if (!controller.signal.aborted) setResult({ key: requestKey, view, tenantId, report: null, error }); });
     return () => controller.abort();
-  }, [allowed, problem, requestKey, tenantId, dateFrom, dateTo, currency]);
+  }, [allowed, problem, requestKey, view, tenantId, dateFrom, dateTo, currency]);
+
+  const showView = next => setSearchParams(previous => {
+    const params = new URLSearchParams(previous);
+    if (next === 'period') params.set('hisobot', 'davr');
+    else params.delete('hisobot');
+    return params;
+  }, { replace: true });
 
   if (!allowed) {
     return (
@@ -134,16 +147,16 @@ export default function Reports() {
 
   const fresh = result.key === requestKey;
   const loading = !problem && !fresh;
-  // While the next period loads, the last answer for this shop stays on screen, dimmed.
-  const report = !problem && result.tenantId === tenantId ? result.report : null;
-  const days = report ? (onlyActive ? activeDays(report.days) : report.days) : [];
+  // While the next period loads, the last answer for this shop and report stays on screen, dimmed.
+  const report = !problem && result.tenantId === tenantId && result.view === view ? result.report : null;
+  const days = report && view === 'daily' ? (onlyActive ? activeDays(report.days) : report.days) : [];
   const totals = report?.totals;
 
   const onExcel = async () => {
     setExporting(true);
     try {
-      const blob = await analyticsApi.exportDailySummary(params);
-      downloadFile(blob, reportFileName(dateFrom, dateTo, currency));
+      const blob = await kind.download(params);
+      downloadFile(blob, kind.fileName(dateFrom, dateTo, currency));
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -154,15 +167,22 @@ export default function Reports() {
   return (
     <div style={{ display: 'grid', gap: 16 }} data-testid="daily-summary">
       <div className="glass-card" style={{ padding: 14, display: 'grid', gap: 12 }}>
+        <div role="tablist" aria-label="Hisobot turi" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {Object.entries(VIEWS).map(([value, option]) => (
+            <button key={value} type="button" role="tab" aria-selected={view === value}
+              className={view === value ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 14px' }}
+              onClick={() => showView(value)}>
+              {option.label}
+            </button>
+          ))}
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18 }}>Kunma-kun umumiy hisobot</h2>
-            <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>
-              Har kuni: kirim, ta’minotchiga to‘lov, savdo va to‘lov turlari, qaytgan qarz, xarajat va sof foyda.
-            </p>
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: 18 }}>{kind.title}</h2>
+            <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>{kind.text}</p>
           </div>
           <button type="button" className="btn btn-primary" onClick={onExcel} disabled={Boolean(problem) || exporting}>
-            <FileSpreadsheet size={16} /> {exporting ? 'Tayyorlanmoqda...' : 'Excel'}
+            <FileSpreadsheet size={16} /> {exporting ? 'Tayyorlanmoqda...' : kind.excel}
           </button>
         </div>
         <DateRangeFilter value={period} onChange={setPeriod} maxDays={MAX_REPORT_DAYS} label="Davr" />
@@ -176,10 +196,12 @@ export default function Reports() {
               </button>
             ))}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-            <input type="checkbox" checked={onlyActive} onChange={event => setOnlyActive(event.target.checked)} />
-            Faqat harakat bo‘lgan kunlar
-          </label>
+          {view === 'daily' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <input type="checkbox" checked={onlyActive} onChange={event => setOnlyActive(event.target.checked)} />
+              Faqat harakat bo‘lgan kunlar
+            </label>
+          )}
         </div>
         {problem && <div role="alert" style={{ color: 'var(--danger, #b91c1c)', fontSize: 13 }}>{problem}</div>}
       </div>
@@ -187,7 +209,9 @@ export default function Reports() {
       {fresh && result.error && <div className="glass-card" role="alert" style={{ padding: 16 }}>{result.error.message}</div>}
       {loading && !report && <div className="glass-card" style={{ padding: 28, textAlign: 'center' }}><IlbiLoader size={40} inline /></div>}
 
-      {report && (
+      {report && view === 'period' && <PeriodReport report={report} loading={loading} />}
+
+      {report && view === 'daily' && (
         <div style={{ display: 'grid', gap: 16, opacity: loading ? 0.55 : 1, transition: 'opacity 120ms' }} aria-busy={loading}
           data-testid="daily-summary-report">
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
@@ -204,19 +228,7 @@ export default function Reports() {
             <DailyTable report={report} days={days} />
           </div>
 
-          <details className="glass-card" style={{ padding: '12px 16px' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Info size={16} aria-hidden="true" /> Qanday hisoblanadi?
-            </summary>
-            <dl style={{ display: 'grid', gap: 8, margin: '12px 0 0' }}>
-              {(report.notes || []).map(note => (
-                <div key={note.label}>
-                  <dt style={{ fontWeight: 700 }}>{note.label}</dt>
-                  <dd style={{ margin: 0, color: 'var(--text-secondary)' }}>{note.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
+          <ReportNotes notes={report.notes} />
         </div>
       )}
     </div>
