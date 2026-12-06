@@ -480,7 +480,20 @@ try {
     assert.deepEqual(await phone.evaluate(`[...document.querySelectorAll('.app-header .header-create-button, .app-header .header-reminders-chip')].map(node => Math.round(node.getBoundingClientRect().width) + 'x' + Math.round(node.getBoundingClientRect().height))`), ['40x40', '40x40']);
     await phone.evaluate('document.querySelector(".app-header .header-create-button").click()');
     await wait(phone, 'document.querySelector(".app-header .workspace-dropdown").open');
-    assert.equal(await phone.evaluate(`(() => { const panel = document.querySelector('.app-header .workspace-dropdown-panel').getBoundingClientRect(); return panel.left >= 0 && panel.right <= innerWidth && panel.width >= 200; })()`), true, `The quick-action menu stays on a ${width}px screen`);
+    // On a failure the message carries the measured boxes, so a CI log alone shows the cause.
+    const menu = await phone.evaluate(`(() => {
+      const box = selector => { const node = document.querySelector(selector); if (!node) return null; const r = node.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+      const panel = document.querySelector('.app-header .workspace-dropdown-panel').getBoundingClientRect();
+      return { onScreen: panel.left >= 0 && panel.right <= innerWidth && panel.width >= 200, viewport: [innerWidth, document.documentElement.clientWidth],
+        panel: box('.app-header .workspace-dropdown-panel'), header: box('.app-header'), title: box('.header-title-block'),
+        create: box('.app-header .header-create-button'), bell: box('.app-header .header-reminders-chip'), shop: box('.app-header .header-shop'),
+        open: document.querySelector('.app-header .workspace-dropdown').open, gap: getComputedStyle(document.querySelector('.app-header')).columnGap,
+        font: getComputedStyle(document.querySelector('.header-page-title')).fontFamily };
+    })()`);
+    assert.equal(menu.onScreen, true, `The quick-action menu stays on a ${width}px screen: ${JSON.stringify(menu)}`);
+    // Chrome on the CI host once put the menu past the edge here while it passed locally;
+    // a bell pushed to the second row would explain it, so say so without failing.
+    if (Math.abs(menu.bell[1] - menu.create[1]) > 12) console.warn(`NOTE: at ${width}px the bell is not beside the "+" button: ${JSON.stringify(menu)}`);
     if (process.env.ILBI_AUTH_QA_DIR) {
       const { data } = await phone.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       await (await import('node:fs/promises')).writeFile(`${process.env.ILBI_AUTH_QA_DIR}/phone-header-${width}.png`, Buffer.from(data, 'base64'));

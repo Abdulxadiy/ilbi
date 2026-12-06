@@ -7,11 +7,17 @@ const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { z } = require('zod');
-const cliRoot = path.dirname(require.resolve('@expo/cli/package.json'));
+// Resolve the CLI the way Expo loads it: npm may keep it nested under expo/node_modules.
+const expoRequire = createRequire(require.resolve('expo/package.json'));
+const cliRoot = path.dirname(expoRequire.resolve('@expo/cli/package.json'));
 const cliRequire = createRequire(path.join(cliRoot, 'package.json'));
-const { PluginSchema, DevToolsPluginOutputSchema } = require(path.join(cliRoot, 'build/src/start/server/DevToolsPlugin.schema.js'));
-const { createMCPDevToolsExtensionSchema } = require(path.join(cliRoot, 'build/src/start/server/createMCPDevToolsExtensionSchema.js'));
-const { DevToolsPluginCliExtensionResults } = require(path.join(cliRoot, 'build/src/start/server/DevToolsPluginCliExtensionResults.js'));
+// Expo CLI 58.1 checks plugin files with JSON schemas (@expo/schema-utils) and gets Zod
+// passed in only for the optional MCP tools, so both consumers are checked as installed.
+const { validate, ValidationError } = cliRequire('@expo/schema-utils');
+const { DevToolsPlugin } = require(path.join(cliRoot, 'build/src/start/server/devtools/DevToolsPlugin.js'));
+const { DevToolsPluginOutputSchema } = require(path.join(cliRoot, 'build/src/start/server/devtools/DevToolsPlugin.schema.js'));
+const { createMCPDevToolsExtensionSchema } = require(path.join(cliRoot, 'build/src/start/server/mcp/createMCPDevToolsExtensionSchema.js'));
+const { DevToolsPluginCliExtensionResults } = require(path.join(cliRoot, 'build/src/start/server/devtools/DevToolsPluginCliExtensionResults.js'));
 
 test('CLI and React lint resolve the reviewed fixed Zod, without an older nested copy', () => {
   assert.equal(require('zod/package.json').version, '4.6.7');
@@ -38,21 +44,20 @@ const plugin = { packageName: 'synthetic-devtools', packageRoot: '/synthetic-onl
       { name: 'label', type: 'text' }, { name: 'limit', type: 'number' }, { name: 'confirm', type: 'confirm' },
     ] },
   ] } };
-test('actual Expo plugin schema preserves valid, stripped, readonly and invalid inputs', () => {
-  const parsed = PluginSchema.parse({ ...plugin, extra: 'stripped' });
-  assert.equal(parsed.packageName, plugin.packageName); assert.equal(parsed.bannerTitle, false);
-  assert.equal('extra' in parsed, false); assert.ok(Object.isFrozen(parsed.cliExtensions.commands[0].environments));
+test('actual Expo plugin loader accepts a valid plugin and rejects invalid ones', () => {
+  const loaded = new DevToolsPlugin({ ...plugin, extra: 'ignored' }, '/synthetic-project');
+  assert.equal(loaded.packageName, plugin.packageName); assert.equal(loaded.packageRoot, plugin.packageRoot);
   for (const change of [{ packageName: '' }, { packageRoot: null }, { bannerTitle: '' }, { cliExtensions: { ...plugin.cliExtensions, commands: [] } }]) {
-    const result = PluginSchema.safeParse({ ...plugin, ...change });
-    assert.equal(result.success, false); assert.ok(result.error.issues.length > 0);
+    assert.throws(() => new DevToolsPlugin({ ...plugin, ...change }, '/synthetic-project'), /Invalid plugin configuration/);
   }
+  assert.throws(() => new DevToolsPlugin({ ...plugin, webpageRoot: '/elsewhere' }, '/synthetic-project'), /not inside packageRoot/);
 });
 test('actual Expo MCP generator keeps command enums, primitive parameters and strict unknown-field rejection', () => {
-  const schema = createMCPDevToolsExtensionSchema(PluginSchema.parse(plugin));
+  const schema = createMCPDevToolsExtensionSchema(plugin, z);
   const valid = { command: 'inspect', label: 'synthetic', limit: 2, confirm: true };
   assert.deepEqual(schema.parse(valid), valid);
   for (const change of [{ command: 'unknown' }, { limit: '2' }, { confirm: 'yes' }, { extra: true }]) assert.equal(schema.safeParse({ ...valid, ...change }).success, false);
-  assert.throws(() => createMCPDevToolsExtensionSchema({ packageName: 'empty' }), /no commands/);
+  assert.throws(() => createMCPDevToolsExtensionSchema({ packageName: 'empty' }, z), /no commands/);
 });
 test('actual Expo output parser keeps text/image/audio, invalid JSON, issue messages and exit handling', () => {
   const result = [
@@ -60,8 +65,8 @@ test('actual Expo output parser keeps text/image/audio, invalid JSON, issue mess
     { type: 'image', url: 'https://example.invalid/image.png' },
     { type: 'audio', url: 'https://example.invalid/audio.mp3', text: 'synthetic' },
   ];
-  assert.deepEqual(DevToolsPluginOutputSchema.parse(result), result);
-  assert.equal(DevToolsPluginOutputSchema.safeParse([{ type: 'image', url: 'invalid' }]).success, false);
+  assert.doesNotThrow(() => validate(DevToolsPluginOutputSchema, result));
+  assert.throws(() => validate(DevToolsPluginOutputSchema, [{ type: 'image', url: 'invalid' }]), ValidationError);
   const events = [], output = new DevToolsPluginCliExtensionResults(value => events.push(value));
   output.append(JSON.stringify(result)); output.append('plain\ntext'); output.append(JSON.stringify([{ type: 'unknown' }])); output.exit(2);
   assert.deepEqual(output.getOutput().slice(0, 3), result);
