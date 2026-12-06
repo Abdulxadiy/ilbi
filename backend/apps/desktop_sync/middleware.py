@@ -32,6 +32,7 @@ LIVE_ONLY_PREFIXES = (
     "sales/pos-settings/",
     "sales/cart-alerts/",
     "analytics/daily-summary/",
+    "analytics/period-report/",
     "internal/",
 )
 
