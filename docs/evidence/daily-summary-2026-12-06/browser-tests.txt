@@ -1,0 +1,10 @@
+PASS the owner opens this month day by day with totals
+PASS quiet days hide and come back without a new request
+PASS presets and the currency ask the server again
+PASS a period the server would refuse is not sent
+PASS Excel downloads the same period and currency
+PASS the notes say how each column is counted
+PASS on a phone the table scrolls under a date column that stays
+PASS a failed answer is shown and the next one replaces it
+PASS only people who may see costs get the report
+day-by-day report: this month by default, quiet days, presets and currency, refused periods, Excel, notes, phone table, a failed answer and access work in a browser (npm run test:daily-summary). 05 and 06 show the real Excel file the server made from test data.
