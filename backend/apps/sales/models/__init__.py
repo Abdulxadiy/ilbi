@@ -1,5 +1,6 @@
 from .b2b_mutation_model import B2BMutationReceipt
 from .counterparty_model import Counterparty
+from .debt_limit_model import CounterpartyDebtLimit
 from .import_model import CounterpartyImportJob
 from .debt_payment_model import DebtPayment
 from .sale_model import Sale, SaleRefund
@@ -17,6 +18,7 @@ from .b2b_return_receipt_model import (
 __all__ = [
     'B2BMutationReceipt',
     'Counterparty',
+    'CounterpartyDebtLimit',
     'CounterpartyImportJob',
     'DebtPayment',
     'Sale',

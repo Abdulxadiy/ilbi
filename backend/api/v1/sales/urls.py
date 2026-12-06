@@ -21,6 +21,7 @@ from api.v1.sales.views.counterparty_views import (
     DebtPaymentQuoteView,
 )
 from api.v1.sales.views.debt_adjustment_views import DebtAdjustmentCommitView, DebtAdjustmentQuoteView
+from api.v1.sales.views.debt_limit_views import CounterpartyDebtLimitView
 from api.v1.sales.views.import_views import (
     CounterpartyImportCommitView,
     CounterpartyImportPreviewView,
@@ -85,6 +86,8 @@ urlpatterns = [
         DebtPaymentCorrectionView.as_view(),
         name="debt-payment-correct",
     ),
+    # Credit limits live in the cloud only: the desktop forwards this prefix live.
+    path("debt-limits/<int:counterparty_id>/", CounterpartyDebtLimitView.as_view(), name="counterparty-debt-limit"),
     # B2B
     path("b2b/mapping/<str:kind>/", B2BMappingListView.as_view(), name="b2b-mapping"),
     path("b2b/capabilities/", B2BCapabilitiesView.as_view(), name="b2b-capabilities"),

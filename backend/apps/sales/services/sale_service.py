@@ -16,6 +16,8 @@ from apps.inventory.services.batch_service import BatchService
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
+from apps.desktop_sync.protocol import replaying
+from apps.sales.services.debt_limit_service import DebtLimitService
 from apps.sales.services.debt_reminder_service import UNSET, set_debt_due_date
 from apps.sales.services.debt_service import DebtService
 from apps.sales.taxes import calculate_line
@@ -89,9 +91,14 @@ class SaleService:
         idempotency_key: str = None,
         expected_tax_settings: dict = None,
         debt_due_date=UNSET,
+        allow_over_limit: bool = False,
     ) -> list[Sale]:
         """
         Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
+
+        A credit sale past the customer's debt limit is refused unless ``allow_over_limit``
+        comes from a user who may confirm it. The flag is a confirmation, not part of the
+        cart, so it stays out of the idempotency fingerprint.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -317,6 +324,12 @@ class SaleService:
             # If debt payment, update counterparty balance
             if payment_type == Sale.PAYMENT_DEBT:
                 cp = Counterparty.objects.select_for_update().get(pk=counterparty.pk)
+                # A queued desktop sale already happened at the till: the cloud records it
+                # as it was (the desktop replica has no limits to check against).
+                if currency == Sale.CURRENCY_UZS and not replaying.get():
+                    DebtLimitService.check_sale(
+                        cp, total_amount, user=user, tenant=tenant, allow_over_limit=allow_over_limit
+                    )
                 set_debt_due_date(cp, debt_due_date)
                 if currency == 'UZS':
                     cp.debt_balance_uzs += total_amount

@@ -12,11 +12,15 @@ from apps.sales.models import (
     SaleItem,
 )
 from apps.sales.services.counterparty_queries import DUE_STATUSES
+from apps.sales.services.debt_limit_service import limit_of
 
 
 class CounterpartyOutputSerializer(serializers.ModelSerializer):
     target_tenant_name = serializers.CharField(source="target_tenant.name", read_only=True)
     last_payment = serializers.SerializerMethodField()
+    # Credit limit in UZS (F-30), or null for none. Always null on the desktop replica,
+    # which has no limit rows; the register reads the real one from sales/debt-limits/.
+    debt_limit_uzs = serializers.SerializerMethodField()
 
     class Meta:
         model = Counterparty
@@ -33,8 +37,13 @@ class CounterpartyOutputSerializer(serializers.ModelSerializer):
             "is_active",
             "created_at",
             "last_payment",
+            "debt_limit_uzs",
         ]
         read_only_fields = fields
+
+    def get_debt_limit_uzs(self, obj) -> str | None:
+        row = limit_of(obj)
+        return str(row.limit_uzs) if row else None
 
     def get_last_payment(self, obj) -> dict | None:
         prefetched = getattr(obj, "prefetched_payments", None)
@@ -305,6 +314,9 @@ class SaleCreateInputSerializer(serializers.Serializer):
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
     is_partner_sale = serializers.BooleanField(default=False)
     idempotency_key = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
+    # Sent again after the till showed the over-limit warning; only a user with
+    # sales.manage_debt_limit can confirm it.
+    allow_over_limit = serializers.BooleanField(default=False)
 
     def validate(self, attrs):
         if 'debt_due_date' in attrs and attrs['payment_type'] != 'debt':
@@ -492,3 +504,22 @@ class SaleListQuerySerializer(serializers.Serializer):
         if attrs.get('date_from') and attrs.get('date_to') and attrs['date_from'] > attrs['date_to']:
             raise serializers.ValidationError('Boshlanish sanasi tugash sanasidan katta bo‘lmaydi.')
         return attrs
+
+
+class DebtLimitInputSerializer(serializers.Serializer):
+    """A customer's credit limit in UZS; 0 means no credit at all."""
+
+    limit_uzs = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("999999999999.99")
+    )
+
+
+class DebtLimitOutputSerializer(serializers.Serializer):
+    counterparty_id = serializers.IntegerField()
+    counterparty_name = serializers.CharField()
+    limit_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    debt_uzs = serializers.DecimalField(max_digits=14, decimal_places=2)
+    available_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    updated_at = serializers.DateTimeField(allow_null=True)
+    updated_by_name = serializers.CharField(allow_null=True)
+    can_manage = serializers.BooleanField()

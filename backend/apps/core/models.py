@@ -80,6 +80,9 @@ class AuditAction(models.TextChoices):
     SUPPLIER_CHANGE = "supplier_change", "Ta’minotchi kartasi o‘zgartirildi"
     SUPPLIER_PAYMENT = "supplier_payment", "Ta’minotchi bilan hisob-kitob"
     SUPPLIER_BALANCE_CORRECTION = "supplier_balance_correction", "Ta’minotchi balansi tuzatildi"
+    DEBT_LIMIT_CHANGE = "debt_limit_change", "Mijoz qarz limiti o‘zgartirildi"
+    DEBT_LIMIT_OVERRIDE = "debt_limit_override", "Qarz limitidan oshirib nasiya berildi"
+    CART_CLEARED = "cart_cleared", "To‘lovsiz savat tozalandi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):
