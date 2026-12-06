@@ -553,7 +553,8 @@ export default function CustomDatePicker({
           </div>
 
           {/* Day Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3 }}
+            data-month={`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`}>
             {/* Empty slots for start of month */}
             {Array.from({ length: firstDayIndex }).map((_, idx) => (
               <div key={`empty-${idx}`} style={{ height: 30 }} />
@@ -566,11 +567,15 @@ export default function CustomDatePicker({
               const selected = isSelected(day);
               const currentToday = isToday(day);
 
+              const dayKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               return (
                 <button
                   key={day}
                   type="button"
                   disabled={disabledDay}
+                  data-day={dayKey}
+                  aria-label={`${day}-${MONTH_NAMES_UZ[viewMonth].toLowerCase()}, ${viewYear}`}
+                  aria-pressed={selected}
                   onClick={() => handleSelectDay(day)}
                   style={{
                     height: 30,

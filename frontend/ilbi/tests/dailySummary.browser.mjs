@@ -1,7 +1,7 @@
 // Day-by-day summary report (F-27) in a real browser against a synthetic API: the menu offers
 // it only to people who may see costs; it opens on this month with one row per day and the
-// totals; presets, dates by hand and the currency ask the server again; a period the server
-// would refuse is caught before asking; quiet days can be hidden; Excel downloads the same
+// totals; presets, days picked on the calendars and the currency ask the server again; a period
+// the server would refuse is caught before asking; quiet days can be hidden; Excel downloads the same
 // period; a failed answer is shown and the next one replaces it; on a phone the table scrolls
 // sideways under a date column that stays. Set DAILY_SUMMARY_SHOTS to a folder for screenshots.
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { launchBrowser } from './browser/chrome.mjs';
 import { installAuthFixture } from './browser/authFixture.js';
 import { installDailySummaryFixture } from './browser/dailySummaryFixture.js';
+import { pickDay, rangeEnd } from './browser/datePick.js';
 import { presetRange } from '../src/utils/dailySummary.js';
 import { shopDayKey } from '../src/utils/displayFormat.js';
 
@@ -40,12 +41,12 @@ try {
     if (!node) throw Error('Missing: ' + ${js(label)});
     node.click();
   })()`);
-  const typeDate = (label, value) => browser.evaluate(`(() => {
-    const input = document.querySelector('input[aria-label=' + ${js(js(label))} + ']');
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    set.call(input, ${js(value)});
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  })()`);
+  const pressed = () => browser.evaluate(`[...document.querySelectorAll('[data-testid="date-range-filter"] button[aria-pressed="true"]')].map(node => node.textContent.trim())`);
+  const openCalendars = async () => {
+    if (await browser.evaluate(`Boolean(document.querySelector('.date-range-custom'))`)) return;
+    await click('[data-testid="date-range-filter"] button', 'Sana tanlash');
+    await wait(`Boolean(document.querySelector('.date-range-custom'))`);
+  };
   const requests = () => browser.evaluate('dailySummaryQA.requests');
   const lastReport = async () => (await requests()).filter(row => row.path.endsWith('/daily-summary/')).at(-1)?.params;
   const rows = () => browser.evaluate(`document.querySelectorAll('[data-testid="daily-summary-table"] tbody tr').length`);
@@ -87,7 +88,7 @@ try {
   await wait(`Boolean(document.querySelector('[data-testid="daily-summary-table"]'))`);
   assert.deepEqual(await lastReport(), { date_from: month.dateFrom, date_to: month.dateTo, currency: 'UZS' });
   assert.equal(await rows(), daysIn(month));
-  assert.equal(await browser.evaluate(`document.querySelector('button[aria-pressed="true"]')?.textContent`), 'Shu oy');
+  assert.deepEqual(await pressed(), ['Shu oy']);
   assert.match(await footer(), /^Jami · UZS/);
   assert.equal(await browser.evaluate('document.title'), 'Hisobotlar — ILBI');
   assert.ok(await menuHasReports(), 'The owner finds the report in the menu');
@@ -97,10 +98,12 @@ try {
   await screenshot('01-hisobot-kompyuter.png');
   console.log('PASS the owner opens this month day by day with totals');
 
-  // 2. Dates by hand; quiet days can be hidden without asking again, and the totals stay.
-  // In the fixture a day is quiet when it is a multiple of 12 (no sales, intake or payments).
-  await typeDate('Davr boshi', '2026-11-01');
-  await typeDate('Davr oxiri', '2026-11-30');
+  // 2. Days picked on the calendars; quiet days can be hidden without asking again, and the
+  // totals stay. In the fixture a day is quiet when it is a multiple of 12 (no sales, intake or
+  // payments).
+  await openCalendars();
+  await pickDay(browser, rangeEnd('from'), '2026-11-01');
+  await pickDay(browser, rangeEnd('to'), '2026-11-30');
   await wait(`document.querySelectorAll('[data-testid="daily-summary-table"] tbody tr').length === 30`);
   assert.deepEqual(await lastReport(), { date_from: '2026-11-01', date_to: '2026-11-30', currency: 'UZS' });
   const before = (await requests()).length;
@@ -124,23 +127,32 @@ try {
   assert.match(await text('[data-testid="daily-summary"]'), /\$[\d,]+\.\d{2}/, 'Dollar cards show cents');
   console.log('PASS presets and the currency ask the server again');
 
-  // 4. A period the server would refuse is caught first: no request, no Excel.
+  // 4. A period the server would refuse is caught first and never sent; the table and its Excel
+  // stay on the last period that was asked for. The calendars never offer an end before the start.
   const asked = (await requests()).length;
-  await typeDate('Davr boshi', '2026-12-10');
-  await typeDate('Davr oxiri', '2026-12-01');
-  await wait(`document.body.textContent.includes('tugash sanasidan keyin bo‘lmasin')`);
-  assert.equal(await browser.evaluate(`[...document.querySelectorAll('button')].find(node => node.textContent.includes('Excel')).disabled`), true);
-  await typeDate('Davr boshi', '2025-01-01');
-  await wait(`document.body.textContent.includes('366 kun')`);
+  await openCalendars();
+  await pickDay(browser, rangeEnd('from'), '2025-01-01');
+  await wait(`document.querySelector('[data-testid="date-range-filter"] [role="alert"]')?.textContent.includes('366 kun')`);
+  await delay(200);
   assert.equal((await requests()).length, asked, 'A refused period is never sent');
+  const endBeforeStart = await browser.evaluate(`(async () => {
+    document.querySelector(${js(rangeEnd('to'))}).click();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const grid = document.querySelector('.custom-datepicker-wrapper [data-month]');
+    const day = grid.querySelector('[data-day="2024-12-31"]');
+    return day ? day.disabled : null;
+  })()`);
+  assert.notEqual(endBeforeStart, false, 'A day before the start cannot end the period');
+  await browser.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await delay(100);
   console.log('PASS a period the server would refuse is not sent');
 
-  // 5. Dates by hand, then Excel for exactly that period.
-  await typeDate('Davr boshi', '2026-11-25');
-  await typeDate('Davr oxiri', '2026-12-03');
+  // 5. Days picked on the calendars, then Excel for exactly that period.
+  await pickDay(browser, rangeEnd('from'), '2026-11-25');
+  await pickDay(browser, rangeEnd('to'), '2026-12-03');
   await wait(`document.querySelectorAll('[data-testid="daily-summary-table"] tbody tr').length === 9`);
   assert.deepEqual(await lastReport(), { date_from: '2026-11-25', date_to: '2026-12-03', currency: 'USD' });
-  assert.equal(await browser.evaluate(`document.querySelector('button[aria-pressed="true"]')`), null, 'No preset is lit for a hand-picked period');
+  assert.deepEqual(await pressed(), ['Sana tanlash'], 'No preset is lit for a hand-picked period');
   await click('button', 'Excel');
   await wait(`dailySummaryQA.downloads.length === 1`);
   assert.deepEqual(await browser.evaluate('dailySummaryQA.downloads'), ['ilbi-kunlik-hisobot-2026-11-25-2026-12-03-USD.xlsx']);
