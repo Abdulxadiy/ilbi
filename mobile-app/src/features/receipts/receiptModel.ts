@@ -1,10 +1,18 @@
 /** Saved receipt fields only: never fetch current store configuration for an old sale. */
+import { itemDiscountView, saleDiscountView } from '../cart/discounts';
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 export const escapeReceiptHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export function receiptMoney(value: unknown) {
   if (!['string', 'number'].includes(typeof value) || !/^\d+(?:\.\d{1,2})?$/.test(String(value)) || !Number.isFinite(Number(value))) return '—';
   const [whole, fraction = ''] = String(value).split('.');
   return BigInt(whole).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + (Number(fraction) ? ',' + fraction.padEnd(2, '0') : '');
+}
+// A discounted line shows quantity × price, with its own discount below it; the sale's
+// discounts are listed at the total (F-03), as the web receipt shows them.
+const sum = (value: number) => receiptMoney(value.toFixed(2));
+function receiptDiscount(sale: { discount?: unknown }) {
+  const view = saleDiscountView(sale);
+  return view ? { totalBefore: sum(view.totalBefore), lines: view.lines > 0 ? sum(view.lines) : '', receipt: view.receipt > 0 ? sum(view.receipt) : '', receiptLabel: view.receiptLabel } : null;
 }
 export function receiptView(sale: any) {
   const saved = sale.receipt_snapshot, hasSnapshot = Boolean(saved && typeof saved === 'object' && !Array.isArray(saved) && Object.keys(saved).length);
@@ -15,6 +23,7 @@ export function receiptView(sale: any) {
   const paperWidth = snapshot.receipt_paper_width === '80mm' ? '80mm' : '58mm';
   const sourceItems: any[] = Array.isArray(sale.items) ? sale.items : [];
   return {
+    discount: receiptDiscount(sale),
     storeName, hasSnapshot, hasParties, paperWidth, pdfWidth: Math.ceil((paperWidth === '80mm' ? 80 : 58) * 72 / 25.4),
     cashierName: text(hasParties ? parties.cashier_name : sale.sold_by_name),
     customerName: text(hasParties ? parties.customer_name : sale.counterparty_name),
@@ -25,8 +34,9 @@ export function receiptView(sale: any) {
     showCustomer: hasSnapshot ? snapshot.receipt_show_customer === true : true,
     showItemTax: hasSnapshot ? snapshot.receipt_show_item_tax === true : false,
     items: sourceItems.map((item: any) => ({
+      ...lineDiscount(item),
       productName: text(item.product_name), quantity: /^\d+(?:\.\d{1,3})?$/.test(String(item.quantity)) ? String(item.quantity) : '—',
-      unitPrice: receiptMoney(item.unit_price), lineTotal: receiptMoney(item.total_price),
+      unitPrice: receiptMoney(item.unit_price), lineTotal: itemDiscountView(item) ? sum(itemDiscountView(item)!.gross) : receiptMoney(item.total_price),
       taxAmount: receiptMoney(item.tax_amount), taxRate: receiptMoney(item.tax_rate), unit: text(item.unit),
       variantName: text(item.product_variant_name), code: text(item.product_code), sku: text(item.product_sku),
       barcode: text(item.product_barcode), mxik: text(item.mxik), packageCode: text(item.package_code),
@@ -36,3 +46,7 @@ export function receiptView(sale: any) {
   };
 }
 export type ReceiptView = ReturnType<typeof receiptView>;
+function lineDiscount(item: { total_price?: unknown; discount?: unknown }) {
+  const view = itemDiscountView(item);
+  return { discountLabel: view && view.line > 0 ? view.lineLabel : '', discountLine: view && view.line > 0 ? sum(view.line) : '' };
+}

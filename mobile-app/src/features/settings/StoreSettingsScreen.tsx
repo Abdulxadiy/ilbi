@@ -18,6 +18,7 @@ import { saveStoreSection, sendStoreAction, storeActions, type StoreAction } fro
 import { convertStoreCurrency, parseStoreSettings, sectionSupported, settingsDraft, storeFields, storeSections, type StoreDraft, type StoreSection, type StoreSettings } from './storeModel';
 import { failureDetails } from '../../api/errors';
 import { CartAlertSection } from './CartAlertSection';
+import { DiscountLimitSection } from './DiscountLimitSection';
 
 export function StoreSettingsScreen() {
   const { user, activeTenant } = useAuth();
@@ -119,6 +120,7 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
     {error ? <Notice error>{error}</Notice> : null}{message ? <Notice>{message}</Notice> : null}
     <Button title="Bo‘limni saqlash" loading={busy} disabled={readOnly} onPress={save} />
     {section === 'telegram' && <CartAlertSection />}
+    {section === 'receipt' && <DiscountLimitSection />}
     {['identity', 'receipt', 'tax'].includes(section) && <View accessibilityLabel="Yangi chek ko‘rinishining namunasi" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, alignSelf: 'center', width: '100%', maxWidth: draft.receipt_paper_width === '80mm' ? 380 : 300, gap: 8 }}>
       <Text style={{ color: colors.text, fontWeight: '700', textAlign: 'center' }}>Chek namunasi</Text>
       <Text style={{ color: colors.text, textAlign: 'center' }}>{snapshot.name}</Text>
