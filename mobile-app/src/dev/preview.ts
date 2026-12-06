@@ -1,6 +1,7 @@
 import { createPreviewCore } from './previewCore';
 import { createPreviewB2B } from './previewB2B';
 import { createPreviewCashbox } from './previewCashbox';
+import { createPreviewCartAlerts } from './previewCartAlerts';
 import { createPreviewStocktake } from './previewStocktake';
 import { createPreviewStoreSettings } from './previewStoreSettings';
 import { createPreviewSupport } from './previewSupport';
@@ -53,6 +54,7 @@ const coreRequest = createPreviewCore({ user: previewUser, customers, sales, pro
 const b2bRequest = createPreviewB2B(previewUser.id, previewUser.tenants[0].id);
 const cashboxRequest = createPreviewCashbox(previewUser.id, previewUser.tenants[0].id);
 const stocktakeRequest = createPreviewStocktake(products, previewUser.id);
+const cartAlertRequest = createPreviewCartAlerts();
 
 export async function previewRequest(endpoint: string, options: { method?: string; body?: any; headers?: HeadersInit }): Promise<any> {
   if (!isDesignPreview) throw Error('Design preview is disabled');
@@ -61,6 +63,8 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   const body = typeof options.body === 'string' ? JSON.parse(options.body) : options.body || {};
   const stocktakeResult = stocktakeRequest(url, method, body);
   if (stocktakeResult.handled) return stocktakeResult.data;
+  const cartAlertResult = cartAlertRequest(url, method, body);
+  if (cartAlertResult.handled) return cartAlertResult.data;
   const cashboxResult = cashboxRequest(url, method, body);
   if (cashboxResult.handled) return cashboxResult.data;
   const storeResult = storePreview.request(url, method, body, options.headers);
