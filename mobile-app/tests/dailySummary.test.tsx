@@ -4,9 +4,10 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { request } from '../src/api/client';
 import { DailySummarySection } from '../src/features/reports/DailySummarySection';
 import {
-  activeDailyRows, dailyDayLabel, dailyFileName, dailyRange, dailySummaryPath, parseDailySummary, shopToday, type DailyRow,
+  activeDailyRows, dailyDayLabel, dailyExcel, dailyFileName, dailySummaryPath, parseDailySummary, type DailyRow,
 } from '../src/features/reports/dailySummary';
-import { shareDailySummary } from '../src/features/reports/dailySummaryFile';
+import { presetRange, shopToday } from '../src/domain/dateRange';
+import { shareServerExcel } from '../src/features/reports/excelShare';
 import { ThemeProvider } from '../src/theme/ThemeContext';
 
 const mockWrite = jest.fn(async () => {}), mockFolderDelete = jest.fn();
@@ -53,11 +54,11 @@ describe('day-by-day summary on the phone (F-27)', () => {
   test('periods count from the Tashkent day, across month and year ends', () => {
     expect(shopToday(Date.UTC(2026, 11, 5, 19, 30))).toBe('2026-12-06');
     expect(shopToday(Date.UTC(2026, 11, 5, 18, 59))).toBe('2026-12-05');
-    expect(dailyRange('today', '2026-12-06')).toEqual({ dateFrom: '2026-12-06', dateTo: '2026-12-06' });
-    expect(dailyRange('week', '2026-12-06')).toEqual({ dateFrom: '2026-11-30', dateTo: '2026-12-06' });
-    expect(dailyRange('month', '2026-12-06')).toEqual({ dateFrom: '2026-12-01', dateTo: '2026-12-06' });
-    expect(dailyRange('last_month', '2026-01-15')).toEqual({ dateFrom: '2025-12-01', dateTo: '2025-12-31' });
-    expect(dailyRange('last_month', '2028-03-31')).toEqual({ dateFrom: '2028-02-01', dateTo: '2028-02-29' });
+    expect(presetRange('today', '2026-12-06')).toEqual({ dateFrom: '2026-12-06', dateTo: '2026-12-06' });
+    expect(presetRange('week', '2026-12-06')).toEqual({ dateFrom: '2026-11-30', dateTo: '2026-12-06' });
+    expect(presetRange('month', '2026-12-06')).toEqual({ dateFrom: '2026-12-01', dateTo: '2026-12-06' });
+    expect(presetRange('last_month', '2026-01-15')).toEqual({ dateFrom: '2025-12-01', dateTo: '2025-12-31' });
+    expect(presetRange('last_month', '2028-03-31')).toEqual({ dateFrom: '2028-02-01', dateTo: '2028-02-29' });
     const range = { dateFrom: '2026-12-01', dateTo: '2026-12-06' };
     expect(dailySummaryPath(range, 'USD')).toBe('/analytics/daily-summary/?date_from=2026-12-01&date_to=2026-12-06&currency=USD');
     expect(dailySummaryPath(range, 'UZS', true)).toBe('/analytics/daily-summary/export/?date_from=2026-12-01&date_to=2026-12-06&currency=UZS');
@@ -81,44 +82,49 @@ describe('day-by-day summary on the phone (F-27)', () => {
   });
 
   test('the section shows the totals, busy days only, and opens a day', async () => {
-    const screen = await render(<ThemeProvider><DailySummarySection /></ThemeProvider>);
+    const range = { dateFrom: '2026-12-01', dateTo: '2026-12-03' };
+    const screen = await render(<ThemeProvider><DailySummarySection range={range} currency="UZS" /></ThemeProvider>);
     expect(await screen.findByText('Kunma-kun umumiy hisobot')).toBeTruthy();
     await screen.findByText('01.12.2026 · seshanba');
-    const asked = jest.mocked(request).mock.calls.map(([path]) => path);
-    const today = shopToday();
-    expect(asked).toContain(dailySummaryPath(dailyRange('month', today), 'UZS'));
+    expect(jest.mocked(request).mock.calls.map(([path]) => path)).toContain(dailySummaryPath(range, 'UZS'));
     expect(screen.queryByText('02.12.2026 · chorshanba')).toBeNull();
     expect(screen.getByText('1 kun harakatsiz o‘tdi, ular ko‘rsatilmadi.')).toBeTruthy();
     expect(screen.getByText(/Sof foyda -12/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('01.12.2026 · seshanba, batafsil'));
     expect(screen.getByLabelText('01.12.2026 · seshanba, yopish')).toBeTruthy();
     expect(screen.getAllByText('Ta’minotchiga to‘landi')).toHaveLength(2);
-    await fireEvent.press(screen.getByLabelText('Hisobot valyutasi: USD'));
-    await waitFor(() => expect(jest.mocked(request).mock.calls.map(([path]) => path)).toContain(dailySummaryPath(dailyRange('month', today), 'USD')));
-    await fireEvent.press(screen.getByLabelText('Hisobot davri: O‘tgan oy'));
-    await waitFor(() => expect(jest.mocked(request).mock.calls.map(([path]) => path)).toContain(dailySummaryPath(dailyRange('last_month', today), 'USD')));
     await fireEvent.press(screen.getByText('Qanday hisoblanadi?'));
     expect(screen.getByText('Yalpi foyda − Xarajat − Hisobdan chiqarildi.')).toBeTruthy();
+    // The screen's days and currency drive the report.
+    const lastMonth = { dateFrom: '2026-11-01', dateTo: '2026-11-30' };
+    await screen.rerender(<ThemeProvider><DailySummarySection range={lastMonth} currency="USD" /></ThemeProvider>);
+    await waitFor(() => expect(jest.mocked(request).mock.calls.map(([path]) => path)).toContain(dailySummaryPath(lastMonth, 'USD')));
+    // Its Excel button asks for the same days and currency.
+    await fireEvent.press(screen.getByText('Excel: kunma-kun hisobot'));
+    expect(await screen.findByText(/oynasi yopildi/)).toBeTruthy();
+    expect(jest.mocked(request)).toHaveBeenCalledWith(dailySummaryPath(lastMonth, 'USD', true), { responseType: 'blob' });
+    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/ilbi-excel-uuid-1/ilbi-kunlik-hisobot-2026-11-01-2026-11-30-USD.xlsx', expect.objectContaining({ dialogTitle: 'Kunma-kun hisobotni saqlash' }));
   });
 
   test('a failed answer can be tried again', async () => {
     jest.mocked(request).mockRejectedValueOnce(Object.assign(Error('Serverda xatolik yuz berdi.'), { status: 503 }));
-    const screen = await render(<ThemeProvider><DailySummarySection /></ThemeProvider>);
+    const screen = await render(<ThemeProvider><DailySummarySection range={presetRange('month', shopToday())} currency="UZS" /></ThemeProvider>);
     expect(await screen.findByText(/Serverda xatolik/)).toBeTruthy();
   });
 
   test('Excel goes to the share sheet under its own readable name', async () => {
     const range = { dateFrom: '2026-12-01', dateTo: '2026-12-06' };
-    const message = await shareDailySummary(1, 10, range, 'UZS');
+    expect(dailyExcel(range, 'UZS')).toEqual({ path: dailySummaryPath(range, 'UZS', true), fileName: 'ilbi-kunlik-hisobot-2026-12-01-2026-12-06-UZS.xlsx', dialogTitle: 'Kunma-kun hisobotni saqlash' });
+    const message = await shareServerExcel(1, 10, dailyExcel(range, 'UZS'));
     expect(jest.mocked(request)).toHaveBeenCalledWith(dailySummaryPath(range, 'UZS', true), { responseType: 'blob' });
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/ilbi-hisobot-uuid-1/ilbi-kunlik-hisobot-2026-12-01-2026-12-06-UZS.xlsx', expect.objectContaining({ mimeType: expect.stringContaining('spreadsheetml') }));
+    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/ilbi-excel-uuid-1/ilbi-kunlik-hisobot-2026-12-01-2026-12-06-UZS.xlsx', expect.objectContaining({ mimeType: expect.stringContaining('spreadsheetml') }));
     expect(mockWrite).toHaveBeenCalled();
     expect(mockFolderDelete).not.toHaveBeenCalled();
     expect(message).toMatch(/oynasi yopildi/);
 
     jest.mocked(request).mockResolvedValueOnce({ size: 0 } as unknown as Blob);
-    await expect(shareDailySummary(1, 10, range, 'UZS')).rejects.toThrow('tasdiqlamadi');
+    await expect(shareServerExcel(1, 10, dailyExcel(range, 'UZS'))).rejects.toThrow('tasdiqlamadi');
     jest.mocked(Sharing.isAvailableAsync).mockResolvedValueOnce(false);
-    await expect(shareDailySummary(1, 10, range, 'UZS')).rejects.toThrow('mavjud emas');
+    await expect(shareServerExcel(1, 10, dailyExcel(range, 'UZS'))).rejects.toThrow('mavjud emas');
   });
 });

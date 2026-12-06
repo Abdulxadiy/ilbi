@@ -1,4 +1,6 @@
 import { parseMoneyMinor } from '../../domain/money';
+import { rangeFileName, rangeParams, type DayRange } from '../../domain/dateRange';
+import { queryOf, type ExcelFile } from '../reports/excelFile';
 
 export type CashboxKind = 'open' | 'close' | 'income' | 'expense';
 export type ShiftStatus = { id: number | null; open: boolean; lastReportId: number | null; startedAt: string | null; values: Record<string, string> };
@@ -33,4 +35,13 @@ export function parseCashboxResult(value: any, kind: CashboxKind, key: string, a
     if (!['UZS', 'USD'].includes(value.currency) || value.currency !== payload.currency || parseMoneyMinor(String(value.amount)) !== parseMoneyMinor(payload.amount) || parseMoneyMinor(String(value.amount)) <= 0 || value.recorded_by !== actor) throw Error('Kassa yozuvi tasdiqlanmadi.');
   }
   return value;
+}
+/** The owner's Excel of the cash entries in view: the tab's kind and the list's days, named as on the web. */
+export function cashEntriesExcel(tab: 'income' | 'expenses', range: DayRange): ExcelFile {
+  const income = tab === 'income';
+  return {
+    path: '/cashbox/' + tab + '/export/' + queryOf(rangeParams(range)),
+    fileName: rangeFileName(income ? 'ilbi-kassa-kirimlari' : 'ilbi-kassa-chiqimlari', range),
+    dialogTitle: income ? 'Kassa kirimlari (Excel)' : 'Kassa chiqimlari (Excel)',
+  };
 }

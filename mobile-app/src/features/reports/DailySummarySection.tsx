@@ -1,52 +1,28 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
-import { useAuth } from '../auth/AuthContext';
-import { Button } from '../../components/ui/Button';
 import { ListState } from '../../components/ui/ListState';
 import { Notice } from '../../components/ui/Page';
 import { useScopedQuery } from '../../hooks/useScopedQuery';
-import { failureDetails } from '../../api/errors';
 import { formatAmount } from './model';
-import { DAILY_LINES, DAILY_PERIODS, activeDailyRows, dailyDayLabel, dailyRange, dailySummaryPath, parseDailySummary, shopToday,
-  type DailyCurrency, type DailyFigures, type DailyPeriod } from './dailySummary';
-import { shareDailySummary } from './dailySummaryFile';
+import { DAILY_LINES, activeDailyRows, dailyDayLabel, dailyExcel, dailySummaryPath, parseDailySummary,
+  type DailyCurrency, type DailyFigures, type DailyRange } from './dailySummary';
+import { ExcelShareButton } from './ExcelShareButton';
 
 const amount = (figures: DailyFigures, key: (typeof DAILY_LINES)[number]['key'], currency: DailyCurrency) =>
   key === 'receipts' ? figures.receipts + ' ta' : formatAmount(figures[key]) + ' ' + currency;
 
-/** Day-by-day summary (F-27): the period's totals, then each day that had anything, with its Excel file. */
-export function DailySummarySection() {
-  const { colors } = useTheme(), { user, activeTenant } = useAuth();
-  const [period, setPeriod] = useState<DailyPeriod>('month'), [currency, setCurrency] = useState<DailyCurrency>('UZS');
-  const [today] = useState(shopToday), [openDay, setOpenDay] = useState<string | null>(null), [notesOpen, setNotesOpen] = useState(false);
-  const [sharing, setSharing] = useState(false), [shareMessage, setShareMessage] = useState(''), [shareError, setShareError] = useState('');
-  const range = dailyRange(period, today);
+/** Day-by-day summary (F-27) for the report screen's days: the totals, then each day that had anything, with its Excel file. */
+export function DailySummarySection({ range, currency }: { range: DailyRange; currency: DailyCurrency }) {
+  const { colors } = useTheme();
+  const [openDay, setOpenDay] = useState<string | null>(null), [notesOpen, setNotesOpen] = useState(false);
   const summary = useScopedQuery(dailySummaryPath(range, currency), parseDailySummary);
   const report = summary.data, days = report ? activeDailyRows(report.days) : [];
   const card = { backgroundColor: colors.surface, borderColor: colors.border };
-  const share = async () => {
-    if (!user || !activeTenant || sharing) return;
-    setSharing(true); setShareError(''); setShareMessage('');
-    try { setShareMessage(await shareDailySummary(user.id, activeTenant.id, range, currency)); }
-    catch (failure) { setShareError(failureDetails(failure).message || 'Hisobot faylini ulashib bo‘lmadi.'); }
-    finally { setSharing(false); }
-  };
-  const chip = (selected: boolean) => [styles.chip, { backgroundColor: selected ? colors.text : colors.surface, borderColor: colors.border }];
   return <View style={[styles.card, card]} testID="daily-summary">
     <Text style={[styles.heading, { color: colors.text }]}>Kunma-kun umumiy hisobot</Text>
     <Text style={{ color: colors.textSecondary }}>Kirim, ta’minotchiga to‘lov, savdo, qaytgan qarz, xarajat va sof foyda har kun bo‘yicha.</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {DAILY_PERIODS.map(option => <TouchableOpacity key={option.value} accessibilityRole="radio" accessibilityLabel={'Hisobot davri: ' + option.label} accessibilityState={{ checked: period === option.value }}
-        onPress={() => { setPeriod(option.value); setOpenDay(null); }} style={chip(period === option.value)}>
-        <Text style={{ color: period === option.value ? colors.surface : colors.text }}>{option.label}</Text>
-      </TouchableOpacity>)}
-      {(['UZS', 'USD'] as const).map(code => <TouchableOpacity key={code} accessibilityRole="radio" accessibilityLabel={'Hisobot valyutasi: ' + code} accessibilityState={{ checked: currency === code }}
-        onPress={() => { setCurrency(code); setOpenDay(null); }} style={chip(currency === code)}>
-        <Text style={{ color: currency === code ? colors.surface : colors.text }}>{code}</Text>
-      </TouchableOpacity>)}
-    </ScrollView>
     <ListState loading={summary.loading} error={summary.error} onRetry={summary.reload} />
     {report && <>
       <Text style={{ color: colors.textSecondary }}>{dailyDayLabel(report.dateFrom).slice(0, 10)} – {dailyDayLabel(report.dateTo).slice(0, 10)} · {report.currency}</Text>
@@ -58,9 +34,7 @@ export function DailySummarySection() {
           </Text>
         </View>)}
       </View>
-      {shareError ? <Notice error>{shareError}</Notice> : null}
-      {shareMessage ? <Notice>{shareMessage}</Notice> : null}
-      <Button title="Excel faylini ulashish" variant="secondary" loading={sharing} onPress={share} />
+      <ExcelShareButton title="Excel: kunma-kun hisobot" file={dailyExcel(range, currency)} testID="daily-summary-excel" />
       <Text style={[styles.subheading, { color: colors.text }]}>Kunlar</Text>
       {!days.length && <Notice>Bu davrda hech narsa bo‘lmagan.</Notice>}
       {days.length > 0 && days.length < report.days.length && <Text style={{ color: colors.textMuted }}>{report.days.length - days.length} kun harakatsiz o‘tdi, ular ko‘rsatilmadi.</Text>}
@@ -100,7 +74,6 @@ const styles = StyleSheet.create({
   card: { padding: 16, borderWidth: 1, borderRadius: 16, gap: 12 },
   heading: { fontSize: 17, fontWeight: '700' },
   subheading: { fontSize: 15, fontWeight: '700', marginTop: 4 },
-  chip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderWidth: 1, borderRadius: 12 },
   totals: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   metric: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   day: { borderTopWidth: 1, paddingTop: 10, gap: 4 },

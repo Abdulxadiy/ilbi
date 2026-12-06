@@ -1,5 +1,8 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Sharing from 'expo-sharing';
+import { cashEntriesExcel } from '../src/features/cashbox/model';
+import { presetRange, shopToday } from '../src/domain/dateRange';
 import { ThemeProvider } from '../src/theme/ThemeContext';
 import { CashboxScreen } from '../src/features/cashbox/CashboxScreen';
 import { request } from '../src/api/client';
@@ -18,6 +21,12 @@ jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: je
 jest.mock('../src/features/cashbox/commands', () => ({ submitCashbox: jest.fn(), CashboxAcceptedButUnrecorded: class extends Error {} }));
 jest.mock('../src/api/financialIdentity', () => ({ getFinancialIntent: jest.fn(), confirmFinancialIdentity: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '0f7f06dc-e740-4f83-b303-e36de43b1abc' }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => {}) }));
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: { uri: 'file:///cache/' } },
+  Directory: jest.fn(function (_parent: unknown, name: string) { return { uri: 'file:///cache/' + name + '/', name, create: jest.fn(), delete: jest.fn(), exists: true }; }),
+  File: jest.fn(function (folder: { uri: string }, name: string) { return { uri: folder.uri + name, create: jest.fn(), write: jest.fn(async () => {}) }; }),
+}));
 function shift(expected = '100.25') {
   return { is_open: true, shift_id: 19, shift_start: '2026-10-27T09:00:00+05:00', last_report_id: null,
     opening_cash_uzs: '100.25', opening_cash_usd: '0.00', expected_cash_uzs: expected, expected_cash_usd: '0.00',
@@ -96,5 +105,30 @@ describe('Cashbox screen actual API flow', () => {
     await act(async () => { await onPress(); });
     expect(submitCashbox).toHaveBeenCalledTimes(1);
     expect(jest.mocked(submitCashbox).mock.calls[0][1]).toMatchObject({ shift_id: 19, expected_cash_uzs: '100.25', expected_cash_usd: '0.00', actual_cash_uzs: '100.25', actual_cash_usd: '0.00' });
+  });
+  test('entries follow the chosen days, and the owner’s Excel follows the tab and the days', async () => {
+    const reader = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+    Object.defineProperty(globalThis, 'FileReader', { configurable: true, writable: true, value: jest.fn(function () {
+      const file: { result: ArrayBufferLike; onload: null | (() => void); readAsArrayBuffer: () => void } = { result: new Uint8Array([80, 75, 3]).buffer, onload: null, readAsArrayBuffer: jest.fn(() => { file.onload?.(); }) };
+      return file as unknown as FileReader;
+    }) });
+    try {
+      const handler = jest.mocked(request).getMockImplementation()!;
+      jest.mocked(request).mockImplementation(async (path, options) => String(path).includes('/export/') ? { size: 2048 } as unknown as Blob : handler(path, options));
+      const week = presetRange('week', shopToday());
+      expect(cashEntriesExcel('expenses', week)).toEqual({ path: '/cashbox/expenses/export/?date_from=' + week.dateFrom + '&date_to=' + week.dateTo, fileName: 'ilbi-kassa-chiqimlari-' + week.dateFrom + '-' + week.dateTo + '.xlsx', dialogTitle: 'Kassa chiqimlari (Excel)' });
+      expect(cashEntriesExcel('income', { dateFrom: '', dateTo: '' }).path).toBe('/cashbox/income/export/');
+      const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
+      await screen.findByText('Smena ochiq · #19');
+      // "Barcha vaqt" first: the list without days, as before.
+      expect(jest.mocked(request).mock.calls.some(([path]) => String(path).startsWith('/cashbox/income/') && !String(path).includes('date_from'))).toBe(true);
+      await fireEvent.press(screen.getByLabelText('Yozuvlar sanasi: 7 kun'));
+      await waitFor(() => expect(jest.mocked(request).mock.calls.some(([path]) => String(path).startsWith('/cashbox/income/?date_from=' + week.dateFrom + '&date_to=' + week.dateTo))).toBe(true));
+      await act(async () => { await mockPresses.Xarajatlar(); });
+      await waitFor(() => expect(jest.mocked(request).mock.calls.some(([path]) => String(path).startsWith('/cashbox/expenses/?date_from=' + week.dateFrom))).toBe(true));
+      await act(async () => { await mockPresses['Excel: chiqimlar'](); });
+      await waitFor(() => expect(request).toHaveBeenCalledWith(cashEntriesExcel('expenses', week).path, { responseType: 'blob' }));
+      await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/ilbi-excel-0f7f06dc-e740-4f83-b303-e36de43b1abc/ilbi-kassa-chiqimlari-' + week.dateFrom + '-' + week.dateTo + '.xlsx', expect.anything()));
+    } finally { if (reader) Object.defineProperty(globalThis, 'FileReader', reader); else Reflect.deleteProperty(globalThis, 'FileReader'); }
   });
 });

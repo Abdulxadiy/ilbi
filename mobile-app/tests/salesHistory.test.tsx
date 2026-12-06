@@ -6,18 +6,34 @@ import type { SavedSale } from '../src/features/sales/model';
 import { ThemeProvider } from '../src/theme/ThemeContext';
 import { request } from '../src/api/client';
 import { confirmFinancialIdentity, withFinancialIdentity } from '../src/api/financialIdentity';
-const mockTenant = { id: 1, name: 'A', is_owner: true, permissions: [] };
-const mockUser = { id: 1, role: 'owner', terms_accepted: true, tenants: [mockTenant] };
-jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: mockUser, activeTenant: mockTenant }) }));
+import * as Sharing from 'expo-sharing';
+import { dayLabel, presetRange, shopToday } from '../src/domain/dateRange';
+let mockTenant = { id: 1, name: 'A', is_owner: true, permissions: [] as string[] };
+const mockUser = () => ({ id: 1, role: 'owner', terms_accepted: true, tenants: [mockTenant] });
+jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: mockUser(), activeTenant: mockTenant }) }));
 jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: jest.fn(() => ({})), assertAuthScope: jest.fn() }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => {}) }));
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: { uri: 'file:///cache/' } },
+  Directory: jest.fn(function (_parent: unknown, name: string) { return { uri: 'file:///cache/' + name + '/', name, create: jest.fn(), delete: jest.fn(), exists: true }; }),
+  File: jest.fn(function (folder: { uri: string }, name: string) { return { uri: folder.uri + name, create: jest.fn(), write: jest.fn(async () => {}) }; }),
+}));
+const originalReader = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+afterAll(() => { if (originalReader) Object.defineProperty(globalThis, 'FileReader', originalReader); else Reflect.deleteProperty(globalThis, 'FileReader'); });
 jest.mock('../src/api/financialIdentity', () => ({ withFinancialIdentity: jest.fn(async (_operation, payload) => ({ ...payload, idempotency_key: 'same-void-key' })), getFinancialIntent: jest.fn(async () => null), confirmFinancialIdentity: jest.fn(async () => {}), rejectFinancialIdentity: jest.fn(async () => {}) }));
 const originalSale = { id: 10, receipt_number: 'R10', status: 'completed', created_at: '2026-10-27T03:00:00Z', total_amount: '1000.00', refunded_amount: '0.00', net_amount: '1000.00', currency: 'UZS', payment_type: 'cash', b2b_target_tenant: null, items: [{ id: 51, product_name: 'Rice', quantity: '5.000', voided_quantity: '0.000', unit_price: '200.00', total_price: '1000.00', unit: 'kg', status: 'active' }] };
 describe('Genuine sales history and return controls', () => {
   let current: typeof originalSale;
   beforeEach(() => {
     jest.clearAllMocks(); current = { ...originalSale, items: originalSale.items.map(item => ({ ...item })) };
+    mockTenant = { id: 1, name: 'A', is_owner: true, permissions: [] };
+    Object.defineProperty(globalThis, 'FileReader', { configurable: true, writable: true, value: jest.fn(function () {
+      const reader: { result: ArrayBufferLike; onload: null | (() => void); readAsArrayBuffer: () => void } = { result: new Uint8Array([80, 75, 3]).buffer, onload: null, readAsArrayBuffer: jest.fn(() => { reader.onload?.(); }) };
+      return reader as unknown as FileReader;
+    }) });
     jest.mocked(request).mockImplementation(async (path, options) => {
       if (path === '/sales/capabilities/') return { sale_void_idempotency: 1 };
+      if (path.startsWith('/sales/export/')) return { size: 4096 } as unknown as Blob;
       if (path.startsWith('/sales/counterparties/')) return { results: [{ id: 4, name: 'Customer A' }], count: 1, next: null };
       if (options?.method === 'POST') {
         current = { ...current, status: 'partially_voided', refunded_amount: '250.00', net_amount: '750.00', items: [{ ...current.items[0], voided_quantity: '1.250' }] };
@@ -27,33 +43,53 @@ describe('Genuine sales history and return controls', () => {
       return { results: [current], count: 1, next: null };
     });
   });
-  test('searchable saved sales open actual details and applied date filters reach the backend', async () => {
+  test('searchable saved sales open actual details and the calendar days reach the backend', async () => {
+    const today = shopToday(), first = today.slice(0, 8) + '01';
     const screen = await render(<ThemeProvider><SalesHistoryScreen /></ThemeProvider>);
     await screen.findByLabelText('Savdo #R10: tafsilotlar');
+    expect(screen.getByLabelText('Sana: Barcha vaqt').props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Sana: kalendardan tanlash'));
+    await fireEvent.press(screen.getByLabelText(dayLabel(first)));
+    await fireEvent.press(screen.getByLabelText(dayLabel(today)));
+    await fireEvent.press(screen.getByLabelText('Tanlangan kunlarni qo‘llash'));
     await fireEvent.press(screen.getByText('Savdo filtrlari'));
-    await fireEvent.changeText(screen.getByLabelText('Boshlanish sanasi'), '2026-10-01');
-    await fireEvent.changeText(screen.getByLabelText('Tugash sanasi'), '2026-10-27');
     await fireEvent.press(screen.getByText('Savdo mijozi: Tanlang'));
     await fireEvent.press(await screen.findByLabelText('Customer A'));
     await fireEvent.press(screen.getByText('Filtrlarni qo‘llash'));
     await screen.findByLabelText('Savdo #R10: tafsilotlar');
-    expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('date_from=2026-10-01') && path.includes('date_to=2026-10-27') && path.includes('counterparty_id=4') && path.includes('page=1'))).toBe(true);
+    await waitFor(() => expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('date_from=' + first) && path.includes('date_to=' + today) && path.includes('counterparty_id=4') && path.includes('page=1'))).toBe(true));
+    expect(screen.getByText(new RegExp('Jami: 1 ta savdo · ' + (first === today ? dayLabel(today) : dayLabel(first) + ' – ' + dayLabel(today)).replace(/\./g, '\\.')))).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Savdo #R10: tafsilotlar'));
     expect(await screen.findByText('Qolgan: 1 000 UZS')).toBeTruthy();
     expect(request).toHaveBeenCalledWith('/sales/10/', expect.anything());
   });
-  test('invalid calendar/date order is marked on its field and is not submitted', async () => {
+  test('the owner’s Excel files follow the list’s search, filters and days; others see no Excel', async () => {
+    const last = presetRange('last_month', shopToday());
     const screen = await render(<ThemeProvider><SalesHistoryScreen /></ThemeProvider>);
     await screen.findByLabelText('Savdo #R10: tafsilotlar');
+    await fireEvent.press(screen.getByLabelText('Sana: O‘tgan oy'));
     await fireEvent.press(screen.getByText('Savdo filtrlari'));
-    await fireEvent.changeText(screen.getByLabelText('Boshlanish sanasi'), '2026-10-28');
-    await fireEvent.changeText(screen.getByLabelText('Tugash sanasi'), '2026-10-01');
+    await fireEvent.press(screen.getByText('Naqd'));
     await fireEvent.press(screen.getByText('Filtrlarni qo‘llash'));
-    expect(screen.getByText('Tugash sanasi boshlanish sanasidan oldin bo‘lmasin.')).toBeTruthy();
-    expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('date_from='))).toBe(false);
-    await fireEvent.changeText(screen.getByLabelText('Boshlanish sanasi'), '2026-02-31');
-    await fireEvent.press(screen.getByText('Filtrlarni qo‘llash'));
-    expect(screen.getByText('Boshlanish sanasini YYYY-MM-DD shaklida kiriting.')).toBeTruthy();
+    await waitFor(() => expect(jest.mocked(request).mock.calls.some(([path]) => path.includes('payment_type=cash') && path.includes('date_from=' + last.dateFrom))).toBe(true));
+    await fireEvent.press(screen.getByLabelText('Savdolarni Excelga olish'));
+    expect(screen.getByText(new RegExp('Sana: ' + dayLabel(last.dateFrom).replace(/\./g, '\\.') + ' – ' + dayLabel(last.dateTo).replace(/\./g, '\\.') + '; To‘lov: Naqd; Valyuta: UZS va USD'))).toBeTruthy();
+    await fireEvent.press(screen.getByText('Excel: cheklar'));
+    const query = 'payment_type=cash&date_from=' + last.dateFrom + '&date_to=' + last.dateTo;
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/sales/export/?' + query, { responseType: 'blob' }));
+    // The void sheet needs real UUIDs, so the private folder's name is random here.
+    const shared = (name: string) => expect.stringMatching(new RegExp('^file:///cache/ilbi-excel-[0-9a-f-]{36}/' + name.replace(/\./g, '\\.') + '$'));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenLastCalledWith(shared('ilbi-savdolar-' + last.dateFrom + '-' + last.dateTo + '.xlsx'), expect.objectContaining({ dialogTitle: 'Savdolar (Excel)' })));
+    await fireEvent.press(screen.getByText('Excel: tovarlar bilan'));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/sales/export/?' + query + '&lines=1', { responseType: 'blob' }));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenLastCalledWith(shared('ilbi-savdolar-tovarlar-' + last.dateFrom + '-' + last.dateTo + '.xlsx'), expect.anything()));
+    await screen.unmount();
+
+    mockTenant = { id: 1, name: 'A', is_owner: false, permissions: ['sales.view_sale'] };
+    const member = await render(<ThemeProvider><SalesHistoryScreen /></ThemeProvider>);
+    await member.findByLabelText('Savdo #R10: tafsilotlar');
+    expect(member.queryByLabelText('Savdolarni Excelga olish')).toBeNull();
+    expect(member.getByLabelText('Sana: kalendardan tanlash')).toBeTruthy();
   });
   test('partial return needs a reason and refreshes the authoritative refund/remaining balance', async () => {
     const screen = await render(<ThemeProvider><SalesHistoryScreen /></ThemeProvider>);

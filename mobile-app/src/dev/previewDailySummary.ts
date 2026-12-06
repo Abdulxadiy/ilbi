@@ -27,6 +27,15 @@ function row(key: string, currency: string) {
   return out;
 }
 
+/** The synthetic days of a range with their totals; the dashboard and the period report preview reuse them. */
+export function previewDays(from: string, to: string, currency: string) {
+  const days = [];
+  for (let at = utc(from); at <= utc(to); at += 86400000) days.push(row(new Date(at).toISOString().slice(0, 10), currency));
+  const totals: Record<string, string | number> = { receipts: days.reduce((sum, day) => sum + Number(day.receipts), 0) };
+  for (const name of [...KEYS, 'net_profit']) totals[name] = money(days.reduce((sum, day) => sum + Number(day[name]), 0));
+  return { days, totals };
+}
+
 export function createPreviewDailySummary() {
   return (url: URL, method: string): { handled: boolean; data?: unknown } => {
     if (method !== 'GET' || !url.pathname.startsWith('/analytics/daily-summary/')) return { handled: false };
@@ -35,10 +44,7 @@ export function createPreviewDailySummary() {
     if (url.pathname === '/analytics/daily-summary/export/') {
       return { handled: true, data: new Blob(['ILBI design preview: synthetic report'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) };
     }
-    const days = [];
-    for (let at = utc(from); at <= utc(to); at += 86400000) days.push(row(new Date(at).toISOString().slice(0, 10), currency));
-    const totals: Record<string, string | number> = { receipts: days.reduce((sum, day) => sum + Number(day.receipts), 0) };
-    for (const name of [...KEYS, 'net_profit']) totals[name] = money(days.reduce((sum, day) => sum + Number(day[name]), 0));
+    const { days, totals } = previewDays(from, to, currency);
     return { handled: true, data: { currency, date_from: from, date_to: to, days, totals, notes: NOTES, _preview: true } };
   };
 }

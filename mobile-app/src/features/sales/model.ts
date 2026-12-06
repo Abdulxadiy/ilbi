@@ -54,4 +54,3 @@ export function assertVoidResult(value: any, command: VoidCommand, key: string, 
   parseMoneyMinor(requiredDecimal(receipt.result.sale_net_amount));
   return value;
 }
-export function validDate(value: string) { return !value || /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value; }

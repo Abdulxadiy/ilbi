@@ -10,6 +10,19 @@ export function createPreviewCashbox(actor: number, tenant: number) {
   values.opening_cash_uzs = values.expected_cash_uzs = '250000.00';
   const income: any[] = [], expenses: any[] = [], receipts = new Map<string, { fingerprint: string; result: any }>();
   const reports: any[] = [{ ...zeros(), id: 71, shift: 20, date: '2026-10-27', is_closed: true, tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', discount_uzs: '35000.00', opening_cash_uzs: '250000.00', expected_cash_uzs: '250000.00', actual_cash_uzs: '250000.00', actual_cash_usd: '0.00', discrepancy_uzs: '0.00', discrepancy_usd: '0.00' }];
+  // A few closed days before today, so the report screen's days have Z-reports to show.
+  const shopDay = (offset: number) => new Date(Date.now() + 5 * 3600000 - offset * 86400000).toISOString().slice(0, 10);
+  [1, 2, 3, 5, 8].forEach((offset, index) => {
+    const cash = 1450000 + index * 115000;
+    reports.push({ ...zeros(), id: 70 - index, shift: 19 - index, date: shopDay(offset), is_closed: true, tenant_name: 'Demo do‘kon', closed_by_name: index % 2 ? 'Dilnoza Karimova' : 'Jasur Rahimov',
+      opening_cash_uzs: '250000.00', total_sale_cash_uzs: money(BigInt(cash - 250000) * 100n), expected_cash_uzs: money(BigInt(cash) * 100n), actual_cash_uzs: money(BigInt(cash - (index === 2 ? 5000 : 0)) * 100n),
+      actual_cash_usd: '0.00', discrepancy_uzs: index === 2 ? '-5000.00' : '0.00', discrepancy_usd: '0.00', discrepancy_reason: index === 2 ? 'Mayda pul yetmadi.' : '' });
+  });
+  const inDays = (rows: any[], url: URL) => {
+    const from = url.searchParams.get('date_from'), to = url.searchParams.get('date_to');
+    return rows.filter(row => (!from || row.date >= from) && (!to || row.date <= to)).sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id);
+  };
+  const workbook = (name: string) => new Blob(['ILBI design preview: synthetic ' + name], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const status = () => ({ ...values, is_open: open, status: open ? 'OPEN' : 'CLOSED', shift_id: open ? shift : null, shift_start: open ? started : null, last_report_id: open ? null : reports[0].id, suggested_opening_cash_uzs: reports[0].actual_cash_uzs, suggested_opening_cash_usd: reports[0].actual_cash_usd });
   const page = (rows: any[], url: URL) => { const number = Number(url.searchParams.get('page') || 1), size = Number(url.searchParams.get('page_size') || 50); return { results: clone(rows.slice((number - 1) * size, number * size)), count: rows.length, next: number * size < rows.length ? '?page=' + (number + 1) : null }; };
   return (url: URL, method: string, body: any) => {
@@ -19,8 +32,9 @@ export function createPreviewCashbox(actor: number, tenant: number) {
     if (method === 'GET') {
       if (path === '/cashbox/capabilities/') data = { cashbox_mutations: 1, idempotent_operations: ['open', 'close', 'income', 'expense'] };
       else if (path === '/cashbox/shift/current/') data = status();
-      else if (path === '/cashbox/income/' || path === '/cashbox/expenses/') data = page(path.includes('/income/') ? income : expenses, url);
-      else if (path === '/cashbox/reports/') data = page(reports, url);
+      else if (path === '/cashbox/income/' || path === '/cashbox/expenses/') data = page(inDays(path.includes('/income/') ? income : expenses, url), url);
+      else if (path === '/cashbox/reports/') data = page(inDays(reports, url), url);
+      else if (/^\/cashbox\/(income|expenses|reports)\/export\/$/.test(path)) data = workbook(path.split('/')[2]);
       else if (/^\/cashbox\/reports\/\d+\/$/.test(path)) { data = reports.find(report => report.id === Number(path.split('/')[3])); if (!data) throw Error('Demo Z-hisobot topilmadi.'); }
       else return { handled: false, data: null };
     } else if (method === 'POST') {
