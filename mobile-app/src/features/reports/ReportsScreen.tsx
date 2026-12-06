@@ -14,6 +14,7 @@ import { useScopedQuery } from '../../hooks/useScopedQuery';
 import { usePagedResource } from '../../hooks/usePagedResource';
 import { cashReportHtml, formatAmount, parseCashReport, parseDashboard, type CashReport } from './model';
 import { failureDetails } from '../../api/errors';
+import { DailySummarySection } from './DailySummarySection';
 
 const periods = [['today', 'Bugun'], ['this_week', 'Haftalik'], ['this_month', 'Oylik'], ['this_year', 'Yillik']] as const;
 export const ReportsScreen: React.FC = () => {
@@ -66,6 +67,8 @@ export const ReportsScreen: React.FC = () => {
         {analytics.data.chart.map((row, index) => <Metric key={row.date + ':' + index} label={row.date} value={formatAmount(row.total_sales_uzs) + ' UZS · ' + row.sales_count + ' ta'} />)}
       </View>}
     </>}
+    {/* Cost and profit by day: the server asks for both permissions too. */}
+    {can('analytics.view_dashboard') && can('catalog.view_cost_price') && <DailySummarySection />}
     {can('cashbox.view_cashbox') && <View style={[styles.card, card]}>
       <Text style={[styles.heading, { color: colors.text }]}>Saqlangan Z-hisobotlar</Text>
       <Notice>Quyidagi hujjatlar serverda yopilgan smenalarga tegishli. Statistika smenani yopmaydi.</Notice>
