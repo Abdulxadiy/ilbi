@@ -31,6 +31,7 @@ LIVE_ONLY_PREFIXES = (
     "sales/debt-limits/",
     "sales/pos-settings/",
     "sales/cart-alerts/",
+    "analytics/daily-summary/",
     "internal/",
 )
 
