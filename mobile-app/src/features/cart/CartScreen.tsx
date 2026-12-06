@@ -3,8 +3,8 @@ import { formatQuantity, parseQuantity } from '../../domain/quantity';
 import { taxLine } from '../../domain/tax';
 import { tryMoney } from '../../domain/money';
 import { isDesignPreview } from '../../dev/preview';
-import React, { useState } from 'react';
-import { FlatList, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { createContext, useContext, useState } from 'react';
+import { FlatList, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, type FlatListProps } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
 import { Barcode, Info, MoreVertical, Pencil, Percent, Plus, Scan, ShoppingBag, Trash2, User as UserIcon, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -19,6 +19,15 @@ import { failureDetails } from '../../api/errors';
 import { cartPlanLines, formatPercent, lineLabel, planCart, type DiscountRequest } from './discounts';
 import { DiscountSheet, type DiscountTarget } from './DiscountSheet';
 import { useDiscountPolicy } from './useDiscountPolicy';
+
+// The row whose action menu is open is drawn above the rows after it, so its menu (four actions
+// since F-03) is not covered by the next row and every action can be pressed.
+const OpenMenuRow = createContext<number | null>(null);
+type CellProps = React.ComponentProps<NonNullable<FlatListProps<CartItem>['CellRendererComponent']>>;
+function CartCell({ item, style, children, onLayout, onFocusCapture }: CellProps) {
+  const open = useContext(OpenMenuRow) === item.variantId;
+  return <View onLayout={onLayout} onFocusCapture={onFocusCapture} style={[style, open ? { zIndex: 2, elevation: 5 } : null]}>{children}</View>;
+}
 
 export const CartScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -272,10 +281,12 @@ export const CartScreen: React.FC = () => {
           </View>
 
           {/* Items FlatList with 24-28pt thumbnails */}
+          <OpenMenuRow.Provider value={activeItemMenu}>
           <FlatList
             data={items}
             keyExtractor={(item) => String(item.variantId)}
             contentContainerStyle={styles.listContent}
+            CellRendererComponent={CartCell}
             renderItem={({ item }) => (
               <View style={[styles.cartRow, { borderBottomColor: colors.borderSubtle }]}>
                 {/* Product thumbnail & Name */}
@@ -392,6 +403,7 @@ export const CartScreen: React.FC = () => {
               </View>
             )}
           />
+          </OpenMenuRow.Provider>
         </View>
       )}
 

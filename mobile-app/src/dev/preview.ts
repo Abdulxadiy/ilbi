@@ -63,7 +63,8 @@ function makeSale(payload: any, id: number) {
     }
     discount = { kind: payload.discount?.kind ?? null, value: payload.discount ? fixed(Number(payload.discount.value)) : null, lines: fixed(plan.saved.lines), receipt: fixed(plan.saved.receipt), amount: fixed(plan.saved.amount), total_before: fixed(plan.totalBefore) };
   }
-  const total = items.reduce((sum: number, line: any) => sum + line.total_price, 0);
+  // Discounted line totals have tiyin: take the exact BigInt total rather than a float sum.
+  const total = discount ? plan.total : items.reduce((sum: number, line: any) => sum + line.total_price, 0);
   return { id, receipt_number: 'DEMO-' + id, receipt_snapshot: storePreview.receiptSnapshot(), currency: 'UZS', status: 'completed', b2b_target_tenant: null, items, total_amount: total, refunded_amount: '0.00', net_amount: total,
     counterparty: payload.counterparty_id || 1, counterparty_name: 'Ali Valiyev', payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
 }

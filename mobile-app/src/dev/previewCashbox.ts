@@ -9,7 +9,7 @@ export function createPreviewCashbox(actor: number, tenant: number) {
   let values = zeros(), open = true, shift = 21, nextId = 100, started = new Date().toISOString();
   values.opening_cash_uzs = values.expected_cash_uzs = '250000.00';
   const income: any[] = [], expenses: any[] = [], receipts = new Map<string, { fingerprint: string; result: any }>();
-  const reports: any[] = [{ ...zeros(), id: 71, shift: 20, date: '2026-10-27', is_closed: true, tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', opening_cash_uzs: '250000.00', expected_cash_uzs: '250000.00', actual_cash_uzs: '250000.00', actual_cash_usd: '0.00', discrepancy_uzs: '0.00', discrepancy_usd: '0.00' }];
+  const reports: any[] = [{ ...zeros(), id: 71, shift: 20, date: '2026-10-27', is_closed: true, tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', discount_uzs: '35000.00', opening_cash_uzs: '250000.00', expected_cash_uzs: '250000.00', actual_cash_uzs: '250000.00', actual_cash_usd: '0.00', discrepancy_uzs: '0.00', discrepancy_usd: '0.00' }];
   const status = () => ({ ...values, is_open: open, status: open ? 'OPEN' : 'CLOSED', shift_id: open ? shift : null, shift_start: open ? started : null, last_report_id: open ? null : reports[0].id, suggested_opening_cash_uzs: reports[0].actual_cash_uzs, suggested_opening_cash_usd: reports[0].actual_cash_usd });
   const page = (rows: any[], url: URL) => { const number = Number(url.searchParams.get('page') || 1), size = Number(url.searchParams.get('page_size') || 50); return { results: clone(rows.slice((number - 1) * size, number * size)), count: rows.length, next: number * size < rows.length ? '?page=' + (number + 1) : null }; };
   return (url: URL, method: string, body: any) => {
