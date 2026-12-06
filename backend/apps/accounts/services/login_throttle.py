@@ -220,6 +220,12 @@ def clear_client(username: str, client_ip: str) -> None:
 
 def _ban_permanently(subject: str) -> None:
     if subject.startswith('user:'):
-        User.objects.filter(pk=int(subject.split(':')[1])).update(
+        user_id = int(subject.split(':')[1])
+        banned = User.objects.filter(pk=user_id, is_active=True).update(
             is_active=False, token_version=F('token_version') + 1,
         )
+        if banned:
+            # The platform administrator hears about it (security alerts).
+            from apps.platform_alerts.services import account_banned
+
+            account_banned(user_id)

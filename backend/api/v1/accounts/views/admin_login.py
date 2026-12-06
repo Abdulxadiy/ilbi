@@ -13,6 +13,7 @@ from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.login_lookup import find_login_user, spend_password_check_time
 from apps.accounts.services.phone_utils import mask_phone_number
 from apps.core.utils.client_ip import client_ip
+from apps.platform_alerts import services as platform_alerts
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
@@ -131,6 +132,7 @@ class AdminLoginView(APIView):
         verified = browser_verified_at(request, user)
         if verified is not None and get_current_telegram_contact(user.phone_number) is not None:
             login_throttle.register_success(username, address)
+            platform_alerts.admin_signed_in(user, request)
             return Response({**issue_tokens(user, mfa_verified_at=verified), "password_login": True}, status=status.HTTP_200_OK)
 
         return Response(
@@ -233,6 +235,7 @@ class AdminLoginVerifyOTPView(APIView):
             return _bad_ticket()
         password_reset_service.complete_pending_invitations(user.id)
         login_throttle.register_success(username, address)
+        platform_alerts.admin_signed_in(user, request)
         from apps.accounts.services.daily_mfa import remember_browser
 
         verified = int(timezone.now().timestamp())

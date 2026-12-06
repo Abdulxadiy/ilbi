@@ -43,6 +43,7 @@ class AuditAction(models.TextChoices):
     CATALOG_DELETE = "catalog_delete", "Katalogdan o‘chirildi"
     ACCOUNT_IDENTITY_UPDATE = "account_identity_update", "Login va Telegram yangilandi"
     SUPPORT_TELEGRAM_SETTINGS = "support_telegram_settings", "Yordam bildirishnomalari sozlandi"
+    PLATFORM_ALERT_SETTINGS = "platform_alert_settings", "Platforma xabarlari sozlandi"
     DOCUMENT_UPDATE = "document_update", "Hujjat tahrirlandi"
     CATALOG_IMPORT = "catalog_import", "Catalog import"
     COUNTERPARTY_IMPORT = "counterparty_import", "Mijozlar fayldan yuklandi"

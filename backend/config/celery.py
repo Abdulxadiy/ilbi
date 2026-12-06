@@ -34,6 +34,14 @@ app.conf.beat_schedule = {
         'task': 'apps.cashbox.tasks.check_and_send_daily_reports_task',
         'schedule': crontab(minute='*/5'),
     },
+    'check-platform-health-periodic': {
+        'task': 'apps.platform_alerts.tasks.check_platform_health_task',
+        'schedule': crontab(minute='*/5'),
+    },
+    'send-daily-platform-summaries-periodic': {
+        'task': 'apps.platform_alerts.tasks.send_daily_platform_summaries_task',
+        'schedule': crontab(minute='*/5'),
+    },
     'check-and-send-low-stock-reports-periodic': {
         'task': 'apps.inventory.tasks.check_and_send_low_stock_reports_task',
         'schedule': crontab(minute='*/5'),

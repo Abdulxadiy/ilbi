@@ -27,12 +27,14 @@ def _clean(chat_id) -> str:
 def platform_admin_chats() -> set[str]:
     """Every chat that belongs to a platform administrator, active or not."""
     from apps.accounts.models import User
+    from apps.platform_alerts.models import PlatformAlertSettings
     from apps.support.models import SupportTelegramSettings
     from apps.tg_bot.models import TelegramContact
 
     phones = User.objects.filter(role="platform_admin").values_list("phone_number", flat=True)
     chats = set(TelegramContact.objects.filter(phone_number__in=phones).values_list("chat_id", flat=True))
     chats.update(SupportTelegramSettings.objects.exclude(group_chat_id="").values_list("group_chat_id", flat=True))
+    chats.update(PlatformAlertSettings.objects.exclude(group_chat_id="").values_list("group_chat_id", flat=True))
     return {_clean(chat) for chat in chats} - {""}
 
 

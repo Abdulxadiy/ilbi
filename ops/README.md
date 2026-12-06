@@ -83,7 +83,30 @@ Yo‘l `./ops/compose.sh` — `./ops.compose.sh` emas.
 
 Bu natija tekshirilgan konfiguratsiya, testlar va shu kundagi advisory bazasiga tegishli.
 Internetdan HTTPS tekshirildi. Haqiqiy administrator/2FA oqimi operator tomonidan tekshiriladi.
-Kunlik avtomatik data backup, muntazam tashqi nusxa va xatolik/sertifikat alertlari hali yoqilmagan.
+Kunlik avtomatik data backup va muntazam tashqi nusxa hali yoqilmagan. Xatolik, holat va sertifikat
+xabarlari v1.15.0 dan administrator Telegramiga boradi (pastda "Administrator Telegram xabarlari").
+
+## Administrator Telegram xabarlari
+
+v1.15.0 dan do‘kon hisobotlari (kunlik hisobot, Z-hisobot, kam qolgan tovar, nasiya, yangi savdo,
+to‘lovsiz savat) platforma administratorining chatiga yoki admin guruhiga hech qachon bormaydi,
+do‘kon sozlamasida shunday manzil yozilgan bo‘lsa ham (`backend/apps/tg_bot/recipients.py`).
+
+Administratorga faqat platforma xabarlari boradi (`backend/apps/platform_alerts/`). Sozlama: saytdagi
+Platforma sozlamalari → "Platforma xabarlari"; saqlanmagan bo‘lsa hammasi yoqilgan, shaxsiy chatga.
+
+| Xabar | Qachon |
+| --- | --- |
+| Server xatosi | 500 xatosi yoki fon vazifasi yiqilganda; bir xil xato 30 daqiqada bir marta, soatiga ko‘pi bilan 20 ta |
+| Platforma holati | Har 5 daqiqalik tekshiruvda muammo ikki marta ketma-ket chiqsa va tuzalganda: baza, Redis, Celery navbati (200 dan ko‘p), sayt va API, SSL (14 kundan kam), disk (10% yoki 2 GB dan kam) |
+| Yangi versiya | Server yangi versiyada birinchi tekshiruvda |
+| Xavfsizlik | Admin hisobiga yangi qurilma/IP dan kirilganda (90 kun eslab qoladi), hisob login bani bilan yopilganda |
+| Sotuvchi profillari | Profil tekshiruvga yuborilganda |
+| Kunlik platforma hisoboti | Tanlangan vaqtda (odatda 09:00) |
+
+Sayt tekshiruvi Celery konteyneridan `PLATFORM_HEALTH_EDGE_HOST` (`frontend`) ga ulanib, `PUBLIC_HOST`
+nomi bilan TLS va `/api/v1/docs/` javobini tekshiradi. Celery yoki Redis to‘xtasa, xabarlar ham to‘xtaydi:
+kunlik hisobot kelmasa, shu belgisi. Xabarlarda so‘rov tanasi, mijoz, tovar, pul yoki kalitlar bo‘lmaydi.
 
 ## Domen almashtirish va HTTPS
 
