@@ -38,8 +38,9 @@ import CameraBarcodeScanner from '../components/common/CameraBarcodeScanner';
 import Pagination from '../components/common/Pagination';
 import PriceInput from '../components/common/PriceInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
+import DebtLimitNote, { DebtLimitFigures } from '../components/sales/DebtLimitNote';
 import { useToast } from '../context/ToastContext';
-import { useConfirm } from '../context/ConfirmContext';
+import { useAlert, useConfirm } from '../context/ConfirmContext';
 import { useTenant } from '../context/TenantContext';
 import { getOrCreateRequestKey } from '../utils/requestKey';
 import { useAuth } from '../hooks/useAuth';
@@ -47,6 +48,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
+import { isDebtLimitError } from '../utils/debtLimit';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
@@ -56,6 +58,7 @@ const EMPTY_CART = [];
 export default function POS() {
   const toast = useToast();
   const confirm = useConfirm();
+  const showAlert = useAlert();
   const { activeTenant } = useTenant();
   const searchInputRef = useRef(null);
   const categoryStripRef = useScrollHint();
@@ -463,6 +466,31 @@ export default function POS() {
 
   const handleCameraBarcodeScan = (code) => lookupAndAdd(code);
 
+  // A credit sale the server refused because of the customer's limit (F-30): an allowed user
+  // may confirm it, anyone else is told who can.
+  const confirmOverLimit = async (err) => {
+    const figures = err.data.debt_limit;
+    const customer = selectedCounterpartyRow?.name || 'Mijoz';
+    const description = <DebtLimitFigures figures={figures} />;
+    if (!figures.can_override) {
+      await showAlert({
+        title: 'Nasiya limiti yetmaydi',
+        message: `${customer} uchun bu nasiya limitdan oshadi. Limitdan oshirishni faqat qarz limitiga ruxsati bor xodim (masalan, do‘kon egasi) tasdiqlay oladi. Boshqa to‘lov turini tanlang yoki savatni kamaytiring.`,
+        description,
+        type: 'warning',
+      });
+      return false;
+    }
+    return confirm({
+      title: 'Nasiya limitidan oshadi',
+      message: `${customer} uchun bu nasiya limitdan oshadi. Baribir nasiyaga berasizmi? Tasdig‘ingiz audit jurnaliga yoziladi.`,
+      description,
+      confirmText: 'Baribir nasiyaga berish',
+      cancelText: 'Bekor qilish',
+      type: 'warning',
+    });
+  };
+
   // Complete Sale
   const handleConfirmSale = async (e) => {
     e.preventDefault();
@@ -506,7 +534,16 @@ export default function POS() {
       };
 
       salePayload.idempotency_key = getOrCreateRequestKey(checkoutStorageKey, salePayload);
-      const res = await salesApi.createSale(salePayload);
+      let res;
+      try {
+        res = await salesApi.createSale(salePayload);
+      } catch (err) {
+        if (!isDebtLimitError(err)) throw err;
+        // Past the customer's credit limit. The confirmation goes with the same key: the
+        // refused attempt saved nothing, and the server leaves the flag out of the cart.
+        if (!await confirmOverLimit(err)) return;
+        res = await salesApi.createSale({ ...salePayload, allow_over_limit: true });
+      }
       const salesList = Array.isArray(res) ? res : [res];
       localStore.removeItem(checkoutStorageKey);
       setCompletedSales(salesList);
@@ -1816,6 +1853,9 @@ export default function POS() {
 
           {paymentMethod === 'DEBT' && selectedCounterparty && (
             <DebtDueDateField value={debtDueDate} onChange={setDebtDueDate} />
+          )}
+          {paymentMethod === 'DEBT' && selectedCounterparty && (
+            <DebtLimitNote customer={selectedCounterpartyRow} saleTotal={cartTotalUZS} />
           )}
 
           {/* DUAL-CURRENCY SPLIT VIEW (USD on Left, UZS on Right with vertical divider line) */}

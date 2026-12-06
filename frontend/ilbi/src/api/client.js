@@ -847,6 +847,14 @@ export const salesApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  // Credit (nasiya) limit, F-30. Kept in the cloud only; the desktop forwards it live.
+  getDebtLimit: (counterpartyId, options = {}) => request(`/sales/debt-limits/${counterpartyId}/`, options),
+  setDebtLimit: (counterpartyId, limitUzs) =>
+    request(`/sales/debt-limits/${counterpartyId}/`, {
+      method: 'PUT',
+      body: JSON.stringify({ limit_uzs: limitUzs }),
+    }),
+  removeDebtLimit: (counterpartyId) => request(`/sales/debt-limits/${counterpartyId}/`, { method: 'DELETE' }),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),
 

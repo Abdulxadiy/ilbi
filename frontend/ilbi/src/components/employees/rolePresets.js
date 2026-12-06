@@ -100,7 +100,7 @@ export const ROLE_PRESETS = [
     badge: 'Do‘kon boshqaruvi',
     icon: Users,
     color: 'var(--accent-purple)',
-    description: 'Kassa, savdo, qaytarish, tovarlar, ombor va dashboard ko‘rsatkichlari',
+    description: 'Kassa, savdo, qaytarish, mijozlarning nasiya limiti, tovarlar, ombor va dashboard ko‘rsatkichlari',
     permissions: [
       'manage_shift',
       'view_cashbox',
@@ -110,6 +110,7 @@ export const ROLE_PRESETS = [
       'view_sale',
       'void_sale',
       'manage_counterparty',
+      'manage_debt_limit',
       'record_debt_payment',
       'view_product',
       'add_product',
