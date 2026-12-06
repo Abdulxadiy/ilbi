@@ -11,7 +11,11 @@
 .admin-actions{justify-content:flex-end}
 .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
 .admin-form{display:grid;gap:16px}
-.admin-field{display:grid;gap:7px;font-size:13px;font-weight:600;min-width:0}
+.admin-kinds{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 18px}
+.admin-kinds legend{padding:0;margin-bottom:10px;font-size:13px;font-weight:600;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.admin-kinds legend .admin-muted{font-weight:400}
+.admin-field input[type=time]:disabled{opacity:.55}
+.admin-field{display:grid;gap:7px;align-content:start;font-size:13px;font-weight:600;min-width:0}
 .admin-field .input-field,.admin-field input,.admin-field textarea,.admin-field select{width:100%;box-sizing:border-box}
 .admin-field .admin-muted{font-weight:400}
 .admin-field textarea{resize:vertical}

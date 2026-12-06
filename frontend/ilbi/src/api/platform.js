@@ -10,4 +10,7 @@ export const platformApi = {
   supportSettings: () => call('/support/settings/telegram/'),
   saveSupportSettings: data => call('/support/settings/telegram/', { method: 'PUT', body: data }),
   testSupportTelegram: () => call('/support/settings/telegram/test/', { method: 'POST' }),
+  alertSettings: () => call('/platform/alerts/settings/'),
+  saveAlertSettings: data => call('/platform/alerts/settings/', { method: 'PUT', body: data }),
+  testAlerts: () => call('/platform/alerts/test/', { method: 'POST' }),
 };
