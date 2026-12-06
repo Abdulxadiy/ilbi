@@ -135,6 +135,7 @@ class SaleListCreateView(SalesAPIView):
                 expected_tax_settings=data.get('expected_tax_settings'),
                 **({'debt_due_date': data['debt_due_date']} if 'debt_due_date' in data else {}),
                 allow_over_limit=data.get('allow_over_limit', False),
+                discount=data.get('discount'),
             )
         except DebtLimitError as exc:
             return Response(

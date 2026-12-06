@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -26,6 +27,12 @@ class PosSettings(models.Model):
     # F-16: where a cart emptied without payment is reported on Telegram. Off until the
     # owner turns it on; the audit log records every such cart either way.
     cart_alert_target = models.CharField(max_length=10, choices=TARGET_CHOICES, default=TARGET_NONE)
+    # F-03: the most any one line may be discounted by staff with sales.give_discount
+    # (the owner has no limit). The desktop register gets it with each snapshot.
+    max_discount_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("10.00"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+    )
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
 

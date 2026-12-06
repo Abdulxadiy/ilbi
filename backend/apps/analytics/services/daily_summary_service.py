@@ -9,12 +9,13 @@ a B2B transfer counts what the partner accepted.
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Sum, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from apps.cashbox.models import CashExpense
 from apps.inventory.models import BatchAllocation, StockMovement, SupplierLedgerEntry
+from apps.sales.discounts import item_discount_amount
 from apps.sales.models import DebtPayment, Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression
 
@@ -33,7 +34,7 @@ SALE_STATUSES = (
 )
 MONEY_COLUMNS = (
     "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt",
-    "debt_collected", "gross_profit", "expenses", "write_offs", "net_profit",
+    "debt_collected", "discount", "gross_profit", "expenses", "write_offs", "net_profit",
 )
 # Column labels in the order a shop reads a day (also the Excel headers).
 LABELS = {
@@ -48,6 +49,7 @@ LABELS = {
     "card": "Karta",
     "debt": "Nasiya",
     "debt_collected": "Qaytgan qarz",
+    "discount": "Chegirma",
     "gross_profit": "Yalpi foyda",
     "expenses": "Xarajat",
     "write_offs": "Hisobdan chiqarildi (tannarx)",
@@ -58,6 +60,7 @@ NOTES = [
     ("Qaytarildi", "Shu kuni sotilib, keyin qaytarilgan (bekor qilingan) tovarlar summasi. Savdo + Qaytarildi = kun ichida sotilgan."),
     ("Naqd, Karta, Nasiya", "Savdoning to‘lov turlari bo‘yicha bo‘linishi."),
     ("Qaytgan qarz", "Mijozlar shu kuni to‘lagan nasiya (tuzatishlarsiz)."),
+    ("Chegirma", "Shu kuni sotilgan tovarlarga kassada berilgan chegirma, keyin qaytarilganlari ayirilgan. Savdo va foyda allaqachon chegirmadan keyingi summada: chegirma ulardan yana ayirilmaydi."),
     ("Yalpi foyda", "Savdo summasidan (QQSsiz) sotilgan tovarlar tannarxi ayirilgan."),
     ("Xarajat", "Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda."),
     ("Hisobdan chiqarildi", "Buzilgan, muddati o‘tgan tovarlar tannarxi. Inventarizatsiya farqlari kirmaydi."),
@@ -138,9 +141,14 @@ class DailySummaryService:
         # Multiply before dividing, as the dashboard does, so a share of a line stays exact.
         revenue = F("active_quantity") * F("total_price") / F("quantity")
         profit = F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity") - F("active_quantity") * F("cost_price")
-        for row in lines.values("sale__payment_type", day=_local_day("sale__created_at")).annotate(revenue=Sum(revenue), profit=Sum(profit)):
+        # What came off at the till (F-03), for the goods that stayed sold.
+        discount = F("active_quantity") * Coalesce(item_discount_amount(), Value(ZERO)) / F("quantity")
+        for row in lines.values("sale__payment_type", day=_local_day("sale__created_at")).annotate(
+            revenue=Sum(revenue), profit=Sum(profit), discount=Sum(discount),
+        ):
             add(row["day"], "sales", row["revenue"])
             add(row["day"], "gross_profit", row["profit"])
+            add(row["day"], "discount", row["discount"])
             if row["sale__payment_type"] in (Sale.PAYMENT_CASH, Sale.PAYMENT_CARD, Sale.PAYMENT_DEBT):
                 add(row["day"], row["sale__payment_type"], row["revenue"])
 

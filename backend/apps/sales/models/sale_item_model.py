@@ -101,6 +101,13 @@ class SaleItem(BaseModel):
         return f"{self.product_variant} x {self.quantity} @ {self.unit_price}"
 
     @property
+    def discount_snapshot(self):
+        """This line's discount as sold (F-03), or None."""
+        from apps.sales.discounts import item_discount
+
+        return item_discount(self)
+
+    @property
     def receipt_product(self):
         if self.product_snapshot is not None:
             return self.product_snapshot

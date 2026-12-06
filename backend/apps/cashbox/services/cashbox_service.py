@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce
 
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
 from apps.core import event_clock as timezone
+from apps.sales.discounts import sale_discount_amount
 from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
 from apps.tenants.models import Tenant
@@ -22,6 +23,8 @@ class CashboxServiceError(Exception):
 # SaleRefund, never stored on DailyCashReport: that table is synced to the desktop
 # app and keeps its columns.
 VOID_TOTALS = ("refund_card_uzs", "refund_card_usd", "voided_debt_uzs", "voided_debt_usd")
+# Discounts given on a shift's sales (F-03), read from the sales the same way.
+DISCOUNT_TOTALS = ("discount_uzs", "discount_usd")
 _BEFORE_ANY_REPORT = datetime(2000, 1, 1, tzinfo=dt_timezone.utc)
 
 
@@ -131,7 +134,7 @@ class CashboxService:
             "total_sale_debt_uzs", "total_sale_debt_usd", "total_extra_income_uzs", "total_extra_income_usd",
             "total_expenses_uzs", "total_expenses_usd", "opening_cash_uzs", "opening_cash_usd",
             "collected_debt_cash_uzs", "collected_debt_cash_usd", "refund_cash_uzs", "refund_cash_usd",
-            *VOID_TOTALS,
+            *VOID_TOTALS, *DISCOUNT_TOTALS,
         )}
         last_report = DailyCashReport.objects.filter(tenant=tenant).order_by('-closed_at', '-pk').first()
         if shift is not None:
@@ -144,6 +147,8 @@ class CashboxService:
             )
             for row in sales.values("payment_type", "currency").annotate(amount=Sum("total_amount")):
                 values[f"total_sale_{row['payment_type']}_{row['currency'].lower()}"] += row["amount"]
+            for row in sales.values("currency").annotate(amount=Sum(sale_discount_amount())):
+                values[f"discount_{row['currency'].lower()}"] += row["amount"] or Decimal("0.00")
             incomes = CashIncome.objects.filter(tenant=tenant, shift_report__isnull=True).filter(
                 Q(shift=shift) | Q(shift__isnull=True, created_at__gte=shift.opened_at)
             )
@@ -207,6 +212,32 @@ class CashboxService:
                 ).annotate(total=Sum("amount")).values("total")
                 annotations[f"{name}_{currency.lower()}"] = Coalesce(Subquery(total, output_field=money), Value(Decimal("0.00")), output_field=money)
         return reports.annotate(**annotations)
+
+    @staticmethod
+    def with_discount_totals(reports):
+        """Z-reports annotated with DISCOUNT_TOTALS: what came off their shift's sales."""
+        money = DecimalField(max_digits=14, decimal_places=2)
+        annotations = {}
+        for currency in ("UZS", "USD"):
+            total = Sale.objects.filter(shift_id=OuterRef("shift_id"), currency=currency).values("shift_id").annotate(
+                total=Sum(sale_discount_amount()),
+            ).values("total")
+            annotations[f"discount_{currency.lower()}"] = Coalesce(
+                Subquery(total, output_field=money), Value(Decimal("0.00")), output_field=money,
+            )
+        return reports.annotate(**annotations)
+
+    @classmethod
+    def discount_totals(cls, report) -> dict:
+        if all(hasattr(report, key) for key in DISCOUNT_TOTALS):
+            return {key: getattr(report, key) for key in DISCOUNT_TOTALS}
+        return cls.with_discount_totals(DailyCashReport.objects.filter(pk=report.pk)).values(*DISCOUNT_TOTALS).get()
+
+    @staticmethod
+    def discount_line(discounts, format_amounts) -> list:
+        uzs = Decimal(str(discounts.get("discount_uzs") or 0))
+        usd = Decimal(str(discounts.get("discount_usd") or 0))
+        return [f"• Chegirma (savdodan ayrilgan): <code>{format_amounts(uzs, usd)}</code>"] if uzs or usd else []
 
     @classmethod
     def void_totals(cls, report) -> dict:
@@ -421,8 +452,13 @@ class CashboxService:
             f"• Nasiya: `{_fmt_uzs(report.total_sale_debt_uzs)}` | `{_fmt_usd(report.total_sale_debt_usd)}`",
             f"• Karta qaytarish: `{_fmt_uzs(voids['refund_card_uzs'])}` | `{_fmt_usd(voids['refund_card_usd'])}`",
             f"• Bekor qilingan nasiya: `{_fmt_uzs(voids['voided_debt_uzs'])}` | `{_fmt_usd(voids['voided_debt_usd'])}`",
-            "",
         ])
+        discounts = cls.discount_totals(report)
+        if discounts["discount_uzs"] or discounts["discount_usd"]:
+            lines.append(
+                f"• Chegirma (savdodan ayrilgan): `{_fmt_uzs(discounts['discount_uzs'])}` | `{_fmt_usd(discounts['discount_usd'])}`"
+            )
+        lines.append("")
 
         # Qo'shimcha kirimlar tafsiloti
         incomes = list(report.incomes.all().order_by("created_at"))
@@ -543,6 +579,7 @@ class CashboxService:
         if not sales_lines:
             sales_lines.append("• Savdolar mavjud emas (0.00 UZS)")
         sales_lines.extend(cls.void_lines(voids, _fmt_line_amounts))
+        sales_lines.extend(cls.discount_line(cls.discount_totals(report), _fmt_line_amounts))
 
         lines.append("")
         lines.append("📈 <b>SAVDOLAR:</b>")

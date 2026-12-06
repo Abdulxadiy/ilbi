@@ -109,6 +109,13 @@ class Sale(BaseModel):
         super().save(*args, **kwargs)
 
     @property
+    def discount_snapshot(self):
+        """The receipt's discounts as sold (F-03), or None."""
+        from apps.sales.discounts import sale_discount
+
+        return sale_discount(self)
+
+    @property
     def net_amount(self) -> Decimal:
         return self.total_amount - self.refunded_amount
 

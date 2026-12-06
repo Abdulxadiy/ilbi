@@ -222,6 +222,7 @@
         "receipt_show_item_tax": true,
         "seller_tax_identifier": "TEST-18639"
       },
+      "discount": null,
       "refunded_amount": "0.00",
       "net_amount": 1.44,
       "payment_type": "cash",
@@ -254,6 +255,7 @@
           "net_amount": "1.44",
           "tax_amount": "0.00",
           "tax_rate": null,
+          "discount": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -312,6 +314,7 @@
       "receipt_show_item_tax": true,
       "seller_tax_identifier": "TEST-18639"
     },
+    "discount": null,
     "refunded_amount": "0.00",
     "net_amount": 1.44,
     "payment_type": "cash",
@@ -344,6 +347,7 @@
         "net_amount": "1.44",
         "tax_amount": "0.00",
         "tax_rate": null,
+        "discount": null,
         "status": "active",
         "voided_quantity": "0.000",
         "b2b_accepted_quantity": "0.000",
