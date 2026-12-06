@@ -10,7 +10,6 @@ import {
   Printer,
   RotateCcw,
   Calendar,
-  CalendarDays,
   CreditCard,
   Building2,
   FileText,
@@ -23,7 +22,7 @@ import ReceiptSlip, { printReceiptSlip } from '../components/common/ReceiptSlip'
 import InvoiceA4Modal from '../components/common/InvoiceA4Modal';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import CustomSelect from '../components/common/CustomSelect';
-import CustomDatePicker from '../components/common/CustomDatePicker';
+import DateRangeFilter from '../components/common/DateRangeFilter';
 import Pagination from '../components/common/Pagination';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -33,10 +32,11 @@ import { useTenant } from '../context/TenantContext';
 import { paymentTypeLabel } from '../utils/paymentLabels';
 import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
 import { itemDiscountView, voidRefund } from '../utils/discounts.js';
+import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 
 const DEFAULT_SALES_FILTERS = {
   search: '',
-  datePreset: 'all', // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom'
+  datePreset: 'all', // 'all' | a preset of DateRangeFilter | 'custom' (startDate–endDate)
   startDate: '',
   endDate: '',
   paymentMethod: 'all', // 'all' | 'cash' | 'card' | 'debt'
@@ -108,22 +108,22 @@ export default function Sales() {
   const [voidItemReason, setVoidItemReason] = useState('');
   const [submittingItemVoid, setSubmittingItemVoid] = useState(false);
 
+  // "Bugun" stays today tomorrow too; hand-picked days stay as picked.
+  const salesRange = rangeOfChoice(salesFilters.datePreset, salesFilters.startDate, salesFilters.endDate, shopDayKey());
   const getSalesFilters = useCallback(() => {
-    const today = shopDayKey();
-    const day = new Date(`${today}T00:00:00Z`);
-    const shiftDay = (offset) => { const date = new Date(day); date.setUTCDate(date.getUTCDate() + offset); return date.toISOString().slice(0, 10); };
-    let dateFrom; let dateTo;
-    if (salesFilters.datePreset === 'today') dateFrom = dateTo = today;
-    if (salesFilters.datePreset === 'yesterday') dateFrom = dateTo = shiftDay(-1);
-    if (salesFilters.datePreset === 'week') { dateFrom = shiftDay(-6); dateTo = today; }
-    if (salesFilters.datePreset === 'month') { dateFrom = `${today.slice(0, 7)}-01`; dateTo = today; }
-    if (salesFilters.datePreset === 'custom') { dateFrom = salesFilters.startDate; dateTo = salesFilters.endDate; }
+    const { dateFrom, dateTo } = rangeOfChoice(salesFilters.datePreset, salesFilters.startDate, salesFilters.endDate, shopDayKey());
     return { search: salesFilters.search,
         status: salesFilters.status !== 'all' ? salesFilters.status : undefined,
         payment_type: salesFilters.paymentMethod !== 'all' ? salesFilters.paymentMethod : undefined,
-        date_from: dateFrom, date_to: dateTo,
+        date_from: dateFrom || undefined, date_to: dateTo || undefined,
     };
   }, [salesFilters]);
+  const chooseSalesRange = (range, { preset = 'custom' } = {}) => setSalesFilters(previous => ({
+    ...previous,
+    datePreset: preset,
+    startDate: preset === 'custom' ? range.dateFrom : '',
+    endDate: preset === 'custom' ? range.dateTo : '',
+  }));
 
   const debouncedSearch = useDebouncedValue(salesFilters.search.trim());
   const { items: salesList, total: totalSalesCount, page: salesPage, setPage: setSalesPage,
@@ -346,7 +346,12 @@ export default function Sales() {
           gap: 10,
         }}
       >
-        <ExcelExportButton endpoint="/sales/export/" params={getSalesFilters()} filename="ilbi-savdolar.xlsx" disabled={loading} />
+        <ExcelExportButton endpoint="/sales/export/" params={getSalesFilters()} disabled={loading}
+          filename={rangeFileName('ilbi-savdolar', salesRange.dateFrom, salesRange.dateTo)} label="Excel: cheklar"
+          title="Joriy filtrlarga mos cheklar: har bir chek bitta qatorda" />
+        <ExcelExportButton endpoint="/sales/export/" params={{ ...getSalesFilters(), lines: 1 }} disabled={loading}
+          filename={rangeFileName('ilbi-savdolar-tovarlar', salesRange.dateFrom, salesRange.dateTo)} label="Excel: tovarlar bilan"
+          title="Joriy filtrlarga mos cheklarning har bir tovari alohida qatorda: miqdor, narx, chegirma, qaytarilgan" />
           <Link
             to="/debts"
             style={{
@@ -494,70 +499,9 @@ export default function Sales() {
           )}
         </div>
 
-        {/* Row 2: Date Presets & Custom Range */}
+        {/* Row 2: the shared calendar date filter */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 6 }}>
-            <CalendarDays size={15} style={{ color: 'var(--text-muted)' }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Sana:</span>
-          </div>
-
-          {[
-            { id: 'all', label: 'Barchasi' },
-            { id: 'today', label: 'Bugun' },
-            { id: 'yesterday', label: 'Kecha' },
-            { id: 'week', label: 'Oxirgi 7 kun' },
-            { id: 'month', label: 'Shu oy' },
-            { id: 'custom', label: 'Oraliq sana...' },
-          ].map((preset) => {
-            const isSelected = salesFilters.datePreset === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => setSalesFilters({ ...salesFilters, datePreset: preset.id })}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-xs)',
-                  border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-card)',
-                  background: isSelected ? 'var(--primary)' : 'var(--bg-app)',
-                  color: isSelected ? 'var(--primary-foreground)' : 'var(--text-secondary)',
-                  fontSize: 12,
-                  fontWeight: isSelected ? 700 : 500,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-
-          {/* If Custom Date Selected */}
-          {salesFilters.datePreset === 'custom' && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 6 }}>
-              <CustomDatePicker
-                value={typeof salesFilters.startDate === 'string' ? salesFilters.startDate : (salesFilters.startDate?.target?.value || '')}
-                onChange={(val) => {
-                  const cleanVal = typeof val === 'string' ? val : (val?.target?.value || '');
-                  setSalesFilters({ ...salesFilters, startDate: cleanVal });
-                }}
-                placeholder="Boshlanish sanasi"
-                size="sm"
-                style={{ minWidth: 140 }}
-              />
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</span>
-              <CustomDatePicker
-                value={typeof salesFilters.endDate === 'string' ? salesFilters.endDate : (salesFilters.endDate?.target?.value || '')}
-                onChange={(val) => {
-                  const cleanVal = typeof val === 'string' ? val : (val?.target?.value || '');
-                  setSalesFilters({ ...salesFilters, endDate: cleanVal });
-                }}
-                placeholder="Tugash sanasi"
-                size="sm"
-                style={{ minWidth: 140 }}
-              />
-            </div>
-          )}
+          <DateRangeFilter value={salesRange} onChange={chooseSalesRange} allowAll label="Sana" />
 
           <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
             Topildi: <strong style={{ color: 'var(--text-primary)' }}>{filteredSales.length}</strong> ta sotuv ({sortedDayGroups.length} kun)
