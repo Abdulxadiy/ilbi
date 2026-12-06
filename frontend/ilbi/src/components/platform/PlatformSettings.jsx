@@ -5,6 +5,7 @@ import { platformApi } from '../../api/platform';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../context/ToastContext';
 import IdentityRecoveryModal from '../common/IdentityRecoveryModal';
+import PlatformAlertSettings from './PlatformAlertSettings';
 import CustomSelect from '../common/CustomSelect';
 import './platform-admin.css';
 
@@ -55,6 +56,7 @@ export default function PlatformSettings() {
         <div className="admin-actions"><button type="button" className="btn btn-secondary" disabled={busy || dirty || !data.enabled} onClick={test}><Send size={15} />Sinov xabari</button><button className="btn btn-primary" disabled={busy || !dirty}><Save size={15} />{busy ? 'Kutilmoqda...' : 'Sozlamalarni saqlash'}</button></div>
       </form>}
     </section>
+    <PlatformAlertSettings />
     <section className="glass-card admin-card admin-form"><div className="admin-heading"><span className="admin-icon"><KeyRound size={22} /></span><div><h3>Hisob va kirish xavfsizligi</h3><div className="admin-muted">Login raqami, shaxsiy Telegram va hisobni tiklash amallari auditda saqlanadi.</div></div></div><div className="admin-toolbar"><button className="btn btn-secondary" onClick={() => setIdentityOpen(true)}>O‘z login va Telegramimni boshqarish</button><a className="admin-link" href="/accounts">Barcha hisoblarni boshqarish →</a></div></section>
     <IdentityRecoveryModal key={identityOpen ? 'open' : 'closed'} userId={identityOpen ? user?.id : null} onClose={() => setIdentityOpen(false)} />
   </div>;
