@@ -191,6 +191,8 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'api.schema.IlbiAutoSchema',
     'DEFAULT_THROTTLE_RATES': {
         'tenant_create': '5/day',
+        # A cashier reports each cart emptied without a sale (F-16).
+        'cart_alert': '120/hour',
     },
 }
 

@@ -58,3 +58,22 @@ def notify_sale_task(sale_id):
     # Plain text: shop names may hold characters that Markdown would read as formatting.
     send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode=None)
     return True
+
+
+@shared_task(name="apps.sales.tasks.send_cart_alert_task")
+def send_cart_alert_task(cart_id: str):
+    """Report a till cart emptied without a sale (F-16) to the chats the shop chose."""
+    from apps.sales.models import AbandonedCart
+    from apps.sales.services.cart_alert_service import alert_destinations, cart_alert_text
+
+    cart = AbandonedCart.objects.select_related("tenant__owner", "cashier").filter(pk=cart_id).first()
+    if cart is None:
+        return 0
+    chats = alert_destinations(cart.tenant, cart.alert_target)
+    if not chats:
+        logger.info("No Telegram chat for the abandoned-cart alert of tenant %s", cart.tenant_id)
+        return 0
+    text = cart_alert_text(cart)
+    for chat_id in chats:
+        send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML")
+    return len(chats)

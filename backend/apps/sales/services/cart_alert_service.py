@@ -1,0 +1,169 @@
+"""Carts emptied at the till without a sale (F-16): record each once and report it on Telegram."""
+
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.catalog.models import ProductVariant
+from apps.core.formatting import format_money
+from apps.core.models import AuditAction
+from apps.core.services.audit_service import AuditService
+from apps.sales.models import AbandonedCart, PosSettings
+from apps.sales.models.pos_settings_model import TARGET_BOTH, TARGET_GROUP, TARGET_NONE, TARGET_PERSONAL
+
+CENT = Decimal("0.01")
+MAX_LINES = 100
+SHOWN_LINES = 15
+
+
+class CartAlertError(Exception):
+    pass
+
+
+def pos_settings(tenant) -> PosSettings:
+    """The shop's till settings; an unsaved row with the defaults when none was saved."""
+    try:
+        return PosSettings.objects.get(tenant=tenant)
+    except PosSettings.DoesNotExist:
+        return PosSettings(tenant=tenant)
+
+
+def line_name(variant) -> str:
+    product = variant.product.name
+    if variant.name and variant.name.lower() != "standart" and variant.name != product:
+        return f"{product} ({variant.name})"
+    return product
+
+
+def plain_number(value: Decimal) -> str:
+    return format(value.normalize(), "f")
+
+
+def alert_destinations(tenant, target) -> list[str]:
+    """Telegram chats for a target, like the shop's other reports: the owner's chat and the group."""
+    from apps.tg_bot.models import TelegramContact
+
+    chats = []
+    if target in (TARGET_PERSONAL, TARGET_BOTH) and tenant.owner and tenant.owner.phone_number:
+        contact = TelegramContact.objects.filter(phone_number=tenant.owner.phone_number).first()
+        if contact and contact.chat_id:
+            chats.append(str(contact.chat_id))
+    if target in (TARGET_GROUP, TARGET_BOTH) and (tenant.telegram_group_id or "").strip():
+        chats.append(tenant.telegram_group_id.strip())
+    return list(dict.fromkeys(chats))
+
+
+def cart_alert_text(cart) -> str:
+    from apps.tg_bot.formatting import escape_html
+
+    cashier = cart.cashier
+    who = (cashier.get_full_name() or cashier.username) if cashier else "—"
+    moment = timezone.localtime(cart.created_at).strftime("%d.%m.%Y %H:%M")
+    lines = [
+        "🛒 <b>TO‘LOVSIZ TOZALANGAN SAVAT</b>",
+        f"🏢 <b>Do‘kon:</b> {escape_html(cart.tenant.name)}",
+        f"👤 <b>Kassir:</b> {escape_html(who)}",
+        f"🕒 <b>Vaqt:</b> {moment}",
+        f"❓ <b>Holat:</b> {escape_html(cart.get_reason_display())}",
+        "",
+        f"📦 <b>Tovarlar ({len(cart.items)}):</b>",
+    ]
+    for item in cart.items[:SHOWN_LINES]:
+        lines.append(
+            f"• {escape_html(item['name'])} — {item['quantity']} {escape_html(item.get('unit') or '')} × "
+            f"{format_money(item['unit_price'], 'UZS')} = {format_money(item['total'], 'UZS')}"
+        )
+    if len(cart.items) > SHOWN_LINES:
+        lines.append(f"… va yana {len(cart.items) - SHOWN_LINES} ta tovar")
+    lines += ["", f"💰 <b>Jami:</b> {format_money(cart.total_uzs, 'UZS')}"]
+    return "\n".join(lines)
+
+
+class CartAlertService:
+    @staticmethod
+    def record(*, tenant, user, reason, items, client_key):
+        """Record a cart emptied without a sale; returns (cart, created).
+
+        The same key again returns the first record and reports nothing more.
+        """
+        existing = AbandonedCart.objects.filter(tenant=tenant, client_key=client_key).first()
+        if existing is not None:
+            return existing, False
+        if not items or len(items) > MAX_LINES:
+            raise CartAlertError(f"Savatda 1 dan {MAX_LINES} tagacha tovar bo‘lishi kerak.")
+        ids = [item["product_variant_id"] for item in items]
+        if len(set(ids)) != len(ids):
+            raise CartAlertError("Bir tovar ro‘yxatda ikki marta kelmasligi kerak.")
+        # Archived goods still count: they may have been archived after the cart was filled.
+        variants = {
+            variant.pk: variant
+            for variant in ProductVariant.objects.select_related("product").filter(tenant=tenant, pk__in=ids)
+        }
+        if len(variants) != len(ids):
+            raise CartAlertError("Ayrim tovarlar bu do‘konda topilmadi.")
+        lines, total = [], Decimal("0")
+        for item in items:
+            variant = variants[item["product_variant_id"]]
+            quantity = item["quantity"]
+            price = item.get("unit_price")
+            if price is None:
+                price = variant.price_recommended or variant.price_min or Decimal("0")
+            line_total = (quantity * price).quantize(CENT)
+            total += line_total
+            lines.append({
+                "product_variant_id": variant.pk,
+                "name": line_name(variant),
+                "unit": variant.unit,
+                "quantity": plain_number(quantity),
+                "unit_price": str(Decimal(price).quantize(CENT)),
+                "total": str(line_total),
+            })
+        target = pos_settings(tenant).cart_alert_target
+        try:
+            with transaction.atomic():
+                cart = AbandonedCart.objects.create(
+                    tenant=tenant, client_key=client_key, cashier=user, reason=reason,
+                    items=lines, total_uzs=total, alert_target=target,
+                )
+                AuditService.log(
+                    action=AuditAction.CART_CLEARED,
+                    actor=user,
+                    tenant=tenant,
+                    target_model="AbandonedCart",
+                    target_id=str(cart.pk),
+                    changes={"reason": reason, "items": lines, "total_uzs": str(total), "telegram": target},
+                    description=(
+                        f"To‘lovsiz savat ({cart.get_reason_display().lower()}): "
+                        f"{len(lines)} ta tovar, {format_money(total, 'UZS')}"
+                    ),
+                )
+        except IntegrityError:
+            # The same key arrived twice at once; the other request recorded it.
+            return AbandonedCart.objects.get(tenant=tenant, client_key=client_key), False
+        if target != TARGET_NONE:
+            from apps.sales.tasks import send_cart_alert_task
+
+            transaction.on_commit(lambda: send_cart_alert_task.delay(str(cart.pk)))
+        return cart, True
+
+    @staticmethod
+    @transaction.atomic
+    def update_settings(tenant, *, actor, cart_alert_target) -> PosSettings:
+        row, _ = PosSettings.objects.select_for_update().get_or_create(tenant=tenant)
+        old = row.cart_alert_target
+        if old == cart_alert_target:
+            return row
+        row.cart_alert_target = cart_alert_target
+        row.updated_by = actor
+        row.save()
+        AuditService.log(
+            action=AuditAction.TENANT_UPDATE,
+            actor=actor,
+            tenant=tenant,
+            target_model="PosSettings",
+            target_id=str(tenant.pk),
+            changes={"cart_alert_target": {"old": old, "new": cart_alert_target}},
+            description=f"To‘lovsiz savat xabari: {row.get_cart_alert_target_display()}",
+        )
+        return row

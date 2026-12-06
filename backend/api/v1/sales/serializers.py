@@ -523,3 +523,33 @@ class DebtLimitOutputSerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField(allow_null=True)
     updated_by_name = serializers.CharField(allow_null=True)
     can_manage = serializers.BooleanField()
+
+
+class PosSettingsSerializer(serializers.Serializer):
+    cart_alert_target = serializers.ChoiceField(choices=["personal", "group", "both", "none"])
+
+
+class PosSettingsOutputSerializer(PosSettingsSerializer):
+    can_manage = serializers.BooleanField()
+    # Hints for the settings screen: where an alert could actually go today.
+    owner_telegram_linked = serializers.BooleanField()
+    telegram_group_set = serializers.BooleanField()
+
+
+class CartAlertItemSerializer(serializers.Serializer):
+    product_variant_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.001"))
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True)
+
+
+class CartAlertInputSerializer(serializers.Serializer):
+    client_key = serializers.UUIDField()
+    reason = serializers.ChoiceField(choices=["cleared", "emptied"])
+    items = CartAlertItemSerializer(many=True, allow_empty=False, max_length=100)
+
+
+class CartAlertOutputSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    created = serializers.BooleanField()
+    total_uzs = serializers.DecimalField(max_digits=16, decimal_places=2)
+    telegram = serializers.CharField()
