@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Archive, History, Pencil, Plus, RotateCcw, ScrollText, Search, Wallet } from 'lucide-react';
+import { Archive, FileSpreadsheet, History, Pencil, Plus, RotateCcw, ScrollText, Search, Wallet } from 'lucide-react';
 import { suppliersApi } from '../api/client';
 import { useConfirm } from '../context/ConfirmContext';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../hooks/useAuth';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
+import usePersistedState from '../hooks/usePersistedState';
 import CustomSelect from '../components/common/CustomSelect';
+import DateRangeFilter from '../components/common/DateRangeFilter';
+import ExcelExportButton from '../components/common/ExcelExportButton';
 import IlbiLoader from '../components/common/IlbiLoader';
 import Modal from '../components/common/Modal';
 import Pagination from '../components/common/Pagination';
@@ -13,6 +17,8 @@ import { usePermission } from '../components/inventory/documents/usePermission';
 import SupplierPaymentModal from '../components/inventory/suppliers/SupplierPaymentModal';
 import SupplierStatementModal from '../components/inventory/suppliers/SupplierStatementModal';
 import { BALANCE_FILTERS, amountsText, balanceEntries, moneyOf } from '../components/inventory/suppliers/supplierMoney';
+import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
+import { shopDayKey } from '../utils/displayFormat.js';
 
 const EMPTY = { name: '', phone_number: '', director_phone: '', accountant_phone: '', tax_id: '', legal_name: '', legal_address: '', note: '' };
 const FIELDS = [
@@ -86,6 +92,43 @@ function BalanceCell({ balances }) {
   );
 }
 
+const ACTIVE_LABELS = { true: 'Faol', false: 'Arxivlangan', all: 'Hammasi' };
+const ALL_DAYS = { datePreset: 'all', startDate: '', endDate: '' };
+
+/**
+ * The owner's Excel of all suppliers in the list's filters: for the days picked here, each
+ * supplier's balance at the start, what raised and lowered it, and the balance at the end.
+ */
+function BalancesExportModal({ open, onClose, filters, balanceLabel, tenantId }) {
+  const [choice, setChoice] = usePersistedState(`ilbi_supplier_export_v1:${tenantId || 'pending'}`, ALL_DAYS);
+  const days = rangeOfChoice(choice.datePreset, choice.startDate, choice.endDate, shopDayKey());
+  const choose = (picked, { preset = 'custom' } = {}) => setChoice({
+    datePreset: preset,
+    startDate: preset === 'custom' ? picked.dateFrom : '',
+    endDate: preset === 'custom' ? picked.dateTo : '',
+  });
+  const scope = [ACTIVE_LABELS[filters.active] || 'Faol', balanceLabel, filters.search ? `“${filters.search}”` : '']
+    .filter(Boolean).join(' · ');
+  return (
+    <Modal isOpen={open} onClose={onClose} title="Ta’minotchilar hisob-kitobi: Excel" maxWidth={760}>
+      <div style={{ display: 'grid', gap: 14 }} data-testid="supplier-balances-export">
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13.5, lineHeight: 1.5 }}>
+          Faylga sahifadagi filtrlarga mos ta’minotchilar tushadi. Tanlangan davr uchun har biriga davr boshidagi
+          qoldiq, qarz oshgani, kamaygani va davr oxiridagi qoldiq yoziladi; muddati o‘tgan qarz bugungi holat bo‘yicha.
+        </p>
+        <div style={{ fontSize: 13 }}>Ro‘yxat filtrlari: <strong>{scope}</strong></div>
+        <DateRangeFilter value={days} onChange={choose} allowAll label="Davr" />
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <ExcelExportButton endpoint="/inventory/supplier-directory/export/"
+            params={{ ...filters, date_from: days.dateFrom || undefined, date_to: days.dateTo || undefined }}
+            filename={rangeFileName('ilbi-taminotchilar-hisob-kitobi', days.dateFrom, days.dateTo)}
+            label="Excelga yuklash" title="Tanlangan davr bo‘yicha ta’minotchilar hisob-kitobini Excelga yuklash" />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function SummaryBar({ summary }) {
   if (!summary) return null;
   const items = [
@@ -111,8 +154,10 @@ export default function Suppliers() {
   const toast = useToast();
   const confirm = useConfirm();
   const { activeTenant } = useTenant();
+  const { isOwner } = useAuth();
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('true');
+  const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [historyNames, setHistoryNames] = useState([]);
   const [balance, setBalance] = useState('all');
@@ -212,8 +257,19 @@ export default function Suppliers() {
         <CustomSelect value={active} onChange={value => setActive(String(value))} fullWidth
           options={[{ value: 'true', label: 'Faol' }, { value: 'false', label: 'Arxivlangan' }, { value: 'all', label: 'Hammasi' }]} />
         {canMoney && <CustomSelect value={balance} onChange={value => setBalance(String(value))} fullWidth options={BALANCE_FILTERS} />}
-        {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing({})}><Plus size={16} /> Yangi ta’minotchi</button>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {isOwner && canMoney && (
+            <button type="button" className="btn btn-secondary" onClick={() => setExportOpen(true)}>
+              <FileSpreadsheet size={16} /> Excel: hisob-kitob
+            </button>
+          )}
+          {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing({})}><Plus size={16} /> Yangi ta’minotchi</button>}
+        </div>
       </div>
+      {isOwner && canMoney && (
+        <BalancesExportModal open={exportOpen} onClose={() => setExportOpen(false)} filters={filters} tenantId={activeTenant?.id}
+          balanceLabel={balance !== 'all' ? BALANCE_FILTERS.find(option => option.value === balance)?.label : ''} />
+      )}
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         {list.error && <div role="alert" style={{ padding: 16 }}>{list.error.message}</div>}
         <div className="table-responsive">
