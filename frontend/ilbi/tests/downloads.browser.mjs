@@ -44,6 +44,8 @@ try {
       return originalFetch(input,options);
     };
   ` });
+  // True once the platform's card sits in the middle of the carousel (within 3 px).
+  const centred = platform => `(() => { const track = document.querySelector(".downloads-carousel-track"), card = document.querySelector("article[data-platform=${platform}]"); if (!track || !card) return false; const t = track.getBoundingClientRect(), c = card.getBoundingClientRect(); return Math.abs((c.left + c.right) / 2 - (t.left + t.right) / 2) < 3; })()`;
   const wait = async expression => {
     for (let index = 0; index < 200; index++) {
       if (await browser.evaluate(expression)) return;
@@ -57,8 +59,10 @@ try {
   await wait('Boolean(document.querySelector("#panel-updates")) && !document.querySelector(".ilbi-loading")');
   await wait('document.querySelector(".updates-platform-link[data-platform=android]")?.textContent.includes("v1.0.0")');
   assert.equal(await browser.evaluate('document.querySelector("#tab-updates").getAttribute("aria-selected")'), 'true', 'Anonymous desktop entry defaults to updates');
-  assert.equal(await browser.evaluate('document.querySelectorAll(".updates-platform-link").length'), 4);
-  assert.equal(await browser.evaluate('document.querySelector(".updates-platform-link[data-platform=ios]").textContent.includes("Paket hali chiqarilmagan")'), true);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".updates-platform-link").length'), 3);
+  assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".updates-platform-link")].map(link => link.dataset.platform)'), ['windows', 'linux', 'android']);
+  assert.equal(await browser.evaluate('/iPhone|iPad/.test(document.body.innerText)'), false, 'No iPhone/iPad package is offered');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".updates-platform-link svg.platform-icon")].length'), 3, 'Each shortcut shows its system mark');
   assert.equal(await browser.evaluate('document.body.innerText.includes("Barcha tizim yangilanishlari va xavfsizlik sozlamalari dolzarb")'), false, 'An unchecked state cannot claim every security update is current');
   await writeFile(join(artifacts, 'updates-default-desktop.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   await browser.resize(390, 844);
@@ -74,13 +78,17 @@ try {
   await wait('!document.querySelector(".ilbi-loading")');
   assert.equal(await browser.evaluate('location.pathname'), '/download');
   assert.equal(await browser.evaluate('document.querySelector(".downloads-button[href]").href'), origin + '/downloads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-Setup-1.2.0-x64.exe');
-  assert.equal(await browser.evaluate('document.querySelector(".downloads-preview").textContent'), 'Sinov nusxasi');
-  assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-card button:disabled").length'), 1);
+  assert.equal(await browser.evaluate('document.body.innerText.includes("Sinov nusxasi")'), false, 'Preview packages carry no "Sinov nusxasi" label');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-card button:disabled").length'), 0);
+  assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".downloads-card")].map(card => card.dataset.platform)'), ['windows', 'linux', 'android']);
+  assert.equal(await browser.evaluate('Boolean(document.querySelector("#download-ios, [data-platform=ios]"))'), false);
+  assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".downloads-platform-icon")].map(icon => [icon.className, Boolean(icon.querySelector("svg.platform-icon")), Boolean(icon.querySelector("img"))])'), [['downloads-platform-icon is-windows', true, false], ['downloads-platform-icon is-linux', true, false], ['downloads-platform-icon is-android', true, false]], 'Cards show the Windows, Linux and Android marks instead of the ILBI logo');
   assert.equal(await browser.evaluate('document.querySelector("[data-platform=linux] a.downloads-button").href'), origin + '/downloads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.2.0-linux-x64.tar.gz');
   assert.equal(await browser.evaluate('document.querySelector("#download-android a.downloads-button").href'), origin + '/downloads/mobile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.0.0-android-2.apk');
-  assert.equal(await browser.evaluate('document.querySelector("#download-ios button.downloads-button").disabled'), true);
-  assert.equal(await browser.evaluate('document.querySelector("#download-ios .downloads-ios-web").getAttribute("href")'), '/login');
-  assert.equal(await browser.evaluate('document.querySelector("#download-android").getBoundingClientRect().top < document.querySelector("#download-ios").getBoundingClientRect().top && document.querySelector("#download-ios").getBoundingClientRect().top < document.querySelector("#download-windows").getBoundingClientRect().top'), true, 'Phone packages appear before desktop packages on a phone');
+  // The Android shortcut opens the carousel on the Android card, centred on the phone screen.
+  await wait('document.querySelector(".downloads-slide.is-active .downloads-card")?.dataset.platform === "android"');
+  await wait(centred('android'));
+  assert.equal(await browser.evaluate('document.querySelector(".downloads-carousel-pill[aria-current=true]").dataset.platform'), 'android');
   assert.equal(await browser.evaluate('document.querySelector(".downloads-linux-install").textContent.includes("bash install.sh")'), true);
   assert.equal(await browser.evaluate('document.querySelector(".downloads-linux-install").lastElementChild.matches("a.downloads-linux-guide")'), true);
   assert.equal(await browser.evaluate('document.querySelector(".downloads-linux-guide").getAttribute("href")'), '/desktop-guide#7-linux-uchun-batafsil-qollanma');
@@ -97,7 +105,7 @@ try {
   for (const mode of ['missing', 'html', 'garbled', 'offline']) {
     await browser.evaluate(`sessionStorage.setItem('download-mode',${JSON.stringify(mode)});window.downloadBeforeReload=true`);
     await browser.call('Page.reload');
-    await wait('!window.downloadBeforeReload&&Boolean(document.querySelector(".downloads-grid"))');
+    await wait('!window.downloadBeforeReload&&Boolean(document.querySelector(".downloads-carousel"))');
     await wait(['missing', 'html'].includes(mode) ? 'document.querySelector(".downloads-card button")?.textContent.includes("hali ochilmagan")' : 'Boolean(document.querySelector(".downloads-notice button"))');
     assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-button[href]").length'), 0);
     assert.equal(await browser.evaluate('Boolean(document.querySelector(".downloads-notice"))'), ['garbled', 'offline'].includes(mode));
@@ -131,11 +139,11 @@ try {
   await browser.call('Page.reload');
   await wait('!window.downloadBeforeReload && Boolean(document.querySelector("[data-platform=android] a.downloads-button"))');
   assert.equal(await browser.evaluate('document.querySelector("[data-platform=android] a.downloads-button").getAttribute("href")'), origin + '/downloads/mobile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.0.0-android-2.apk');
-  assert.equal(await browser.evaluate('document.querySelector("[data-platform=ios] a.downloads-button").href'), 'https://apps.apple.com/uz/app/ilbi/id123456789');
-  assert.equal(await browser.evaluate('document.querySelector("[data-platform=android]").textContent.includes("Yig‘ilma 2")'), true);
+  assert.equal(await browser.evaluate('document.querySelector("article[data-platform=android]").textContent.includes("Yig‘ilma 2")'), true);
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
-  assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-button[href]").length'), 4);
-  assert.equal(await browser.evaluate('document.querySelector("#download-ios").textContent.includes("native paket hali chiqarilmagan")'), false);
+  // A feed that still lists an iPhone package does not bring the iPhone card back.
+  assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-button[href]").length'), 3);
+  assert.equal(await browser.evaluate('Boolean(document.querySelector("a[href*=\\"apps.apple.com\\"], #download-ios"))'), false);
 
   await browser.call('Page.navigate', { url: origin + '/download#linux-install' });
   await wait('Boolean(document.querySelector("#panel-downloads")) && !document.querySelector(".ilbi-loading")');
@@ -143,9 +151,59 @@ try {
   await browser.evaluate('document.querySelector("#tab-updates").click()');
   await wait('Boolean(document.querySelector("#panel-updates"))');
   assert.equal(await browser.evaluate('location.hash'), '');
-  await browser.evaluate('document.querySelector(".updates-platform-link[data-platform=ios]").click()');
-  await wait('Boolean(document.querySelector("#download-ios a.downloads-button"))');
-  assert.equal(await browser.evaluate('location.hash'), '#download-ios');
+  await browser.evaluate('document.querySelector(".updates-platform-link[data-platform=linux]").click()');
+  await wait('Boolean(document.querySelector("#download-linux a.downloads-button"))');
+  assert.equal(await browser.evaluate('location.hash'), '#download-linux');
+  await wait('document.querySelector(".downloads-slide.is-active .downloads-card")?.dataset.platform === "linux"');
+
+  // Carousel on a Windows computer: opens on Windows, arrows, keys and pills move it, the chosen card is centred.
+  await browser.resize(1280, 1000);
+  await browser.call('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+  await browser.evaluate('window.downloadBeforeReload=true');
+  await browser.call('Page.navigate', { url: origin + '/download?tab=downloads' });
+  await wait('!window.downloadBeforeReload && Boolean(document.querySelector(".downloads-carousel a.downloads-button")) && !document.querySelector(".ilbi-loading")');
+  await wait(centred('windows'));
+  assert.equal(await browser.evaluate('document.querySelector(".downloads-carousel-arrow[aria-label=\\"Oldingi qurilma\\"]").disabled'), true);
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".downloads-slide:not(.is-active)")).opacity < 1'), true, 'Side cards are dimmed');
+  await writeFile(join(artifacts, 'carousel-windows-desktop.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await browser.evaluate('document.querySelector(".downloads-carousel-arrow[aria-label=\\"Keyingi qurilma\\"]").click()');
+  await wait(centred('linux'));
+  await wait('document.querySelector(".downloads-slide.is-active .downloads-card")?.dataset.platform === "linux"');
+  await writeFile(join(artifacts, 'carousel-linux-desktop.png'), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await browser.evaluate('document.querySelector(".downloads-carousel").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}))');
+  await wait(centred('android'));
+  assert.equal(await browser.evaluate('document.querySelector(".downloads-carousel-arrow[aria-label=\\"Keyingi qurilma\\"]").disabled'), true);
+  await browser.evaluate('document.querySelector(".downloads-carousel-pill[data-platform=windows]").click()');
+  await wait(centred('windows'));
+  // Tab focus on a side card's download link brings that card to the middle.
+  // A background headless tab sends no focus events unless focus is emulated.
+  await browser.call('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await browser.evaluate('document.querySelector("article[data-platform=linux] a.downloads-button").focus()');
+  await wait(centred('linux'));
+  for (const theme of ['light', 'dark']) {
+    await browser.evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
+    await new Promise(resolve => setTimeout(resolve, 500)); // let colour transitions finish before the picture
+    await browser.evaluate('window.scrollTo(0, document.querySelector(".downloads-carousel").getBoundingClientRect().top + scrollY - 160)');
+    await writeFile(join(artifacts, `carousel-${theme}-desktop.png`), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  }
+  // An Android phone opens on the Android card; side cards peek in at the edges and nothing overflows.
+  await browser.resize(390, 844);
+  await browser.call('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' });
+  await browser.evaluate('window.downloadBeforeReload=true');
+  await browser.call('Page.reload');
+  await wait('!window.downloadBeforeReload && Boolean(document.querySelector(".downloads-carousel a.downloads-button")) && !document.querySelector(".ilbi-loading")');
+  await wait(centred('android'));
+  assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
+  assert.equal(await browser.evaluate('(() => { const r = document.querySelector("article[data-platform=linux]").getBoundingClientRect(); return r.right > 0 && r.right < 60; })()'), true, 'The previous card peeks in at the left edge');
+  for (const theme of ['light', 'dark']) {
+    await browser.evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
+    await new Promise(resolve => setTimeout(resolve, 500)); // let colour transitions finish before the picture
+    await browser.evaluate('window.scrollTo(0, document.querySelector(".downloads-carousel").getBoundingClientRect().top + scrollY - 120)');
+    await writeFile(join(artifacts, `carousel-${theme}-phone.png`), Buffer.from((await browser.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  }
+  await browser.evaluate('document.documentElement.dataset.theme="light"');
+  await browser.call('Emulation.setUserAgentOverride', { userAgent: '' });
+  await browser.resize(1280, 1000);
 
   // Authenticated in-app scenario: tabs navigation, check for updates, and tab switching
   await browser.evaluate(`
@@ -170,7 +228,7 @@ try {
   await browser.evaluate('document.querySelector(".updates-switch-btn").click()');
   await wait('Boolean(document.querySelector("#panel-downloads"))');
   assert.equal(await browser.evaluate('Boolean(document.querySelector("#tab-downloads.active"))'), true);
-  assert.equal(await browser.evaluate('Boolean(document.querySelector(".downloads-grid"))'), true);
+  assert.equal(await browser.evaluate('Boolean(document.querySelector(".downloads-carousel"))'), true);
 
   // Switch back to updates tab via top tab pill
   await browser.evaluate('document.querySelector("#tab-updates").click()');
@@ -182,7 +240,7 @@ try {
   await wait('document.querySelector(".updates-status-title")?.textContent === "Rasmiy yuklamalar tekshirildi"');
   assert.equal(await browser.evaluate('document.body.innerText.includes("Siz ILBI ning eng so‘nggi talqinidan foydalanmoqdasiz")'), false, 'The browser cannot attest an installed native package version');
 
-  console.log(JSON.stringify({ passed: true, scenarios: ['landing download link', 'anonymous desktop and phone default to updates', 'four platform shortcuts and anchor navigation', 'versioned Windows and Linux links', 'Linux installation guide and legacy direct link', 'preview label', 'published Android APK and unpublished iOS with browser fallback', 'separate published Android/iOS links and mobile build', 'phone packages before desktop packages on phone', 'missing release', 'offline and retry', 'retry controls in light/dark desktop/mobile themes', 'disabled retry during request', 'older feed without Linux', 'authenticated browser catalogue check without claiming installed-native currency', 'authenticated tab switching'], artifacts }));
+  console.log(JSON.stringify({ passed: true, scenarios: ['landing download link', 'anonymous desktop and phone default to updates', 'three platform shortcuts with system marks and anchor navigation', 'no iPhone/iPad card even when the feed lists one', 'no preview label', 'carousel: opens on the visitor system or linked card, arrows, keys, pills and focus centre a card, light/dark desktop and Android phone', 'versioned Windows and Linux links', 'Linux installation guide and legacy direct link', 'published Android APK and mobile build', 'missing release', 'offline and retry', 'retry controls in light/dark desktop/mobile themes', 'disabled retry during request', 'older feed without Linux', 'authenticated browser catalogue check without claiming installed-native currency', 'authenticated tab switching'], artifacts }));
 
 } catch (error) {
   console.error('Browser errors:', browser?.errors);
