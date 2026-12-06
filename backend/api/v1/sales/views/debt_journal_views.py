@@ -141,8 +141,7 @@ class DebtPaymentJournalExportView(SalesAPIView):
         DebtJournalQuerySerializer(data=request.query_params).is_valid(raise_exception=True)
         params = request.query_params
         payments = filtered_debt_payments(self.tenant, params)
-        count = payments.count()
-        if count > MAX_EXPORT_ROWS:
+        if payments.count() > MAX_EXPORT_ROWS:
             raise ValidationError("Eksport 20 000 qatordan oshdi. Sana yoki boshqa filtrlarni toraytiring.")
         by_kind = (
             payments.order_by().values("currency", "is_correction", "payment_type").annotate(total=Sum("amount"))
@@ -177,7 +176,6 @@ class DebtPaymentJournalExportView(SalesAPIView):
         ]
         if params.get("kind") in ENTRY_KINDS:
             details.append(("Yozuvlar", ENTRY_KINDS[params["kind"]]))
-        details.append(("Yozuvlar soni", f"{count} ta"))
         return excel_response(
             ["Vaqt (Toshkent)", "Mijoz / hamkor", "Telefon", "Yozuv", "To‘lov turi", "Summa", "Valyuta", "Kurs",
              "So‘m qarziga o‘tdi", "Qabul qilgan do‘kon", "Qabul qildi", "Izoh"],
