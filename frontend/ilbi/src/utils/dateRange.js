@@ -121,3 +121,16 @@ export function rangeFileName(base, dateFrom, dateTo, extra = '') {
   const period = dateFrom || dateTo ? `-${days.join('-')}` : '';
   return `${base}${period}${extra ? `-${extra}` : ''}.xlsx`;
 }
+
+/**
+ * The days a remembered filter choice means today: "all" (no limit), a preset that rolls over
+ * with the days, or fixed "custom" days (a broken remembered range means no limit).
+ */
+export function rangeOfChoice(preset, dateFrom, dateTo, todayKey) {
+  if (!preset || preset === 'all') return { dateFrom: '', dateTo: '' };
+  if (preset === 'custom') {
+    const range = { dateFrom: dateFrom || '', dateTo: dateTo || '' };
+    return rangeProblem(range.dateFrom, range.dateTo, { optional: true }) ? { dateFrom: '', dateTo: '' } : range;
+  }
+  return presetRange(preset, todayKey);
+}

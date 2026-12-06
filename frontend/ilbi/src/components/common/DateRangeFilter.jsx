@@ -10,8 +10,10 @@ import './DateRangeFilter.css';
  * an optional "Barcha vaqt", and "Sana tanlash" with two calendars for any from–to range.
  *
  * `value` is `{ dateFrom, dateTo }` as shop-day keys ("" for an open end when `allowAll`).
- * `onChange` only ever receives a range the server will accept; while a hand-picked range is
- * incomplete or wrong it stays here, with the reason shown under the calendars.
+ * `onChange(range, { preset })` only ever receives a range the server will accept; while a
+ * hand-picked range is incomplete or wrong it stays here, with the reason shown under the
+ * calendars. `preset` names the pill that was chosen ("all", a preset's value, or "custom"), so a
+ * page can remember "Bugun" as today rather than as a fixed day.
  */
 export default function DateRangeFilter({
   value,
@@ -34,10 +36,10 @@ export default function DateRangeFilter({
   const showCustom = customOpen || draft !== null || (!everything && !preset);
   const problem = draft ? rangeProblem(draft.dateFrom, draft.dateTo, { maxDays, optional: allowAll }) : '';
 
-  const choose = range => {
+  const choose = (range, chosen) => {
     setDraft(null);
     setCustomOpen(false);
-    onChange(range);
+    onChange(range, { preset: chosen });
   };
 
   const pickEnd = (end, picked) => {
@@ -47,7 +49,7 @@ export default function DateRangeFilter({
       return;
     }
     setDraft(null);
-    onChange(next);
+    onChange(next, { preset: 'custom' });
   };
 
   const pill = (key, text, active, onClick) => (
@@ -60,9 +62,9 @@ export default function DateRangeFilter({
   return (
     <div className={`date-range-filter${compact ? ' is-compact' : ''}`} data-testid="date-range-filter">
       <div className="date-range-pills" role="group" aria-label={label}>
-        {allowAll && pill('all', 'Barcha vaqt', everything && !showCustom, () => choose({ dateFrom: '', dateTo: '' }))}
+        {allowAll && pill('all', 'Barcha vaqt', everything && !showCustom, () => choose({ dateFrom: '', dateTo: '' }, 'all'))}
         {presets.map(option => pill(option.value, option.label, preset === option.value && !showCustom,
-          () => choose(presetRange(option.value, today))))}
+          () => choose(presetRange(option.value, today), option.value)))}
         {pill('custom', <><CalendarDays size={14} aria-hidden="true" /> Sana tanlash</>, showCustom,
           () => setCustomOpen(open => !open))}
       </div>
