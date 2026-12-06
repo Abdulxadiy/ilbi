@@ -11,9 +11,10 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from api.pagination import StandardResultsSetPagination
-from api.permissions import HasEmployeePermission
+from api.permissions import HasEmployeePermission, IsOwner
 from api.query_params import positive_id
 from api.v1.inventory.document_serializers import (
+    _user_name,
     WarehouseDocumentCancelSerializer,
     WarehouseDocumentDetailSerializer,
     WarehouseDocumentListSerializer,
@@ -21,7 +22,14 @@ from api.v1.inventory.document_serializers import (
 )
 from api.v1.inventory.idempotency import keyed_inventory_mutation
 from apps.accounts.services.permission_service import PermissionService
-from apps.core.spreadsheets import MONEY_FORMAT, QUANTITY_FORMAT, excel_response
+from apps.core.spreadsheets import (
+    INTEGER_FORMAT,
+    MAX_EXPORT_ROWS,
+    MONEY_FORMAT,
+    QUANTITY_FORMAT,
+    XLSX_MIME,
+    excel_response,
+)
 from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
 from apps.inventory.services.supplier_ledger_service import document_payments
@@ -74,24 +82,8 @@ class _DocumentView(InventoryAPIView):
     def get_document(self, document_id):
         return get_object_or_404(WarehouseDocument, pk=document_id, tenant=self.tenant)
 
-
-def _parse_date(value, name):
-    if not value:
-        return None
-    try:
-        return date.fromisoformat(value)
-    except ValueError:
-        raise ValidationError({name: "Sana YYYY-MM-DD ko‘rinishida bo‘lsin."}) from None
-
-
-class WarehouseDocumentListCreateView(_DocumentView):
-    """GET a page of documents; POST a new draft. A draft changes no stock."""
-
-    permission_classes = [HasEmployeePermission]
-    permission_map = {"GET": "inventory.view_stock", "POST": ANY_DOCUMENT_WRITE}
-
-    @extend_schema(responses={200: WarehouseDocumentListSerializer(many=True)})
-    def get(self, request):
+    def filtered(self, request):
+        """The documents of the list's filters (kind, status, supplier, days, payment, search), newest first."""
         documents = document_queryset(self.tenant).annotate(lines_count=Count("lines"))
         params = request.query_params
         kind = params.get("kind")
@@ -109,6 +101,8 @@ class WarehouseDocumentListCreateView(_DocumentView):
             documents = documents.filter(supplier_id=supplier_id)
         date_from = _parse_date(params.get("date_from"), "date_from")
         date_to = _parse_date(params.get("date_to"), "date_to")
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo‘lmasin."})
         if date_from:
             documents = documents.filter(created_at__date__gte=date_from)
         if date_to:
@@ -125,37 +119,7 @@ class WarehouseDocumentListCreateView(_DocumentView):
             if _allowed(request, self, "inventory.view_supplier"):
                 match |= Q(supplier__name__icontains=search) | Q(supplier_name__icontains=search)
             documents = documents.filter(match)
-        documents = documents.order_by("-created_at", "-pk")
-        paginator = StandardResultsSetPagination()
-        page = paginator.paginate_queryset(documents, request)
-        ids = [document.pk for document in page]
-        # Each line is rounded to cents first, exactly like the document and the supplier's balance.
-        # A stocktake's sum is its net difference: surplus minus shortage.
-        moved = Case(
-            When(expected_quantity__isnull=False, then=F("quantity") - F("expected_quantity")),
-            default=F("quantity"),
-            output_field=DecimalField(max_digits=15, decimal_places=3),
-        )
-        cost = Round(
-            ExpressionWrapper(moved * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)),
-            2,
-        )
-        totals = {}
-        rows = (
-            WarehouseDocumentLine.objects.filter(document_id__in=ids, cost_price__isnull=False)
-            .values("document_id", "product_variant__product__category__currency")
-            .annotate(total=Sum(cost))
-        )
-        for row in rows:
-            currency = row["product_variant__product__category__currency"]
-            totals.setdefault(row["document_id"], {})[currency] = Decimal(row["total"]).quantize(Decimal("0.01"))
-        context = {
-            "request": request,
-            "document_cost_totals": totals,
-            "document_payments": document_payments(self.tenant, page),
-        }
-        data = WarehouseDocumentListSerializer(page, many=True, context=context).data
-        return paginator.get_paginated_response(data)
+        return documents.order_by("-created_at", "-pk")
 
     def _filter_payment(self, documents, wanted):
         """``open`` (unpaid or part paid), ``overdue`` (open and past its due date) or ``paid``."""
@@ -173,6 +137,63 @@ class WarehouseDocumentListCreateView(_DocumentView):
         )
         ids = [pk for pk, info in known.items() if (info["status"] == "paid") == (wanted == "paid")]
         return documents.filter(pk__in=ids)
+
+
+def _parse_date(value, name):
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ValidationError({name: "Sana YYYY-MM-DD ko‘rinishida bo‘lsin."}) from None
+
+
+def line_cost():
+    """A line's cost rounded to cents first, exactly like the document and the supplier's balance.
+    A stocktake line counts its difference: surplus minus shortage."""
+    moved = Case(
+        When(expected_quantity__isnull=False, then=F("quantity") - F("expected_quantity")),
+        default=F("quantity"),
+        output_field=DecimalField(max_digits=15, decimal_places=3),
+    )
+    return Round(
+        ExpressionWrapper(moved * F("cost_price"), output_field=DecimalField(max_digits=28, decimal_places=5)),
+        2,
+    )
+
+
+def document_cost_totals_by_id(ids):
+    """{document id: {currency: cost}} of the given documents."""
+    totals = {}
+    rows = (
+        WarehouseDocumentLine.objects.filter(document_id__in=ids, cost_price__isnull=False)
+        .values("document_id", "product_variant__product__category__currency")
+        .annotate(total=Sum(line_cost()))
+    )
+    for row in rows:
+        currency = row["product_variant__product__category__currency"]
+        totals.setdefault(row["document_id"], {})[currency] = Decimal(row["total"]).quantize(Decimal("0.01"))
+    return totals
+
+
+class WarehouseDocumentListCreateView(_DocumentView):
+    """GET a page of documents; POST a new draft. A draft changes no stock."""
+
+    permission_classes = [HasEmployeePermission]
+    permission_map = {"GET": "inventory.view_stock", "POST": ANY_DOCUMENT_WRITE}
+
+    @extend_schema(responses={200: WarehouseDocumentListSerializer(many=True)})
+    def get(self, request):
+        documents = self.filtered(request)
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(documents, request)
+        context = {
+            "request": request,
+            "document_cost_totals": document_cost_totals_by_id([document.pk for document in page]),
+            "document_payments": document_payments(self.tenant, page),
+        }
+        data = WarehouseDocumentListSerializer(page, many=True, context=context).data
+        return paginator.get_paginated_response(data)
 
     @extend_schema(request=WarehouseDocumentWriteSerializer, responses={201: WarehouseDocumentDetailSerializer})
     @keyed_inventory_mutation("document", "document.create")
@@ -204,6 +225,154 @@ class WarehouseDocumentListCreateView(_DocumentView):
         except WarehouseDocumentError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(render_document(document, request, self.tenant), status=status.HTTP_201_CREATED)
+
+
+PAYMENT_LABELS = {"paid": "To‘langan", "partial": "Qisman to‘langan", "unpaid": "To‘lanmagan"}
+PAYMENT_FILTER_LABELS = {"open": "To‘lanmagan va qisman", "overdue": "Muddati o‘tgan", "paid": "To‘langan"}
+DOCUMENT_HEADERS = [
+    "Raqam", "Turi", "Holat", "Ta’minotchi", "Faktura", "Faktura sanasi", "Qatorlar", "Valyuta", "Summa",
+    "To‘langan", "Qoldiq", "To‘lov holati", "To‘lov muddati", "Tuzdi", "Yaratilgan", "Yakunlangan", "Izoh",
+]
+
+
+class WarehouseDocumentListExportView(_DocumentView):
+    """The documents list as an Excel file, with the list's filters (owner only)."""
+
+    permission_classes = [IsOwner, HasEmployeePermission]
+    required_permission = "inventory.view_stock"
+    http_method_names = ["get", "head", "options"]
+
+    @extend_schema(responses={(200, XLSX_MIME): OpenApiTypes.BINARY})
+    def get(self, request):
+        documents = self.filtered(request)
+        count = documents.count()
+        if count > MAX_EXPORT_ROWS:
+            raise ValidationError("Eksport 20 000 qatordan oshdi. Sana yoki boshqa filtrlarni toraytiring.")
+        today = timezone.localdate()
+
+        def payment_label(document, payment):
+            if not payment:
+                return ""
+            if payment["status"] != "paid" and document.payment_due_on and document.payment_due_on < today:
+                return "Muddati o‘tgan"
+            return PAYMENT_LABELS.get(payment["status"], "")
+
+        def rows():
+            ids = list(documents.values_list("pk", flat=True))
+            for start in range(0, len(ids), 500):
+                chunk = list(document_queryset(self.tenant).annotate(lines_count=Count("lines"))
+                             .filter(pk__in=ids[start:start + 500]).order_by("-created_at", "-pk"))
+                totals = document_cost_totals_by_id([document.pk for document in chunk])
+                payments = document_payments(self.tenant, chunk)
+                for document in chunk:
+                    payment = payments.get(document.pk)
+                    supplier = document.supplier_name if document.status == WarehouseDocument.STATUS_COMPLETED else (
+                        document.supplier.name if document.supplier_id else "")
+                    sums = totals.get(document.pk, {})
+                    for currency in sorted(sums) or [""]:
+                        paid = payment["paid"].get(currency) if payment else None
+                        owed = payment["amounts"].get(currency) if payment else None
+                        yield [
+                            document.display_number,
+                            document.get_kind_display(),
+                            document.get_status_display(),
+                            supplier,
+                            document.invoice_number,
+                            document.invoice_date,
+                            document.lines_count,
+                            currency,
+                            sums.get(currency),
+                            paid,
+                            owed - paid if owed is not None and paid is not None else None,
+                            payment_label(document, payment),
+                            document.payment_due_on,
+                            _user_name(document.created_by),
+                            document.created_at,
+                            document.completed_at,
+                            document.note,
+                        ]
+
+        params = request.query_params
+        details = []
+        if params.get("search"):
+            details.append(("Qidiruv", params["search"]))
+        if params.get("kind") in dict(WarehouseDocument.KIND_CHOICES):
+            details.append(("Hujjat turi", dict(WarehouseDocument.KIND_CHOICES)[params["kind"]]))
+        if params.get("status") in dict(WarehouseDocument.STATUS_CHOICES):
+            details.append(("Holat", dict(WarehouseDocument.STATUS_CHOICES)[params["status"]]))
+        if params.get("payment") in PAYMENT_FILTER_LABELS:
+            details.append(("To‘lov holati", PAYMENT_FILTER_LABELS[params["payment"]]))
+        if params.get("supplier_id"):
+            from apps.inventory.models import Supplier
+
+            name = Supplier.objects.filter(tenant=self.tenant, pk=params["supplier_id"]).values_list("name", flat=True).first()
+            details.append(("Ta’minotchi", name or "Topilmadi"))
+        from api.v1.exports import period_text
+
+        period = period_text(params.get("date_from"), params.get("date_to"))
+        if period:
+            details.append(("Davr", period))
+        kinds = dict(WarehouseDocument.KIND_CHOICES)
+        by_kind = (
+            WarehouseDocumentLine.objects.filter(document__in=documents.order_by().values("pk"), cost_price__isnull=False)
+            .values("document__kind", "product_variant__product__category__currency")
+            .annotate(total=Sum(line_cost()))
+            .order_by("document__kind", "product_variant__product__category__currency")
+        )
+        counted = (
+            WarehouseDocument.objects.filter(pk__in=documents.order_by().values("pk"))
+            .values("kind").annotate(rows=Count("pk")).order_by("kind")
+        )
+        summed = {header: DOCUMENT_HEADERS.index(header) for header in ("To‘langan", "Qoldiq")}
+        if params.get("kind") in kinds:  # One kind: its sums add up to something real.
+            summed["Summa"] = DOCUMENT_HEADERS.index("Summa")
+        money = ["Summa", "To‘langan", "Qoldiq"]
+        return excel_response(
+            DOCUMENT_HEADERS,
+            rows(),
+            "ilbi-ombor-hujjatlari.xlsx",
+            "Ombor hujjatlari",
+            formats={"Raqam": "@", "Faktura": "@", "Qatorlar": INTEGER_FORMAT, **dict.fromkeys(money, MONEY_FORMAT)},
+            widths={"Raqam": 14, "Turi": 22, "Holat": 16, "Ta’minotchi": 28, "Faktura": 18, "Qatorlar": 12,
+                    "Valyuta": 11, "To‘lov holati": 18, "Tuzdi": 22, "Yaratilgan": 20, "Yakunlangan": 20, "Izoh": 36},
+            heading=True,
+            report={
+                "tenant": self.tenant.name,
+                "heading": "Ombor hujjatlari",
+                "scope": "Joriy filtrlarga mos barcha hujjatlar",
+                "heading_details": details,
+                "details": [*details, ("Hujjatlar soni", count)],
+                "groups": [{
+                    "title": "Hujjatlar · valyutalar bo‘yicha",
+                    "key": DOCUMENT_HEADERS.index("Valyuta"),
+                    "columns": {index: header for header, index in summed.items()},
+                }],
+                "footer": [0],
+                "sections": [
+                    {
+                        "title": "Turlar bo‘yicha summa",
+                        "lines": [
+                            (f"{kinds.get(row['document__kind'], row['document__kind'])} · "
+                             f"{row['product_variant__product__category__currency']}", row["total"])
+                            for row in by_kind
+                        ],
+                    },
+                    {
+                        "title": "Turlar bo‘yicha soni",
+                        "value_header": "Soni",
+                        "format": INTEGER_FORMAT,
+                        "lines": [(kinds.get(row["kind"], row["kind"]), row["rows"]) for row in counted],
+                    },
+                ],
+                "notes": [
+                    ("Qator", "Har hujjat uchun valyutasi bo‘yicha bitta qator (ikki valyutali hujjat ikki qator)."),
+                    ("Summa", "Kirim narxi bo‘yicha; inventarizatsiyada ortiqcha minus kamomad."),
+                    ("To‘langan, qoldiq", "Faqat ta’minotchili yakunlangan kirim uchun: shu hujjatga tushgan to‘lov va qolgan qarz."),
+                    ("Jami", "Summa jamisi faqat bitta hujjat turi tanlanganda chiqadi: turli turlarni qo‘shib bo‘lmaydi."),
+                    ("Sana", "Hujjat yaratilgan kun; vaqtlar Toshkent vaqti bo‘yicha."),
+                ],
+            },
+        )
 
 
 class WarehouseDocumentDetailView(_DocumentView):
