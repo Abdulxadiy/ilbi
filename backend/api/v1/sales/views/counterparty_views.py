@@ -54,7 +54,7 @@ class CounterpartyListCreateView(SalesAPIView):
             to_attr='prefetched_payments',
         )
         qs = filtered_counterparties(self.tenant, request.query_params, today=today).select_related(
-            'target_tenant',
+            'target_tenant', 'debt_limit',
         ).prefetch_related(payments_prefetch)
         if request.query_params.get('page'):
             from api.pagination import StandardResultsSetPagination
@@ -112,7 +112,7 @@ class CounterpartyDetailView(SalesAPIView):
             to_attr='prefetched_payments'
         )
         cp = get_object_or_404(
-            Counterparty.objects.prefetch_related(payments_prefetch),
+            Counterparty.objects.select_related('debt_limit').prefetch_related(payments_prefetch),
             pk=pk,
             tenant=self.tenant
         )
