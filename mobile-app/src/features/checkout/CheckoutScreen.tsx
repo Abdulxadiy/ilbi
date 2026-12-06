@@ -21,6 +21,8 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { formError } from '../../api/validation';
 import { Input } from '../../components/ui/Input';
 import { failureDetails } from '../../api/errors';
+import { debtLimitRefusal, type DebtLimitRefusal } from './debtLimit';
+import { DebtLimitLine, OverLimitPanel } from './DebtLimitPanel';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt';
 
@@ -46,7 +48,8 @@ const CheckoutBody: React.FC = () => {
   const [expiryConsent, setExpiryConsent] = useState('');
   const validation = useFormErrors();
   const paymentMethod = payment.method, cashReceivedStr = payment.cashReceived;
-  const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); };
+  const [overLimit, setOverLimit] = useState<DebtLimitRefusal | null>(null);
+  const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); setOverLimit(null); };
   const setCashReceivedStr = (value: string) => { setPayment({ cashReceived: value }); validation.clear('cash_received'); };
   const [loading, setLoading] = useState(false);
   const [confirmedSale, setConfirmedSale] = useState<any | null>(null);
@@ -66,9 +69,11 @@ const CheckoutBody: React.FC = () => {
       setCompletionWarning('Savdo serverda tasdiqlandi, qurilmaga yozish yakunlanmadi. Savdoni qayta yaratmang. ' + (failureDetails(error).message || 'Qayta saqlang.'));
     }
   };
-  const handleCompleteSale = async () => {
+  // allowOverLimit: sent again after the server refused a credit sale past the customer's
+  // limit (F-30) and a user who may confirm it did; the server ignores it from anyone else.
+  const handleCompleteSale = async (allowOverLimit = false) => {
     if (submitting.current) return;
-    validation.clear();
+    validation.clear(); setOverLimit(null);
     if (!ready || !cartId) { setError('Savat qoralamasi tayyor emas.'); return; }
     if (!items.length) { setError('Savat bo‘sh'); return; }
     if (paymentMethod === 'debt' && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
@@ -81,6 +86,7 @@ const CheckoutBody: React.FC = () => {
     const payload = {
       is_partner_sale: partner, payment_type: paymentMethod, counterparty_id: customer?.id || null,
       ...(paymentMethod === 'debt' ? { debt_due_date: payment.dueDate || null } : {}),
+      ...(allowOverLimit ? { allow_over_limit: true } : {}),
       items: items.map(i => ({ product_variant_id: i.variantId, quantity: i.quantity, unit_price: i.unitPrice })),
     };
     try {
@@ -116,7 +122,9 @@ const CheckoutBody: React.FC = () => {
         try { await rejectFinancialIdentity(operation, user.id, activeTenant.id, identity, details.message); }
         catch { storageFailure = ' Amalning rad etilgan holati qurilmaga yozilmadi; avvalgi yozuv saqlandi.'; }
       }
-      setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
+      const refusal = debtLimitRefusal(err);
+      if (refusal) { setOverLimit(refusal); setError(storageFailure.trim() || null); }
+      else setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
     } finally { submitting.current = false; setLoading(false); }
   };
 
@@ -358,6 +366,7 @@ const CheckoutBody: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        {paymentMethod === 'debt' ? <DebtLimitLine customer={customer} total={payableTotal} /> : null}
         {paymentMethod === 'debt' && <Input label="Qarzni qaytarish sanasi (ixtiyoriy)" accessibilityLabel="Qarzni qaytarish sanasi" placeholder="YYYY-MM-DD" value={payment.dueDate} error={validation.errors.debt_due_date} onChangeText={dueDate => { setPayment({ dueDate }); validation.clear('debt_due_date'); }} maxLength={10} />}
         {/* Cash Received Input & Change (For Cash) */}
         {paymentMethod === 'cash' ? (
@@ -414,6 +423,7 @@ const CheckoutBody: React.FC = () => {
           />
         </View>
 
+        {overLimit ? <OverLimitPanel refusal={overLimit} customerName={customer?.name} loading={loading} onConfirm={() => { void handleCompleteSale(true); }} onDismiss={() => setOverLimit(null)} /> : null}
         {error && error !== quoteState.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text> : null}
 
         {/* Complete Sale Button */}
@@ -422,7 +432,7 @@ const CheckoutBody: React.FC = () => {
           size="lg"
           fullWidth
           loading={loading}
-          onPress={handleCompleteSale}
+          onPress={() => { void handleCompleteSale(); }}
           style={styles.submitBtn}
         />
       </ScrollView>

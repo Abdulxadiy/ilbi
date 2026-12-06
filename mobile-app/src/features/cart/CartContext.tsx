@@ -30,6 +30,9 @@ export interface SelectedCustomer {
   targetTenantId?: number | null;
   targetTenantName?: string;
   debtDueDate?: string | null;
+  // Credit limit (F-30) and UZS debt when the customer was chosen; the server checks again.
+  debtBalanceUzs?: string;
+  debtLimitUzs?: string | null;
 }
 
 interface CartContextType {
