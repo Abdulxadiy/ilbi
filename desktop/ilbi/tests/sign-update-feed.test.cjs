@@ -23,7 +23,9 @@ test('a new key is written only to its file, for its owner alone, and never repl
   const path = join(directory, 'update-signing.pem');
   assert.equal(await run(['new-key', path], { log }), 0);
   assert.match(await readFile(path, 'utf8'), /^-----BEGIN PRIVATE KEY-----/);
-  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  // Windows has no owner/group/other mode bits (Node reports 0o666 for any writable file);
+  // there the folder's access list decides, as for the saved logins (login-credentials.test.cjs).
+  if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
   assert.match(lines.at(-1), /UPDATE_SIGNING_KEYS in updater\.cjs: [A-Za-z0-9+/]{43}=$/);
   assert(!lines.join('\n').includes('PRIVATE KEY'), 'The private key is never printed');
   await assert.rejects(run(['new-key', path], { log }), /EEXIST/);
