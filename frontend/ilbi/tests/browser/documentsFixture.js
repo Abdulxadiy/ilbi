@@ -291,13 +291,18 @@ export function installDocumentsFixture() {
       }
     }
 
+    if (path === '/api/v1/inventory/documents/export/') {
+      return new Response(new Blob(['hujjatlar']), { status: 200, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } });
+    }
     if (path === '/api/v1/inventory/documents/') {
       if (method === 'GET') {
         if (!page) return json({ detail: 'Ro‘yxat juda katta.', code: 'pagination_required' }, 400);
         const kind = params.get('kind'), state = params.get('status'), supplierId = Number(params.get('supplier_id') || 0);
-        const wanted = params.get('payment');
+        const wanted = params.get('payment'), from = params.get('date_from'), to = params.get('date_to');
+        const shopDay = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date(value));
         const rows = [...qa.docs.values()]
           .filter(row => (!kind || kind === 'all' || row.kind === kind) && (!state || state === 'all' || row.status === state))
+          .filter(row => (!from || shopDay(row.created_at) >= from) && (!to || shopDay(row.created_at) <= to))
           .filter(row => !supplierId || row.supplier === supplierId)
           .sort((a, b) => b.id - a.id)
           .map(listRow)
