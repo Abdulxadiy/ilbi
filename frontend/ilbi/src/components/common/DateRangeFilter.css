@@ -1,0 +1,103 @@
+/* One date filter for every page: preset pills, then two calendars for any range. */
+.date-range-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.date-range-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-chip);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm, 8px);
+}
+
+.date-range-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-xs, 6px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.date-range-pill:hover {
+  background: var(--bg-chip-hover, rgba(127, 127, 127, 0.12));
+  color: var(--text-primary);
+}
+
+.date-range-pill.is-active {
+  background: var(--primary);
+  color: var(--text-on-primary, #fff);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.date-range-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.date-range-custom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* A label stays beside its own calendar when the row wraps. */
+.date-range-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-range-end {
+  min-width: 36px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.date-range-caption {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.date-range-problem {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--danger, #b91c1c);
+}
+
+.date-range-filter.is-compact .date-range-pill {
+  min-height: 28px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .date-range-pills,
+  .date-range-custom {
+    width: 100%;
+  }
+
+  .date-range-field {
+    flex: 1 1 100%;
+  }
+
+  .date-range-pill {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

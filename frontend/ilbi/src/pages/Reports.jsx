@@ -4,16 +4,16 @@ import { analyticsApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
 import IlbiLoader from '../components/common/IlbiLoader';
+import DateRangeFilter from '../components/common/DateRangeFilter';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { downloadFile } from '../utils/downloadFile';
 import { formatDate, formatMoney, formatNumber, shopDayKey, weekdayName } from '../utils/displayFormat';
 import {
   COLUMN_GROUPS,
-  PERIOD_PRESETS,
+  MAX_REPORT_DAYS,
   REPORT_COLUMNS,
   activeDays,
   periodProblem,
-  presetOf,
   presetRange,
   reportFileName,
 } from '../utils/dailySummary';
@@ -137,7 +137,6 @@ export default function Reports() {
   // While the next period loads, the last answer for this shop stays on screen, dimmed.
   const report = !problem && result.tenantId === tenantId ? result.report : null;
   const days = report ? (onlyActive ? activeDays(report.days) : report.days) : [];
-  const preset = presetOf(dateFrom, dateTo, shopDayKey());
   const totals = report?.totals;
 
   const onExcel = async () => {
@@ -166,26 +165,8 @@ export default function Reports() {
             <FileSpreadsheet size={16} /> {exporting ? 'Tayyorlanmoqda...' : 'Excel'}
           </button>
         </div>
-        <div role="group" aria-label="Davr" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {PERIOD_PRESETS.map(option => (
-            <button key={option.value} type="button" aria-pressed={preset === option.value}
-              className={preset === option.value ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 12px' }}
-              onClick={() => setPeriod(presetRange(option.value, shopDayKey()))}>
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <DateRangeFilter value={period} onChange={setPeriod} maxDays={MAX_REPORT_DAYS} label="Davr" />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13 }}>Dan</span>
-            <input className="input-field" type="date" value={dateFrom} aria-label="Davr boshi"
-              onChange={event => setPeriod(current => ({ ...current, dateFrom: event.target.value }))} />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13 }}>Gacha</span>
-            <input className="input-field" type="date" value={dateTo} aria-label="Davr oxiri"
-              onChange={event => setPeriod(current => ({ ...current, dateTo: event.target.value }))} />
-          </label>
           <div role="radiogroup" aria-label="Valyuta" style={{ display: 'flex', gap: 6 }}>
             {['UZS', 'USD'].map(code => (
               <button key={code} type="button" role="radio" aria-checked={currency === code}
