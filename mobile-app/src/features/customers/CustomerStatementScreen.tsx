@@ -17,6 +17,7 @@ import { formatAmount } from '../reports/model';
 import { parseSavedSale, saleStatuses } from '../sales/model';
 import { parseCustomer, parseCustomerPayment } from './model';
 import { DebtAdjustmentSheet } from '../debts/DebtAdjustmentSheet';
+import { DebtLimitSection } from './DebtLimitSection';
 import type { AdjustmentKind } from '../debts/adjustmentModel';
 import { parseMoneyMinor } from '../../domain/money';
 
@@ -52,6 +53,7 @@ function CustomerStatement({ customerId }: { customerId: number }) {
         <Text style={{ color: colors.text, fontWeight: '600' }}>Amaldagi balans: {formatAmount(profile.data.debt_balance_uzs)} UZS / {formatAmount(profile.data.debt_balance_usd)} USD</Text>
         <Notice>Musbat — mijoz qarzi; manfiy — mijoz haqqi.</Notice>
         {profile.data.debt_due_date ? <Notice>Qarz muddati: {profile.data.debt_due_date}</Notice> : null}
+        <DebtLimitSection customerId={customerId} />
         {profile.data.is_active && user?.role === 'owner' && can('sales.correct_debt_payment') && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(parseMoneyMinor(profile.data.debt_balance_uzs, true) < 0 || parseMoneyMinor(profile.data.debt_balance_usd, true) < 0) && <Button title="Mijoz haqqini qaytarish" variant="secondary" onPress={() => setAdjustment('credit_refund')} />}
           <Button title="Qarz hisobini tuzatish" variant="secondary" onPress={() => setAdjustment('correction')} />

@@ -31,6 +31,7 @@ beforeEach(() => {
   mockUser = { id: 7, role: 'owner', terms_accepted: true, tenants: [mockTenant, { ...mockTenant, id: 2 }] };
   mockParams = { id: '1' };
   jest.mocked(request).mockImplementation(async (path, options) => {
+    if (path.includes('/debt-limits/')) return { counterparty_id: 1, counterparty_name: 'Ali', limit_uzs: null, debt_uzs: '70.00', available_uzs: null, updated_at: null, updated_by_name: null, can_manage: false };
     if (path.includes('/payments/')) return page([payment()]);
     if (path.includes('/sales/?')) return { ...page([sale()]), summary: { total_sales_count: 3, debt_sales_count: 2, payments_count: 4, total_spent_uzs: '80.00', total_spent_usd: null } };
     if (options?.method === 'POST' || options?.method === 'PATCH') return customer(options.body);
