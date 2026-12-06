@@ -5,7 +5,10 @@
 // supplier directory with balances, a payment whose answer is lost and is sent again with
 // the same key, the reconciliation statement and an owner's correction, and a clerk who sees
 // neither purchase prices nor suppliers and cannot wipe a saved price by re-saving.
+// Set DOCUMENTS_SHOTS to a folder for a screenshot of the suppliers' Excel dialog.
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
@@ -290,6 +293,31 @@ try {
   assert.deepEqual({ ...corrected.body, idempotency_key: 'uuid' }, { kind: 'correction', amount: '-1000.00', currency: 'UZS', note: 'Akt bo‘yicha farq', occurred_on: null, idempotency_key: 'uuid' });
   assert.match((await browser.evaluate(`[...document.querySelectorAll('[data-testid="statement-rows"] tbody tr')].at(-1).textContent`)).replace(/\u00a0/g, ' '), /Tuzatish.*1 000 UZS.*999 000 UZS qarzimiz/);
   await wait(`document.querySelector('[data-testid="supplier-balance"]')?.textContent.replace(/\\u00a0/g, ' ') === '999 000 UZS qarzimiz'`);
+  // The statement's own calendar: a preset asks the ledger for its days.
+  const month = presetRange('month', shopDayKey());
+  await click('[data-testid="supplier-statement"] [data-testid="date-range-filter"] button', 'Shu oy');
+  await wait(`documentsQA.requests.some(row => row.path === '/api/v1/inventory/supplier-directory/3/ledger/' && row.query.includes('date_from=${month.dateFrom}&date_to=${month.dateTo}'))`);
+  await browser.evaluate(`document.querySelector('dialog[open] button[aria-label="Yopish"]').click()`);
+  await wait(`!document.querySelector('dialog[open]')`);
+
+  // The owner's Excel of all suppliers: the list's filters, and the days picked for the turnover.
+  await click('button', 'Excel: hisob-kitob');
+  await wait(`Boolean(document.querySelector('dialog[open] [data-testid="supplier-balances-export"]'))`);
+  await click('dialog[open] [data-testid="date-range-filter"] button', 'O‘tgan oy');
+  if (process.env.DOCUMENTS_SHOTS) {
+    await browser.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style id="qa-shot">.toast-container,.help-launcher{display:none!important}</style>')`);
+    await delay(300);
+    const shot = await browser.call('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(process.env.DOCUMENTS_SHOTS, '20-taminotchilar-hisob-kitobi-excel.png'), Buffer.from(shot.data, 'base64'));
+  }
+  await click('dialog[open] button', 'Excelga yuklash');
+  await wait(`documentsQA.requests.some(row => row.path === '/api/v1/inventory/supplier-directory/export/')`);
+  const lastMonth = presetRange('last_month', shopDayKey());
+  const [balancesFile] = await requests('GET', '^/api/v1/inventory/supplier-directory/export/');
+  // The list shows all cards that we owe money to at this point, and the file asks for the same.
+  assert.equal(balancesFile.query, `?active=all&balance=owed&date_from=${lastMonth.dateFrom}&date_to=${lastMonth.dateTo}`);
+  await browser.evaluate(`document.querySelector('dialog[open] button[aria-label="Yopish"]').click()`);
+  await wait(`!document.querySelector('dialog[open]')`);
 
   // A clerk: no prices, no suppliers, and a re-save keeps the price saved before.
   await browser.evaluate(`sessionStorage.setItem('documentsQA.clerk', '1')`);

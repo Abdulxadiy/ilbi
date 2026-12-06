@@ -6,6 +6,7 @@ import { useToast } from '../../../context/ToastContext';
 import { downloadFile } from '../../../utils/downloadFile';
 import { formatDate, formatDateTime, shopDayKey } from '../../../utils/displayFormat';
 import { printInvoiceA4 } from '../../common/InvoiceA4Modal';
+import DateRangeFilter from '../../common/DateRangeFilter';
 import IlbiLoader from '../../common/IlbiLoader';
 import Modal from '../../common/Modal';
 import { CURRENCIES, amountInput, balanceText, moneyOf, statementColumns } from './supplierMoney';
@@ -211,16 +212,9 @@ function StatementBody({ supplier, canPay, onPay, onChanged, refreshKey }) {
   return (
     <div style={{ display: 'grid', gap: 12 }} data-testid="supplier-statement">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <label style={{ display: 'grid', gap: 4 }}>
-            <span style={{ fontSize: 12 }}>Dan</span>
-            <input className="input-field" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} aria-label="Davr boshi" />
-          </label>
-          <label style={{ display: 'grid', gap: 4 }}>
-            <span style={{ fontSize: 12 }}>Gacha</span>
-            <input className="input-field" type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} aria-label="Davr oxiri" />
-          </label>
-        </div>
+        {/* Any days on the calendar, or the whole history; a reversed range never reaches the server. */}
+        <DateRangeFilter value={{ dateFrom, dateTo }} allowAll label="Davr" compact
+          onChange={range => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {canPay && <button type="button" className="btn btn-primary" onClick={onPay}><Wallet size={16} /> To‘lash</button>}
           <button type="button" className="btn btn-secondary" onClick={onExcel} disabled={!statement}><FileSpreadsheet size={16} /> Excel</button>

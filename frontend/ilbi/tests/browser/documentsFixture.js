@@ -205,6 +205,10 @@ export function installDocumentsFixture() {
         qa.historyNames = [];
         return json({ created: created.length });
       }
+      if (path === '/api/v1/inventory/supplier-directory/export/') {
+        if (!showCost) return json({ detail: 'Ruxsat yo‘q.', code: 'permission_denied' }, 403);
+        return new Response(new Blob(['hisob-kitob']), { status: 200, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } });
+      }
       if (path === '/api/v1/inventory/supplier-directory/summary/') {
         const owed = {}, advance = {}, overdue = {};
         let suppliersOwed = 0, overdueDocuments = 0;
