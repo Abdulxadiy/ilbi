@@ -102,6 +102,77 @@ def _local_day(field):
     return TruncDate(field, tzinfo=timezone.get_current_timezone())
 
 
+def period_bounds(start: date, end: date):
+    """The first and the last moment of the asked shop days."""
+    return (
+        timezone.make_aware(datetime.combine(start, time.min)),
+        timezone.make_aware(datetime.combine(end, time.max)),
+    )
+
+
+# The counting rules below are shared with the period report, so its breakdowns add up to the
+# same totals as this report and the dashboard.
+def counted_receipts(tenant, currency, since, until):
+    """Receipts in scope, by the dashboard's rule."""
+    return Sale.objects.filter(
+        tenant=tenant, currency=currency, status__in=SALE_STATUSES, created_at__range=(since, until)
+    ).order_by()
+
+
+def counted_lines(tenant, currency, since, until):
+    """Sale lines that still count, each with ``active_quantity``: what stayed sold."""
+    return (
+        SaleItem.objects.filter(
+            sale__tenant=tenant, sale__currency=currency, sale__status__in=SALE_STATUSES,
+            sale__created_at__range=(since, until),
+        )
+        .annotate(active_quantity=effective_quantity_expression())
+        .filter(active_quantity__gt=0)
+        .order_by()
+    )
+
+
+# Multiply before dividing, as the dashboard does, so a share of a line stays exact.
+def line_sales():
+    return F("active_quantity") * F("total_price") / F("quantity")
+
+
+def line_cost():
+    return F("active_quantity") * F("cost_price")
+
+
+def line_profit():
+    return F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity") - line_cost()
+
+
+def line_discount():
+    """What came off at the till (F-03), for the goods that stayed sold."""
+    return F("active_quantity") * Coalesce(item_discount_amount(), Value(ZERO)) / F("quantity")
+
+
+def returned_lines(tenant, currency, since, until):
+    """Goods sold in the period and returned later (a B2B transfer has its own flow and is left out)."""
+    return (
+        SaleItem.objects.filter(
+            sale__tenant=tenant, sale__currency=currency, sale__created_at__range=(since, until),
+            sale__b2b_target_tenant__isnull=True, voided_quantity__gt=0,
+        )
+        .exclude(sale__status__startswith="b2b_")
+        .order_by()
+    )
+
+
+def returned_amount():
+    return F("voided_quantity") * F("total_price") / F("quantity")
+
+
+def counted_expenses(tenant, currency, start, end):
+    """Cash expenses on their business date, without supplier payments (counted on their own)."""
+    return CashExpense.objects.filter(
+        tenant=tenant, currency=currency, date__range=(start, end), supplier_payment__isnull=True
+    ).order_by()
+
+
 class DailySummaryService:
     @staticmethod
     def empty_row(day: date | None) -> dict:
@@ -111,8 +182,7 @@ class DailySummaryService:
     def build(cls, *, tenant, start: date, end: date, currency: str = "UZS") -> dict:
         if currency not in CURRENCIES:
             raise DailySummaryError("Valyuta UZS yoki USD bo‘lishi kerak.")
-        since = timezone.make_aware(datetime.combine(start, time.min))
-        until = timezone.make_aware(datetime.combine(end, time.max))
+        since, until = period_bounds(start, end)
         days = {}
         for offset in range((end - start).days + 1):
             day = start + timedelta(days=offset)
@@ -123,28 +193,12 @@ class DailySummaryService:
                 days[day][column] += value
 
         # Receipts and sales, by the dashboard's rule.
-        receipts = (
-            Sale.objects.filter(tenant=tenant, currency=currency, status__in=SALE_STATUSES, created_at__range=(since, until))
-            .order_by().values(day=_local_day("created_at")).annotate(count=Count("pk"))
-        )
+        receipts = counted_receipts(tenant, currency, since, until).values(day=_local_day("created_at")).annotate(count=Count("pk"))
         for row in receipts:
             add(row["day"], "receipts", row["count"])
-        lines = (
-            SaleItem.objects.filter(
-                sale__tenant=tenant, sale__currency=currency, sale__status__in=SALE_STATUSES,
-                sale__created_at__range=(since, until),
-            )
-            .annotate(active_quantity=effective_quantity_expression())
-            .filter(active_quantity__gt=0)
-            .order_by()
-        )
-        # Multiply before dividing, as the dashboard does, so a share of a line stays exact.
-        revenue = F("active_quantity") * F("total_price") / F("quantity")
-        profit = F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity") - F("active_quantity") * F("cost_price")
-        # What came off at the till (F-03), for the goods that stayed sold.
-        discount = F("active_quantity") * Coalesce(item_discount_amount(), Value(ZERO)) / F("quantity")
+        lines = counted_lines(tenant, currency, since, until)
         for row in lines.values("sale__payment_type", day=_local_day("sale__created_at")).annotate(
-            revenue=Sum(revenue), profit=Sum(profit), discount=Sum(discount),
+            revenue=Sum(line_sales()), profit=Sum(line_profit()), discount=Sum(line_discount()),
         ):
             add(row["day"], "sales", row["revenue"])
             add(row["day"], "gross_profit", row["profit"])
@@ -152,16 +206,11 @@ class DailySummaryService:
             if row["sale__payment_type"] in (Sale.PAYMENT_CASH, Sale.PAYMENT_CARD, Sale.PAYMENT_DEBT):
                 add(row["day"], row["sale__payment_type"], row["revenue"])
 
-        # Goods sold that day and returned later (a B2B transfer has its own flow and is left out).
+        # Goods sold that day and returned later.
         returned = (
-            SaleItem.objects.filter(
-                sale__tenant=tenant, sale__currency=currency, sale__created_at__range=(since, until),
-                sale__b2b_target_tenant__isnull=True, voided_quantity__gt=0,
-            )
-            .exclude(sale__status__startswith="b2b_")
-            .order_by()
+            returned_lines(tenant, currency, since, until)
             .values(day=_local_day("sale__created_at"))
-            .annotate(amount=Sum(F("voided_quantity") * F("total_price") / F("quantity")))
+            .annotate(amount=Sum(returned_amount()))
         )
         for row in returned:
             add(row["day"], "returned", row["amount"])
@@ -174,10 +223,7 @@ class DailySummaryService:
             add(row["day"], "debt_collected", row["amount"])
 
         # Cash expenses on their business date, without supplier payments (a column of their own).
-        expenses = (
-            CashExpense.objects.filter(tenant=tenant, currency=currency, date__range=(start, end), supplier_payment__isnull=True)
-            .order_by().values("date").annotate(amount=Sum("amount"))
-        )
+        expenses = counted_expenses(tenant, currency, start, end).values("date").annotate(amount=Sum("amount"))
         for row in expenses:
             add(row["date"], "expenses", row["amount"])
 

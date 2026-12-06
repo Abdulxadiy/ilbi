@@ -29,6 +29,8 @@ CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 MONEY_FORMAT = "#,##0.00;[Red](#,##0.00);0.00"
 QUANTITY_FORMAT = "#,##0.000;[Red](#,##0.000);0"
 INTEGER_FORMAT = "#,##0;[Red](#,##0);0"
+PERCENT_FORMAT = "0.0%;[Red]-0.0%;0.0%"
+NUMBER_FORMATS = (MONEY_FORMAT, QUANTITY_FORMAT, INTEGER_FORMAT, PERCENT_FORMAT)
 NAVY = "17324D"
 TEAL = "007F86"
 CENTERED_COLUMNS = {
@@ -252,6 +254,24 @@ def _footer_rows(sheet, headers, report, totals, formats, first_row):
     return row_number
 
 
+def new_workbook(title, subject=""):
+    """A streamed (write-only) workbook: write its sheets one after another."""
+    workbook = Workbook(write_only=True)
+    workbook.properties.creator = "ILBI"
+    workbook.properties.title = title
+    workbook.properties.subject = subject or title
+    return workbook
+
+
+def workbook_response(workbook, filename):
+    output = io.BytesIO()
+    workbook.save(output)
+    response = HttpResponse(output.getvalue(), content_type=XLSX_MIME)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 def excel_response(
     headers, rows, filename, title="ILBI", *, formats=None, widths=None, report=None, heading=False
 ):
@@ -261,11 +281,20 @@ def excel_response(
     people read and print; import templates leave it off so their first row stays the header.
     ``report["footer"]`` lists the summary groups whose totals are also written under the table.
     """
-    workbook = Workbook(write_only=True)
-    workbook.properties.creator = "ILBI"
-    workbook.properties.title = title
-    workbook.properties.subject = report.get("tenant", "") if report else title
-    sheet = workbook.create_sheet(title)
+    workbook = new_workbook(title, report.get("tenant", "") if report else title)
+    row_count, totals = write_table_sheet(
+        workbook, headers, rows, title, formats=formats, widths=widths, report=report, heading=heading
+    )
+    if report:
+        _report_sheet(workbook, title, report, row_count, totals)
+    return workbook_response(workbook, filename)
+
+
+def write_table_sheet(
+    workbook, headers, rows, title, *, sheet_title=None, formats=None, widths=None, report=None, heading=False
+):
+    """Write one styled table sheet (see ``excel_response``); returns its row count and group totals."""
+    sheet = workbook.create_sheet(sheet_title or title)
     # A write-only sheet fixes its views, widths and print setup when its first row is written,
     # so everything below is set before the title block and the table are streamed.
     lines = heading_lines(title, report) if heading else []
@@ -301,7 +330,7 @@ def excel_response(
     center_alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     alignments = []
     for column, header in enumerate(headers):
-        numeric = formats.get(header) in (MONEY_FORMAT, QUANTITY_FORMAT) or any(
+        numeric = formats.get(header) in NUMBER_FORMATS or any(
             isinstance(row[column], (int, float, Decimal)) for row in sample
         )
         alignments.append(
@@ -344,14 +373,68 @@ def excel_response(
     if report and report.get("footer") and row_count:
         last_row = _footer_rows(sheet, headers, report, totals, formats, last_row)
     sheet.print_area = f"A1:{last_column}{last_row}"
-    if report:
-        _report_sheet(workbook, title, report, row_count, totals)
-    output = io.BytesIO()
-    workbook.save(output)
-    response = HttpResponse(output.getvalue(), content_type=XLSX_MIME)
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return row_count, totals
+
+
+def write_overview_sheet(workbook, sheet_title, lines, sections, *, value_header="Qiymat"):
+    """A report's first page: the title block, then sections of label, value and explanation.
+
+    ``sections`` are ``{"title", "rows": [{"label", "value", "kind", "note"}]}`` where ``kind`` is
+    money, count or percent (a fraction shown as a percent).
+    """
+    sheet = workbook.create_sheet(sheet_title)
+    widths = [44, 24, 72]
+    sheet.sheet_properties.tabColor = NAVY
+    sheet.sheet_format.defaultRowHeight = 24
+    _page_layout(sheet, lines[0])
+    for column, width in enumerate(widths, start=1):
+        sheet.column_dimensions[get_column_letter(column)].width = width
+    row_number = _heading_rows(sheet, lines, len(widths))
+    kinds = {"money": MONEY_FORMAT, "count": INTEGER_FORMAT, "percent": PERCENT_FORMAT}
+    header_fill = PatternFill("solid", fgColor=NAVY)
+    stripe_fill = PatternFill("solid", fgColor="F0F5FA")
+    edge = Side(style="thin", color="CCD8E4")
+    border = Border(left=edge, right=edge, bottom=edge)
+    fonts = [
+        Font(name="Calibri", size=11, bold=True, color=NAVY),
+        Font(name="Calibri", size=11, bold=True, color=NAVY),
+        Font(name="Calibri", size=10, color="5B6B7C"),
+    ]
+    alignments = [
+        Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1),
+        Alignment(horizontal="right", vertical="center", indent=1, shrink_to_fit=True),
+        Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1),
+    ]
+    for number, section in enumerate(sections):
+        if number:
+            row_number += 1
+            sheet.row_dimensions[row_number].height = 12
+            sheet.append([None] * len(widths))
+        cells = []
+        for column, text in enumerate([section["title"], value_header, "Izoh"]):
+            cell = _cell(sheet, text)
+            cell.font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+            cell.fill = header_fill
+            cell.alignment = Alignment(
+                horizontal="right" if column == 1 else "left", vertical="center", wrap_text=True, indent=1
+            )
+            cells.append(cell)
+        row_number += 1
+        _append_sized_row(sheet, cells, widths, row_number, minimum=30)
+        for index, item in enumerate(section["rows"]):
+            values = [item["label"], item["value"], item.get("note", "")]
+            cells = []
+            for column, value in enumerate(values):
+                cell = _cell(sheet, value, kinds.get(item.get("kind", "money")) if column == 1 else None)
+                cell.font = fonts[column]
+                cell.alignment = alignments[column]
+                cell.border = border
+                if index % 2:
+                    cell.fill = stripe_fill
+                cells.append(cell)
+            row_number += 1
+            _append_sized_row(sheet, cells, widths, row_number, minimum=26)
+    sheet.print_area = f"A1:C{row_number}"
 
 
 def read_import_file(upload, *, max_rows=MAX_IMPORT_ROWS):
