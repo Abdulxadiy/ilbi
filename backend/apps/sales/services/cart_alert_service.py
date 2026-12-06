@@ -10,7 +10,7 @@ from apps.core.formatting import format_money
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.sales.models import AbandonedCart, PosSettings
-from apps.sales.models.pos_settings_model import TARGET_BOTH, TARGET_GROUP, TARGET_NONE, TARGET_PERSONAL
+from apps.sales.models.pos_settings_model import TARGET_NONE
 
 CENT = Decimal("0.01")
 MAX_LINES = 100
@@ -41,17 +41,10 @@ def plain_number(value: Decimal) -> str:
 
 
 def alert_destinations(tenant, target) -> list[str]:
-    """Telegram chats for a target, like the shop's other reports: the owner's chat and the group."""
-    from apps.tg_bot.models import TelegramContact
+    """Telegram chats for a target, like the shop's other reports: the owner's chat and the group, never an admin."""
+    from apps.tg_bot.recipients import shop_report_chats
 
-    chats = []
-    if target in (TARGET_PERSONAL, TARGET_BOTH) and tenant.owner and tenant.owner.phone_number:
-        contact = TelegramContact.objects.filter(phone_number=tenant.owner.phone_number).first()
-        if contact and contact.chat_id:
-            chats.append(str(contact.chat_id))
-    if target in (TARGET_GROUP, TARGET_BOTH) and (tenant.telegram_group_id or "").strip():
-        chats.append(tenant.telegram_group_id.strip())
-    return list(dict.fromkeys(chats))
+    return shop_report_chats(tenant, target)
 
 
 def cart_alert_text(cart) -> str:

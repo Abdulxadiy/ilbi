@@ -276,14 +276,12 @@ class DebtService:
         if not getattr(tenant, "notify_on_debt", True):
             return
 
-        owner = getattr(tenant, "owner", None)
-        if not owner or not getattr(owner, "phone_number", None):
+        # The owner's own chat only; never a platform admin's.
+        from apps.tg_bot.recipients import shop_report_chats
+        chats = shop_report_chats(tenant, "personal")
+        if not chats:
             return
-
-        from apps.tg_bot.models import TelegramContact
-        contact = TelegramContact.objects.filter(phone_number=owner.phone_number).first()
-        if not contact or not contact.chat_id:
-            return
+        chat_id = chats[0]
 
         text = cls.format_telegram_debt_warning(counterparty, currency, balance)
 
@@ -291,7 +289,7 @@ class DebtService:
         # Queued once the sale commits, never sent from inside its transaction; robust=True logs a
         # queue failure instead of failing a sale that is already saved.
         transaction.on_commit(
-            lambda: send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode="HTML"), robust=True
+            lambda: send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML"), robust=True
         )
 
     @classmethod

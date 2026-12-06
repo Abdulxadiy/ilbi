@@ -44,7 +44,12 @@ from apps.tenants.settings_revision import settings_revision
 from apps.accounts.services.permission_service import PermissionService
 from apps.tenants.seller_profile_service import SellerProfileService, SellerProfileServiceError
 from apps.tenants.services import TenantService, TenantServiceError
-from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, escape_markdown, is_group_destination
+from apps.tg_bot.destinations import (
+    ADMIN_DESTINATION_ERROR,
+    GROUP_DESTINATION_ERROR,
+    escape_markdown,
+    is_group_destination,
+)
 
 from .serializers import (
     PausedTenantSerializer,
@@ -598,7 +603,7 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
-        from apps.tg_bot.models import TelegramContact
+        from apps.tg_bot.recipients import platform_admin_chats, shop_report_chats
         from apps.tg_bot.services import send_telegram_message
 
         user = request.user
@@ -613,7 +618,6 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
         if not tenant:
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
 
-        dest_chat_ids = set()
         custom_group_id = request.data.get("telegram_group_id")
         if custom_group_id is None:
             group_id = tenant.telegram_group_id
@@ -627,12 +631,14 @@ class TenantTestTelegramView(TelegramActionMixin, TenantContextMixin, APIView):
                 return Response(
                     {"success": False, "detail": GROUP_DESTINATION_ERROR}, status=status.HTTP_400_BAD_REQUEST
                 )
-        if group_id and group_id.strip():
-            dest_chat_ids.add(group_id.strip())
-
-        contact = TelegramContact.objects.filter(phone_number=tenant.owner.phone_number).first()
-        if contact and contact.chat_id:
-            dest_chat_ids.add(contact.chat_id)
+        # A shop's messages never reach a platform admin's chat, even one
+        # saved as the shop's group before group IDs were checked.
+        group_id = (group_id or "").strip()
+        if group_id and group_id in platform_admin_chats():
+            return Response(
+                {"success": False, "detail": ADMIN_DESTINATION_ERROR}, status=status.HTTP_400_BAD_REQUEST
+            )
+        dest_chat_ids = shop_report_chats(tenant, Tenant.TARGET_BOTH, group_id=group_id)
 
         if not dest_chat_ids:
             return Response({

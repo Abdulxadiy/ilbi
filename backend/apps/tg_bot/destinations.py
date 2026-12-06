@@ -11,6 +11,10 @@ GROUP_DESTINATION_ERROR = (
     "Telegram manzilini guruh yoki kanal IDsi (masalan: -1001234567890) yoki @kanal_nomi "
     "shaklida kiriting. Shaxsiy chat IDsi qabul qilinmaydi."
 )
+ADMIN_DESTINATION_ERROR = (
+    "Bu Telegram manzili platforma administratoriga tegishli. Do'kon xabarlari unga yuborilmaydi: "
+    "do'koningizning o'z guruhi yoki kanali IDsini kiriting."
+)
 
 
 def is_group_destination(value) -> bool:
