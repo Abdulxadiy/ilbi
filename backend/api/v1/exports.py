@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from django.db.models import Value
+from django.db.models.functions import Coalesce
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -21,13 +23,17 @@ from apps.core.spreadsheets import (
 )
 from apps.catalog.models import Category
 from apps.inventory.models import Stock
-from apps.sales.discounts import sale_discount_amount
-from apps.sales.models import Counterparty, Sale
+from apps.sales.discounts import item_discount_amount, sale_discount_amount
+from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services.counterparty_queries import (
     DUE_SOON_DAYS,
     counterparty_business_date,
     filtered_counterparties,
 )
+
+
+class SalesExportQuerySerializer(serializers.Serializer):
+    lines = serializers.BooleanField(required=False, help_text="1: one row per receipt line instead of per receipt.")
 
 
 class SelectedRowsSerializer(serializers.Serializer):
@@ -357,9 +363,13 @@ class SalesExportView(SaleListCreateView):
     permission_classes = [IsOwner, HasEmployeePermission]
     http_method_names = ["get", "head", "options"]
 
-    @extend_schema(parameters=[SaleListQuerySerializer], responses={(200, XLSX_MIME): OpenApiTypes.BINARY})
+    @extend_schema(
+        parameters=[SaleListQuerySerializer, SalesExportQuerySerializer], responses={(200, XLSX_MIME): OpenApiTypes.BINARY}
+    )
     def get(self, request):
         sales = self.get_queryset(request)
+        if request.query_params.get("lines") in YES:
+            return self.lines(request, sales)
         if sales.count() > MAX_EXPORT_ROWS:
             raise ValidationError("Eksport 20 000 qatordan oshdi. Sana yoki boshqa filtrlarni toraytiring.")
         rows = (
@@ -420,6 +430,64 @@ class SalesExportView(SaleListCreateView):
                     ),
                     ("Chek summasi", "Mijoz to‘lagan summa: chegirmadan keyin."),
                     ("Chegirma", "Chekdagi tovar va chek chegirmalari jami; chegirmasiz chekda 0."),
+                ],
+            },
+        )
+
+    def lines(self, request, sales):
+        """One row per receipt line: what was sold, how many came back, the discount and the sum."""
+        items = (
+            SaleItem.objects.filter(sale__in=sales.prefetch_related(None).order_by().values("pk"))
+            .select_related("sale__sold_by", "sale__counterparty", "product_variant__product")
+            .annotate(discount=Coalesce(item_discount_amount(), Value(Decimal("0"))))
+            .order_by("-sale__created_at", "-sale_id", "pk")
+        )
+        if items.count() > MAX_EXPORT_ROWS:
+            raise ValidationError("Eksport 20 000 qatordan oshdi. Sana yoki boshqa filtrlarni toraytiring.")
+
+        def row(item):
+            sale, variant, snapshot = item.sale, item.product_variant, item.product_snapshot or {}
+            return [
+                sale.receipt_number,
+                sale.created_at,
+                sale.sold_by.get_full_name() or sale.sold_by.username,
+                sale.counterparty.name if sale.counterparty_id else "Oddiy xaridor",
+                sale.get_payment_type_display(),
+                sale.get_status_display(),
+                snapshot.get("product_name") or variant.product.name,
+                snapshot.get("product_variant_name") or variant.name,
+                snapshot.get("product_sku") or variant.sku,
+                snapshot.get("unit") or variant.unit,
+                item.quantity,
+                item.voided_quantity,
+                item.unit_price,
+                item.discount,
+                item.total_price,
+                sale.currency,
+            ]
+
+        quantities = ["Miqdor", "Qaytarildi"]
+        money = ["Narx", "Chegirma", "Summa"]
+        return excel_response(
+            ["Chek", "Vaqt (Toshkent)", "Sotuvchi", "Mijoz / hamkor", "To‘lov", "Holat", "Tovar", "Variant", "SKU",
+             "Birlik", *quantities, *money, "Valyuta"],
+            (row(item) for item in items.iterator(chunk_size=2000)),
+            "ilbi-savdolar-tovarlar.xlsx",
+            "Savdolar (tovarlar)",
+            formats={"Chek": "@", **dict.fromkeys(quantities, QUANTITY_FORMAT), **dict.fromkeys(money, MONEY_FORMAT)},
+            widths={"Chek": 25, "Vaqt (Toshkent)": 22, "Sotuvchi": 24, "Mijoz / hamkor": 26, "Holat": 24, "Tovar": 30},
+            heading=True,
+            report={
+                "tenant": self.tenant.name,
+                "heading": "Savdolar: tovarlar bilan",
+                "scope": "Joriy filtrlarga mos savdolarning har bir qatori",
+                "details": export_details(request, self.tenant),
+                "groups": [{"title": "Qatorlar · valyutalar bo‘yicha", "key": 15, "columns": {13: "Chegirma", 14: "Summa"}}],
+                "footer": [0],
+                "notes": [
+                    ("Qator", "Chekdagi bitta tovar: nomi, varianti va birligi sotuv paytidagidek."),
+                    ("Summa", "Qator summasi chegirmadan keyin. Qaytarilgan miqdor alohida ustunda."),
+                    ("Chegirma", "Shu qatorga tushgan tovar va chek chegirmasi."),
                 ],
             },
         )

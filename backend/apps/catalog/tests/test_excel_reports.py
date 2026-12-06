@@ -22,6 +22,7 @@ from tests.factories import (
     ProductFactory,
     ProductVariantFactory,
     SaleFactory,
+    SaleItemFactory,
     StaffFactory,
     TenantFactory,
 )
@@ -302,6 +303,36 @@ def test_sales_report_names_the_period_and_the_customer(client, tenant, owner):
     assert book.active["A2"].value == (
         f"{tenant.name} · Davr: 01.12.2026 – 31.12.2026 · Holat: Tugallangan · Mijoz / hamkor: Ali Valiyev"
     )
+
+
+def test_sales_report_can_list_every_receipt_line(client, tenant, owner):
+    customer = CounterpartyFactory(tenant=tenant, name="Ali Valiyev")
+    sale = SaleFactory(tenant=tenant, sold_by=owner, counterparty=customer, payment_type="debt", total_amount="27100")
+    milk = ProductVariantFactory(tenant=tenant, product=ProductFactory(tenant=tenant, name="Sut"), name="1 l", unit="litr")
+    SaleItemFactory(
+        sale=sale, product_variant=milk, quantity=Decimal("2"), unit_price=Decimal("12000"), total_price=Decimal("22800"),
+        voided_quantity=Decimal("1"),
+        product_snapshot={"product_name": "Sut", "product_variant_name": "1 l", "product_sku": milk.sku, "unit": "litr",
+                          "discount": {"version": 1, "amount": "1200.00"}},
+    )
+    SaleItemFactory(sale=sale, product_variant=ProductVariantFactory(tenant=tenant), total_price=Decimal("4300"))
+    SaleFactory(tenant=TenantFactory())  # Another shop's sale stays out.
+    response = client.get("/api/v1/sales/export/", {"lines": "1", "counterparty_id": customer.pk})
+    book = workbook(response)
+    assert "ilbi-savdolar-tovarlar.xlsx" in response["Content-Disposition"]
+    sheet = book.active
+    assert sheet["A1"].value == "Savdolar: tovarlar bilan"
+    assert sheet["A2"].value == f"{tenant.name} · Mijoz / hamkor: Ali Valiyev"
+    header, rows = table(sheet)
+    assert header[6:] == ("Tovar", "Variant", "SKU", "Birlik", "Miqdor", "Qaytarildi", "Narx", "Chegirma", "Summa", "Valyuta")
+    assert len(rows) == 2
+    line = dict(zip(header, rows[0], strict=True))
+    assert (line["Chek"], line["Mijoz / hamkor"], line["To‘lov"]) == (sale.receipt_number, "Ali Valiyev", "Nasiya")
+    assert (line["Tovar"], line["Variant"], line["Birlik"]) == ("Sut", "1 l", "litr")
+    assert (line["Miqdor"], line["Qaytarildi"], line["Narx"], line["Chegirma"], line["Summa"]) == (2, 1, 12000, 1200, 22800)
+    assert rows[1][header.index("Chegirma")] == 0
+    assert footer(sheet)["Jami · UZS"][header.index("Summa")] == 27100
+    assert "Qator" in dict(book["Hisobot"].values)
 
 
 def test_empty_report_and_import_template_remain_usable(client):
