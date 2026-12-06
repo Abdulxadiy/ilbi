@@ -6,7 +6,7 @@ from django.db import transaction
 
 from apps.tenants.models import Tenant
 from apps.inventory.services.deficit_service import DeficitService
-from apps.tg_bot.models import TelegramContact
+from apps.tg_bot.recipients import shop_report_chats
 from apps.sales.models import Notification
 from apps.sales.tasks import send_async_telegram_message_task
 
@@ -31,18 +31,8 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
         return {"success": False, "detail": "Hisobot o'chirib qo'yilgan"}
 
     deficit_items = DeficitService.get_deficit_variants(tenant)
-    dest_chat_ids = set()
-
-    if target in (Tenant.TARGET_PERSONAL, Tenant.TARGET_BOTH):
-        owner = tenant.owner
-        if owner and owner.phone_number:
-            contact = TelegramContact.objects.filter(phone_number=owner.phone_number).first()
-            if contact and contact.chat_id:
-                dest_chat_ids.add(contact.chat_id)
-
-    if target in (Tenant.TARGET_GROUP, Tenant.TARGET_BOTH):
-        if tenant.telegram_group_id and tenant.telegram_group_id.strip():
-            dest_chat_ids.add(tenant.telegram_group_id.strip())
+    # The owner and the shop group only; never a platform admin's chat.
+    dest_chat_ids = shop_report_chats(tenant, target)
 
     # 1. Send to Telegram
     if dest_chat_ids:

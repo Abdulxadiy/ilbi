@@ -7,7 +7,7 @@ from django.db import transaction
 from apps.tenants.models import Tenant
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.tg_bot.formatting import escape_html
-from apps.tg_bot.models import TelegramContact
+from apps.tg_bot.recipients import shop_report_chats
 from apps.sales.tasks import send_async_telegram_message_task
 
 logger = logging.getLogger(__name__)
@@ -22,22 +22,13 @@ def send_daily_report_for_tenant_task(tenant_id: int):
     if not tenant:
         return False
 
-    owner = tenant.owner
     target = getattr(tenant, "daily_report_target", Tenant.TARGET_BOTH)
     if target == Tenant.TARGET_NONE:
         logger.info(f"Daily report is disabled for tenant {tenant.name}.")
         return False
 
-    dest_chat_ids = set()
-    if target in (Tenant.TARGET_PERSONAL, Tenant.TARGET_BOTH):
-        contact = TelegramContact.objects.filter(phone_number=owner.phone_number).first()
-        if contact and contact.chat_id:
-            dest_chat_ids.add(contact.chat_id)
-
-    if target in (Tenant.TARGET_GROUP, Tenant.TARGET_BOTH):
-        if tenant.telegram_group_id and tenant.telegram_group_id.strip():
-            dest_chat_ids.add(tenant.telegram_group_id.strip())
-
+    # The owner and the shop group only; never a platform admin's chat.
+    dest_chat_ids = shop_report_chats(tenant, target)
     if not dest_chat_ids:
         logger.info(f"No Telegram destinations found for tenant {tenant.name} (target={target}).")
         return False

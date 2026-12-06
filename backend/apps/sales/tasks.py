@@ -49,18 +49,19 @@ def send_async_telegram_message_task(chat_id: str, text: str, parse_mode: str | 
 @shared_task(name='apps.sales.tasks.notify_sale_task')
 def notify_sale_task(sale_id):
     from apps.sales.models import Sale
-    from apps.tg_bot.models import TelegramContact
+    from apps.tg_bot.recipients import shop_report_chats
     sale = Sale.objects.select_related('tenant__owner').filter(pk=sale_id).first()
     if sale is None or not sale.tenant.notify_on_sale:
         return False
-    contact = TelegramContact.objects.filter(phone_number=sale.tenant.owner.phone_number).first()
-    if contact is None:
+    # The owner's own chat only; never a platform admin's.
+    chats = shop_report_chats(sale.tenant, "personal")
+    if not chats:
         return False
     text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {sale.get_payment_type_display()}"
     if discount := sale.discount_snapshot:
         text += f"\nChegirma: {format_money(Decimal(discount['amount']), sale.currency)}"
     # Plain text: shop names may hold characters that Markdown would read as formatting.
-    send_async_telegram_message_task.delay(contact.chat_id, text, parse_mode=None)
+    send_async_telegram_message_task.delay(chats[0], text, parse_mode=None)
     return True
 
 

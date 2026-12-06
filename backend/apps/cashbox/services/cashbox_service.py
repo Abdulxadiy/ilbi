@@ -12,7 +12,7 @@ from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
 from apps.tenants.models import Tenant
 from apps.tg_bot.formatting import escape_html
-from apps.tg_bot.models import TelegramContact
+from apps.tg_bot.recipients import shop_report_chats
 
 
 class CashboxServiceError(Exception):
@@ -356,7 +356,6 @@ class CashboxService:
                 )
 
 
-            owner = tenant.owner
             # Send Notification to owner (web interface) if enabled
             if getattr(tenant, "notify_web_reports", True):
                 owner = tenant.owner
@@ -372,15 +371,8 @@ class CashboxService:
             # Send Telegram if enabled and configured
             shift_target = getattr(tenant, "shift_report_target", "both")
             if shift_target != "none":
-                dest_chat_ids = set()
-                if shift_target in ("personal", "both"):
-                    contact = TelegramContact.objects.filter(phone_number=owner.phone_number).first()
-                    if contact and contact.chat_id:
-                        dest_chat_ids.add(contact.chat_id)
-                if shift_target in ("group", "both"):
-                    if getattr(tenant, "telegram_group_id", "") and tenant.telegram_group_id.strip():
-                        dest_chat_ids.add(tenant.telegram_group_id.strip())
-
+                # The owner and the shop group only; never a platform admin's chat.
+                dest_chat_ids = shop_report_chats(tenant, shift_target)
                 if dest_chat_ids:
                     telegram_msg = cls.format_daily_telegram_report(report)
                     for c_id in dest_chat_ids:
