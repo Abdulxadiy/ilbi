@@ -31,6 +31,7 @@ function privateKey(pem) {
 async function newKey(path) {
   const { privateKey: secret, publicKey } = generateKeyPairSync('ed25519');
   // 'wx' refuses to replace an existing file: an old key may still be the one apps trust.
+  // Mode 600 limits it to its owner on Linux and macOS; Windows ignores it (see README).
   const file = await open(path, 'wx', 0o600);
   try { await file.writeFile(secret.export({ format: 'pem', type: 'pkcs8' })); } finally { await file.close(); }
   return publicKeyText(publicKey);

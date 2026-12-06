@@ -246,6 +246,9 @@ only entries signed by it. Switching this on, in this order:
 
 1. `node desktop/ilbi/sign-update-feed.cjs new-key <file>` on a trusted computer.
    It writes the private key to `<file>` only and prints the public key.
+   On Linux and macOS only its owner can read the file. Windows ignores that
+   setting, so there choose a folder inside your own user profile, which other
+   standard users cannot open.
 2. Store the whole private key file text as the `DESKTOP_UPDATE_SIGNING_KEY`
    secret of the `production` GitHub environment, and keep an offline copy.
    From then on every deployment signs the Windows and Linux entries.
