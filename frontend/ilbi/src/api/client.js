@@ -432,6 +432,9 @@ export const analyticsApi = {
     }
     return request(`/analytics/dashboard/${q}`, options);
   },
+  // Day-by-day summary (F-27): { date_from, date_to, currency }.
+  getDailySummary: (params = {}, options = {}) => request(`/analytics/daily-summary/?${queryString(params)}`, options),
+  exportDailySummary: (params = {}) => request(`/analytics/daily-summary/export/?${queryString(params)}`, { responseType: 'blob' }),
 };
 
 export const tenantApi = {

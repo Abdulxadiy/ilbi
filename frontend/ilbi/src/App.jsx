@@ -29,6 +29,7 @@ const Sales = lazy(() => import('./pages/Sales'));
 const Debts = lazy(() => import('./pages/Debts'));
 const B2BTransactions = lazy(() => import('./pages/B2BTransactions'));
 const Shifts = lazy(() => import('./pages/Shifts'));
+const Reports = lazy(() => import('./pages/Reports'));
 const Audit = lazy(() => import('./pages/Audit'));
 const History = lazy(() => import('./pages/History'));
 const Tenants = lazy(() => import('./pages/Tenants'));
@@ -151,6 +152,7 @@ export default function App() {
                   <Route path="debts" element={<Debts />} />
                   <Route path="b2b" element={<B2BTransactions />} />
                   <Route path="shifts" element={<Shifts />} />
+                  <Route path="reports" element={<Reports />} />
                   <Route path="history" element={<RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}><History /></RoleProtectedRoute>} />
                   <Route
                     path="tenants"

@@ -80,6 +80,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Kassa va smena',
         subtitle: 'Chiqim va kirimlar, smena yopish jurnali',
       };
+    case '/reports':
+      return {
+        title: 'Hisobotlar',
+        subtitle: 'Kunma-kun umumiy hisobot: kirim, savdo, to‘lovlar, xarajat va sof foyda, Excel bilan',
+      };
     case '/my-tenants':
       return {
         title: 'Mening do‘konlarim',

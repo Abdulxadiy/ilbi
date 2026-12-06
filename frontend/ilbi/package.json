@@ -30,6 +30,7 @@
     "test:stocktake": "node tests/stocktake.browser.mjs",
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
     "test:cart-alert": "node tests/cartAlert.browser.mjs",
+    "test:daily-summary": "node tests/dailySummary.browser.mjs",
     "test:counterparty-import": "node tests/counterpartyImport.browser.mjs",
     "test:workspace": "node tests/workspace.browser.mjs",
     "test:selections": "node tests/selectionDialogs.browser.mjs",

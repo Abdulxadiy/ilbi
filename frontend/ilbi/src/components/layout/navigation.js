@@ -19,6 +19,7 @@ import {
   FileStack,
   Truck,
   ClipboardCheck,
+  FileChartColumn,
 } from 'lucide-react';
 
 
@@ -30,6 +31,11 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     isOwner ||
     userPerms.includes('*') ||
     userPerms.includes('analytics.view_dashboard');
+  // The day-by-day report shows cost and profit, so it also needs the cost permission.
+  const canSeeReports =
+    isOwner ||
+    userPerms.includes('*') ||
+    (userPerms.includes('analytics.view_dashboard') && userPerms.includes('catalog.view_cost_price'));
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -119,6 +125,9 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             keywords: 'z-hisobot chiqim kirim',
             icon: Coins,
           },
+          ...(canSeeReports
+            ? [{ to: '/reports', label: 'Hisobotlar', keywords: 'kunma-kun kunlik umumiy foyda xarajat excel', icon: FileChartColumn }]
+            : []),
         ]
       : []),
     ...(isAdmin || isOwner
