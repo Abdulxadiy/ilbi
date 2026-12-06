@@ -30,6 +30,7 @@ import CustomSelect from '../components/common/CustomSelect';
 import PriceInput from '../components/common/PriceInput';
 import PhoneInput from '../components/common/PhoneInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
+import DebtLimitCard from '../components/sales/DebtLimitCard';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
@@ -1201,6 +1202,15 @@ export default function Debts() {
               )}
             </div>
           </div>
+
+          <DebtLimitCard
+            key={selectedCpDetail?.id}
+            customer={selectedCpDetail}
+            onSaved={(limit) => {
+              setSelectedCpDetail((current) => (current ? { ...current, debt_limit_uzs: limit } : current));
+              loadCounterparties();
+            }}
+          />
 
           {/* Action buttons inside header */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

@@ -47,3 +47,9 @@ test('cashier presets may count a stocktake but not change stock', () => {
     assert.ok(!preset.permissions.includes('view_stock'), `${key} counts blind`);
   }
 });
+
+test('only the manager preset may set credit limits and confirm sales past them', () => {
+  for (const preset of ROLE_PRESETS) {
+    assert.equal(preset.permissions.includes('manage_debt_limit'), preset.key === 'menejer', preset.key);
+  }
+});

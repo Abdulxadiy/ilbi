@@ -78,6 +78,7 @@ const PERMISSION_DESCRIPTIONS = {
   add_sale: 'Kassada yangi savdo va chek chiqarish (POS)',
   void_sale: 'Xato qilingan savdoni qaytarish va bekor qilish (Muhim)',
   manage_counterparty: 'Mijozlar (kontragentlar) ro‘yxatini boshqarish',
+  manage_debt_limit: 'Mijozga nasiya limitini belgilash va limitdan oshadigan nasiyani tasdiqlash (audit jurnaliga yoziladi)',
   manage_b2b: 'B2B shartnomalar va ulgurji transferlarni boshqarish',
   record_debt_payment: 'Mijozlardan qarz to‘lovlarini qabul qilish va kiritish',
   view_dashboard: 'Ish stoli, savdo grafiklari va umumiy biznes ko‘rsatkichlarini ko‘rish',

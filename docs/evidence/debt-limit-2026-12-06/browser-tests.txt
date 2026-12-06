@@ -1,0 +1,6 @@
+PASS the checkout warns before paying; the owner confirms past the limit with the same key
+PASS cancelling the warning saves nothing
+PASS a cashier without the permission is told who can confirm and nothing is saved
+PASS the owner sets, changes and removes a limit on the customer card
+PASS a collector sees the limit read-only
+debt limits: checkout warning, owner confirmation with the same key, cancel, prepaid zero limit, cashier refusal, customer card and read-only view work in a browser
