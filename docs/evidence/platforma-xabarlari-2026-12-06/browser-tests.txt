@@ -1,0 +1,11 @@
+PASS before saving, every kind is on and goes to the private chat
+PASS a group without a negative chat ID is refused with the server message
+PASS chosen kinds, the admin group and the time are saved; the test message follows
+PASS the summary time follows its switch
+PASS the settings fit a 390 px phone screen
+platform messages settings (npm run test:platform-alerts): 01-04 are its screenshots against a synthetic API.
+05-07: the message texts were made by the real backend code on the test database (a scratch pytest that
+drove a real 500, a real failing report task, the health transitions with the disk 25 minutes in trouble,
+the release check, a sign-in from a new device, the login ban helper, a seller profile submission and the
+daily summary), then drawn in a Telegram-like page. The 500 comes from a test-only route that fails on
+purpose. Nothing was sent to Telegram.

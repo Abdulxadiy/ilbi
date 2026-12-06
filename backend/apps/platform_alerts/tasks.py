@@ -60,7 +60,7 @@ def record_health(checks) -> list[str]:
         if check.ok:
             if state.get("alerted"):
                 minutes = _minutes_since(state.get("since"))
-                lasted = f" (muammo taxminan {minutes} daqiqa davom etdi)" if minutes is not None else ""
+                lasted = f" (muammo taxminan {minutes} daqiqa davom etdi)" if minutes else ""
                 notify(kinds.HEALTH, f"🟢 <b>Tuzaldi: {escape_html(check.label)}</b>{lasted}\nVaqt: {local_time_text(now)}")
                 sent.append(f"ok:{check.name}")
             state = {"fails": 0, "alerted": False, "since": None}
