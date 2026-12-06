@@ -53,3 +53,9 @@ test('only the manager preset may set credit limits and confirm sales past them'
     assert.equal(preset.permissions.includes('manage_debt_limit'), preset.key === 'menejer', preset.key);
   }
 });
+
+test('only the senior cashier and manager presets may give discounts at the till', () => {
+  for (const preset of ROLE_PRESETS) {
+    assert.equal(preset.permissions.includes('give_discount'), ['katta_kassir', 'menejer'].includes(preset.key), preset.key);
+  }
+});

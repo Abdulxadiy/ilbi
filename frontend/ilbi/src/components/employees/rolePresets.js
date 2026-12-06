@@ -37,7 +37,7 @@ export const ROLE_PRESETS = [
     badge: 'Kengaytirilgan kassa',
     icon: ShoppingCart,
     color: 'var(--accent-purple)',
-    description: 'Savdo, chekni bekor qilish (void), mijozlar boshqaruvi va qarz to‘lovlari',
+    description: 'Savdo, chegirma berish, chekni bekor qilish (void), mijozlar boshqaruvi va qarz to‘lovlari',
     permissions: [
       'manage_shift',
       'view_cashbox',
@@ -45,6 +45,7 @@ export const ROLE_PRESETS = [
       'record_expense',
       'add_sale',
       'view_sale',
+      'give_discount',
       'void_sale',
       'manage_counterparty',
       'record_debt_payment',
@@ -100,7 +101,7 @@ export const ROLE_PRESETS = [
     badge: 'Do‘kon boshqaruvi',
     icon: Users,
     color: 'var(--accent-purple)',
-    description: 'Kassa, savdo, qaytarish, mijozlarning nasiya limiti, tovarlar, ombor va dashboard ko‘rsatkichlari',
+    description: 'Kassa, savdo, chegirma, qaytarish, mijozlarning nasiya limiti, tovarlar, ombor va dashboard ko‘rsatkichlari',
     permissions: [
       'manage_shift',
       'view_cashbox',
@@ -108,6 +109,7 @@ export const ROLE_PRESETS = [
       'record_expense',
       'add_sale',
       'view_sale',
+      'give_discount',
       'void_sale',
       'manage_counterparty',
       'manage_debt_limit',

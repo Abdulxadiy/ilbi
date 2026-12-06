@@ -32,6 +32,7 @@ import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
 import { paymentTypeLabel } from '../utils/paymentLabels';
 import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
+import { itemDiscountView, voidRefund } from '../utils/discounts.js';
 
 const DEFAULT_SALES_FILTERS = {
   search: '',
@@ -1212,6 +1213,16 @@ export default function Sales() {
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
                 Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {formatNumber(Number(selectedItemToVoid.unit_price))} UZS
               </div>
+              {itemDiscountView(selectedItemToVoid) && (
+                <div style={{ fontSize: 12, color: 'var(--accent-emerald)', marginTop: 4 }}>
+                  Bu qatorga chegirma berilgan: pul chegirmadan keyingi narxda qaytadi.
+                </div>
+              )}
+              {voidRefund(selectedItemToVoid, voidItemQuantity) !== null && (
+                <div data-testid="void-item-refund" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginTop: 6 }}>
+                  Qaytariladigan pul: {formatNumber(voidRefund(selectedItemToVoid, voidItemQuantity))} {String(selectedSaleDetail?.currency || 'UZS').toUpperCase()}
+                </div>
+              )}
             </div>
           )}
 

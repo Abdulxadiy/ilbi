@@ -39,6 +39,8 @@ import Pagination from '../components/common/Pagination';
 import PriceInput from '../components/common/PriceInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
 import DebtLimitNote, { DebtLimitFigures } from '../components/sales/DebtLimitNote';
+import DiscountEditor, { AddDiscountButton } from '../components/sales/DiscountEditor';
+import { usePermission } from '../components/inventory/documents/usePermission';
 import { useToast } from '../context/ToastContext';
 import { useAlert, useConfirm } from '../context/ConfirmContext';
 import { useTenant } from '../context/TenantContext';
@@ -50,11 +52,19 @@ import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
 import { isDebtLimitError } from '../utils/debtLimit';
 import { cartAlertItems, queueCartAlert, readCartWatch, sendCartAlerts, watchCart, writeCartWatch } from '../utils/cartAlert';
+import { discountPayload, formatPercent, planCart } from '../utils/discounts.js';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 
 const EMPTY_CART = [];
+
+// How a line is named in discount messages, as the server names it.
+const cartLineLabel = (variant) => {
+  const product = variant.product_name || variant.name || 'Tovar';
+  const name = variant.name || '';
+  return name && name.toLowerCase() !== 'standart' && name !== product ? `${product} (${name})` : product;
+};
 
 export default function POS() {
   const toast = useToast();
@@ -99,6 +109,11 @@ export default function POS() {
     'pos_cart',
     EMPTY_CART,
   );
+
+  // A discount on the whole receipt (F-03); each line keeps its own on the cart item.
+  const [receiptDiscount, setReceiptDiscount, resetReceiptDiscount] = useAccountDraft('pos_receipt_discount', null);
+  const can = usePermission();
+  const [posPolicy, setPosPolicy] = useState({ tenantId: null, data: null });
 
   // Checkout Modal State
   const [paymentMethod, setPaymentMethod, resetPaymentMethod] = useAccountDraft('checkout_method', 'CASH');
@@ -207,8 +222,11 @@ export default function POS() {
       writeCartWatch(accountId, tenantId, watch);
       return next;
     });
-    if (emptied) reportEmptiedCart('emptied', emptied);
-  }, [accountId, tenantId, getItemEffectivePrice, reportEmptiedCart, setCart]);
+    if (emptied) {
+      reportEmptiedCart('emptied', emptied);
+      resetReceiptDiscount();
+    }
+  }, [accountId, tenantId, getItemEffectivePrice, reportEmptiedCart, setCart, resetReceiptDiscount]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -217,6 +235,43 @@ export default function POS() {
     }).catch(() => {});
     return () => controller.abort();
   }, [activeTenant?.id]);
+
+  // The help button floats just above the cart's totals; discounts make them taller, so the
+  // till says how far from the bottom of the window they start (null: not pinned there).
+  const cartFooterRef = useRef(null);
+  useEffect(() => {
+    const node = cartFooterRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const publish = () => {
+      const box = node.getBoundingClientRect();
+      const pinned = box.height > 0 && box.bottom <= window.innerHeight + 2;
+      window.dispatchEvent(new CustomEvent('ilbi:pos-cart-footer', { detail: pinned ? Math.round(window.innerHeight - box.top) : null }));
+    };
+    const observer = new ResizeObserver(publish);
+    observer.observe(node);
+    window.addEventListener('resize', publish);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', publish);
+      window.dispatchEvent(new CustomEvent('ilbi:pos-cart-footer', { detail: null }));
+    };
+  }, []);
+
+  // Whether this user may give a discount, and up to what percent of a line. An offline
+  // desktop register cannot ask; it then goes by the user's permission, and its own server
+  // checks the limit the cloud last sent it.
+  useEffect(() => {
+    const controller = new AbortController();
+    const tenant = activeTenant?.id;
+    salesApi.getPosSettings({ signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) setPosPolicy({ tenantId: tenant, data });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [activeTenant?.id]);
+  const policy = String(posPolicy.tenantId) === String(activeTenant?.id) && posPolicy.data && 'can_give_discount' in posPolicy.data
+    ? posPolicy.data : null;
+  const canDiscount = policy ? Boolean(policy.can_give_discount) : can('sales.give_discount');
+  const discountLimit = policy?.discount_limit_percent ?? null;
 
   useEffect(() => {
     if (productError) toast.error(productError.message || 'Tovarlarni yuklab bo‘lmadi.');
@@ -314,6 +369,11 @@ export default function POS() {
     );
   };
 
+  // A line's own discount ({ kind, value }), or null to take it off. Not a cart change for F-16.
+  const setItemDiscount = (variantId, discount) => {
+    setCart((prev) => prev.map((item) => (item.variant.id === variantId ? { ...item, discount } : item)));
+  };
+
   const togglePartnerSale = () => {
     const nextPartner = !isPartnerSale;
     setIsPartnerSale(nextPartner);
@@ -345,6 +405,7 @@ export default function POS() {
       const cleared = cartAlertItems(readCartWatch(accountId, tenantId), cart, getItemEffectivePrice);
       writeCartWatch(accountId, tenantId, []);
       resetCart();
+      resetReceiptDiscount();
       reportEmptiedCart('cleared', cleared);
       resetPaymentMethod();
       resetPaidUZS();
@@ -368,14 +429,23 @@ export default function POS() {
   const hasUSD = cartUSD.length > 0;
   const isSplitCheckout = hasUZS && hasUSD;
 
-  const cartTotalUZS = useMemo(
-    () =>
-      cartUZS.reduce(
-        (acc, item) => acc + Math.round(calculateTaxLine(item.quantity, getItemEffectivePrice(item), receiptSettings || {}).totalAmount * 100),
-        0
-      ),
-    [cartUZS, getItemEffectivePrice, receiptSettings]
-  ) / 100;
+  // The cart as the server will count it, discounts and VAT included (F-03).
+  const discountLines = useMemo(
+    () => cartUZS.map((item) => ({
+      key: item.variant.id,
+      label: cartLineLabel(item.variant),
+      quantity: item.quantity === '' ? '0' : item.quantity,
+      price: getItemEffectivePrice(item),
+      discount: item.discount || null,
+    })),
+    [cartUZS, getItemEffectivePrice]
+  );
+  const activeReceiptDiscount = cartUZS.length > 0 ? receiptDiscount : null;
+  const discountPlan = useMemo(
+    () => planCart(discountLines, activeReceiptDiscount, receiptSettings || {}, discountLimit),
+    [discountLines, activeReceiptDiscount, receiptSettings, discountLimit]
+  );
+  const cartTotalUZS = discountPlan.total;
 
   const cartTotalUSD = useMemo(
     () =>
@@ -462,7 +532,12 @@ export default function POS() {
       }
     }
 
-    const refreshedTotal = cartUZS.reduce((sum, item) => sum + Math.round(calculateTaxLine(item.quantity, getItemEffectivePrice(item), checkoutSettings).totalAmount * 100), 0) / 100;
+    const refreshedPlan = planCart(discountLines, activeReceiptDiscount, checkoutSettings, discountLimit);
+    if (refreshedPlan.problem) {
+      toast.error(refreshedPlan.problem.message);
+      return;
+    }
+    const refreshedTotal = refreshedPlan.total;
     if (paidAmountUZS === '') setPaidAmountUZS(refreshedTotal > 0 ? String(refreshedTotal) : '');
     if (paidAmountUSD === '') setPaidAmountUSD(cartTotalUSD > 0 ? String(cartTotalUSD) : '');
     setCheckoutOpen(true);
@@ -538,6 +613,15 @@ export default function POS() {
       toast.warning('Nasiya uchun kontragent (mijoz)ni tanlash majburiy');
       return;
     }
+    if (discountPlan.problem) {
+      toast.error(discountPlan.problem.message);
+      return;
+    }
+    // The server takes no discount on a sale to another shop (B2B): say so before asking it.
+    if ((selectedCounterpartyRow?.target_tenant || selectedCounterpartyRow?.target_tenant_name) && discountPlan.saved.amount > 0) {
+      toast.error('B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi. Chegirmani olib tashlang.');
+      return;
+    }
 
     // Stock check before submitting
     for (const item of cart) {
@@ -562,12 +646,18 @@ export default function POS() {
         is_partner_sale: isPartnerSale,
         counterparty_id: selectedCounterparty ? parseInt(selectedCounterparty, 10) : null,
         ...(paymentMethod === 'DEBT' ? { debt_due_date: debtDueDate || null } : {}),
-        items: cart.map((i) => ({
-          product_variant_id: i.variant.id,
-          quantity: Number(i.quantity),
-          unit_price: getItemEffectivePrice(i),
-        })),
+        items: cart.map((i) => {
+          const discount = discountPayload(i.discount);
+          return {
+            product_variant_id: i.variant.id,
+            quantity: Number(i.quantity),
+            unit_price: getItemEffectivePrice(i),
+            ...(discount ? { discount } : {}),
+          };
+        }),
       };
+      const receiptDiscountBody = discountPayload(activeReceiptDiscount);
+      if (receiptDiscountBody) salePayload.discount = receiptDiscountBody;
 
       salePayload.idempotency_key = getOrCreateRequestKey(checkoutStorageKey, salePayload);
       let res;
@@ -584,6 +674,7 @@ export default function POS() {
       localStore.removeItem(checkoutStorageKey);
       setCompletedSales(salesList);
       resetCart();
+      resetReceiptDiscount();
       writeCartWatch(accountId, tenantId, []);
       resetPaymentMethod();
       resetPaidUZS();
@@ -1368,6 +1459,7 @@ export default function POS() {
               }
               const isBelowMin = !!priceWarning;
               const isUSD = item.variant.currency === 'USD';
+              const lineMoney = discountPlan.lines.get(item.variant.id);
               const availableStock = Number(item.variant.stock_quantity ?? 0);
               const isOutOfStock = availableStock <= 0;
               const isOverStock = Number(item.quantity) > availableStock;
@@ -1535,13 +1627,44 @@ export default function POS() {
                           outline: 'none',
                         }}
                       />
+                      {!isUSD && canDiscount && !item.discount && (
+                        <AddDiscountButton
+                          label={cartLineLabel(item.variant)}
+                          text={null}
+                          onClick={() => setItemDiscount(item.variant.id, { kind: 'percent', value: '' })}
+                        />
+                      )}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
                       {isUSD
                         ? formatUSD(numPrice * qty)
-                        : `${formatNumber(calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount)} UZS`}
+                        : lineMoney && lineMoney.saved.line > 0 ? (
+                          <>
+                            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'line-through' }}>
+                              {formatNumber(lineMoney.gross)} UZS
+                            </div>
+                            <div data-testid={`line-total-${item.variant.id}`}>{formatNumber(lineMoney.gross - lineMoney.saved.line)} UZS</div>
+                          </>
+                        ) : (
+                          <span data-testid={`line-total-${item.variant.id}`}>
+                            {formatNumber(lineMoney ? lineMoney.gross : calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount)} UZS
+                          </span>
+                        )}
                     </div>
                   </div>
+
+                  {!isUSD && item.discount && (
+                    <DiscountEditor
+                      id={`line-${item.variant.id}`}
+                      label={cartLineLabel(item.variant)}
+                      discount={item.discount}
+                      onChange={(next) => setItemDiscount(item.variant.id, next)}
+                      onRemove={() => setItemDiscount(item.variant.id, null)}
+                      saved={lineMoney?.saved.line || 0}
+                      problem={discountPlan.problem?.key === item.variant.id ? discountPlan.problem.message : null}
+                      autoFocus={item.discount.value === ''}
+                    />
+                  )}
 
                   {/* Advisory warning if entered price is lower than floor price */}
                   {receiptSettings?.is_vat_payer && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>QQS {Number(receiptSettings.vat_rate)}% {receiptSettings.price_includes_vat ? 'narx ichida' : 'jami summaga qo‘shilgan'}</div>}
@@ -1563,7 +1686,7 @@ export default function POS() {
         </div>
 
         {/* Cart Totals & Checkout Button */}
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 12 }}>
+        <div ref={cartFooterRef} style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 12 }}>
           {cartTotalUSD > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Valyuta (USD):</span>
@@ -1572,9 +1695,50 @@ export default function POS() {
               </span>
             </div>
           )}
+          {cartUZS.length > 0 && (receiptDiscount || canDiscount) && (
+            <div style={{ marginBottom: 10 }}>
+              {receiptDiscount ? (
+                <DiscountEditor
+                  id="receipt"
+                  label="Chek"
+                  title="Chek chegirmasi"
+                  discount={receiptDiscount}
+                  onChange={setReceiptDiscount}
+                  onRemove={resetReceiptDiscount}
+                  saved={discountPlan.saved.receipt}
+                  problem={discountPlan.problem?.key === 'receipt' ? discountPlan.problem.message : null}
+                  autoFocus={receiptDiscount.value === ''}
+                />
+              ) : (
+                <AddDiscountButton label="Chek" text="Chek chegirmasi" onClick={() => setReceiptDiscount({ kind: 'percent', value: '' })} />
+              )}
+              {discountLimit !== null && (
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Sizga ruxsat: har bir tovarga ko‘pi bilan {formatPercent(discountLimit)}% chegirma.
+                </div>
+              )}
+            </div>
+          )}
+          {discountPlan.saved.amount > 0 && (
+            <div data-testid="cart-discount-summary" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Chegirmasiz:</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{formatNumber(discountPlan.totalBefore)} UZS</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                <span>Chegirma:</span>
+                <span>−{formatNumber(discountPlan.saved.amount)} UZS</span>
+              </div>
+            </div>
+          )}
+          {discountPlan.problem && discountPlan.problem.key !== 'receipt' && (
+            <div role="alert" style={{ fontSize: 12, color: 'var(--accent-rose)', fontWeight: 600, marginBottom: 8 }}>
+              Chegirmani tuzating: savatdagi qizil xabarni ko‘ring.
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
             <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Jami Summa:</span>
-            <span style={{ fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+            <span data-testid="cart-total" style={{ fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
               {formatNumber(cartTotalUZS)} UZS
             </span>
           </div>
@@ -1602,20 +1766,20 @@ export default function POS() {
 
           <button
             onClick={handleOpenCheckout}
-            disabled={cart.length === 0 || hasStockError}
+            disabled={cart.length === 0 || hasStockError || Boolean(discountPlan.problem)}
             style={{
               width: '100%',
               padding: '14px',
               borderRadius: 'var(--radius-sm)',
               border: 'none',
-              background: cart.length > 0 && !hasStockError
+              background: cart.length > 0 && !hasStockError && !discountPlan.problem
                 ? 'var(--accent-emerald)'
                 : 'rgba(255,255,255,0.06)',
-              color: cart.length > 0 && !hasStockError ? 'var(--on-success)' : 'var(--text-muted)',
+              color: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--on-success)' : 'var(--text-muted)',
               fontSize: 16,
               fontWeight: 700,
-              cursor: cart.length > 0 && !hasStockError ? 'pointer' : 'not-allowed',
-              boxShadow: cart.length > 0 && !hasStockError ? 'var(--shadow-glow-emerald)' : 'none',
+              cursor: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'pointer' : 'not-allowed',
+              boxShadow: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--shadow-glow-emerald)' : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -2090,7 +2254,8 @@ export default function POS() {
                 >
                   {cartUZS.map((item) => {
                     const price = getItemEffectivePrice(item);
-                    const lineTotal = calculateTaxLine(item.quantity, price, receiptSettings || {}).totalAmount;
+                    const lineTotal = discountPlan.lines.get(item.variant.id)?.total
+                      ?? calculateTaxLine(item.quantity, price, receiptSettings || {}).totalAmount;
                     return (
                       <div
                         key={item.variant.id}
@@ -2224,9 +2389,29 @@ export default function POS() {
                 </div>
               ) : (
                 <div>
+                  {discountPlan.saved.amount > 0 && (
+                    <div data-testid="checkout-discount" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 13 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
+                        <span>Chegirmasiz:</span>
+                        <span>{formatNumber(discountPlan.totalBefore)} UZS</span>
+                      </div>
+                      {discountPlan.saved.lines > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
+                          <span>Tovar chegirmalari:</span>
+                          <span>−{formatNumber(discountPlan.saved.lines)} UZS</span>
+                        </div>
+                      )}
+                      {discountPlan.saved.receipt > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
+                          <span>Chek chegirmasi:</span>
+                          <span>−{formatNumber(discountPlan.saved.receipt)} UZS</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Jami to‘lov summasi:</span>
-                    <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>
+                    <span data-testid="checkout-total" style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>
                       {formatNumber(cartTotalUZS)} UZS
                     </span>
                   </div>

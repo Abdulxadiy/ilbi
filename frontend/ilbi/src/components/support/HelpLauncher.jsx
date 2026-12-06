@@ -109,8 +109,15 @@ function HelpLauncherContent() {
   const compact = isAuthenticated || pathname === '/pos';
   const inMargin = isAuthenticated && pathname !== '/pos';
 
-  // Default safe positions: in POS sits safely above checkout (125px), otherwise 38px
-  const defaultBottom = pathname === '/pos' ? 125 : 38;
+  // On the till it sits just above the cart's totals (at least 125px up), however tall
+  // they grow; the till reports where they start. Elsewhere 38px.
+  const [posCartFooter, setPosCartFooter] = useState(null);
+  useEffect(() => {
+    const onFooter = (event) => setPosCartFooter(typeof event.detail === 'number' ? event.detail : null);
+    window.addEventListener('ilbi:pos-cart-footer', onFooter);
+    return () => window.removeEventListener('ilbi:pos-cart-footer', onFooter);
+  }, []);
+  const defaultBottom = pathname === '/pos' ? Math.max(125, (posCartFooter ?? 0) + 7) : 38;
   const launcherBottom = customBottom ?? defaultBottom;
   const widgetBottom = Math.max(20, Math.min(launcherBottom + (pathname === '/pos' ? 56 : 54), typeof window !== 'undefined' ? window.innerHeight - 560 : 500));
 

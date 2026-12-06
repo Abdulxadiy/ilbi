@@ -1,0 +1,10 @@
+PASS the owner gives a line and a receipt discount and the till shows 69 300 UZS
+PASS the discounts stay with the cart after a reload
+PASS the checkout, the request and the printed receipt carry the same discounts
+PASS a senior cashier is held to the limit, own discount and receipt share together
+PASS a cashier without the permission sees no discount buttons
+PASS the sale shows its discounts and a void gives back the discounted price
+PASS the A4 invoice and the public receipt list the discounts
+PASS the open shift and the Z-report show what discounts took off
+PASS the owner changes the limit and the till goes by it
+discounts: line and receipt discounts, reload, checkout, receipt, limit, permission, void, invoice, public receipt, Z-report and settings work in a browser

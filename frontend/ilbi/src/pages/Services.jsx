@@ -28,6 +28,7 @@ import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
 import CartAlertSettings from '../components/sales/CartAlertSettings';
+import DiscountLimitSettings from '../components/sales/DiscountLimitSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
@@ -1067,8 +1068,12 @@ function TenantServices() {
       {/* TAB 3: CHEK & KASSA SOZLAMALARI */}
       {/* ========================================================================= */}
       {activeTab === 'receipt' && (
-        <ReceiptSettingsPanel tenant={tenant} value={formData} onChange={setFormData}
-          onSave={handleSave} saving={saving} previewDate={previewDate} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <ReceiptSettingsPanel tenant={tenant} value={formData} onChange={setFormData}
+            onSave={handleSave} saving={saving} previewDate={previewDate} />
+          {/* Card: the most staff may discount at the till (F-03); the shop's own staff only */}
+          {!isAdmin && <DiscountLimitSettings key={activeTenantId} />}
+        </div>
       )}
 
       {/* ========================================================================= */}
