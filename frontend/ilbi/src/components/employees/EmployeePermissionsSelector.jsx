@@ -76,6 +76,7 @@ const PERMISSION_DESCRIPTIONS = {
   transfer_stock: 'Filiallar o‘rtasida tovarlarni jo‘natish va qabul qilish',
   view_sale: 'Barcha amalga oshirilgan savdolar tarixini ko‘rish',
   add_sale: 'Kassada yangi savdo va chek chiqarish (POS)',
+  give_discount: 'Kassada tovarga va butun chekka chegirma berish (do‘kon sozlamasidagi eng katta foizgacha; egasi cheksiz)',
   void_sale: 'Xato qilingan savdoni qaytarish va bekor qilish (Muhim)',
   manage_counterparty: 'Mijozlar (kontragentlar) ro‘yxatini boshqarish',
   manage_debt_limit: 'Mijozga nasiya limitini belgilash va limitdan oshadigan nasiyani tasdiqlash (audit jurnaliga yoziladi)',

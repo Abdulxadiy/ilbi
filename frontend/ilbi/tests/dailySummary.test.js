@@ -50,7 +50,7 @@ test('every column has one place, and the quiet days can be hidden', () => {
   assert.deepEqual(COLUMN_GROUPS.map(group => group.title), ['Ombor', 'Savdo', 'Natija']);
   assert.deepEqual(keys, [
     'intake', 'supplier_returns', 'supplier_paid', 'receipts', 'sales', 'returned', 'cash', 'card', 'debt',
-    'debt_collected', 'gross_profit', 'expenses', 'write_offs', 'net_profit',
+    'debt_collected', 'discount', 'gross_profit', 'expenses', 'write_offs', 'net_profit',
   ]);
   const quiet = { date: '2026-12-05', ...Object.fromEntries(keys.map(key => [key, key === 'receipts' ? 0 : '0.00'])) };
   const busy = { ...quiet, date: '2026-12-06', expenses: '700.00', net_profit: '-700.00' };

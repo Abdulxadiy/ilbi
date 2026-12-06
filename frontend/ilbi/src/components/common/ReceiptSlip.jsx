@@ -8,6 +8,7 @@ import ReceiptTaxSummary from './ReceiptTaxSummary';
 import ReceiptItemCodes from './ReceiptItemCodes';
 import { receiptShareURL } from '../../utils/documentShare';
 import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
+import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
 
 /**
  * High-resolution QR Code generator optimized for thermal printer heads (203 DPI)
@@ -443,6 +444,7 @@ export default function ReceiptSlip({
         const receiptNo = sale?.receipt_number || sale?.id || `POS-${printedAt.getTime()}`;
         const items = sale?.items || [];
         const totalAmount = Number(sale?.total_amount || 0);
+        const saleDiscount = saleDiscountView(sale);
         const identity = savedReceiptIdentity(sale, { store, cashier });
         const counterparty = identity.customer;
 
@@ -569,7 +571,9 @@ export default function ReceiptSlip({
                     : '';
                 const qty = Number(it.quantity || 1);
                 const unitPrice = Number(it.unit_price || 0);
-                const lineTotal = Number(it.total_price || (unitPrice * qty) || 0);
+                // A discounted line shows quantity × price; its discounts are listed below it and at the total.
+                const discount = itemDiscountView(it);
+                const lineTotal = discount ? discount.gross : Number(it.total_price || (unitPrice * qty) || 0);
                 const unit = it.unit || it.unit_type || 'ta';
 
                 return (
@@ -586,6 +590,12 @@ export default function ReceiptSlip({
                         {formatMoney(lineTotal, cur)}
                       </span>
                     </div>
+                    {discount && discount.line > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: is58mm ? 9 : 10, paddingLeft: 6 }}>
+                        <span>{discount.lineLabel}:</span>
+                        <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(discount.line, cur)}</span>
+                      </div>
+                    )}
                     <ReceiptItemCodes item={it} />
                     {config.is_vat_payer && config.receipt_show_item_tax !== false && it.tax_rate != null && (
                       <div style={{ fontSize: 9, paddingLeft: 6, marginTop: 2 }}>
@@ -613,6 +623,26 @@ export default function ReceiptSlip({
                 pageBreakInside: 'avoid',
               }}
             >
+              {saleDiscount && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 1, fontSize: is58mm ? 9.5 : 10.5, marginBottom: 3 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Chegirmasiz:</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(saleDiscount.totalBefore, cur)}</span>
+                  </div>
+                  {saleDiscount.lines > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Tovar chegirmalari:</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(saleDiscount.lines, cur)}</span>
+                    </div>
+                  )}
+                  {saleDiscount.receipt > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{saleDiscount.receiptLabel}:</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(saleDiscount.receipt, cur)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {/* Total Section (Pure receipt text, NO gray boxes/frames!) */}
               <div
                 style={{

@@ -15,6 +15,7 @@ import {
   CreditCard,
   Wallet,
   X,
+  BadgePercent,
 } from 'lucide-react';
 import { cashboxApi } from '../api/client';
 import Modal from '../components/common/Modal';
@@ -556,6 +557,23 @@ export default function Shifts() {
               {formatNumber(-Number(shiftStatus?.total_expenses_uzs || 0))} UZS
             </div>
           </div>
+
+          {(Number(shiftStatus?.discount_uzs || 0) > 0 || Number(shiftStatus?.discount_usd || 0) > 0) && (
+            <div data-testid="shift-discount" style={{ padding: 14, borderRadius: 'var(--radius-sm)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
+                <BadgePercent size={14} color="var(--accent-amber)" />
+                <span>Berilgan Chegirma</span>
+              </div>
+              <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-amber)' }}>
+                {formatNumber(Number(shiftStatus?.discount_uzs || 0))} UZS
+              </div>
+              {Number(shiftStatus?.discount_usd || 0) > 0 && (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {formatUSD(Number(shiftStatus.discount_usd))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

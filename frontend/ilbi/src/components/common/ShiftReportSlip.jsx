@@ -215,6 +215,12 @@ export default function ShiftReportSlip({
           <span>JAMI SAVDO:</span>
           <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(totalSalesUzs, totalSalesUsd)}</span>
         </div>
+        {(Number(report.discount_uzs || 0) > 0 || Number(report.discount_usd || 0) > 0) && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ color: '#444444' }}>Chegirma (savdodan ayrilgan):</span>
+            <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(report.discount_uzs, report.discount_usd)}</strong>
+          </div>
+        )}
       </div>
 
       {/* Section 2: Qo'shimcha Kirimlar (agar mavjud bo'lsa) */}
