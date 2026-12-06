@@ -9,7 +9,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from api.pagination import StandardResultsSetPagination, unpaginated
-from api.permissions import HasEmployeePermission
+from api.permissions import HasEmployeePermission, IsOwner
+from api.v1.exports import period_text
 from api.v1.inventory.document_serializers import SupplierSerializer, SupplierWriteSerializer, money_map
 from api.v1.inventory.idempotency import keyed_inventory_mutation
 from api.v1.inventory.supplier_ledger_serializers import (
@@ -18,7 +19,7 @@ from api.v1.inventory.supplier_ledger_serializers import (
     SupplierPaymentInputSerializer,
 )
 from apps.accounts.services.permission_service import PermissionService
-from apps.core.spreadsheets import MONEY_FORMAT, excel_response
+from apps.core.spreadsheets import INTEGER_FORMAT, MAX_EXPORT_ROWS, MONEY_FORMAT, XLSX_MIME, excel_response
 from apps.inventory.models import Supplier, SupplierLedgerEntry
 from apps.inventory.services import (
     SupplierLedgerError,
@@ -26,7 +27,13 @@ from apps.inventory.services import (
     SupplierService,
     SupplierServiceError,
 )
-from apps.inventory.services.supplier_ledger_service import balances, statement, summary
+from apps.inventory.services.supplier_ledger_service import (
+    balances,
+    overdue_by_supplier,
+    statement,
+    summary,
+    turnover,
+)
 
 from ._base import InventoryAPIView
 from .document_views import _parse_date
@@ -66,6 +73,39 @@ def render_ledger_entry(entry, request, tenant):
     return data
 
 
+ACTIVE_FILTERS = {"true": "Faol", "false": "Arxivlangan", "all": "Hammasi"}
+BALANCE_FILTERS = {"owed": "Qarzimiz bor", "advance": "Avansimiz bor"}
+
+
+def filtered_suppliers(view, params):
+    """The supplier cards as filtered on the page (and in its Excel file), by name; also the
+    balances the balance filter had to read (None when it did not)."""
+    suppliers = Supplier.objects.filter(tenant=view.tenant).select_related("created_by")
+    active = params.get("active", "true")
+    if active in ("true", "false"):
+        suppliers = suppliers.filter(is_active=active == "true")
+    search = (params.get("search") or "").strip()
+    if search:
+        suppliers = suppliers.filter(
+            Q(name__icontains=search)
+            | Q(legal_name__icontains=search)
+            | Q(tax_id__icontains=search)
+            | Q(phone_number__icontains=search)
+        )
+    known = None
+    wanted = params.get("balance") or "all"
+    if wanted not in ("all", *BALANCE_FILTERS):
+        raise ValidationError({"balance": "Qiymat all, owed yoki advance bo‘lsin."})
+    if wanted != "all":
+        _require_money(view.request, view)
+        known = balances(view.tenant)
+        sign = 1 if wanted == "owed" else -1
+        suppliers = suppliers.filter(
+            pk__in=[pk for pk, amounts in known.items() if any(sign * value > 0 for value in amounts.values())]
+        )
+    return suppliers.order_by("name", "pk"), known
+
+
 class SupplierDirectoryListCreateView(InventoryAPIView):
     """The shop's supplier cards. ``?active=all|true|false``, ``?search=``, ``?page=``."""
 
@@ -74,30 +114,7 @@ class SupplierDirectoryListCreateView(InventoryAPIView):
 
     @extend_schema(responses={200: SupplierSerializer(many=True)})
     def get(self, request):
-        suppliers = Supplier.objects.filter(tenant=self.tenant).select_related("created_by")
-        active = request.query_params.get("active", "true")
-        if active in ("true", "false"):
-            suppliers = suppliers.filter(is_active=active == "true")
-        search = (request.query_params.get("search") or "").strip()
-        if search:
-            suppliers = suppliers.filter(
-                Q(name__icontains=search)
-                | Q(legal_name__icontains=search)
-                | Q(tax_id__icontains=search)
-                | Q(phone_number__icontains=search)
-            )
-        known = None
-        wanted = request.query_params.get("balance") or "all"
-        if wanted not in ("all", "owed", "advance"):
-            raise ValidationError({"balance": "Qiymat all, owed yoki advance bo‘lsin."})
-        if wanted != "all":
-            _require_money(request, self)
-            known = balances(self.tenant)
-            sign = 1 if wanted == "owed" else -1
-            suppliers = suppliers.filter(
-                pk__in=[pk for pk, amounts in known.items() if any(sign * value > 0 for value in amounts.values())]
-            )
-        suppliers = suppliers.order_by("name", "pk")
+        suppliers, known = filtered_suppliers(self, request.query_params)
         if request.query_params.get("page"):
             paginator = StandardResultsSetPagination()
             page = paginator.paginate_queryset(suppliers, request)
@@ -113,6 +130,131 @@ class SupplierDirectoryListCreateView(InventoryAPIView):
         except SupplierServiceError as exc:
             return _error(exc)
         return Response(SupplierSerializer(supplier, context={"request": request}).data, status=status.HTTP_201_CREATED)
+
+
+class SupplierBalancesExportQuerySerializer(serializers.Serializer):
+    search = serializers.CharField(required=False, allow_blank=True, help_text="Name, legal name, tax id or phone.")
+    active = serializers.ChoiceField(choices=list(ACTIVE_FILTERS), required=False)
+    balance = serializers.ChoiceField(choices=["all", *BALANCE_FILTERS], required=False,
+                                      help_text="Suppliers by today's balance: owed (we owe) or advance (they hold).")
+    date_from = serializers.DateField(required=False, help_text="First Tashkent day of the turnover (YYYY-MM-DD).")
+    date_to = serializers.DateField(required=False, help_text="Last Tashkent day of the turnover (YYYY-MM-DD).")
+
+    def validate(self, attrs):
+        if attrs.get("date_from") and attrs.get("date_to") and attrs["date_from"] > attrs["date_to"]:
+            raise ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo‘lmasin."})
+        return attrs
+
+
+def balance_state(amount):
+    if amount > 0:
+        return "Qarzimiz bor"
+    return "Avansimiz bor" if amount < 0 else "Hisob toza"
+
+
+class SupplierBalancesExportView(InventoryAPIView):
+    """Ta’minotchilar bilan hisob-kitob Excelda: the page's filters, and for any days the balance at
+    the start, what raised and lowered it, the balance at the end; overdue intakes as of today."""
+
+    permission_classes = [IsOwner, HasEmployeePermission]
+    required_permission = "inventory.view_supplier"
+    http_method_names = ["get", "head", "options"]
+
+    @extend_schema(parameters=[SupplierBalancesExportQuerySerializer],
+                   responses={(200, XLSX_MIME): OpenApiTypes.BINARY})
+    def get(self, request):
+        query = SupplierBalancesExportQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        _require_money(request, self)
+        date_from, date_to = query.validated_data.get("date_from"), query.validated_data.get("date_to")
+        suppliers, _known = filtered_suppliers(self, request.query_params)
+        if suppliers.count() > MAX_EXPORT_ROWS // 2:
+            raise ValidationError("Eksport hajmi oshdi. Qidiruv yoki filtrlarni toraytiring.")
+        suppliers = list(suppliers)
+        ids = [supplier.pk for supplier in suppliers]
+        moved = turnover(self.tenant, ids, date_from, date_to)
+        late = overdue_by_supplier(self.tenant, ids)
+        empty = {"opening": Decimal("0"), "increase": Decimal("0"), "decrease": Decimal("0"),
+                 "closing": Decimal("0"), "last_payment": None}
+        rows, states = [], {}
+        for supplier in suppliers:
+            # Every card of the filter is listed; a card with no money rows yet shows one UZS row of zeros.
+            currencies = sorted({currency for (pk, currency) in [*moved, *late] if pk == supplier.pk},
+                                key=lambda code: (code != "UZS", code)) or ["UZS"]
+            for currency in currencies:
+                money = moved.get((supplier.pk, currency), empty)
+                state = balance_state(money["closing"])
+                states[state] = states.get(state, 0) + 1
+                rows.append([
+                    supplier.name,
+                    supplier.legal_name,
+                    supplier.tax_id,
+                    supplier.phone_number,
+                    currency,
+                    money["opening"],
+                    money["increase"],
+                    money["decrease"],
+                    money["closing"],
+                    state,
+                    late.get((supplier.pk, currency)) or None,
+                    timezone.localtime(money["last_payment"]).date() if money["last_payment"] else None,
+                    "Faol" if supplier.is_active else "Arxivlangan",
+                ])
+        params = request.query_params
+        period = period_text(date_from, date_to) or "Boshidan bugungacha"
+        details = [("Davr", period)]
+        if params.get("search"):
+            details.append(("Qidiruv", params["search"]))
+        details.append(("Kartalar", ACTIVE_FILTERS.get(params.get("active", "true"), "Faol")))
+        if params.get("balance") in BALANCE_FILTERS:
+            details.append(("Bugungi balans", BALANCE_FILTERS[params["balance"]]))
+        details.append(("Ta’minotchilar soni", f"{len(suppliers)} ta"))
+        money_columns = ["Davr boshida", "Qarz oshdi", "Qarz kamaydi", "Davr oxirida"]
+        return excel_response(
+            ["Ta’minotchi", "Yuridik nomi", "STIR", "Telefon", "Valyuta", *money_columns, "Holat",
+             "Muddati o‘tgan qarz", "Oxirgi to‘lov", "Karta"],
+            rows,
+            "ilbi-taminotchilar-hisob-kitobi.xlsx",
+            "Ta’minotchilar",
+            formats={"STIR": "@", "Telefon": "@", **dict.fromkeys(money_columns, MONEY_FORMAT),
+                     "Muddati o‘tgan qarz": MONEY_FORMAT, "Oxirgi to‘lov": "dd.mm.yyyy"},
+            widths={"Ta’minotchi": 30, "Yuridik nomi": 28, "STIR": 14, "Telefon": 18, "Davr boshida": 16,
+                    "Qarz oshdi": 16, "Qarz kamaydi": 16, "Davr oxirida": 16, "Holat": 16,
+                    "Muddati o‘tgan qarz": 18, "Oxirgi to‘lov": 14, "Karta": 12},
+            heading=True,
+            report={
+                "tenant": self.tenant.name,
+                "heading": "Ta’minotchilar bilan hisob-kitob",
+                "heading_details": [("Davr", period)],
+                "scope": "Joriy filtrlarga mos barcha ta’minotchilar",
+                "details": details,
+                "groups": [{
+                    "title": "Hisob-kitob · valyutalar bo‘yicha",
+                    "key": 4,
+                    "columns": {5: "Davr boshida", 6: "Qarz oshdi", 7: "Qarz kamaydi", 8: "Davr oxirida",
+                                10: "Muddati o‘tgan qarz"},
+                }],
+                "footer": [0],
+                "sections": [{
+                    "title": "Davr oxiridagi holat",
+                    "value_header": "Qatorlar",
+                    "format": INTEGER_FORMAT,
+                    "lines": [(state, states[state]) for state in ("Qarzimiz bor", "Avansimiz bor", "Hisob toza")
+                              if state in states],
+                }],
+                "notes": [
+                    ("Davr boshida, Davr oxirida", "Musbat — do‘kon ta’minotchiga qarzdor; manfiy — ta’minotchida "
+                                                   "do‘konning avansi bor. Jami — sof qoldiq."),
+                    ("Qarz oshdi", "Kirim hujjatlari, ta’minotchi qaytargan pul va qarzni oshirgan tuzatishlar."),
+                    ("Qarz kamaydi", "To‘lovlar, ta’minotchiga qaytarilgan tovar va qarzni kamaytirgan tuzatishlar."),
+                    ("Muddati o‘tgan qarz", "To‘lov muddati o‘tgan kirimlarning to‘lanmagan qismi, bugungi holat bo‘yicha."),
+                    ("Bugungi balans filtri", "“Qarzimiz bor” / “Avansimiz bor” ta’minotchini bugungi balansi bo‘yicha "
+                                              "tanlaydi; summalar tanlangan davr bo‘yicha."),
+                    ("Bitta ta’minotchining batafsil hisobi", "Ta’minotchilar sahifasidagi “Hisob-kitob (akt-sverka)” "
+                                                              "oynasidan alohida Excel qilib olinadi."),
+                ],
+            },
+        )
 
 
 class SupplierDirectoryDetailView(InventoryAPIView):

@@ -10,7 +10,7 @@ from datetime import datetime, time
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from apps.cashbox.services.cashbox_service import CashboxService, CashboxServiceError
@@ -99,6 +99,57 @@ def summary(tenant):
         "overdue": {currency: amount for currency, amount in overdue.items() if amount},
         "overdue_documents": overdue_documents,
     }
+
+
+def turnover(tenant, supplier_ids, date_from=None, date_to=None):
+    """Each supplier's turnover for the shop's days (Tashkent), per currency.
+
+    Returns {(supplier_id, currency): {"opening", "increase", "decrease", "closing",
+    "last_payment"}}: the balance before ``date_from``, what raised and lowered it in
+    the days (both positive), the balance at the end of ``date_to`` and the time of
+    the last payment up to then. A currency with no rows up to ``date_to`` is left out.
+    """
+    rows = SupplierLedgerEntry.objects.filter(tenant=tenant, supplier_id__in=list(supplier_ids))
+    if date_to:
+        rows = rows.filter(occurred_at__date__lte=date_to)
+    within = Q(occurred_at__date__gte=date_from) if date_from else Q()
+    sums = {
+        "increase": Sum("amount", filter=within & Q(amount__gt=0)),
+        "decrease": Sum("amount", filter=within & Q(amount__lt=0)),
+        "closing": Sum("amount"),
+        "last_payment": Max("occurred_at", filter=Q(kind=SupplierLedgerEntry.KIND_PAYMENT)),
+    }
+    if date_from:
+        sums["opening"] = Sum("amount", filter=Q(occurred_at__date__lt=date_from))
+    result = {}
+    for row in rows.values("supplier_id", "currency").annotate(**sums).order_by():
+        result[(row["supplier_id"], row["currency"])] = {
+            "opening": row.get("opening") or Decimal("0"),
+            "increase": row["increase"] or Decimal("0"),
+            "decrease": -(row["decrease"] or Decimal("0")),
+            "closing": row["closing"] or Decimal("0"),
+            "last_payment": row["last_payment"],
+        }
+    return result
+
+
+def overdue_by_supplier(tenant, supplier_ids):
+    """{(supplier_id, currency): unpaid part of intakes past their due date}, as of today."""
+    late = list(WarehouseDocument.objects.filter(
+        tenant=tenant,
+        kind=WarehouseDocument.KIND_INTAKE,
+        status=WarehouseDocument.STATUS_COMPLETED,
+        supplier_id__in=list(supplier_ids),
+        payment_due_on__lt=timezone.localdate(),
+    ).only("pk", "kind", "status", "supplier_id", "payment_due_on"))
+    supplier_of = {document.pk: document.supplier_id for document in late}
+    result = defaultdict(Decimal)
+    for document_id, info in document_payments(tenant, late).items():
+        for currency, amount in info["amounts"].items():
+            unpaid = amount - info["paid"][currency]
+            if unpaid > 0:
+                result[(supplier_of[document_id], currency)] += unpaid
+    return dict(result)
 
 
 def document_payments(tenant, documents):
