@@ -4,13 +4,12 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers, status
-from rest_framework.exceptions import ValidationError
+from rest_framework import status
 from rest_framework.response import Response
 
 from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
-from api.query_params import positive_id
+from api.query_params import day_range, positive_id
 from api.schema import optional_pagination
 from api.v1.inventory.idempotency import keyed_inventory_mutation
 from api.v1.inventory.serializers import (
@@ -25,16 +24,6 @@ from apps.inventory.models import StockMovement
 from apps.inventory.services import StockService, StockServiceError
 
 from ._base import InventoryAPIView
-
-
-def movement_day(params, name):
-    """A from/to day of the movement filters, or None; an unreadable day is a 400 on that field."""
-    if not params.get(name):
-        return None
-    try:
-        return serializers.DateField().run_validation(params[name])
-    except ValidationError as exc:
-        raise ValidationError({name: exc.detail}) from exc
 
 
 def filtered_movements(tenant, params):
@@ -68,9 +57,7 @@ def filtered_movements(tenant, params):
         movements = movements.filter(created_at__gte=timezone.now() - timedelta(days=7))
     elif date_filter == "month":
         movements = movements.filter(created_at__date__gte=today.replace(day=1), created_at__date__lte=today)
-    date_from, date_to = movement_day(params, "date_from"), movement_day(params, "date_to")
-    if date_from and date_to and date_from > date_to:
-        raise ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo‘lmasin."})
+    date_from, date_to = day_range(params)
     if date_from:
         movements = movements.filter(created_at__date__gte=date_from)
     if date_to:
