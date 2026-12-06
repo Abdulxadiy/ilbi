@@ -1,0 +1,7 @@
+PASS clearing the cart reports every line once
+PASS emptying the cart line by line reports what it held
+PASS a sale reports nothing and the next cart starts afresh
+PASS a report the server could not take is sent on the next visit with the same key
+PASS the shop chooses where the report goes, with a hint when it reaches no one
+PASS the owner’s own chat is saved as "personal"
+cart alerts: clear, empty line by line, sale, queued retry, settings and the personal target work in a browser

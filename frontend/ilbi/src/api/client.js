@@ -855,6 +855,18 @@ export const salesApi = {
       body: JSON.stringify({ limit_uzs: limitUzs }),
     }),
   removeDebtLimit: (counterpartyId) => request(`/sales/debt-limits/${counterpartyId}/`, { method: 'DELETE' }),
+  // Till settings and carts emptied without a sale, F-16. Cloud only; the desktop forwards them live.
+  getPosSettings: (options = {}) => request('/sales/pos-settings/', options),
+  updatePosSettings: (data) =>
+    request('/sales/pos-settings/', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  sendCartAlert: (alert) =>
+    request('/sales/cart-alerts/', {
+      method: 'POST',
+      body: JSON.stringify(alert),
+    }),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),
 

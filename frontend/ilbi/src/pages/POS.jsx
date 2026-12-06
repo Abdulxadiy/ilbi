@@ -49,6 +49,7 @@ import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
 import { isDebtLimitError } from '../utils/debtLimit';
+import { cartAlertItems, queueCartAlert, readCartWatch, sendCartAlerts, watchCart, writeCartWatch } from '../utils/cartAlert';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
@@ -178,6 +179,37 @@ export default function POS() {
     return getDefaultPrice(item.variant, isPartnerSale);
   }, [getDefaultPrice, isPartnerSale]);
 
+  // A cart emptied without a sale (F-16) is queued here and sent when the server can be reached;
+  // the shop's settings decide whether it also goes to Telegram.
+  const accountId = user?.id;
+  const tenantId = activeTenant?.id;
+  const sendQueuedCartAlerts = useCallback(() => {
+    void sendCartAlerts(accountId, tenantId, salesApi.sendCartAlert);
+  }, [accountId, tenantId]);
+  useEffect(() => { sendQueuedCartAlerts(); }, [sendQueuedCartAlerts]);
+  const reportEmptiedCart = useCallback((reason, items) => {
+    if (!items.length) return;
+    queueCartAlert(accountId, tenantId, { client_key: crypto.randomUUID(), reason, items });
+    sendQueuedCartAlerts();
+  }, [accountId, tenantId, sendQueuedCartAlerts]);
+
+  // Changes to the cart go through here, except keystrokes in a quantity or price field: the till
+  // remembers what the cart has held, so a cart emptied line by line is reported like a cleared one.
+  const changeCart = useCallback((update) => {
+    let emptied = null;
+    setCart((prev) => {
+      const next = typeof update === 'function' ? update(prev) : update;
+      let watch = watchCart(watchCart(readCartWatch(accountId, tenantId), prev, getItemEffectivePrice), next, getItemEffectivePrice);
+      if (prev.length > 0 && next.length === 0) {
+        emptied = cartAlertItems(watch, [], getItemEffectivePrice);
+        watch = [];
+      }
+      writeCartWatch(accountId, tenantId, watch);
+      return next;
+    });
+    if (emptied) reportEmptiedCart('emptied', emptied);
+  }, [accountId, tenantId, getItemEffectivePrice, reportEmptiedCart, setCart]);
+
   useEffect(() => {
     const controller = new AbortController();
     catalogApi.getCategories().then((res) => {
@@ -212,7 +244,7 @@ export default function POS() {
     }
     const initialPrice = getDefaultPrice(variant, isPartnerSale);
     let success = true;
-    setCart((prev) => {
+    changeCart((prev) => {
       const existing = prev.find((item) => item.variant.id === variant.id);
       if (existing) {
         const currentQty = Number(existing.quantity) || 0;
@@ -230,10 +262,10 @@ export default function POS() {
       return [...prev, { variant, quantity: 1, customPrice: initialPrice }];
     });
     return success;
-  }, [getDefaultPrice, isPartnerSale, setCart, toast]);
+  }, [changeCart, getDefaultPrice, isPartnerSale, toast]);
 
   const updateQuantity = (variantId, delta) => {
-    setCart((prev) =>
+    changeCart((prev) =>
       prev
         .map((item) => {
           if (item.variant.id === variantId) {
@@ -252,8 +284,9 @@ export default function POS() {
     );
   };
 
-  const updateItemQuantity = (variantId, newQty) => {
-    setCart((prev) =>
+  // Keystrokes change the cart directly; the settled value on leaving the field is remembered.
+  const updateItemQuantity = (variantId, newQty, settled = false) => {
+    (settled ? changeCart : setCart)((prev) =>
       prev.map((item) => {
         if (item.variant.id === variantId) {
           const available = Number(item.variant.stock_quantity ?? 0);
@@ -284,7 +317,7 @@ export default function POS() {
   const togglePartnerSale = () => {
     const nextPartner = !isPartnerSale;
     setIsPartnerSale(nextPartner);
-    setCart((prev) =>
+    changeCart((prev) =>
       prev.map((item) => {
         const oldDefault = getDefaultPrice(item.variant, isPartnerSale);
         if (Number(item.customPrice) === oldDefault || item.customPrice === undefined) {
@@ -296,20 +329,23 @@ export default function POS() {
   };
 
   const removeFromCart = (variantId) => {
-    setCart((prev) => prev.filter((item) => item.variant.id !== variantId));
+    changeCart((prev) => prev.filter((item) => item.variant.id !== variantId));
   };
 
   const handleClearCart = async () => {
     if (cart.length === 0) return;
     const isConfirmed = await confirm({
       title: 'Savatni tozalash',
-      message: 'Savatdagi barcha tovarlarni o‘chirmoqchimisiz?',
+      message: 'Savatdagi barcha tovarlarni o‘chirmoqchimisiz? To‘lovsiz tozalangan savat do‘kon jurnaliga yoziladi.',
       confirmText: 'Ha, tozalash',
       cancelText: 'Bekor qilish',
       type: 'warning',
     });
     if (isConfirmed) {
+      const cleared = cartAlertItems(readCartWatch(accountId, tenantId), cart, getItemEffectivePrice);
+      writeCartWatch(accountId, tenantId, []);
       resetCart();
+      reportEmptiedCart('cleared', cleared);
       resetPaymentMethod();
       resetPaidUZS();
       resetPaidUSD();
@@ -548,6 +584,7 @@ export default function POS() {
       localStore.removeItem(checkoutStorageKey);
       setCompletedSales(salesList);
       resetCart();
+      writeCartWatch(accountId, tenantId, []);
       resetPaymentMethod();
       resetPaidUZS();
       resetPaidUSD();
@@ -1419,7 +1456,7 @@ export default function POS() {
                         }}
                         onBlur={() => {
                           const settled = settleCartQuantity(item.quantity, item.variant.unit, item.variant.stock_quantity);
-                          if (settled.quantity !== item.quantity) updateItemQuantity(item.variant.id, settled.quantity);
+                          updateItemQuantity(item.variant.id, settled.quantity, true);
                           if (settled.capped) {
                             toast.warning(`"${item.variant.product_name || item.variant.name}" omborda faqat ${settled.quantity} ta mavjud!`);
                           }

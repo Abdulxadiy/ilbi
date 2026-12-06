@@ -27,6 +27,7 @@ import ReceiptSettingsPanel from '../components/common/ReceiptSettingsPanel';
 import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
+import CartAlertSettings from '../components/sales/CartAlertSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
@@ -1056,6 +1057,9 @@ function TenantServices() {
               </button>
             </div>
           </div>
+
+          {/* Card: carts emptied at the till without a sale (F-16); the shop's own staff only */}
+          {!isAdmin && <CartAlertSettings key={activeTenantId} />}
         </div>
       )}
 
