@@ -361,7 +361,7 @@ class WarehouseDocumentExportView(_DocumentView):
         if document.invoice_number:
             details.append(("Faktura raqami", document.invoice_number))
         if document.invoice_date:
-            details.append(("Faktura sanasi", document.invoice_date.isoformat()))
+            details.append(("Faktura sanasi", f"{document.invoice_date:%d.%m.%Y}"))
         if document.note:
             details.append(("Izoh", document.note))
         details.append(("Tuzdi", payload["created_by_name"]))
@@ -384,10 +384,18 @@ class WarehouseDocumentExportView(_DocumentView):
             document.display_number,
             formats=formats,
             widths={"Mahsulot": 48, "№": 6, "Variant": 28, "Shtrix-kod": 22, "Izoh": 32},
+            heading=True,
             report={
                 "tenant": self.tenant.name,
+                "heading": f"{document.get_kind_display()} hujjati {document.display_number}",
                 "scope": f"{document.get_kind_display()} {document.display_number}",
                 "details": details,
+                # The title line keeps to what identifies the paper; notes and names stay on the summary.
+                "heading_details": [
+                    (label, value)
+                    for label, value in details
+                    if label in {"Holat", "Ta’minotchi", "Faktura raqami", "Faktura sanasi"}
+                ],
                 "groups": [
                     {
                         "title": "Hujjat summasi · valyutalar bo‘yicha",
@@ -395,6 +403,7 @@ class WarehouseDocumentExportView(_DocumentView):
                         "columns": amount_columns,
                     },
                 ],
+                "footer": [0],
                 "notes": [("Sotuv summasi", "Miqdor × tavsiya etilgan sotuv narxi (hozirgi).")],
             },
         )

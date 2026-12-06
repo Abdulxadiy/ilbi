@@ -92,8 +92,10 @@ class DailySummaryExportView(DailySummaryBaseView):
             "Kunma-kun hisobot",
             formats={LABELS[key]: MONEY_FORMAT for key in MONEY_COLUMNS} | {LABELS["receipts"]: "#,##0"},
             widths={LABELS["date"]: 16},
+            heading=True,
             report={
                 "tenant": self.tenant.name,
+                "heading": f"Kunma-kun umumiy hisobot ({currency})",
                 "scope": "Davrdagi har bir kun, bitta valyutada",
                 "details": [
                     ("Davr", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"),
@@ -103,6 +105,7 @@ class DailySummaryExportView(DailySummaryBaseView):
                     {"title": "Davr bo‘yicha jami", "label": currency, "columns": {index[key]: LABELS[key] for key in MONEY_COLUMNS}},
                     {"title": "Cheklar soni", "label": "Jami", "columns": {index["receipts"]: LABELS["receipts"]}, "format": "#,##0"},
                 ],
+                "footer": [0, 1],
                 "notes": NOTES,
             },
         )

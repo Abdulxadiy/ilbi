@@ -11,6 +11,7 @@ from apps.catalog.models import Product, ProductVariant
 from apps.catalog.models.import_model import CatalogImportJob
 from apps.inventory.models import StockBatch
 from apps.permissions.models import Permission
+from tests.excel import table
 from tests.factories import (
     CategoryFactory,
     EmployeeFactory,
@@ -47,8 +48,10 @@ def excel_file(rows, barcode_format=None):
 
 
 def contents(response):
+    """The header and data rows of an export, without its title block and totals."""
     assert response.status_code == 200, getattr(response, "data", "")
-    return list(load_workbook(io.BytesIO(response.content), data_only=False).active.values)
+    header, rows = table(load_workbook(io.BytesIO(response.content), data_only=False).active)
+    return [header, *rows]
 
 
 def test_csv_preview_does_not_change_catalog_and_commit_is_idempotent(client, tenant):
@@ -220,7 +223,7 @@ def test_sales_export_includes_all_filtered_pages_and_escapes_excel_formula(clie
 
     cp = Counterparty.objects.create(tenant=tenant, name='=HYPERLINK("bad")')
     response = client.post("/api/v1/sales/counterparties/export/", {"ids": [cp.pk]}, format="json")
-    cell = load_workbook(io.BytesIO(response.content)).active["A2"]
+    cell = load_workbook(io.BytesIO(response.content)).active["A6"]
     assert cell.data_type == "s"
     assert cell.value == cp.name
 

@@ -267,8 +267,8 @@ class SupplierLedgerExportView(_LedgerView):
                 yield [date_to or timezone.localdate(), "Davr oxiridagi qoldiq", "", currency, None,
                        None, result["closing"].get(currency, Decimal("0")), "", "", ""]
 
-        period = " — ".join(
-            [date_from.isoformat() if date_from else "boshidan", date_to.isoformat() if date_to else "bugungacha"]
+        period = " – ".join(
+            [f"{date_from:%d.%m.%Y}" if date_from else "boshidan", f"{date_to:%d.%m.%Y}" if date_to else "bugungacha"]
         )
         details = [("Ta’minotchi", supplier.name)]
         if supplier.tax_id:
@@ -277,8 +277,8 @@ class SupplierLedgerExportView(_LedgerView):
             details.append(("Yuridik nomi", supplier.legal_name))
         details.append(("Davr", period))
         for currency in currencies:
-            details.append((f"Davr boshida · {currency}", str(result["opening"].get(currency, Decimal("0")))))
-            details.append((f"Davr oxirida · {currency}", str(result["closing"].get(currency, Decimal("0")))))
+            details.append((f"Davr boshida · {currency}", result["opening"].get(currency, Decimal("0"))))
+            details.append((f"Davr oxirida · {currency}", result["closing"].get(currency, Decimal("0"))))
         stamp = (date_to or timezone.localdate()).isoformat()
         return excel_response(
             headers,
@@ -287,17 +287,22 @@ class SupplierLedgerExportView(_LedgerView):
             "Akt-sverka",
             formats={"Qarz oshdi": MONEY_FORMAT, "Qarz kamaydi": MONEY_FORMAT, "Qoldiq": MONEY_FORMAT},
             widths={"Sana": 18, "Amal": 26, "Izoh": 36, "Yozdi": 22},
+            heading=True,
             report={
                 "tenant": self.tenant.name,
+                "heading": f"Akt-sverka: {supplier.name}",
                 "scope": f"Akt-sverka: {supplier.name}",
                 "details": details,
+                "heading_details": [("Davr", period)],
                 "groups": [
                     {
                         "title": "Davr aylanmasi · valyutalar bo‘yicha",
                         "key": headers.index("Valyuta"),
                         "columns": {4: "Qarz oshdi", 5: "Qarz kamaydi"},
+                        "footer_label": "Davr aylanmasi",
                     }
                 ],
+                "footer": [0],
                 "notes": [
                     ("Qoldiq", "Musbat: do‘kon ta’minotchiga qarzdor. Manfiy: ta’minotchida do‘konning avansi bor."),
                     ("Qarz oshdi", "Kirim hujjati, ta’minotchi qaytargan pul yoki tuzatish."),

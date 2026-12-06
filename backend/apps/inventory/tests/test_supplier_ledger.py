@@ -13,6 +13,7 @@ from apps.cashbox.services.cashbox_service import CashboxService
 from apps.core.models import AuditAction, AuditLog
 from apps.inventory.models import Supplier, SupplierLedgerEntry, WarehouseDocument
 from apps.permissions.models import Permission
+from tests.excel import footer, table
 from tests.factories import EmployeeFactory, ProductVariantFactory, StaffFactory, TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -344,12 +345,18 @@ def test_statement_has_opening_running_and_closing_balances(owner_client, tenant
 
     export = owner_client.get(f"{url}export/", {"date_from": today.isoformat()})
     assert export.status_code == 200
-    sheet = load_workbook(io.BytesIO(export.content), read_only=True)["Akt-sverka"]
-    values = [tuple(row) for row in sheet.iter_rows(values_only=True)]
-    assert values[0][:7] == ("Sana", "Amal", "Hujjat", "Valyuta", "Qarz oshdi", "Qarz kamaydi", "Qoldiq")
-    assert values[1][1] == "Davr boshidagi qoldiq" and values[1][6] == 50000
-    assert values[2][1] == "Kirim hujjati" and values[2][4] == 3000 and values[2][6] == 53000
-    assert values[3][5] == 20000 and values[-1][1] == "Davr oxiridagi qoldiq" and values[-1][6] == 33000
+    book = load_workbook(io.BytesIO(export.content))
+    sheet = book["Akt-sverka"]
+    assert sheet["A1"].value == f"Akt-sverka: {supplier.name}"
+    assert sheet["A2"].value.endswith(f"Davr: {today:%d.%m.%Y} – bugungacha")
+    header, values = table(sheet)
+    assert header[:7] == ("Sana", "Amal", "Hujjat", "Valyuta", "Qarz oshdi", "Qarz kamaydi", "Qoldiq")
+    assert values[0][1] == "Davr boshidagi qoldiq" and values[0][6] == 50000
+    assert values[1][1] == "Kirim hujjati" and values[1][4] == 3000 and values[1][6] == 53000
+    assert values[2][5] == 20000 and values[-1][1] == "Davr oxiridagi qoldiq" and values[-1][6] == 33000
+    assert footer(sheet)["Davr aylanmasi · UZS"][4:6] == (3000, 20000)
+    summary = dict(book["Hisobot"].values)
+    assert summary["Davr boshida · UZS"] == 50000 and summary["Davr oxirida · UZS"] == 33000
 
 
 def test_corrections_need_a_reason_and_a_past_date(owner_client, tenant, supplier):

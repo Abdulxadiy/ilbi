@@ -19,6 +19,7 @@ from apps.inventory.services.stock_service import StockService
 from apps.inventory.services.supplier_ledger_service import SupplierLedgerService
 from apps.permissions.models import Permission
 from apps.sales.models import DebtPayment, Sale, SaleItem
+from tests.excel import footer, table
 from tests.factories import (
     CategoryFactory, CounterpartyFactory, EmployeeFactory, ProductFactory, ProductVariantFactory, StaffFactory,
     TenantFactory,
@@ -279,12 +280,18 @@ def test_excel_has_every_day_and_the_totals_on_the_summary(tenant, owner):
     assert f"ilbi-kunlik-hisobot-{start.isoformat()}-{today.isoformat()}-UZS.xlsx" in response["Content-Disposition"]
     workbook = load_workbook(io.BytesIO(b"".join(response.streaming_content) if response.streaming else response.content))
     sheet = workbook["Kunma-kun hisobot"]
-    rows = list(sheet.iter_rows(values_only=True))
-    assert list(rows[0]) == list(LABELS.values())
-    assert [row[0].date() for row in rows[1:]] == [start, start + timedelta(days=1), today]
-    savdo, xarajat, sof = (list(LABELS).index(key) for key in ("sales", "expenses", "net_profit"))
-    assert [row[savdo] for row in rows[1:]] == [3000, 0, 1500]
-    assert rows[3][xarajat] == 250 and rows[3][sof] == 500 - 250
+    assert sheet["A1"].value == "Kunma-kun umumiy hisobot (UZS)"
+    assert sheet["A2"].value == f"{tenant.name} · Davr: {start:%d.%m.%Y} – {today:%d.%m.%Y} · Valyuta: UZS"
+    header, days = table(sheet)
+    assert list(header) == list(LABELS.values())
+    assert [row[0].date() for row in days] == [start, start + timedelta(days=1), today]
+    savdo, xarajat, sof, cheklar = (list(LABELS).index(key) for key in ("sales", "expenses", "net_profit", "receipts"))
+    assert [row[savdo] for row in days] == [3000, 0, 1500]
+    assert days[2][xarajat] == 250 and days[2][sof] == 500 - 250
+    # One totals line under the days: money and the receipt count side by side.
+    totals = footer(sheet)
+    assert list(totals) == ["Jami"]
+    assert totals["Jami"][savdo] == 4500 and totals["Jami"][sof] == 1250 and totals["Jami"][cheklar] == 2
 
     summary = {row[0]: row[1] for row in workbook["Hisobot"].iter_rows(values_only=True)}
     assert summary["Savdo · UZS"] == 4500
