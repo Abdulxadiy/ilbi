@@ -122,7 +122,7 @@ def test_journal_file_has_names_totals_and_the_chosen_filters(client, tenant, jo
     assert "ilbi-qarz-tolovlari.xlsx" in response["Content-Disposition"]
     sheet = book.active
     assert sheet["A1"].value == "Nasiya daftari: qarz to‘lovlari"
-    assert sheet["A2"].value == f"{tenant.name} · Davr: 01.11.2026 – 30.11.2026 · Yozuvlar soni: 4 ta"
+    assert sheet["A2"].value == f"{tenant.name} · Davr: 01.11.2026 – 30.11.2026"
     header, rows = table(sheet)
     assert header == ("Vaqt (Toshkent)", "Mijoz / hamkor", "Telefon", "Yozuv", "To‘lov turi", "Summa", "Valyuta",
                       "Kurs", "So‘m qarziga o‘tdi", "Qabul qilgan do‘kon", "Qabul qildi", "Izoh")
@@ -141,7 +141,7 @@ def test_journal_file_has_names_totals_and_the_chosen_filters(client, tenant, jo
     assert totals["Jami · UZS"][5] == 225000 and totals["Jami · USD"][5] == 20
 
     report = {row[0]: row[1:] for row in book["Hisobot"].values if row[0] is not None}
-    assert report["Yozuvlar soni"][0] == "4 ta"
+    assert report["Qatorlar soni"][0] == 4
     assert report["To‘lov · Naqd · UZS"][0] == 150000
     assert report["To‘lov · Karta · UZS"][0] == 80000
     assert report["Tuzatish · Hisob tuzatish · UZS"][0] == -5000
