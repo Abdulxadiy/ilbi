@@ -4,7 +4,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from api.pagination import unpaginated
@@ -26,44 +27,68 @@ from apps.inventory.services import StockService, StockServiceError
 from ._base import InventoryAPIView
 
 
+def movement_day(params, name):
+    """A from/to day of the movement filters, or None; an unreadable day is a 400 on that field."""
+    if not params.get(name):
+        return None
+    try:
+        return serializers.DateField().run_validation(params[name])
+    except ValidationError as exc:
+        raise ValidationError({name: exc.detail}) from exc
+
+
+def filtered_movements(tenant, params):
+    """The movement list as filtered on the page (and in its Excel file): one product, search, type,
+    the old `date` presets and any `date_from`–`date_to` shop days."""
+    movements = StockMovement.objects.filter(tenant=tenant).select_related(
+        "created_by", "product_variant", "product_variant__product", "product_variant__product__category"
+    )
+    variant_id = positive_id(params.get("product_variant_id"), "product_variant_id")
+    if variant_id:
+        get_object_or_404(ProductVariant, pk=variant_id, tenant=tenant)
+        movements = movements.filter(product_variant_id=variant_id)
+
+    search = (params.get("search") or "").strip()
+    if search:
+        movements = movements.filter(
+            Q(product_variant__product__name__icontains=search)
+            | Q(product_variant__name__icontains=search)
+            | Q(note__icontains=search)
+        )
+    movement_type = params.get("type")
+    if movement_type and movement_type != "all":
+        movements = movements.filter(type=movement_type)
+    date_filter = params.get("date")
+    today = timezone.localdate()
+    if date_filter == "today":
+        movements = movements.filter(created_at__date=today)
+    elif date_filter == "yesterday":
+        movements = movements.filter(created_at__date=today - timedelta(days=1))
+    elif date_filter == "week":
+        movements = movements.filter(created_at__gte=timezone.now() - timedelta(days=7))
+    elif date_filter == "month":
+        movements = movements.filter(created_at__date__gte=today.replace(day=1), created_at__date__lte=today)
+    date_from, date_to = movement_day(params, "date_from"), movement_day(params, "date_to")
+    if date_from and date_to and date_from > date_to:
+        raise ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo‘lmasin."})
+    if date_from:
+        movements = movements.filter(created_at__date__gte=date_from)
+    if date_to:
+        movements = movements.filter(created_at__date__lte=date_to)
+    return movements.order_by("-created_at", "-pk")
+
+
 class StockMovementListView(InventoryAPIView):
     """GET /api/v1/inventory/movements/?product_variant_id=X -- full
-    audit history. `product_variant_id` is optional."""
+    audit history. `product_variant_id` is optional; `date_from`/`date_to`
+    (YYYY-MM-DD shop days) narrow it to any days."""
 
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.view_stock"
 
     @extend_schema(request=None, responses={200: optional_pagination(StockMovementOutputSerializer)})
     def get(self, request):
-        movements = StockMovement.objects.filter(tenant=self.tenant).select_related(
-            "created_by", "product_variant", "product_variant__product", "product_variant__product__category"
-        )
-        variant_id = positive_id(request.query_params.get("product_variant_id"), "product_variant_id")
-        if variant_id:
-            get_object_or_404(ProductVariant, pk=variant_id, tenant=self.tenant)
-            movements = movements.filter(product_variant_id=variant_id)
-
-        search = (request.query_params.get("search") or "").strip()
-        if search:
-            movements = movements.filter(
-                Q(product_variant__product__name__icontains=search)
-                | Q(product_variant__name__icontains=search)
-                | Q(note__icontains=search)
-            )
-        movement_type = request.query_params.get("type")
-        if movement_type and movement_type != "all":
-            movements = movements.filter(type=movement_type)
-        date_filter = request.query_params.get("date")
-        today = timezone.localdate()
-        if date_filter == "today":
-            movements = movements.filter(created_at__date=today)
-        elif date_filter == "yesterday":
-            movements = movements.filter(created_at__date=today - timedelta(days=1))
-        elif date_filter == "week":
-            movements = movements.filter(created_at__gte=timezone.now() - timedelta(days=7))
-        elif date_filter == "month":
-            movements = movements.filter(created_at__date__gte=today.replace(day=1), created_at__date__lte=today)
-        movements = movements.order_by("-created_at", "-pk")
+        movements = filtered_movements(self.tenant, request.query_params)
         if request.query_params.get("page"):
             from api.pagination import StandardResultsSetPagination
             paginator = StandardResultsSetPagination()

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db.models import Value
+from django.db.models import Count, Value
 from django.db.models.functions import Coalesce
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -9,11 +9,13 @@ from rest_framework.exceptions import ValidationError
 
 from api.mixins import OwnerStaffOnlyAPIView
 from api.permissions import HasEmployeePermission, IsOwner
+from api.v1.inventory.views.movement_views import filtered_movements
 from api.v1.inventory.views.stock_views import filtered_stock_queryset
 from api.v1.sales.serializers import CounterpartyDueQuerySerializer, SaleListQuerySerializer
 from api.v1.sales.views.sale_views import SaleListCreateView
 from apps.accounts.services.permission_service import PermissionService
 from apps.core.spreadsheets import (
+    INTEGER_FORMAT,
     MAX_EXCEL_DATA_ROWS,
     MAX_EXPORT_ROWS,
     MONEY_FORMAT,
@@ -21,8 +23,8 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
-from apps.catalog.models import Category
-from apps.inventory.models import Stock
+from apps.catalog.models import Category, ProductVariant
+from apps.inventory.models import Stock, StockMovement
 from apps.sales.discounts import item_discount_amount, sale_discount_amount
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services.counterparty_queries import (
@@ -70,6 +72,27 @@ DUE_FILTERS = {
     "undated": "Muddat belgilanmagan",
 }
 YES = {"true", "1", "yes"}
+# Movement kinds as people say them (the model's own labels say "tenant" and "transfer").
+MOVEMENT_LABELS = {
+    StockMovement.TYPE_KIRIM: "Kirim",
+    StockMovement.TYPE_SOTUV: "Sotuv",
+    StockMovement.TYPE_MIJOZ_QAYTARDI: "Mijoz qaytardi",
+    StockMovement.TYPE_YETKAZIB_BERUVCHIGA_QAYTARISH: "Ta’minotchiga qaytarildi",
+    StockMovement.TYPE_ISROFGARCHILIK: "Hisobdan chiqarildi (isrof)",
+    StockMovement.TYPE_TUZATISH: "Tuzatish",
+    StockMovement.TYPE_SALE_RESTORE: "Sotuv bekor qilindi (qaytdi)",
+    StockMovement.TYPE_TENANT_TRANSFER_OUT: "Boshqa do‘konga o‘tkazildi",
+    StockMovement.TYPE_TENANT_TRANSFER_IN: "Boshqa do‘kondan keldi",
+    StockMovement.TYPE_TENANT_TRANSFER_RETURN_OUT: "O‘tkazma qaytarildi (chiqim)",
+    StockMovement.TYPE_TENANT_TRANSFER_RETURN_IN: "O‘tkazma qaytdi (kirim)",
+}
+MOVEMENT_PRESETS = {"today": "Bugun", "yesterday": "Kecha", "week": "Oxirgi 7 kun", "month": "Shu oy"}
+
+
+def person_name(user):
+    """A staff member as the pages name them: full name, else login, else phone."""
+    full = " ".join(part for part in (user.first_name, user.last_name) if part).strip()
+    return full or user.username or user.phone_number
 
 
 def uz_date(value):
@@ -488,6 +511,103 @@ class SalesExportView(SaleListCreateView):
                     ("Qator", "Chekdagi bitta tovar: nomi, varianti va birligi sotuv paytidagidek."),
                     ("Summa", "Qator summasi chegirmadan keyin. Qaytarilgan miqdor alohida ustunda."),
                     ("Chegirma", "Shu qatorga tushgan tovar va chek chegirmasi."),
+                ],
+            },
+        )
+
+
+class MovementExportQuerySerializer(serializers.Serializer):
+    product_variant_id = serializers.IntegerField(required=False, min_value=1)
+    search = serializers.CharField(required=False, allow_blank=True)
+    type = serializers.ChoiceField(choices=["all", *MOVEMENT_LABELS], required=False)
+    date = serializers.ChoiceField(choices=["all", *MOVEMENT_PRESETS], required=False)
+    date_from = serializers.DateField(required=False, help_text="First shop day (YYYY-MM-DD).")
+    date_to = serializers.DateField(required=False, help_text="Last shop day (YYYY-MM-DD).")
+
+
+class StockMovementExportView(OwnerStaffOnlyAPIView):
+    """Ombor harakatlari Excelda: harakatlar ro‘yxatining filtrlari bo‘yicha."""
+
+    permission_classes = [IsOwner, HasEmployeePermission]
+    required_permission = "inventory.view_stock"
+    http_method_names = ["get", "head", "options"]
+
+    @extend_schema(parameters=[MovementExportQuerySerializer], responses={(200, XLSX_MIME): OpenApiTypes.BINARY})
+    def get(self, request):
+        MovementExportQuerySerializer(data=request.query_params).is_valid(raise_exception=True)
+        params = request.query_params
+        movements = filtered_movements(self.tenant, params).select_related("sale")
+        if movements.count() > MAX_EXPORT_ROWS:
+            raise ValidationError("Eksport 20 000 qatordan oshdi. Sana yoki boshqa filtrlarni toraytiring.")
+        kinds = movements.order_by().values("type").annotate(rows=Count("pk")).order_by("-rows", "type")
+
+        def row(movement):
+            variant = movement.product_variant
+            incoming = movement.direction == StockMovement.DIRECTION_IN
+            cost = movement.cost_price if movement.type == StockMovement.TYPE_KIRIM else None
+            return [
+                movement.created_at,
+                MOVEMENT_LABELS.get(movement.type, movement.get_type_display()),
+                variant.product.name,
+                variant.name,
+                variant.sku,
+                variant.unit,
+                movement.quantity if incoming else None,
+                None if incoming else movement.quantity,
+                cost,
+                movement.quantity * cost if cost is not None else None,
+                variant.currency,
+                movement.supplier,
+                movement.sale.receipt_number if movement.sale_id else "",
+                movement.note,
+                person_name(movement.created_by),
+            ]
+
+        details = export_details(request, self.tenant)
+        if params.get("product_variant_id"):
+            variant = ProductVariant.objects.filter(tenant=self.tenant, pk=params["product_variant_id"]).select_related(
+                "product",
+            ).first()
+            details.insert(0, ("Tovar", f"{variant.product.name} ({variant.name})" if variant else "Topilmadi"))
+        if params.get("type") in MOVEMENT_LABELS:
+            details.append(("Harakat turi", MOVEMENT_LABELS[params["type"]]))
+        if params.get("date") in MOVEMENT_PRESETS and not (params.get("date_from") or params.get("date_to")):
+            details.append(("Davr", MOVEMENT_PRESETS[params["date"]]))
+        quantities = ["Kirdi", "Chiqdi"]
+        return excel_response(
+            ["Vaqt (Toshkent)", "Harakat", "Tovar", "Variant", "SKU", "Birlik", *quantities, "Tannarx", "Kirim summasi",
+             "Valyuta", "Ta’minotchi", "Chek", "Izoh", "Xodim"],
+            (row(movement) for movement in movements.iterator(chunk_size=2000)),
+            "ilbi-ombor-harakatlari.xlsx",
+            "Ombor harakatlari",
+            formats={"SKU": "@", "Chek": "@", **dict.fromkeys(quantities, QUANTITY_FORMAT),
+                     "Tannarx": MONEY_FORMAT, "Kirim summasi": MONEY_FORMAT},
+            widths={"Vaqt (Toshkent)": 20, "Harakat": 26, "Tovar": 32, "Variant": 20, "Kirdi": 14, "Chiqdi": 14,
+                    "Ta’minotchi": 24, "Chek": 22, "Izoh": 36, "Xodim": 22},
+            heading=True,
+            report={
+                "tenant": self.tenant.name,
+                "heading": "Ombor harakatlari",
+                "scope": "Joriy filtrlarga mos barcha harakatlar",
+                "details": details,
+                "groups": [
+                    {"title": "Kirim summasi · valyutalar bo‘yicha", "key": 10, "columns": {9: "Kirim summasi"}},
+                    {"title": "Miqdor · birliklar bo‘yicha", "key": 5, "columns": {6: "Kirdi", 7: "Chiqdi"},
+                     "format": QUANTITY_FORMAT, "footer_label": "Jami miqdor"},
+                ],
+                "footer": [0, 1],
+                "sections": [{
+                    "title": "Harakat turlari bo‘yicha",
+                    "value_header": "Soni",
+                    "format": INTEGER_FORMAT,
+                    "lines": [(MOVEMENT_LABELS.get(kind["type"], kind["type"]), kind["rows"]) for kind in kinds],
+                }],
+                "notes": [
+                    ("Kirdi, Chiqdi", "Omborga kirgan yoki chiqqan miqdor, tovar birligida."),
+                    ("Tannarx", "Kirimda yozilgan bir birlik tannarxi; boshqa harakatlarda bo‘sh."),
+                    ("Kirim summasi", "Kirdi × tannarx; jami har valyuta bo‘yicha alohida."),
+                    ("Chek", "Sotuv yoki qaytarish qaysi chekka tegishli."),
+                    ("Vaqt", "Harakat yozilgan vaqt (Toshkent vaqti); sana filtri shu kun bo‘yicha."),
                 ],
             },
         )

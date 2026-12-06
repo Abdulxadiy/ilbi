@@ -173,6 +173,7 @@ def test_all_excel_downloads_reject_nonowners_including_direct_requests(client, 
         "/api/v1/cashbox/expenses/export/",
         "/api/v1/cashbox/income/export/",
         "/api/v1/cashbox/reports/export/",
+        "/api/v1/inventory/movements/export/",
     ]:
         assert client.get(endpoint, HTTP_X_TENANT_ID=str(tenant.pk)).status_code == 403, endpoint
         assert client.head(endpoint, HTTP_X_TENANT_ID=str(tenant.pk)).status_code == 403, endpoint
