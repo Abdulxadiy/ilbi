@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { launchBrowser } from './browser/chrome.mjs';
 import { installAuthFixture } from './browser/authFixture.js';
 import { installDocumentsFixture } from './browser/documentsFixture.js';
+import { presetRange } from '../src/utils/dateRange.js';
+import { shopDayKey } from '../src/utils/displayFormat.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SEARCH = '[data-testid="document-variant-search"]';
@@ -73,6 +75,17 @@ try {
   await choose(selectWith('overdue'), 'overdue');
   await wait(`${NUMBERS} === 'KR-00001'`);
   assert.ok((await requests('GET', '^/api/v1/inventory/documents/\\?')).some(row => row.query === '?kind=all&status=all&payment=overdue&page=1&page_size=20'));
+  // Any days on the calendar; the list's Excel file is made with the same filters.
+  const week = presetRange('week', shopDayKey());
+  await click('[data-testid="date-range-filter"] button', '7 kun');
+  await wait(`documentsQA.requests.some(row => row.path === '/api/v1/inventory/documents/' && row.query.includes('date_from=${week.dateFrom}&date_to=${week.dateTo}'))`);
+  await wait(`${NUMBERS} === 'KR-00001'`);
+  await click('button', 'Excel: hujjatlar');
+  await wait(`documentsQA.requests.some(row => row.path === '/api/v1/inventory/documents/export/')`);
+  const [exported] = await requests('GET', '^/api/v1/inventory/documents/export/');
+  assert.equal(exported.query, `?date_from=${week.dateFrom}&date_to=${week.dateTo}&payment=overdue`);
+  await click('[data-testid="date-range-filter"] button', 'Barcha vaqt');
+  await wait(`documentsQA.requests.filter(row => row.path === '/api/v1/inventory/documents/').at(-1).query === '?kind=all&status=all&payment=overdue&page=1&page_size=20'`);
 
   // A new intake: the cursor starts in the search box and stays there after each scan.
   await click('button', 'Yangi kirim');

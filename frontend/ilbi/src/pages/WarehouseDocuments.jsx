@@ -4,8 +4,11 @@ import { FilePlus2, Search, Truck } from 'lucide-react';
 import { documentsApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
-import { formatDateTime } from '../utils/displayFormat';
+import { formatDateTime, shopDayKey } from '../utils/displayFormat';
+import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 import CustomSelect from '../components/common/CustomSelect';
+import DateRangeFilter from '../components/common/DateRangeFilter';
+import ExcelExportButton from '../components/common/ExcelExportButton';
 import IlbiLoader from '../components/common/IlbiLoader';
 import Pagination from '../components/common/Pagination';
 import DocumentEditor from '../components/inventory/documents/DocumentEditor';
@@ -23,16 +26,22 @@ function DocumentList() {
   const [kind, setKind] = useState('all');
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // 'all', a preset of DateRangeFilter (it rolls over with the days) or 'custom' days.
+  const [days, setDays] = useState({ preset: 'all', dateFrom: '', dateTo: '' });
   const [payment, setPayment] = useState('all');
   const settledSearch = useDebouncedValue(search.trim());
   const showCost = can('catalog.view_cost_price');
   const showSupplier = can('inventory.view_supplier');
-  const list = usePaginatedList(documentsApi.list, {
-    kind, status, search: settledSearch, date_from: dateFrom, date_to: dateTo,
+  const range = rangeOfChoice(days.preset, days.dateFrom, days.dateTo, shopDayKey());
+  const chooseRange = (picked, { preset = 'custom' } = {}) => setDays({
+    preset, dateFrom: preset === 'custom' ? picked.dateFrom : '', dateTo: preset === 'custom' ? picked.dateTo : '',
+  });
+  const filters = {
+    kind, status, search: settledSearch, date_from: range.dateFrom || undefined, date_to: range.dateTo || undefined,
     ...(showSupplier && payment !== 'all' ? { payment } : {}),
-  }, { tenantId: activeTenant?.id });
+  };
+  const list = usePaginatedList(documentsApi.list, filters, { tenantId: activeTenant?.id });
+  const exportParams = { ...filters, kind: kind === 'all' ? undefined : kind, status: status === 'all' ? undefined : status };
   const creatable = Object.entries(KINDS).filter(([, meta]) => can(meta.permission));
 
   return (
@@ -72,14 +81,17 @@ function DocumentList() {
           </div>
           <CustomSelect value={status} onChange={value => setStatus(String(value))} options={STATUS_OPTIONS} fullWidth />
           {showSupplier && <CustomSelect value={payment} onChange={value => setPayment(String(value))} options={PAYMENT_FILTERS} fullWidth />}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, whiteSpace: 'nowrap' }}>Dan</span>
-            <input className="input-field" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} aria-label="Sana (dan)" />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, whiteSpace: 'nowrap' }}>Gacha</span>
-            <input className="input-field" type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} aria-label="Sana (gacha)" />
-          </label>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+          <DateRangeFilter value={range} onChange={chooseRange} allowAll label="Sana" />
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Topildi: <strong style={{ color: 'var(--text-primary)' }}>{list.loading ? '…' : list.total}</strong> ta hujjat
+            </span>
+            <ExcelExportButton endpoint="/inventory/documents/export/" params={exportParams} disabled={list.loading}
+              filename={rangeFileName('ilbi-ombor-hujjatlari', range.dateFrom, range.dateTo)} label="Excel: hujjatlar"
+              title="Joriy filtrlarga mos hujjatlar: turi, holati, ta’minotchi, summa, to‘langan va qolgan qarz bilan" />
+          </div>
         </div>
       </div>
 
