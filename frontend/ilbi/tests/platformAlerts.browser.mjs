@@ -2,8 +2,9 @@
 // before anything is saved every kind is on and goes to the private chat; switching kinds off,
 // choosing the admin group and the summary time saves exactly those values; a group without a
 // negative chat ID is refused with the server's words; the test message is sent only for saved
-// settings; the page also works on a 390 px phone screen. Set PLATFORM_ALERTS_SHOTS to a folder
-// to save screenshots.
+// settings; the nightly backup state is shown with its warnings, a failure's reason and the
+// GitHub log link; the page also works on a 390 px phone screen. Set PLATFORM_ALERTS_SHOTS to a
+// folder to save screenshots.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -59,10 +60,10 @@ try {
   await browser.call('Page.navigate', { url: `${base}/services` });
   await wait(`Boolean(document.querySelector(${js(`${section} form`)}))`);
   let shown = await text();
-  for (const label of ['Platforma xabarlari', 'Server xatoliklari', 'Platforma holati', 'Yangi versiya', 'Xavfsizlik', 'Sotuvchi profillari', 'Kunlik platforma hisoboti', '6 / 6 yoqilgan', 'Hali saqlanmagan', 'Do‘kon hisobotlari bu yerga kelmaydi']) {
+  for (const label of ['Platforma xabarlari', 'Server xatoliklari', 'Platforma holati', 'Zaxira nusxalar', 'Yangi versiya', 'Xavfsizlik', 'Sotuvchi profillari', 'Kunlik platforma hisoboti', '7 / 7 yoqilgan', 'Hali saqlanmagan', 'Do‘kon hisobotlari bu yerga kelmaydi']) {
     assert.ok(shown.includes(label), `Missing on the page: ${label}`);
   }
-  assert.equal(await browser.evaluate(`document.querySelectorAll(${js(`${section} input[type=checkbox]:checked`)}).length`), 6);
+  assert.equal(await browser.evaluate(`document.querySelectorAll(${js(`${section} input[type=checkbox]:checked`)}).length`), 7);
   assert.equal(await browser.evaluate(`${button('Sozlamalarni saqlash')}.disabled`), true, 'Nothing to save yet');
   assert.equal(await browser.evaluate(`document.querySelector(${js(`${section} input[data-api-field="daily_summary_time"]`)}).value`), '09:00');
   await screenshot('01-platforma-xabarlari-boshlangich.png');
@@ -91,12 +92,12 @@ try {
   await wait(`platformAlertsQA.settings.saved === true`);
   const saved = (await browser.evaluate('platformAlertsQA.saves')).at(-1);
   assert.deepEqual(saved, {
-    target: 'both', group_chat_id: '-1009990002', errors: false, health: true, releases: true,
+    target: 'both', group_chat_id: '-1009990002', errors: false, health: true, backups: true, releases: true,
     security: true, reviews: false, daily_summary: true, daily_summary_time: '08:30',
   });
   await wait(`!(document.querySelector(${js(section)})?.textContent || '').includes('Hali saqlanmagan')`);
   shown = await text();
-  assert.ok(shown.includes('4 / 6 yoqilgan'));
+  assert.ok(shown.includes('5 / 7 yoqilgan'));
   assert.equal(await browser.evaluate(`${button('Sozlamalarni saqlash')}.disabled`), true);
   await browser.evaluate(`${button('Sinov xabari')}.click()`);
   await wait(`platformAlertsQA.tests === 1`);
@@ -109,13 +110,40 @@ try {
   await toggle('daily_summary');
   console.log('PASS the summary time follows its switch');
 
-  // 5. A 390 px phone screen: nothing wider than the screen, every switch reachable.
+  // 5. The nightly backup state: a good backup without an off-server copy is a warning that says
+  // where to set it up; a failed attempt shows its reason, the last good backup and the log link.
+  const backupBox = '[data-testid="platform-backup-status"]';
+  const backupText = () => browser.evaluate(`(document.querySelector(${js(backupBox)})?.textContent || '').replace(/[\\u00a0\\u202f]/g, ' ')`);
+  assert.equal(await browser.evaluate(`document.querySelector(${js(backupBox)}).dataset.tone`), 'warning');
+  let backupShown = await backupText();
+  for (const label of ['Zaxira nusxa holati', 'Oxirgi zaxira: ', '52,0 MB', 'Serverdan tashqari nusxa sozlanmagan', 'ops/README.md', 'Serverda 9 ta nusxa saqlanmoqda', 'Tiklash sinovi hali o‘tkazilmagan']) {
+    assert.ok(backupShown.includes(label), `Missing in the backup state: ${label}`);
+  }
+  await screenshot('05-zaxira-holati-ogohlantirish.png', backupBox);
+  await browser.evaluate(`sessionStorage.setItem('platformAlertsQA.backup', JSON.stringify({
+    last: { status: 'failed', at: new Date().toISOString(), detail: 'pg_dump: connection refused', run_url: 'https://github.com/example/ilbi/actions/runs/123457' },
+    last_ok: { at: new Date(Date.now() - 26 * 3600 * 1000).toISOString(), bytes: 50 * 1024 ** 2, offsite: 'ok' },
+    drill: { status: 'ok', at: new Date(Date.now() - 6 * 86400 * 1000).toISOString(), tables: 120, seconds: 41 }, stale_hours: 26,
+  }))`);
+  await browser.call('Page.reload', {});
+  await wait(`document.querySelector(${js(backupBox)})?.dataset.tone === 'error'`);
+  backupShown = await backupText();
+  for (const label of ['Oxirgi urinish xato', 'Sabab: pg_dump: connection refused', 'Oxirgi muvaffaqiyatli zaxira:', '50,0 MB', 'o‘tdi (120 ta jadval, 41 soniya)', 'GitHub’dagi jurnal']) {
+    assert.ok(backupShown.includes(label), `Missing in the failed backup state: ${label}`);
+  }
+  const link = await browser.evaluate(`(() => { const a = document.querySelector(${js(`${backupBox} a`)}); return { href: a.href, target: a.target, rel: a.rel }; })()`);
+  assert.deepEqual(link, { href: 'https://github.com/example/ilbi/actions/runs/123457', target: '_blank', rel: 'noreferrer' });
+  await screenshot('06-zaxira-holati-xato.png', backupBox);
+  console.log('PASS the backup state shows its warning, a failure reason and the GitHub log link');
+
+  // 6. A 390 px phone screen: nothing wider than the screen, every switch reachable.
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await browser.call('Page.navigate', { url: `${base}/services` });
   await wait(`Boolean(document.querySelector(${js(`${section} form`)}))`);
   const overflow = await browser.evaluate(`[...document.querySelectorAll(${js(`${section} *`)})].filter(node => node.getBoundingClientRect().right > window.innerWidth + 1).map(node => node.tagName + '.' + node.className).slice(0, 5)`);
   assert.deepEqual(overflow, [], 'Nothing sticks out on a phone');
   await screenshot('04-platforma-xabarlari-telefon.png');
+  await screenshot('07-zaxira-holati-telefon.png', backupBox);
   console.log('PASS the settings fit a 390 px phone screen');
 
   assert.deepEqual(browser.errors, [], 'No browser errors');
