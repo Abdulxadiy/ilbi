@@ -1,20 +1,63 @@
 // Minimal CDP driver for isolated camera tests; no real camera permission is granted.
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, access } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// Chrome's helpers (zygote, GPU, network, storage, renderers) still name the profile in their
+// process title. On a busy machine one can outlive the browser for a moment and write into the
+// profile again after it was deleted (a GitHub runner, 2026-12-07), so the profile is deleted only
+// after they are gone. Without /proc (macOS) there is nothing to look at and nothing to wait for.
+async function profileHolders(profile) {
+  let names;
+  try { names = await readdir('/proc'); } catch { return []; }
+  const flag = ` --user-data-dir=${profile} `;
+  const found = await Promise.all(names.filter(name => /^\d+$/.test(name)).map(async name => {
+    // Chrome rewrites a helper's title into one space-separated line; a finished process has none.
+    try { return (' ' + (await readFile(`/proc/${name}/cmdline`, 'utf8')).replaceAll('\0', ' ') + ' ').includes(flag) ? Number(name) : null; } catch { return null; }
+  }));
+  return found.filter(pid => pid !== null);
+}
+
+async function waitForHelpers(profile) {
+  // Helpers notice that the browser is gone and quit by themselves; stop the ones that do not.
+  for (let i = 0; i < 60; i++) {
+    const holders = await profileHolders(profile);
+    if (!holders.length) return;
+    if (i === 40) {
+      console.warn(`Chrome helpers ${holders.join(', ')} outlived the browser; stopping them.`);
+      for (const pid of holders) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+    }
+    await delay(50);
+  }
+}
+
+async function removeProfile(profile) {
+  for (let round = 1; round <= 3; round++) {
+    await waitForHelpers(profile);
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    // A late write that slipped past the check above brings the folder back within moments.
+    await delay(100);
+    try { await access(profile); } catch { return; }
+    console.warn(`Chrome profile came back after it was deleted (round ${round}); deleting it again.`);
+  }
+  const holders = await profileHolders(profile);
+  const entries = await readdir(profile, { recursive: true }).catch(error => [error.message]);
+  throw new Error(`Chrome profile ${profile} keeps coming back after it is deleted. Processes still using it: ${holders.join(', ') || 'none'}. Contents: ${entries.slice(0, 20).join(', ')}`);
+}
+
 async function stopChrome(child, profile) {
   if (child.pid && child.exitCode === null && child.signalCode === null) {
     child.kill();
-    for (let i = 0; i < 30 && child.exitCode === null && child.signalCode === null; i++) await delay(50);
+    // Give a slow machine time for a clean shutdown, which also stops the helpers in order.
+    for (let i = 0; i < 60 && child.exitCode === null && child.signalCode === null; i++) await delay(50);
     if (child.exitCode === null && child.signalCode === null) {
       child.kill('SIGKILL');
       await new Promise(resolve => child.once('exit', resolve));
     }
   }
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await removeProfile(profile);
 }
 
 async function startChrome(executable, args, startupTimeoutMs) {
