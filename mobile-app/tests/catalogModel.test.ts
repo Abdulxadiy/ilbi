@@ -21,3 +21,9 @@ test('a partner-only price can be added in wholesale mode and remains rejected i
   expect(variantToCart(value, true).partnerPrice).toBe(8.5);
   expect(() => variantToCart(value)).toThrow();
 });
+
+test('a scale code carries the weight into the cart; anything odd counts as one piece', () => {
+  const { scaleQuantityOf } = require('../src/features/catalog/model');
+  expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: '1.250' })).toBe(1.25);
+  for (const odd of [undefined, null, '', '0.000', '-1', '1.2345', 'abc', 2]) expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: odd })).toBeNull();
+});

@@ -159,6 +159,9 @@ def test_scale_barcode_gives_the_product_and_its_weight(owner_client, tenant, ch
     rows = lookup(owner_client, code)
     assert [row["id"] for row in rows] == [cheese.pk]
     assert rows[0]["scale_quantity"] == "1.250"
+    by_barcode = owner_client.get(VARIANTS, {"barcode": code}).data  # the phone's scanner
+    by_barcode = by_barcode if isinstance(by_barcode, list) else by_barcode["results"]
+    assert [(row["id"], row["scale_quantity"]) for row in by_barcode] == [(cheese.pk, "1.250")]
     # A wrong check digit, an unknown PLU or another prefix finds nothing.
     assert lookup(owner_client, code[:-1] + str((int(code[-1]) + 1) % 10)) == []
     assert lookup(owner_client, ean("20" + "00999" + "01250")) == []

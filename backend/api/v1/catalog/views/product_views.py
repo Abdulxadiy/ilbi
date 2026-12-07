@@ -535,8 +535,17 @@ class ProductVariantListView(CatalogAPIView):
 
         barcode = request.query_params.get("barcode")
         if barcode:
-            extra = card_service.variant_ids_for(self.tenant, [barcode.strip()])
-            qs = qs.filter(Q(barcode=barcode.strip()) | Q(pk__in=extra.values()))
+            value = barcode.strip()
+            extra = card_service.variant_ids_for(self.tenant, [value])
+            found = qs.filter(Q(barcode=value) | Q(pk__in=extra.values()))
+            if not found.exists():
+                # The phone's scanner asks by ?barcode=; a scale's code works there too (F-07).
+                scale = card_service.read_scale(self.tenant, value)
+                variant_id = card_service.variant_for_plu(self.tenant, scale[0]) if scale else None
+                if variant_id:
+                    found = qs.filter(pk=variant_id)
+                    scale_quantity[variant_id] = scale[1]
+            qs = found
 
         sku = request.query_params.get("sku")
         if sku:

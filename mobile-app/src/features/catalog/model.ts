@@ -7,6 +7,17 @@ export interface CatalogVariant {
   is_active?: boolean; sku?: string; code?: string; mxik?: string | null; package_code?: string | null;
   category_id?: number | null; category_name?: string; image?: string | null; images?: string[];
   expired_batches?: { batch_id?: number; batch_code?: string; expires_on?: string; quantity?: string; days_left?: number; status?: string }[];
+  /** The product card (v2.0.0): null when nothing beyond the basics was filled in; older servers leave it out. */
+  card?: { article?: string; is_weighted?: boolean; plu?: number | null; extra_barcodes?: string[] } | null;
+  /** Set only when the search was a scale's code: the weight it carries, in kg. */
+  scale_quantity?: string | null;
+}
+/** The weight a scale code carried, or null: only a positive number up to 3 decimals counts. */
+export function scaleQuantityOf(value: CatalogVariant): number | null {
+  const raw = value.scale_quantity;
+  if (typeof raw !== 'string' || !/^\d{1,6}(\.\d{1,3})?$/.test(raw)) return null;
+  const kg = Number(raw);
+  return kg > 0 ? kg : null;
 }
 export function parseVariant(value: any): CatalogVariant {
   if (!value || !Number.isInteger(value.id) || value.id < 1 || !Number.isInteger(value.product) || value.product < 1 || typeof value.product_name !== 'string' || typeof value.unit !== 'string' || !['UZS', 'USD'].includes(value.currency)) throw Error('Serverdagi tovar ma’lumotlari tasdiqlanmadi.');
