@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.catalog.models import BundleRecipe
 from apps.core.models import AuditAction, AuditLog
-from apps.inventory.models import Stock, StockMovement, WarehouseDocument
+from apps.inventory.models import Stock, StockMovement
 from apps.inventory.services import StockService
 from apps.permissions.models import Permission
 from tests.factories import EmployeeFactory, ProductVariantFactory, StaffFactory, TenantFactory

@@ -16,6 +16,7 @@ import { getServerScope } from '../../api/environment';
 import { InventoryOperationSheet, inventoryLabels } from './InventoryOperationSheet';
 import { InventoryTransfers } from './InventoryTransfers';
 import { inventoryActions, type InventoryAction } from './commands';
+import { movementLabel } from './movements';
 
 type Stock = { id: number; product_variant: number; product_name: string; variant_name: string; quantity: string; unit: string; currency: string; last_cost_price?: string; supplier?: string; barcode?: string; sku?: string };
 function stockRow(value: any): Stock {
@@ -60,7 +61,7 @@ export const InventoryScreen: React.FC = () => {
         <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Harakatlar" variant={tab === 'movements' ? 'primary' : 'secondary'} onPress={() => setTab('movements')} /><Button title="Partiyalar" variant={tab === 'batches' ? 'primary' : 'secondary'} onPress={() => setTab('batches')} /></View>
         {tab === 'batches' && <ChoiceField label="Partiya muddati" value={expiry} options={[{ value: 'all', label: 'Barchasi' }, { value: 'expired', label: 'Muddati o‘tgan' }, { value: 'soon', label: '30 kun ichida' }, { value: 'unknown', label: 'Belgilanmagan' }, { value: 'valid', label: 'Yaroqli' }]} onChange={setExpiry} />}
         <FlatList data={details.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ gap: 14 }} ListEmptyComponent={<ListState loading={details.loading} error={details.error} empty onRetry={details.retry} emptyLabel="Yozuvlar yo‘q." />} ListFooterComponent={details.hasMore ? <Button title="Yana ombor tafsilotlari" loading={details.loadingMore} onPress={details.loadMore} /> : undefined} renderItem={({ item }) => <View style={{ gap: 5, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border }}>
-          <Text style={{ color: colors.text }}>{formatAmount(item.quantity, 3)} {item.unit || selected?.unit} · {tab === 'movements' ? item.type : item.batch_code || '#' + item.id}</Text>
+          <Text style={{ color: colors.text }}>{formatAmount(item.quantity, 3)} {item.unit || selected?.unit} · {tab === 'movements' ? movementLabel(item) : item.batch_code || '#' + item.id}</Text>
           <Notice>{tab === 'movements' ? item.created_at : item.received_on}</Notice>
           {tab === 'batches' && <Notice error={item.expiry_status === 'expired'}>Yaroqlilik: {item.expires_on || 'Ko‘rsatilmagan'}{item.expiry_status === 'expired' ? ' · Muddati o‘tgan' : ''}</Notice>}
           {can('catalog.view_cost_price') && item.cost_price != null && <Notice>Tannarx: {formatAmount(item.cost_price)} {item.currency || selected?.currency}</Notice>}

@@ -66,12 +66,22 @@ class StockMovementOutputSerializer(SensitiveCostSerializerMixin, SensitiveSuppl
     code = serializers.CharField(source="product_variant.code", read_only=True)
     unit = serializers.CharField(source="product_variant.unit", read_only=True)
     currency = serializers.CharField(source="product_variant.currency", read_only=True)
+    # The kind as people say it, so a client never has to spell out the codes itself (the
+    # model's own labels say "tenant" and "transfer"); the Excel files use the same words.
+    type_label = serializers.SerializerMethodField()
+
+    def get_type_label(self, obj) -> str:
+        from api.v1.exports import MOVEMENT_LABELS
+
+        return MOVEMENT_LABELS.get(obj.type) or obj.get_type_display()
+
     class Meta:
         model = StockMovement
         fields = [
             "id",
             "product_variant", "product_name", "variant_name", "code", "unit", "currency",
-            "type", "direction", "quantity", "cost_price", "note", "supplier", "created_by", "created_by_name", "created_at",
+            "type", "type_label", "direction", "quantity", "cost_price", "note", "supplier",
+            "created_by", "created_by_name", "created_at",
         ]
         read_only_fields = fields
 
