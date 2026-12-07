@@ -68,7 +68,7 @@ describe('splitting a receipt (F-04)', () => {
     expect(mixedPaymentPlan({ cash: '50000', card: '40000', debt: '' }, 100000).problem).toBe('Yana 10000 so‘m taqsimlanishi kerak.');
     expect(mixedPaymentPlan({ cash: '0.10', card: '0.20', debt: '' }, 0.3).payload).toEqual({ cash: '0.10', card: '0.20' });
     expect(mixedPaymentPlan({ cash: '1,234', card: '', debt: '' }, 5).problem).toBe('Naqd summasi: musbat son, ko‘pi bilan 2 xona kasr.');
-    expect(fillRemainder({ cash: '', card: '30000', debt: '' }, 100000, 'cash')).toEqual({ cash: '70000', card: '30000', debt: '' });
+    expect(fillRemainder({ cash: '', card: '30000', debt: '' }, 100000, 'cash')).toEqual({ cash: '70000', card: '30000', debt: '', bonus: '' });
   });
 
   test('the checkout sends the parts, and credit needs the customer’s due date only with a credit part', async () => {

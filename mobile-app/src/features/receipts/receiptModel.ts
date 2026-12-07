@@ -1,5 +1,6 @@
 /** Saved receipt fields only: never fetch current store configuration for an old sale. */
 import { lineDeductions, receiptDeductions } from '../cart/promotions';
+import { saleBonusView } from '../cart/bonus';
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 export const escapeReceiptHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export function receiptMoney(value: unknown) {
@@ -32,8 +33,17 @@ export function receiptView(sale: any) {
   const storeName = hasSnapshot ? text(snapshot.store_name) : text(sale.tenant_name) || (sale._preview ? 'Demo do‘kon' : '—');
   const paperWidth = snapshot.receipt_paper_width === '80mm' ? '80mm' : '58mm';
   const sourceItems: any[] = Array.isArray(sale.items) ? sale.items : [];
+  // F-10: what the receipt earned the customer and what their card holds now, from the
+  // receipt's own saved figures, so an old receipt prints the same way for ever.
+  const savedBonus = saleBonusView(sale);
   return {
     discount: receiptDiscount(sale),
+    bonus: savedBonus ? {
+      spent: savedBonus.spent > 0 ? sum(savedBonus.spent) : '',
+      earned: savedBonus.earned > 0 ? sum(savedBonus.earned) : '',
+      earnedLabel: savedBonus.earnedLabel,
+      balanceAfter: sum(savedBonus.balanceAfter),
+    } : null,
     storeName, hasSnapshot, hasParties, paperWidth, pdfWidth: Math.ceil((paperWidth === '80mm' ? 80 : 58) * 72 / 25.4),
     cashierName: text(hasParties ? parties.cashier_name : sale.sold_by_name),
     customerName: text(hasParties ? parties.customer_name : sale.counterparty_name),

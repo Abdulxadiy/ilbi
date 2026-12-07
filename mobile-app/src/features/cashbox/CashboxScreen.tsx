@@ -68,6 +68,7 @@ function CashboxBody() {
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
             ['total_sale_debt', 'Qarzga savdo'], ['discount', 'Berilgan chegirma'], ['promotion', 'Aksiyalar'],
+            ['bonus', 'Bonus bilan to‘landi'],
             ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
             ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],

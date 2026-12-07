@@ -8,7 +8,7 @@ import { tryMoney, moneyDifference, parseMoney } from '../../domain/money';
 import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Banknote, Check, Clock, CreditCard, Download, Plus, Receipt, Share2, X } from 'lucide-react-native';
+import { Banknote, Check, Clock, CreditCard, Download, Gift, Plus, Receipt, Share2, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { useCart } from '../cart/CartContext';
@@ -27,7 +27,9 @@ import { cartPlanLines, discountPayload, planCart, saleDiscountView } from '../c
 import { changedQuote, isPromotionsChanged, quoteOffs } from '../cart/promotions';
 import { usePromotionQuote } from '../cart/usePromotionQuote';
 import { useDiscountPolicy } from '../cart/useDiscountPolicy';
-import { EMPTY_PARTS, PART_LABELS, PAYMENT_KINDS, fillRemainder, mixedPaymentPlan, receiptParts, type PaymentParts } from './mixedPayment';
+import { EMPTY_PARTS, PART_KINDS, PART_LABELS, fillRemainder, mixedPaymentPlan, receiptParts, type PaymentParts } from './mixedPayment';
+import { earnsOnReceipt, saleBonusView } from '../cart/bonus';
+import { useBonusCustomer } from '../cart/useBonusCustomer';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt' | 'mixed';
 
@@ -68,10 +70,20 @@ const CheckoutBody: React.FC = () => {
   const [overLimit, setOverLimit] = useState<DebtLimitRefusal | null>(null);
   const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); setOverLimit(null); };
   const setCashReceivedStr = (value: string) => { setPayment({ cashReceived: value }); validation.clear('cash_received'); };
-  // F-04: one receipt paid partly in cash, by card and on credit.
+  // F-04: one receipt paid partly in cash, by card, on credit and with bonus points.
+  // F-10: the server says what this customer may pay with on this receipt; nothing is asked
+  // without a tier running, without the permission, or for a partner or B2B sale.
+  const bonusAllowed = policy.canUseBonus && !partner && !customer?.targetTenantId;
+  const bonusOn = bonusAllowed && (policy.bonusRulesRunning > 0 || Boolean(customer));
+  const bonusCustomer = useBonusCustomer(customer?.id, payableTotal, bonusOn);
+  const bonusCard = bonusCustomer.card;
   const mixed = paymentMethod === 'mixed';
-  const parts = payment.parts ?? EMPTY_PARTS;
-  const mixedPlan = mixedPaymentPlan(parts, payableTotal);
+  // A draft from before bonus points has no bonus part; an absent part is no points.
+  const parts: PaymentParts = { ...EMPTY_PARTS, ...payment.parts };
+  const maxBonus = bonusAllowed ? bonusCard.spendable : 0;
+  const mixedPlan = mixedPaymentPlan(parts, payableTotal, maxBonus);
+  const bonusSpent = mixed ? mixedPlan.bonus : 0;
+  const bonusEarns = earnsOnReceipt(bonusCard, payableTotal, bonusSpent);
   const creditAmount = paymentMethod === 'debt' ? payableTotal : mixed ? mixedPlan.debt : 0;
   const needsCustomer = paymentMethod === 'debt' || creditAmount > 0;
   const setParts = (next: PaymentParts) => { setPayment({ parts: next }); validation.clear('payments'); setOverLimit(null); };
@@ -102,6 +114,7 @@ const CheckoutBody: React.FC = () => {
     if (!items.length) { setError('Savat bo‘sh'); return; }
     if (mixed && mixedPlan.problem) { validation.setErrors({ payments: mixedPlan.problem }); return; }
     if (needsCustomer && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
+    if (bonusSpent > 0 && !customer) { setError('Bonus ball bilan to‘lash uchun mijozni tanlang.'); return; }
     if (mixed && customer?.targetTenantId) { setError('B2B savdo bitta to‘lov turida rasmiylashtiriladi.'); return; }
     if (needsCustomer && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
     if (paymentMethod === 'cash' && parsedCash === null) { validation.setErrors({ cash_received: 'Berilgan summani to‘g‘ri kiriting' }); return; }
@@ -137,7 +150,7 @@ const CheckoutBody: React.FC = () => {
       }
       const fresh = replay ? null : await quoteState.reload();
       if (fresh && paymentMethod === 'cash' && cashReceived < fresh.totalAmount) throw formError({ cash_received: 'To‘lov summasi yetarli emas. Yangilangan yakuniy summani tekshiring.' });
-      if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} so‘m bo‘ldi: qismlarni qayta taqsimlang.` });
+      if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount, maxBonus).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} so‘m bo‘ldi: qismlarni qayta taqsimlang.` });
       if (fresh?.warnings.length && expiryConsent !== fresh.warningKey) throw Error('Muddati o‘tgan partiyalar ogohlantirishini o‘qib, tasdiqlang.');
       const tax = (replay ? (saved.payload as any)?.expected_tax_settings : fresh?.settings) || quoteState.quote?.settings;
       if (!tax) throw Error('Soliq sozlamalari tasdiqlanmadi. Qayta tekshiring.');
@@ -255,6 +268,25 @@ const CheckoutBody: React.FC = () => {
                 <Text style={[styles.detailValue, { color: colors.text }]}>{part.amount.toLocaleString('ru-RU')} so&#39;m</Text>
               </View>
             )) : null}
+            {/* F-10: nechta ball yig'ildi va karta qoldig'i qancha bo'ldi */}
+            {(() => {
+              const saved = saleBonusView(confirmedSale);
+              if (!saved) return null;
+              return (
+                <View testID="confirmed-bonus" style={{ gap: 2 }}>
+                  {saved.earned > 0 ? (
+                    <View style={styles.detailRow}>
+                      <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{saved.earnedLabel}</Text>
+                      <Text style={[styles.detailValue, { color: colors.success }]}>{saved.earned.toLocaleString('ru-RU')} so&#39;m</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Bonus qoldiq</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>{saved.balanceAfter.toLocaleString('ru-RU')} so&#39;m</Text>
+                  </View>
+                </View>
+              );
+            })()}
 
             {confirmedSale.payment_type === 'cash' ? (
               <>
@@ -487,12 +519,61 @@ const CheckoutBody: React.FC = () => {
           </View>
         ) : null}
 
-        {/* Aralash to'lov (F-04): naqd, karta va nasiya bitta chekda */}
+        {/* Bonus ball (F-10): mijozning qoldig'i, shu chekka ishlatiladigan qismi va yig'iladigan ball */}
+        {bonusOn && (!customer || bonusCard.rulesRunning > 0 || bonusCard.balance > 0) ? (
+          <View testID="bonus-panel" style={[styles.bonusPanel, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            {!customer ? (
+              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Bonus ball uchun mijozni tanlang.</Text>
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Gift size={15} color={colors.text} />
+                    <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>Bonus ball</Text>
+                  </View>
+                  <Text testID="bonus-balance" style={{ color: colors.success, fontWeight: '800', fontSize: 14 }}>
+                    Qoldiq: {bonusCard.balance.toLocaleString('ru-RU')} so‘m
+                  </Text>
+                </View>
+                {bonusSpent > 0 ? (
+                  <Text testID="bonus-used" style={{ color: colors.success, fontSize: 13, fontWeight: '600' }}>
+                    Bu chekda ishlatiladi: {bonusSpent.toLocaleString('ru-RU')} so‘m
+                  </Text>
+                ) : bonusCard.canUse && maxBonus > 0 ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Ballarni ishlatish"
+                    testID="bonus-use"
+                    onPress={() => { setPaymentMethod('mixed'); setParts({ ...EMPTY_PARTS, ...parts, bonus: String(maxBonus) }); }}
+                    style={{ alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.success }}
+                  >
+                    <Text style={{ color: colors.success, fontWeight: '700', fontSize: 12.5 }}>
+                      Ballarni ishlatish ({maxBonus.toLocaleString('ru-RU')} so‘m)
+                    </Text>
+                  </TouchableOpacity>
+                ) : bonusCard.balance > 0 ? (
+                  <Text style={{ color: colors.textSecondary, fontSize: 12.5 }}>
+                    {bonusCard.canUse ? 'Bu chekda ball ishlatilmaydi.' : 'Ball bilan to‘lash uchun ruxsat yo‘q.'}
+                  </Text>
+                ) : null}
+                {bonusEarns > 0 && payableTotal > 0 ? (
+                  <Text testID="bonus-earns" style={{ color: colors.textSecondary, fontSize: 12.5 }}>
+                    Bu chekdan {bonusEarns.toLocaleString('ru-RU')} so‘m ball yig‘iladi
+                    {bonusCard.percent ? ` (${bonusCard.percent}%${bonusCard.ruleName ? `, «${bonusCard.ruleName}»` : ''})` : ''}
+                    {bonusSpent > 0 ? '; ball bilan to‘langan qism ball keltirmaydi.' : '.'}
+                  </Text>
+                ) : null}
+              </>
+            )}
+          </View>
+        ) : null}
+
+        {/* Aralash to'lov (F-04): naqd, karta, nasiya va bonus bitta chekda */}
         <View style={[styles.mixedPaymentRow, { borderTopColor: colors.borderSubtle, borderBottomColor: colors.borderSubtle }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.mixedTitle, { color: colors.text }]}>Aralash to&#39;lov</Text>
             <Text style={[styles.mixedSubtitle, { color: colors.textSecondary }]}>
-              Naqd, karta va nasiya bitta chekda
+              Naqd, karta, nasiya va bonus bitta chekda
             </Text>
           </View>
           <Switch
@@ -505,7 +586,7 @@ const CheckoutBody: React.FC = () => {
         </View>
         {mixed ? (
           <View testID="mixed-payment" style={{ gap: 10, marginBottom: 16 }}>
-            {PAYMENT_KINDS.map(kind => (
+            {PART_KINDS.filter(kind => kind !== 'bonus' || maxBonus > 0 || Number(parts.bonus) > 0).map(kind => (
               <View key={kind} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Input
@@ -520,7 +601,7 @@ const CheckoutBody: React.FC = () => {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={`Qolganini ${PART_LABELS[kind].toLowerCase()}ga`}
-                  onPress={() => setParts(fillRemainder(parts, payableTotal, kind))}
+                  onPress={() => setParts(fillRemainder(parts, payableTotal, kind, maxBonus))}
                   style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border, marginBottom: 4 }}
                 >
                   <Text style={{ color: colors.text, fontSize: 12 }}>Qolgani</Text>
@@ -666,6 +747,13 @@ const styles = StyleSheet.create({
   changeValue: {
     fontSize: typography.size.xl,
     fontWeight: typography.weight.bold,
+  },
+  bonusPanel: {
+    gap: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    marginBottom: 12,
   },
   mixedPaymentRow: {
     flexDirection: 'row',

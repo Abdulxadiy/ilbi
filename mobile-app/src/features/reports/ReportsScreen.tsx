@@ -115,6 +115,7 @@ export const ReportsScreen: React.FC = () => {
         <Metric label="Tafovut" value={formatAmount(selected.data.discrepancy_uzs) + ' UZS'} />
         {Number(selected.data.discount_uzs) > 0 ? <Metric label="Chegirma (savdodan ayrilgan)" value={formatAmount(selected.data.discount_uzs) + ' UZS'} /> : null}
         {Number(selected.data.promotion_uzs) > 0 ? <Metric label="Aksiyalar (savdodan ayrilgan)" value={formatAmount(selected.data.promotion_uzs) + ' UZS'} /> : null}
+        {Number(selected.data.bonus_uzs) > 0 ? <Metric label="Bonus bilan to‘landi" value={formatAmount(selected.data.bonus_uzs) + ' UZS'} /> : null}
         {selected.data.discrepancy_reason ? <Notice>{selected.data.discrepancy_reason}</Notice> : null}
         {shareError ? <Notice error>{shareError}</Notice> : null}
         <Button title="Z-hisobotni PDF ulashish" disabled={!selected.data.is_closed} loading={sharing} onPress={() => share(selected.data!)} />

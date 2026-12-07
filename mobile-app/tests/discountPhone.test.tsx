@@ -238,7 +238,9 @@ describe('reports, staff and settings (F-03)', () => {
   });
 
   test('the day-by-day report has a discount column, and none from an older server reads as 0', () => {
-    expect(DAILY_LINES.map(line => line.key).slice(6, 8)).toEqual(['debt_collected', 'discount']);
+    // The discount column sits right after the payment ones (bonus points, F-10, came between).
+    const keys = DAILY_LINES.map(line => line.key);
+    expect(keys.slice(keys.indexOf('debt_collected'), keys.indexOf('debt_collected') + 2)).toEqual(['debt_collected', 'discount']);
     expect(DAILY_LINES.find(line => line.key === 'discount')?.label).toBe('Chegirma');
     const figures = (discount?: string) => ({ receipts: 1, intake: '0.00', supplier_returns: '0.00', supplier_paid: '0.00', sales: '69300.00', returned: '0.00', cash: '69300.00', card: '0.00', debt: '0.00', debt_collected: '0.00', gross_profit: '0.00', expenses: '0.00', write_offs: '0.00', net_profit: '0.00', ...(discount === undefined ? {} : { discount }) });
     const body = (discount?: string) => ({ currency: 'UZS', date_from: '2026-12-06', date_to: '2026-12-06', days: [{ date: '2026-12-06', ...figures(discount) }], totals: figures(discount), notes: [] });
@@ -260,8 +262,11 @@ describe('reports, staff and settings (F-03)', () => {
   });
 
   test('the till’s answer says who may give a discount and how much', () => {
-    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '12.50', promotions_running: 2 })).toEqual({ canDiscount: true, limit: '12.50', promotionsRunning: 2 });
-    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: null })).toEqual({ canDiscount: true, limit: null, promotionsRunning: 0 });
+    // Bonus points (F-10) ride along in the same answer; bonusPhone.test.tsx checks those fields.
+    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '12.50', promotions_running: 2 }))
+      .toMatchObject({ canDiscount: true, limit: '12.50', promotionsRunning: 2 });
+    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: null }))
+      .toMatchObject({ canDiscount: true, limit: null, promotionsRunning: 0 });
     expect(parseDiscountPolicy({ cart_alert_target: 'none' })).toBeNull();
     expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '1000' })).toBeNull();
     expect(parseDiscountLimitSettings({ max_discount_percent: '10.00', can_manage: false })).toEqual({ max_discount_percent: '10.00', can_manage: false });

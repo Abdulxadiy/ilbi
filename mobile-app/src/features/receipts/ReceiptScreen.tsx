@@ -310,6 +310,22 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                 </Text>
               </View>}
 
+              {/* F-10: nechta ball yig'ildi va karta qoldig'i */}
+              {savedReceipt.bonus ? (
+                <View testID="receipt-bonus">
+                  {savedReceipt.bonus.earned ? (
+                    <View style={styles.receiptSubRow}>
+                      <Text style={styles.receiptSubLabel}>{savedReceipt.bonus.earnedLabel}:</Text>
+                      <Text style={styles.receiptSubValue}>{savedReceipt.bonus.earned} {currencyLabel}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.receiptSubRow}>
+                    <Text style={styles.receiptSubLabel}>Bonus qoldiq:</Text>
+                    <Text style={styles.receiptSubValue}>{savedReceipt.bonus.balanceAfter} {currencyLabel}</Text>
+                  </View>
+                </View>
+              ) : null}
+
               <View style={styles.receiptDashedLine} />
 
               {savedReceipt.footer ? <Text style={styles.receiptTimestamp}>{savedReceipt.footer}</Text> : null}

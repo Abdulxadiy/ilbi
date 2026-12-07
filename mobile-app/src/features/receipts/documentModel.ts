@@ -29,7 +29,7 @@ export function parseDocumentSale(value: unknown, expectedId: number): SavedSale
   if (sale.items.reduce((sum, item) => sum + cents(item.total_price), 0n) !== cents(sale.total_amount)) throw Error('Hujjat qatorlari asl savdo summasiga mos kelmadi.');
   // Deliberately exclude costs, raw fiscal/provider fields, journals and unrelated DTO fields.
   const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_code', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount', 'promotion'].map(key => [key, item[key]])));
-  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', 'promotion', '_preview'];
+  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', 'promotion', 'bonus', '_preview'];
   return { ...Object.fromEntries(keys.map(key => [key, sale[key]])), items } as SavedSale;
 }
 export function documentDate(value: unknown) {
@@ -58,7 +58,7 @@ export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
   // F-04: a mixed receipt names each part.
   const pay = sale.payment_type === 'mixed'
     ? 'Aralash: ' + receiptParts(sale).map(part => `${part.label.toLowerCase()} ${part.amount.toLocaleString('ru-RU')}`).join(', ')
-    : ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' } as Record<string, string>)[sale.payment_type];
+    : ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya', bonus: 'Bonus' } as Record<string, string>)[sale.payment_type];
   const details = (parts: string[]) => parts.filter(Boolean).map(part => `<div>${esc(part)}</div>`).join('');
   const identifiers = (item: typeof view.items[number]) => [
     item.hasProductSnapshot ? '' : 'Eski qator: nom va kodlar joriy katalogdan bo‘lishi mumkin.',
@@ -81,6 +81,11 @@ export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
       + view.discount.promotionItems.map(row => shown(row.label, row.off, true)).join('') : '')
     + (view.discount.lines ? shown('Tovar chegirmalari:', view.discount.lines, true) : '')
     + (view.discount.receipt ? shown(view.discount.receiptLabel + ':', view.discount.receipt, true) : '') : '';
+  // F-10: the points this receipt used and earned, and the card's balance after it.
+  const bonusRows = view.bonus
+    ? (view.bonus.earned ? shown(view.bonus.earnedLabel + ':', view.bonus.earned) : '')
+      + shown('Bonus qoldiq:', view.bonus.balanceAfter)
+    : '';
   return `<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>
     @page { size: ${a4 ? 'A4' : view.paperWidth + ' auto'}; margin: ${a4 ? '10mm' : '2mm'}; }
     *{box-sizing:border-box;overflow-wrap:anywhere}body{color:#111;background:#fff;font-family:${a4 ? 'Arial,sans-serif' : 'monospace'};font-size:${a4 ? 11 : 10}px;margin:0;width:100%}header{text-align:center}header svg{height:${a4 ? 40 : 28}px;width:auto}h1{font-size:20px;margin:8px 0}h2{font-size:16px;margin:8px 0}.saved-text{white-space:pre-wrap}.row{display:flex;justify-content:space-between;gap:12px;margin:5px 0}.divider{border-top:1px dashed #555;margin:10px 0}.item{break-inside:avoid;margin:8px 0}small{display:block;font-size:9px;color:#333}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0}thead{display:table-header-group}tr{break-inside:avoid}td,th{border:1px solid #777;padding:6px;vertical-align:top;text-align:left}th:nth-child(1){width:5%}th:nth-child(2){width:34%}th:nth-child(3){width:13%}th:nth-child(4){width:13%}th:nth-child(5){width:10%}th:nth-child(6){width:11%}th:nth-child(7){width:14%}.totals{break-inside:avoid;${a4 ? 'max-width:340px;margin-left:auto' : ''}}footer{font-size:9px;margin-top:14px}.notice{padding:6px 0}
@@ -90,7 +95,7 @@ export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
     ${!view.hasParties && (view.showCashier || view.showCustomer) ? '<p class="notice">Eski hujjat: mijoz va kassirning sotuv paytidagi ma’lumotlari saqlanmagan; joriy ma’lumot ko‘rsatilgan.</p>' : ''}
     ${!view.hasSnapshot ? '<p class="notice">Eski hujjat: sotuv paytidagi do‘kon rekvizitlari saqlanmagan.</p>' : ''}
     ${a4 ? '<table><thead><tr><th>№</th><th>Tovar va identifikatorlar</th><th>Miqdor</th><th>Birlik narxi</th><th>QQS</th><th>Qaytarilgan miqdor</th><th>Asl summa</th></tr></thead><tbody>' + rows + '</tbody></table>' : rows + '<div class="divider"></div>'}
-    <div class="totals">${discountRows}${amount('Jami:', sale.total_amount)}${Number(sale.tax_amount) > 0 ? amount('QQS:', sale.tax_amount) : ''}${Number(sale.refunded_amount) > 0 ? amount('Qaytarilgan:', sale.refunded_amount) + amount('Qolgan summa:', sale.net_amount) : ''}${amount(pay + ':', sale.payment_type === 'cash' ? sale.cash_received : sale.total_amount)}${sale.payment_type === 'cash' ? amount('Qaytim:', sale.change) : ''}</div>
+    <div class="totals">${discountRows}${amount('Jami:', sale.total_amount)}${Number(sale.tax_amount) > 0 ? amount('QQS:', sale.tax_amount) : ''}${Number(sale.refunded_amount) > 0 ? amount('Qaytarilgan:', sale.refunded_amount) + amount('Qolgan summa:', sale.net_amount) : ''}${amount(pay + ':', sale.payment_type === 'cash' ? sale.cash_received : sale.total_amount)}${sale.payment_type === 'cash' ? amount('Qaytim:', sale.change) : ''}${bonusRows}</div>
     ${a4 ? '<p>Qatorlardagi miqdor va summalar — asl sotuv. Qaytarilgan miqdor va jami qaytarish alohida ko‘rsatilgan.</p><p>To‘lov turi: ' + esc(pay) + '. To‘lov yozuvi qarzning hozirgi qoldig‘ini anglatmaydi.</p>' : ''}
     <footer><div class="saved-text">${esc(view.footer)}</div>Elektron savdo nusxasi. Fiskal chek emas.${a4 ? '<div>Ushbu nusxa hali imzolanmagan.</div>' : ''}</footer></body></html>`;
 }

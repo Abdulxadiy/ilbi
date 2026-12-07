@@ -15,6 +15,7 @@ import { acknowledgeVoid, submitVoid, type AcceptedVoid } from './void';
 import { failureDetails } from '../../api/errors';
 import { itemDiscountView, voidRefund } from '../cart/discounts';
 import { itemPromotionView } from '../cart/promotions';
+import { saleBonusView } from '../cart/bonus';
 export type VoidTarget = { sale: SavedSale; line?: SaleLine };
 export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, activeTenant } = useAuth(), navigation = useAppNavigation(), fields = useFormErrors();
@@ -46,6 +47,10 @@ export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget;
         <Notice>Qolgan savdo summasi: {formatAmount(target.sale.net_amount)} {target.sale.currency}. Yakuniy qaytarish summasini server hisoblaydi.</Notice>
         {target.line && itemPromotionView(target.line) ? <Notice>Bu qatorda aksiya qo‘llangan: pul aksiya narxida qaytadi.</Notice> : null}
         {target.line && itemDiscountView(target.line) ? <Notice>Bu qatorga chegirma berilgan: pul chegirmadan keyingi narxda qaytadi.</Notice> : null}
+        {/* F-10: ball bilan to'langan qism pul emas — u mijoz kartasiga qaytadi, yig'ilgan ball esa ayriladi. */}
+        {saleBonusView(target.sale) ? (
+          <Notice>Bu chekda bonus ball ishlatilgan: ball mijoz kartasiga qaytadi, chekdan yig‘ilgan ball esa ayriladi. Qolgani pul bilan qaytadi.</Notice>
+        ) : null}
         {target.line && voidRefund(target.line, quantity) !== null ? <Notice>Qaytariladigan pul: {formatAmount(voidRefund(target.line, quantity)!.toFixed(2))} {target.sale.currency}</Notice> : null}
         {target.line && <Input label="Qaytariladigan miqdor" value={quantity} keyboardType="decimal-pad" editable={!busy && !pending} error={fields.errors.quantity} onChangeText={value => { setQuantity(value); fields.clear('quantity'); }} suffix={target.line.unit} />}
         <Input label="Qaytarish sababi" value={reason} multiline maxLength={1000} editable={!busy && !pending} error={fields.errors.reason} onChangeText={value => { setReason(value); fields.clear('reason'); }} />

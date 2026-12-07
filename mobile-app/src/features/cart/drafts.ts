@@ -6,8 +6,12 @@ import { isIsoDate } from '../../domain/date';
 import type { WatchLine } from './cartAlert';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
 
-/** `parts` holds a mixed receipt's cash, card and credit (F-04) while it is typed. */
-export interface PaymentDraft { method: 'cash' | 'card' | 'debt' | 'mixed'; cashReceived: string; dueDate: string; parts?: { cash: string; card: string; debt: string }; }
+/**
+ * `parts` holds a mixed receipt's cash, card, credit and bonus points (F-04, F-10) while they are
+ * typed. `bonus` is optional: a draft written before bonus points has none, and no points is
+ * exactly what an absent part means.
+ */
+export interface PaymentDraft { method: 'cash' | 'card' | 'debt' | 'mixed'; cashReceived: string; dueDate: string; parts?: { cash: string; card: string; debt: string; bonus?: string }; }
 export const emptyPayment = (): PaymentDraft => ({ method: 'cash', cashReceived: '', dueDate: '' });
 export interface CartDraft {
   version: 3; id: string; payment: PaymentDraft; server: string; userId: number; tenantId: number;
@@ -32,7 +36,9 @@ export function validateCartDraft(input: unknown, userId: number, tenantId: numb
   if (draft.customer && (!Number.isInteger(draft.customer.id) || draft.customer.id < 1 || typeof draft.customer.name !== 'string')) throw Error('Qoralamadagi mijoz tasdiqlanmadi.');
   if (draft.customer && (draft.customer.debtDueDate != null && !isIsoDate(draft.customer.debtDueDate) || draft.customer.targetTenantId != null && (!Number.isSafeInteger(draft.customer.targetTenantId) || draft.customer.targetTenantId < 1) || draft.customer.targetTenantName !== undefined && typeof draft.customer.targetTenantName !== 'string')) throw Error('Qoralamadagi mijozning B2B yoki sana ma’lumotlari tasdiqlanmadi. Asl nusxa saqlandi.');
   if (draft.version === 3 && (typeof draft.id !== 'string' || !draft.id || !draft.payment || !['cash', 'card', 'debt', 'mixed'].includes(draft.payment.method) || typeof draft.payment.cashReceived !== 'string' || typeof draft.payment.dueDate !== 'string')) throw Error('To‘lov qoralamasi tasdiqlanmadi. Asl nusxa saqlandi.');
-  if (draft.version === 3 && draft.payment.parts != null && (typeof draft.payment.parts !== 'object' || (['cash', 'card', 'debt'] as const).some(kind => typeof draft.payment.parts![kind] !== 'string'))) throw Error('Aralash to‘lov qoralamasi tasdiqlanmadi. Asl nusxa saqlandi.');
+  if (draft.version === 3 && draft.payment.parts != null && (typeof draft.payment.parts !== 'object'
+    || (['cash', 'card', 'debt'] as const).some(kind => typeof draft.payment.parts![kind] !== 'string')
+    || (draft.payment.parts.bonus !== undefined && typeof draft.payment.parts.bonus !== 'string'))) throw Error('Aralash to‘lov qoralamasi tasdiqlanmadi. Asl nusxa saqlandi.');
   if (draft.discount != null && !parseDiscountRequest(draft.discount)) throw Error('Qoralamadagi chek chegirmasi tasdiqlanmadi. Asl nusxa saqlandi.');
   return draft.version === 3 ? draft : newDraft(userId, tenantId, draft.items, draft.customer, { partner: draft.partner });
 }
