@@ -25,6 +25,18 @@
 .admin-note svg{flex-shrink:0;margin-top:2px;color:var(--primary)}
 .admin-warning svg{color:var(--accent-amber)}
 .admin-error{color:var(--accent-rose);font-size:13px;line-height:1.6}
+.admin-backup>div{display:grid;gap:4px}
+.admin-backup ul{margin:0;padding-left:18px}
+.admin-backup .admin-link{display:inline-flex;align-items:center;gap:4px;width:max-content;max-width:100%}
+.admin-backup-line.admin-backup-muted{color:var(--text-muted)}
+.admin-backup-line.admin-backup-warning{color:var(--accent-amber)}
+.admin-backup-line.admin-backup-error{color:var(--accent-rose)}
+.admin-backup.admin-backup-ok>svg{color:var(--accent-emerald)}
+.admin-backup.admin-backup-warning{border-color:var(--accent-amber)}
+.admin-backup.admin-backup-warning>svg{color:var(--accent-amber)}
+.admin-backup.admin-backup-error{border-color:var(--accent-rose)}
+.admin-backup.admin-backup-error>svg{color:var(--accent-rose)}
+.admin-backup.admin-backup-muted>svg{color:var(--text-muted)}
 .admin-table-wrap{overflow-x:auto;border:1px solid var(--border-subtle);border-radius:12px}
 .admin-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 .admin-table th,.admin-table td{padding:13px 15px;border-bottom:1px solid var(--border-subtle);vertical-align:middle}
