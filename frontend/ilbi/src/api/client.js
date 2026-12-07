@@ -432,6 +432,23 @@ export const analyticsApi = {
     }
     return request(`/analytics/dashboard/${q}`, options);
   },
+  // Day-by-day summary (F-27): { date_from, date_to, currency }.
+  getDailySummary: (params = {}, options = {}) => request(`/analytics/daily-summary/?${queryString(params)}`, options),
+  exportDailySummary: (params = {}) => request(`/analytics/daily-summary/export/?${queryString(params)}`, { responseType: 'blob' }),
+  getPeriodReport: (params = {}, options = {}) => request(`/analytics/period-report/?${queryString(params)}`, options),
+  exportPeriodReport: (params = {}) => request(`/analytics/period-report/export/?${queryString(params)}`, { responseType: 'blob' }),
+};
+
+// Warehouse analysis: kind is reorder, balance, abc, oos, frozen or unsold.
+// Money and supplier names come only to people allowed to see them.
+export const stockAnalysisApi = {
+  get: (kind, params = {}, options = {}) => request(`/analytics/stock/${kind}/?${queryString(params)}`, options),
+  exportExcel: (kind, params = {}) => request(`/analytics/stock/${kind}/export/?${queryString(params)}`, { responseType: 'blob' }),
+  // Stock norms (F-09): a product's minimum and delivery days, and the shop's planning rule.
+  getNorm: (variantId, options = {}) => request(`/inventory/stock-norms/${variantId}/`, options),
+  saveNorm: (variantId, data) => request(`/inventory/stock-norms/${variantId}/`, { method: 'PUT', body: JSON.stringify(data) }),
+  getSettings: (options = {}) => request('/inventory/stock-norms/settings/', options),
+  saveSettings: data => request('/inventory/stock-norms/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 export const tenantApi = {
@@ -724,6 +741,59 @@ export const inventoryApi = {
     }),
 };
 
+// Numbered multi-line warehouse documents (intake, supplier return, write-off).
+// A draft changes no stock; completing it writes every line in one transaction.
+export const documentsApi = {
+  list: (params = {}, options = {}) => request(`/inventory/documents/?${queryString(params)}`, options),
+  get: (id, options = {}) => request(`/inventory/documents/${id}/`, options),
+  create: (data) => request('/inventory/documents/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/inventory/documents/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id, idempotencyKey) => request(`/inventory/documents/${id}/complete/`, {
+    method: 'POST', body: JSON.stringify(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+  }),
+  cancel: (id, reason = '') => request(`/inventory/documents/${id}/cancel/`, {
+    method: 'POST', body: JSON.stringify({ reason }),
+  }),
+  exportExcel: (id) => request(`/inventory/documents/${id}/export/`, { responseType: 'blob' }),
+};
+
+// Stocktakes ("inventarizatsiya"): counting into a draft, the uncounted list and Excel.
+// Creating, completing, cancelling and the act's export use documentsApi.
+export const stocktakesApi = {
+  open: (options = {}) => request('/inventory/documents/open-stocktakes/', options),
+  counts: (id, params = {}, options = {}) => request(`/inventory/documents/${id}/counts/?${queryString(params)}`, options),
+  count: (id, data) => request(`/inventory/documents/${id}/counts/`, { method: 'POST', body: JSON.stringify(data) }),
+  removeCount: (id, lineId) => request(`/inventory/documents/${id}/counts/${lineId}/`, { method: 'DELETE' }),
+  uncounted: (id, params = {}, options = {}) => request(`/inventory/documents/${id}/uncounted/?${queryString(params)}`, options),
+  zeroUncounted: (id) => request(`/inventory/documents/${id}/uncounted/zero/`, { method: 'POST', body: JSON.stringify({}) }),
+  importCounts: (id, file, mode = 'set') => {
+    const data = new FormData();
+    data.append('file', file);
+    data.append('mode', mode);
+    return request(`/inventory/documents/${id}/import/`, { method: 'POST', body: data });
+  },
+  template: (id) => request(`/inventory/documents/${id}/count-template/`, { responseType: 'blob' }),
+};
+
+// The shop's supplier cards (name, phones, STIR, legal details).
+export const suppliersApi = {
+  list: (params = {}, options = {}) => request(`/inventory/supplier-directory/?${queryString(params)}`, options),
+  get: (id, options = {}) => request(`/inventory/supplier-directory/${id}/`, options),
+  create: (data) => request('/inventory/supplier-directory/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/inventory/supplier-directory/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  setActive: (id, isActive) => request(`/inventory/supplier-directory/${id}/active/`, {
+    method: 'POST', body: JSON.stringify({ is_active: isActive }),
+  }),
+  historyNames: (options = {}) => request('/inventory/supplier-directory/history/', options),
+  importHistory: () => request('/inventory/supplier-directory/history/', { method: 'POST', body: JSON.stringify({}) }),
+  // What the shop owes suppliers (needs catalog.view_cost_price).
+  summary: (options = {}) => request('/inventory/supplier-directory/summary/', options),
+  ledger: (id, params = {}, options = {}) => request(`/inventory/supplier-directory/${id}/ledger/?${queryString(params)}`, options),
+  exportLedger: (id, params = {}) => request(`/inventory/supplier-directory/${id}/ledger/export/?${queryString(params)}`, { responseType: 'blob' }),
+  pay: (id, data) => request(`/inventory/supplier-directory/${id}/payments/`, { method: 'POST', body: JSON.stringify(data) }),
+  correct: (id, data) => request(`/inventory/supplier-directory/${id}/corrections/`, { method: 'POST', body: JSON.stringify(data) }),
+};
+
 export const salesApi = {
   getSales: (pageOrParams = 1, search = '', options = {}) => {
     const params = typeof pageOrParams === 'object' ? pageOrParams : { page: pageOrParams, search };
@@ -781,6 +851,8 @@ export const salesApi = {
     const qs = new URLSearchParams(params).toString();
     return request(`/sales/counterparties/${counterpartyId}/sales/${qs ? '?' + qs : ''}`, options);
   },
+  // Nasiya daftari: every customer's payments, filtered like its Excel file (sales/debt-payments/export/).
+  getDebtPaymentJournal: (params = {}, options = {}) => request(`/sales/debt-payments/?${queryString(params)}`, options),
   getCounterpartyPayments: (id, params = { page: 1 }, options = {}) => request(
     `/sales/counterparties/${id}/payments/?${queryString(typeof params === 'object' ? params : { page: params })}`, options,
   ),
@@ -793,6 +865,26 @@ export const salesApi = {
     request(`/sales/counterparties/${counterpartyId}/payments/correct/`, {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+  // Credit (nasiya) limit, F-30. Kept in the cloud only; the desktop forwards it live.
+  getDebtLimit: (counterpartyId, options = {}) => request(`/sales/debt-limits/${counterpartyId}/`, options),
+  setDebtLimit: (counterpartyId, limitUzs) =>
+    request(`/sales/debt-limits/${counterpartyId}/`, {
+      method: 'PUT',
+      body: JSON.stringify({ limit_uzs: limitUzs }),
+    }),
+  removeDebtLimit: (counterpartyId) => request(`/sales/debt-limits/${counterpartyId}/`, { method: 'DELETE' }),
+  // Till settings and carts emptied without a sale, F-16. Cloud only; the desktop forwards them live.
+  getPosSettings: (options = {}) => request('/sales/pos-settings/', options),
+  updatePosSettings: (data) =>
+    request('/sales/pos-settings/', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  sendCartAlert: (alert) =>
+    request('/sales/cart-alerts/', {
+      method: 'POST',
+      body: JSON.stringify(alert),
     }),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),

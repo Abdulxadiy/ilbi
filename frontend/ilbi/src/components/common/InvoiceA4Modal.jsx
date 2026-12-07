@@ -17,6 +17,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../context/TenantContext';
 import { numberToWordsUzbek } from '../../utils/numberToWordsUzbek';
 import { formatNumber, formatDateTime } from '../../utils/displayFormat';
+import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
 
 /**
  * Print A4 invoice in a clean, fully isolated hidden iframe.
@@ -488,6 +489,7 @@ export default function InvoiceA4Modal({
   const items = Array.isArray(sale.items) ? sale.items : [];
   const currency = String(sale.currency || 'UZS').toUpperCase();
   const totalAmount = Number(sale.net_amount ?? sale.total_amount ?? 0);
+  const saleDiscount = saleDiscountView(sale);
 
   const totalQuantity = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const wordsAmount = numberToWordsUzbek(totalAmount, currency);
@@ -843,7 +845,9 @@ export default function InvoiceA4Modal({
                     const unit = it.unit || 'dona';
                     const qty = Number(it.quantity || 0);
                     const unitPrice = Number(it.unit_price || 0);
-                    const lineTotal = Number(it.total_price || 0);
+                    // A discounted line shows quantity × price; the discounts follow the lines.
+                    const discount = itemDiscountView(it);
+                    const lineTotal = discount ? discount.gross : Number(it.total_price || 0);
 
                     return (
                       <tr key={it.id || idx} style={{ borderBottom: '1px solid #d1d5db', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -852,6 +856,11 @@ export default function InvoiceA4Modal({
                         </td>
                         <td style={{ padding: '7px 10px', border: '1px solid #374151', fontWeight: 600 }}>
                           {displayName}{variantSuffix}
+                          {discount && discount.line > 0 && (
+                            <div style={{ fontSize: 10, fontWeight: 500, color: '#047857' }}>
+                              {discount.lineLabel}: −{formatNumber(discount.line)} {currency}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: '7px 8px', border: '1px solid #374151', textAlign: 'center', fontFamily: 'monospace', fontSize: 11, color: '#4b5563' }}>
                           {code}
@@ -877,6 +886,16 @@ export default function InvoiceA4Modal({
                     );
                   })}
 
+                  {saleDiscount && [
+                    ['Chegirmasiz qiymati:', formatNumber(saleDiscount.totalBefore)],
+                    ...(saleDiscount.lines > 0 ? [['Tovar chegirmalari:', `−${formatNumber(saleDiscount.lines)}`]] : []),
+                    ...(saleDiscount.receipt > 0 ? [[`${saleDiscount.receiptLabel}:`, `−${formatNumber(saleDiscount.receipt)}`]] : []),
+                  ].map(([label, amount]) => (
+                    <tr key={label} style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+                      <td colSpan={6} style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', fontSize: 11 }}>{label}</td>
+                      <td style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', whiteSpace: 'nowrap' }}>{amount} {currency}</td>
+                    </tr>
+                  ))}
                   {/* Summary Totals Row */}
                   <tr style={{ background: '#f9fafb', fontWeight: 700, borderTop: '2px solid #374151', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                     <td colSpan={4} style={{ padding: '8px 10px', border: '1px solid #374151', textAlign: 'right', textTransform: 'uppercase', fontSize: 11 }}>

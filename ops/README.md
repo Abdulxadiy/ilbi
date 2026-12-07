@@ -83,7 +83,33 @@ Yo‘l `./ops/compose.sh` — `./ops.compose.sh` emas.
 
 Bu natija tekshirilgan konfiguratsiya, testlar va shu kundagi advisory bazasiga tegishli.
 Internetdan HTTPS tekshirildi. Haqiqiy administrator/2FA oqimi operator tomonidan tekshiriladi.
-Kunlik avtomatik data backup, muntazam tashqi nusxa va xatolik/sertifikat alertlari hali yoqilmagan.
+v1.16.0 dan shifrlangan zaxira har kecha avtomatik olinadi, eskilari tartib bilan o‘chiriladi va har oy
+tiklash sinovi o‘tkaziladi (pastda "Kunlik zaxira"). Serverdan tashqari nusxa `BACKUP_S3_*` secretlari
+qo‘shilgandan keyin yoqiladi. Xatolik, holat, sertifikat va zaxira xabarlari administrator Telegramiga
+boradi (pastda "Administrator Telegram xabarlari").
+
+## Administrator Telegram xabarlari
+
+v1.15.0 dan do‘kon hisobotlari (kunlik hisobot, Z-hisobot, kam qolgan tovar, nasiya, yangi savdo,
+to‘lovsiz savat) platforma administratorining chatiga yoki admin guruhiga hech qachon bormaydi,
+do‘kon sozlamasida shunday manzil yozilgan bo‘lsa ham (`backend/apps/tg_bot/recipients.py`).
+
+Administratorga faqat platforma xabarlari boradi (`backend/apps/platform_alerts/`). Sozlama: saytdagi
+Platforma sozlamalari → "Platforma xabarlari"; saqlanmagan bo‘lsa hammasi yoqilgan, shaxsiy chatga.
+
+| Xabar | Qachon |
+| --- | --- |
+| Server xatosi | 500 xatosi yoki fon vazifasi yiqilganda; bir xil xato 30 daqiqada bir marta, soatiga ko‘pi bilan 20 ta |
+| Platforma holati | Har 5 daqiqalik tekshiruvda muammo ikki marta ketma-ket chiqsa va tuzalganda: baza, Redis, Celery navbati (200 dan ko‘p), sayt va API, SSL (14 kundan kam), disk (10% yoki 2 GB dan kam) |
+| Zaxira nusxalar | Kechki zaxira olinmasa, serverdan tashqariga ko‘chirilmasa, 26 soat davomida zaxira haqida xabar kelmasa (birinchi marta 30 soat), keyin tuzalganda; oylik tiklash sinovi natijasi |
+| Yangi versiya | Server yangi versiyada birinchi tekshiruvda |
+| Xavfsizlik | Admin hisobiga yangi qurilma/IP dan kirilganda (90 kun eslab qoladi), hisob login bani bilan yopilganda |
+| Sotuvchi profillari | Profil tekshiruvga yuborilganda |
+| Kunlik platforma hisoboti | Tanlangan vaqtda (odatda 09:00) |
+
+Sayt tekshiruvi Celery konteyneridan `PLATFORM_HEALTH_EDGE_HOST` (`frontend`) ga ulanib, `PUBLIC_HOST`
+nomi bilan TLS va `/api/v1/docs/` javobini tekshiradi. Celery yoki Redis to‘xtasa, xabarlar ham to‘xtaydi:
+kunlik hisobot kelmasa, shu belgisi. Xabarlarda so‘rov tanasi, mijoz, tovar, pul yoki kalitlar bo‘lmaydi.
 
 ## Domen almashtirish va HTTPS
 
@@ -201,18 +227,72 @@ faylidan olinadi; serverda backend kodi yoki Git checkout bo‘lishi talab qilin
 
 - Serverdagi arxivlar: `/srv/ilbi-backups/`, faqat egasiga ochiq.
 - Serverdagi sozlama va kalit: `/etc/ilbi-backup/`, faqat egasiga ochiq.
-- Arch’dagi nusxalar: `~/.local/share/ilbi-production/backups/`.
-- Arch’dagi kalit: `~/.local/share/ilbi-production/keys/data-backup.passphrase`.
-- Arch’dagi maxfiy sozlamalar nusxasi: `~/.local/share/ilbi-production/secrets/`.
+- Eski Arch kompyuteridagi nusxalar, kalit va maxfiy sozlamalar nusxasi
+  (`~/.local/share/ilbi-production/`) o‘sha kompyuter qayta o‘rnatilganda yo‘qolgan. Parolning
+  hozirgi yagona nusxasi serverda: uni parol menejeriga ko‘chiring ("Kunlik zaxira" → "Parol nusxasi").
 
-Birinchi arxiv serverdan Arch’ga ko‘chirildi. Keyingi nusxalar uchun tashqi uzatish va kunlik jadval
-hali yoqilmagan; CD har yangilanishdan oldin serverda nusxa oladi. Eski arxivlar avtomatik o‘chirilmaydi.
-Server diski yo‘qolishidan himoya qilish uchun yangi arxivlarni ham boshqa qurilmaga ko‘chiring.
+CD har yangilanishdan oldin, "Kunlik zaxira" esa har kecha serverda nusxa oladi. Server diski
+yo‘qolishidan himoya qiladigan yagona narsa serverdan tashqari nusxa: uni yoqing.
 Kalitni arxiv bilan birga ommaviy joyga yuklamang.
 
 To‘liq tiklash yo‘riqnomasi: [DATA_BACKUP_RESTORE_UZ.md](../docs/DATA_BACKUP_RESTORE_UZ.md).
 2026-10-19 dagi dastlabki arxiv tekshirildi va alohida, tarmoqsiz PostgreSQL konteyneriga tiklandi;
 sxema va bo‘sh foydalanuvchilar bazasi tasdiqlandi, sinov resurslari tozalandi.
+
+## Kunlik zaxira
+
+`.github/workflows/data-backup.yml` deploy bilan bir xil SSH secretlari orqali serverga ulanadi
+(alohida kalit yoki serverda timer kerak emas; GitHub’da deployment yozuvi qoldirmaydi):
+
+| Vaqt (Toshkent) | Ish |
+| --- | --- |
+| Har kecha 03:37 | `ops/nightly_backup.sh`: `ops/backup.sh` bilan shifrlangan nusxa (yozuvchi xizmatlar 1–2 daqiqa to‘xtaydi), eski nusxalarni o‘chirish, natijani administratorlarga yozish |
+| Har oy 2-sanasi 04:17 | `ops/restore_drill.py`: eng yangi nusxani tarmoqsiz vaqtinchalik konteynerga tiklab tekshiradi (kamida 20 jadval, migratsiyalar, hisoblar, media/docs), keyin konteyner, volume va fayllarni o‘chiradi |
+
+Deploy va zaxira `.operations.lock` bilan navbatlashadi: zaxira 30 daqiqagacha kutadi, band bo‘lsa
+10 daqiqadan keyin yana uriniladi (jami uch marta); deploy zaxirani 15 daqiqagacha kutadi.
+
+**Saqlash tartibi** (`ops/backup_retention.py`, serverda ham, tashqi joyda ham bir xil): so‘nggi 48 soatdagi
+hammasi, keyin 7 kunning, 5 haftaning va 6 oyning har biridan eng yangisi. Eng yangi nusxa hech qachon
+o‘chirilmaydi; nomi `ilbi-data-...tar.gpg` ko‘rinishida bo‘lmagan fayllarga tegilmaydi.
+
+**Serverdan tashqari nusxa.** Har qanday S3-mos saqlash joyi bo‘ladi: Cloudflare R2, Backblaze B2 yoki
+Lightsail bucket. Faqat shu bucketga yozish/o‘qish/o‘chirish huquqi bor alohida kalit yarating va GitHub’da
+**Settings → Environments → production → Environment secrets**ga qo‘shing:
+
+| Secret | Qiymat |
+| --- | --- |
+| `BACKUP_S3_BUCKET` | bucket nomi |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | shu bucket uchun kalit |
+| `BACKUP_S3_ENDPOINT` | R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`; B2: `https://s3.<region>.backblazeb2.com`; AWS/Lightsail: bo‘sh |
+| `BACKUP_S3_REGION` | R2: `auto` (bo‘sh qolsa ham `auto`); B2 va AWS: bucket regioni |
+
+Ixtiyoriy repo variable `BACKUP_S3_PREFIX` (odatiy `ilbi-backups`). Arxiv serverdan GitHub runner’ga
+ko‘chiriladi, SHA-256 tekshiriladi, yuklangach hajmi solishtiriladi. Secretlar bo‘lmasa ish yashil tugaydi,
+ogohlantirish beradi va saytdagi zaxira holatida "sozlanmagan" ko‘rinadi.
+
+**Ixtiyoriy zaxira kanali.** Server javob bermay natija platformaga yozilmasa, `ALERT_TELEGRAM_BOT_TOKEN` va
+`ALERT_TELEGRAM_CHAT_ID` secretlari bo‘lsa GitHub to‘g‘ridan-to‘g‘ri Telegramga qisqa xabar yuboradi.
+Har qanday holatda muvaffaqiyatsiz ish GitHub’ning o‘z xatlarini ham yuboradi.
+
+**Qo‘lda ishga tushirish:** GitHub → **Actions → Production data backup → Run workflow**, `backup` yoki `drill`.
+
+**Holat:** saytdagi Platforma sozlamalari → "Platforma xabarlari" → "Zaxira nusxa holati" (oxirgi nusxa,
+hajmi, tashqi nusxa, diskdagi joy, oxirgi tiklash sinovi va GitHub jurnali havolasi); kunlik platforma
+hisobotida ham bir qator. Serverda: `ls -lh /srv/ilbi-backups/`.
+
+**Parol nusxasi.** Lightsail konsolida instance → **Connect using SSH** (brauzer ichidagi terminal):
+
+```bash
+sudo cat /etc/ilbi-backup/passphrase
+```
+
+Chiqqan qatorni parol menejeriga saqlang va terminalni yoping. Parolsiz arxivni hech kim, siz ham,
+tiklay olmaydi; parol arxiv bilan bir joyda saqlanmasin.
+
+**Tashqi nusxadan tiklash:** bucketdan kerakli `ilbi-data-...tar.gpg`ni yuklab, serverga (yoki yangi
+serverga) `/srv/ilbi-backups/`ga qo‘ying va [DATA_BACKUP_RESTORE_UZ.md](../docs/DATA_BACKUP_RESTORE_UZ.md)dagi
+`verify` va `restore` buyruqlarini bajaring.
 
 ## CI/CD holati
 

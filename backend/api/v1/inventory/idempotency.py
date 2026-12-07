@@ -10,13 +10,21 @@ from django.db.models import Q
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
-from apps.inventory.models import InventoryMutationReceipt, StockMovement, TenantTransfer
+from apps.inventory.models import (
+    InventoryMutationReceipt,
+    StockMovement,
+    SupplierLedgerEntry,
+    TenantTransfer,
+    WarehouseDocument,
+    WarehouseDocumentLine,
+)
 
 PROTOCOL = 'ilbi-inventory-idempotency-v1'
 OPERATIONS = [
     'stock.intake', 'stock.batch_intake', 'stock.adjust', 'stock.customer_return',
     'stock.supplier_return', 'stock.write_off', 'transfer.dispatch', 'transfer.receive',
-    'transfer.return', 'transfer.close_discrepancy',
+    'transfer.return', 'transfer.close_discrepancy', 'document.create', 'document.complete',
+    'document.cancel', 'supplier.payment', 'supplier.correction', 'stocktake.count',
 ]
 
 
@@ -31,7 +39,7 @@ class _RollbackResponse(Exception):
         self.response = response
 
 
-def _resources(receipt, tenant, request):
+def _resources(receipt, tenant, request, view=None):
     # Import lazily to keep serializer/model registration independent.
     from api.v1.inventory.serializers import StockMovementOutputSerializer, TenantTransferOutputSerializer
 
@@ -43,6 +51,27 @@ def _resources(receipt, tenant, request):
         if receipt.resource_kind == 'movement':
             return StockMovementOutputSerializer(rows[0], context={'request': request}).data
         return StockMovementOutputSerializer(rows, many=True, context={'request': request}).data
+    if receipt.resource_kind == 'document':
+        from api.v1.inventory.views.document_views import render_document
+
+        document = WarehouseDocument.objects.filter(tenant=tenant, pk__in=receipt.resource_ids).first()
+        if document is None or len(receipt.resource_ids) != 1:
+            raise InventoryReplayConflict()
+        return render_document(document, request, tenant)
+    if receipt.resource_kind == 'stocktake_line':
+        from api.v1.inventory.views.stocktake_views import render_stocktake_line
+
+        line = WarehouseDocumentLine.objects.filter(document__tenant=tenant, pk__in=receipt.resource_ids).first()
+        if line is None or len(receipt.resource_ids) != 1:
+            raise InventoryReplayConflict()
+        return render_stocktake_line(line, request, view)
+    if receipt.resource_kind == 'supplier_entry':
+        from api.v1.inventory.views.supplier_views import render_ledger_entry
+
+        entry = SupplierLedgerEntry.objects.filter(tenant=tenant, pk__in=receipt.resource_ids).first()
+        if entry is None or len(receipt.resource_ids) != 1:
+            raise InventoryReplayConflict()
+        return render_ledger_entry(entry, request, tenant)
     resource = TenantTransfer.objects.filter(
         Q(source_tenant=tenant) | Q(destination_tenant=tenant), pk__in=receipt.resource_ids,
     ).first()
@@ -84,7 +113,7 @@ def keyed_inventory_mutation(resource_kind, operation=None):
                         if (receipt.actor_id != request.user.pk or receipt.operation != kind
                                 or receipt.fingerprint != digest or receipt.resource_kind != resource_kind):
                             raise InventoryReplayConflict()
-                        return Response(_resources(receipt, view.tenant, request), status=receipt.response_status)
+                        return Response(_resources(receipt, view.tenant, request, view), status=receipt.response_status)
                     response = post(view, request, *args, **kwargs)
                     if not 200 <= response.status_code < 300:
                         raise _RollbackResponse(response)

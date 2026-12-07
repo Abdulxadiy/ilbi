@@ -9,7 +9,7 @@ import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
 import POS from '/src/pages/POS.jsx';
 import Catalog from '/src/pages/Catalog.jsx';
 import Intake from '/src/components/inventory/RapidStockIntakeModal.jsx';
-import { catalogApi, tenantApi, inventoryApi } from '/src/api/client.js';
+import { catalogApi, tenantApi, inventoryApi, salesApi } from '/src/api/client.js';
 import './cameraFeed.js';
 const qa = window.cameraQA;
 qa.lookups = [];
@@ -27,6 +27,8 @@ catalogApi.getVariants = async params => {
 catalogApi.getCategories = async () => [{ id: 1, name: 'Tests', currency: 'UZS', kod: '01', parent: null }];
 inventoryApi.getSuppliers = async () => [];
 tenantApi.getCurrentTenant = async () => ({ usd_rate: '12800' });
+// The till asks whether this user may give discounts (F-03): the owner may, without a limit.
+salesApi.getPosSettings = async () => ({ cart_alert_target: 'none', can_manage: true, max_discount_percent: '10.00', can_give_discount: true, discount_limit_percent: null });
 const auth = { isAuthenticated: true, isAdmin: false, isOwner: true, role: 'owner', user: { id: 1, role: 'owner', permissions: ['*'], tenants: [{ id: 1, name: 'Camera tests', is_owner: true, permissions: ['*'] }] } };
 const screen = new URLSearchParams(location.search).get('screen');
 function Page() {

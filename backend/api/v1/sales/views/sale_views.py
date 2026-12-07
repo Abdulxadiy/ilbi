@@ -23,6 +23,7 @@ from api.v1.sales.serializers import (
 from apps.inventory.services import StockServiceError
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services import SaleService, SaleServiceError, VoidService, VoidServiceError
+from apps.sales.services.debt_limit_service import DebtLimitError
 from apps.sales.services.receipt_token_service import ReceiptTokenService
 
 from ._base import SalesAPIView
@@ -133,6 +134,13 @@ class SaleListCreateView(SalesAPIView):
                 idempotency_key=data.get('idempotency_key'),
                 expected_tax_settings=data.get('expected_tax_settings'),
                 **({'debt_due_date': data['debt_due_date']} if 'debt_due_date' in data else {}),
+                allow_over_limit=data.get('allow_over_limit', False),
+                discount=data.get('discount'),
+            )
+        except DebtLimitError as exc:
+            return Response(
+                {'detail': str(exc), 'code': 'debt_limit_exceeded', 'debt_limit': exc.data},
+                status=status.HTTP_400_BAD_REQUEST,
             )
         except (SaleServiceError, StockServiceError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)

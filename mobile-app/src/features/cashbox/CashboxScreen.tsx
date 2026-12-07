@@ -22,7 +22,11 @@ import { parseMoneyMinor } from '../../domain/money';
 import { formatAmount, positiveId } from '../reports/model';
 import { CashboxAcceptedButUnrecorded, submitCashbox } from './commands';
 import { CashboxCategories } from './CashboxCategories';
-import { amount, cashboxPermission, parseShift, type CashboxKind, type ShiftStatus } from './model';
+import { amount, cashEntriesExcel, cashboxPermission, parseShift, type CashboxKind, type ShiftStatus } from './model';
+import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
+import { rangeLabel, rangeParams, type DayRange, type RangeChoice } from '../../domain/dateRange';
+import { queryOf } from '../reports/excelFile';
+import { ExcelShareButton } from '../reports/ExcelShareButton';
 import { failureDetails } from '../../api/errors';
 
 const statusPath = '/cashbox/shift/current/?compact=true';
@@ -31,6 +35,7 @@ const money = (value: string) => {
   const minor = BigInt(parseMoneyMinor(value));
   return `${minor / 100n}.${(minor % 100n).toString().padStart(2, '0')}`;
 };
+const allDays = { choice: 'all' as RangeChoice, range: { dateFrom: '', dateTo: '' } as DayRange };
 const parseCapability = (value: any) => value?.cashbox_mutations === 1 && Array.isArray(value.idempotent_operations) && ['open', 'close', 'income', 'expense'].every(kind => value.idempotent_operations.includes(kind));
 function parseEntry(value: any) {
   if (!['UZS', 'USD'].includes(value?.currency) || typeof value?.date !== 'string') throw Error('Kassa yozuvi tasdiqlanmadi.');
@@ -41,12 +46,12 @@ export const CashboxScreen: React.FC = () => {
   return <CashboxBody key={[getServerScope(), user?.id, activeTenant?.id].join(':')} />;
 };
 function CashboxBody() {
-  const navigation = useAppNavigation(), { can } = usePermissions(), { colors } = useTheme();
+  const navigation = useAppNavigation(), { can, isOwner } = usePermissions(), { colors } = useTheme();
   const allowed = can('cashbox.view_cashbox');
   const shift = useScopedQuery(allowed ? statusPath : null, parseShift);
   const capability = useScopedQuery(allowed ? '/cashbox/capabilities/' : null, parseCapability);
-  const [tab, setTab] = useState<'income' | 'expenses'>('income');
-  const entries = usePagedResource(allowed ? '/cashbox/' + tab + '/' : null, parseEntry);
+  const [tab, setTab] = useState<'income' | 'expenses'>('income'), [days, setDays] = useState(allDays);
+  const entries = usePagedResource(allowed ? '/cashbox/' + tab + '/' + queryOf(rangeParams(days.range)) : null, parseEntry);
   const [draft, setDraft] = useState<{ id: string; kind: CashboxKind; shift: ShiftStatus } | null>(null);
   const [message, setMessage] = useState('');
   const open = (kind: CashboxKind) => { if (shift.data) { setMessage(''); setDraft({ id: Crypto.randomUUID(), kind, shift: shift.data }); } };
@@ -62,7 +67,7 @@ function CashboxBody() {
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>Kutilgan naqd: {formatAmount(shift.data.values.expected_cash_uzs)} UZS / {formatAmount(shift.data.values.expected_cash_usd)} USD</Text>
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
-            ['total_sale_debt', 'Qarzga savdo'], ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
+            ['total_sale_debt', 'Qarzga savdo'], ['discount', 'Berilgan chegirma'], ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
             ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],
           ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
@@ -72,9 +77,12 @@ function CashboxBody() {
           </View> : <Notice>Server xavfsiz kassa amallarini tasdiqlamaguncha yozish tugmalari ochilmaydi.</Notice>}
           {capability.error && <ListState error={capability.error} onRetry={capability.reload} />}
         </>}
-        {message && <Notice>{message}</Notice>}
+        {message ? <Notice>{message}</Notice> : null}
         <Button title="Z-hisobotlarni ochish" variant="secondary" onPress={() => navigation.navigate('Reports')} disabled={!allowed} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Kirimlar" variant={tab === 'income' ? 'primary' : 'secondary'} onPress={() => setTab('income')} /><Button title="Xarajatlar" variant={tab === 'expenses' ? 'primary' : 'secondary'} onPress={() => setTab('expenses')} /></View>
+        {allowed && <DateRangeFilter label="Yozuvlar sanasi" allowAll value={days.range} choice={days.choice} onChange={(range, choice) => setDays({ range, choice })} testID="cash-dates" />}
+        {allowed && <Notice>{tab === 'income' ? 'Kirimlar' : 'Xarajatlar'}: {entries.count} ta · {rangeLabel(days.range)}</Notice>}
+        {allowed && isOwner && <ExcelShareButton title={tab === 'income' ? 'Excel: kirimlar' : 'Excel: chiqimlar'} file={cashEntriesExcel(tab, days.range)} testID="cash-excel" />}
       </View>}
       ListEmptyComponent={allowed ? <ListState loading={entries.loading} error={entries.error} empty onRetry={entries.retry} emptyLabel="Kassa yozuvlari topilmadi." /> : undefined}
       ListFooterComponent={<>{entries.rows.length > 0 && entries.error && <ListState error={entries.error} onRetry={entries.retry} />}{entries.hasMore && <Button title="Yana kassa yozuvlari" variant="secondary" loading={entries.loadingMore} onPress={entries.loadMore} />}</>}

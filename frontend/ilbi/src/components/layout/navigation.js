@@ -16,6 +16,11 @@ import {
   Sliders,
   History,
   Download,
+  FileStack,
+  Truck,
+  ClipboardCheck,
+  FileChartColumn,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 
 
@@ -27,6 +32,11 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     isOwner ||
     userPerms.includes('*') ||
     userPerms.includes('analytics.view_dashboard');
+  // The day-by-day report shows cost and profit, so it also needs the cost permission.
+  const canSeeReports =
+    isOwner ||
+    userPerms.includes('*') ||
+    (userPerms.includes('analytics.view_dashboard') && userPerms.includes('catalog.view_cost_price'));
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -75,6 +85,30 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             icon: Boxes,
           },
           {
+            to: '/inventory/documents',
+            label: 'Ombor hujjatlari',
+            keywords: 'kirim nakladnoy qaytarish hisobdan chiqarish hujjat',
+            icon: FileStack,
+          },
+          {
+            to: '/inventory/stocktakes',
+            label: 'Inventarizatsiya',
+            keywords: 'sanash qoldiq kamomad ortiqcha revizia dalolatnoma',
+            icon: ClipboardCheck,
+          },
+          {
+            to: '/inventory/analysis',
+            label: 'Ombor tahlili',
+            keywords: 'buyurtma tavsiya minimal qoldiq abc oos tugagan muzlagan sotilmayotgan sanadagi qoldiq harakat',
+            icon: ChartNoAxesCombined,
+          },
+          {
+            to: '/suppliers',
+            label: 'Ta’minotchilar',
+            keywords: 'yetkazib beruvchi stir',
+            icon: Truck,
+          },
+          {
             to: '/sales',
             label: 'Savdolar tarixi',
             keywords: 'chek sotuv',
@@ -98,6 +132,9 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             keywords: 'z-hisobot chiqim kirim',
             icon: Coins,
           },
+          ...(canSeeReports
+            ? [{ to: '/reports', label: 'Hisobotlar', keywords: 'kunma-kun kunlik umumiy foyda xarajat excel', icon: FileChartColumn }]
+            : []),
         ]
       : []),
     ...(isAdmin || isOwner

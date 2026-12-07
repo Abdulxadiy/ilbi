@@ -315,6 +315,34 @@ def test_forbidden_replay_routes():
     assert allowed("POST", "catalog/products/1000000000000/variants/")
 
 
+def test_warehouse_documents_and_supplier_cards_are_live_only():
+    # Not in the desktop replica: the register reads them from the cloud and never queues them.
+    from apps.desktop_sync.middleware import LIVE_ONLY_PREFIXES
+
+    for path in [
+        "inventory/documents/",
+        "inventory/documents/5/",
+        "inventory/documents/5/complete/",
+        "inventory/documents/5/export/",
+        "inventory/supplier-directory/",
+        "inventory/supplier-directory/3/active/",
+        # Supplier money: the ledger and its cash rows are written in the cloud only.
+        "inventory/supplier-directory/summary/",
+        "inventory/supplier-directory/3/ledger/",
+        "inventory/supplier-directory/3/payments/",
+        "inventory/supplier-directory/3/corrections/",
+        # Stocktake counting: several people count into one cloud document at once.
+        "inventory/documents/open-stocktakes/",
+        "inventory/documents/5/counts/",
+        "inventory/documents/5/counts/9/",
+        "inventory/documents/5/uncounted/zero/",
+        "inventory/documents/5/import/",
+    ]:
+        assert path.startswith(LIVE_ONLY_PREFIXES)
+        for method in ("POST", "PATCH"):
+            assert not allowed(method, path)
+
+
 def test_id_rewrite_preserves_money_and_barcode():
     result = rewrite(
         {
@@ -575,3 +603,26 @@ def test_desktop_public_release_feed_uses_official_cloud_origin():
     fetch.assert_called_once_with(
         "https://ilbi.uz/downloads/releases.json", timeout=(5, 15), allow_redirects=False
     )
+
+
+def test_stock_norms_and_stock_analysis_are_live_only():
+    # Stock norms are not in the desktop replica (its schema signature is fixed), so the norms,
+    # the shortage list that reads them and the warehouse analysis are always read live.
+    from apps.desktop_sync.middleware import LIVE_ONLY_PREFIXES
+
+    for path in [
+        "inventory/deficits/",
+        "inventory/stock-norms/settings/",
+        "inventory/stock-norms/bulk/",
+        "inventory/stock-norms/5/",
+        "analytics/stock/reorder/",
+        "analytics/stock/reorder/export/",
+        "analytics/stock/balance/",
+        "analytics/stock/abc/",
+        "analytics/stock/oos/",
+        "analytics/stock/frozen/",
+        "analytics/stock/unsold/export/",
+    ]:
+        assert path.startswith(LIVE_ONLY_PREFIXES)
+    # The stock list itself stays in the replica, for the register offline.
+    assert not "inventory/stock/".startswith(LIVE_ONLY_PREFIXES)

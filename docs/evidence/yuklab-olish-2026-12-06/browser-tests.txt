@@ -1,0 +1,10 @@
+npm run test:downloads (frontend/ilbi), 2026-12-06: PASS
+PASS three platform shortcuts (Windows, Linux, Android) carry the system marks and open their card
+PASS no iPhone/iPad card, even when the feed lists an iOS build
+PASS no "Sinov nusxasi" label on any card
+PASS a Windows visitor opens on the Windows card; Linux peeks on the right, dimmed
+PASS the arrows, the platform pills, the left/right keys and Tab focus move the carousel
+PASS an Android phone at 390px opens on the Android card with no sideways page overflow
+PASS a link to #download-linux opens the Linux card in the middle
+PASS versioned Windows/Linux links, the Linux guide, the Android APK, missing release, offline/retry and older feeds still work
+npm test 209/209, npm run lint (budget 62, no new warnings), oxlint no-undef 0, npm run build OK

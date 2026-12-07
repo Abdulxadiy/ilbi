@@ -319,7 +319,9 @@ function LayoutContent({ children }) {
         <main style={{ marginTop: 24, position: 'relative', zIndex: 1, paddingBottom: location.pathname === '/pos' ? 0 : 56 }}>
           {mode === 'fast' && location.pathname !== '/dashboard' && <div className="workspace-page-heading"><h1>{title}</h1><p>{subtitle}</p></div>}
           <React.Suspense fallback={null}>
-            <div className="animate-fade-in" key={location.pathname}>
+            {/* A page that gives itself a new address without becoming another page (a new
+                document that has just got its number) passes state.pageKey and stays mounted. */}
+            <div className="animate-fade-in" key={location.state?.pageKey || location.pathname}>
             {!isAdmin && !activeTenant && !['/my-tenants', '/profile', '/docs', '/support'].includes(location.pathname)
               ? <TenantChooser />
               : (children || <Outlet key={`${user?.id}:${activeTenant?.id || 'platform'}`} />)}

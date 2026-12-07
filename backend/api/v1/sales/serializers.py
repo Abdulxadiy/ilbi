@@ -12,11 +12,15 @@ from apps.sales.models import (
     SaleItem,
 )
 from apps.sales.services.counterparty_queries import DUE_STATUSES
+from apps.sales.services.debt_limit_service import limit_of
 
 
 class CounterpartyOutputSerializer(serializers.ModelSerializer):
     target_tenant_name = serializers.CharField(source="target_tenant.name", read_only=True)
     last_payment = serializers.SerializerMethodField()
+    # Credit limit in UZS (F-30), or null for none. Always null on the desktop replica,
+    # which has no limit rows; the register reads the real one from sales/debt-limits/.
+    debt_limit_uzs = serializers.SerializerMethodField()
 
     class Meta:
         model = Counterparty
@@ -33,8 +37,13 @@ class CounterpartyOutputSerializer(serializers.ModelSerializer):
             "is_active",
             "created_at",
             "last_payment",
+            "debt_limit_uzs",
         ]
         read_only_fields = fields
+
+    def get_debt_limit_uzs(self, obj) -> str | None:
+        row = limit_of(obj)
+        return str(row.limit_uzs) if row else None
 
     def get_last_payment(self, obj) -> dict | None:
         prefetched = getattr(obj, "prefetched_payments", None)
@@ -171,6 +180,41 @@ class DebtPaymentCorrectionSerializer(serializers.Serializer):
     note = serializers.CharField(required=True, allow_blank=False)
 
 
+class DiscountInputSerializer(serializers.Serializer):
+    """A discount asked for at the till (F-03): a percent, or an amount off the line or receipt."""
+
+    kind = serializers.ChoiceField(choices=["percent", "amount"])
+    value = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("999999999999.99")
+    )
+
+    def validate(self, attrs):
+        if attrs["kind"] == "percent" and attrs["value"] >= 100:
+            raise serializers.ValidationError({"value": "Chegirma foizi 100 dan kichik bo‘lishi kerak."})
+        return attrs
+
+
+class LineDiscountSerializer(serializers.Serializer):
+    """A line's discount in the money the customer pays: its own and its share of the receipt's."""
+
+    kind = serializers.ChoiceField(choices=["percent", "amount"], allow_null=True)
+    value = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    line = serializers.DecimalField(max_digits=14, decimal_places=2)
+    receipt = serializers.DecimalField(max_digits=14, decimal_places=2)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class SaleDiscountSerializer(serializers.Serializer):
+    """A receipt's discounts: the receipt-wide one as asked, and what came off in all."""
+
+    kind = serializers.ChoiceField(choices=["percent", "amount"], allow_null=True)
+    value = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    lines = serializers.DecimalField(max_digits=14, decimal_places=2)
+    receipt = serializers.DecimalField(max_digits=14, decimal_places=2)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    total_before = serializers.DecimalField(max_digits=16, decimal_places=2)
+
+
 class ReceiptProductSerializer(serializers.ModelSerializer):
     product_variant_name = serializers.CharField(source="receipt_product.product_variant_name", read_only=True)
     product_name = serializers.CharField(source="receipt_product.product_name", read_only=True)
@@ -186,6 +230,7 @@ class SaleItemOutputSerializer(SensitiveCostSerializerMixin, ReceiptProductSeria
     receipt_product_snapshot_version = serializers.IntegerField(
         source="product_snapshot.version", read_only=True, default=None, allow_null=True
     )
+    discount = LineDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
 
     class Meta:
         model = SaleItem
@@ -206,6 +251,7 @@ class SaleItemOutputSerializer(SensitiveCostSerializerMixin, ReceiptProductSeria
             "original_partner_price",
             "total_price",
             "net_amount", "tax_amount", "tax_rate",
+            "discount",
             "status",
             "voided_quantity",
             "b2b_accepted_quantity",
@@ -224,6 +270,7 @@ class SaleOutputSerializer(serializers.ModelSerializer):
     counterparty_name = serializers.SerializerMethodField()
     counterparty_phone = serializers.SerializerMethodField()
     b2b_target_tenant_name = serializers.SerializerMethodField()
+    discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
     items = SaleItemOutputSerializer(many=True, read_only=True)
 
     class Meta:
@@ -244,6 +291,7 @@ class SaleOutputSerializer(serializers.ModelSerializer):
             "is_partner_sale",
             "total_amount",
             "subtotal_amount", "tax_amount", "receipt_snapshot",
+            "discount",
             "refunded_amount",
             "net_amount",
             "payment_type",
@@ -295,6 +343,8 @@ class SaleCreateItemInputSerializer(serializers.Serializer):
     product_variant_id = serializers.IntegerField()
     quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.001"))
     unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, min_value=Decimal("0.01"))
+    # F-03: this line's own discount; the whole line, not each unit.
+    discount = DiscountInputSerializer(required=False, allow_null=True)
 
 
 class SaleCreateInputSerializer(serializers.Serializer):
@@ -305,6 +355,11 @@ class SaleCreateInputSerializer(serializers.Serializer):
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
     is_partner_sale = serializers.BooleanField(default=False)
     idempotency_key = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
+    # Sent again after the till showed the over-limit warning; only a user with
+    # sales.manage_debt_limit can confirm it.
+    allow_over_limit = serializers.BooleanField(default=False)
+    # F-03: a discount on the whole receipt, shared among the lines.
+    discount = DiscountInputSerializer(required=False, allow_null=True)
 
     def validate(self, attrs):
         if 'debt_due_date' in attrs and attrs['payment_type'] != 'debt':
@@ -414,6 +469,7 @@ class NotificationOutputSerializer(serializers.ModelSerializer):
 
 
 class PublicReceiptItemSerializer(ReceiptProductSerializer):
+    discount = LineDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
 
     class Meta:
         model = SaleItem
@@ -429,6 +485,7 @@ class PublicReceiptItemSerializer(ReceiptProductSerializer):
             "unit_price",
             "total_price",
             "net_amount", "tax_amount", "tax_rate",
+            "discount",
         ]
         read_only_fields = fields
 
@@ -440,6 +497,7 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
     receipt_snapshot = serializers.SerializerMethodField()
     payment_type_display = serializers.CharField(source="get_payment_type_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
     items = serializers.SerializerMethodField()
 
     class Meta:
@@ -452,6 +510,7 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
             "currency",
             "total_amount",
             "subtotal_amount", "tax_amount", "receipt_snapshot",
+            "discount",
             "refunded_amount",
             "net_amount",
             "payment_type",
@@ -492,3 +551,69 @@ class SaleListQuerySerializer(serializers.Serializer):
         if attrs.get('date_from') and attrs.get('date_to') and attrs['date_from'] > attrs['date_to']:
             raise serializers.ValidationError('Boshlanish sanasi tugash sanasidan katta bo‘lmaydi.')
         return attrs
+
+
+class DebtLimitInputSerializer(serializers.Serializer):
+    """A customer's credit limit in UZS; 0 means no credit at all."""
+
+    limit_uzs = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("999999999999.99")
+    )
+
+
+class DebtLimitOutputSerializer(serializers.Serializer):
+    counterparty_id = serializers.IntegerField()
+    counterparty_name = serializers.CharField()
+    limit_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    debt_uzs = serializers.DecimalField(max_digits=14, decimal_places=2)
+    available_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    updated_at = serializers.DateTimeField(allow_null=True)
+    updated_by_name = serializers.CharField(allow_null=True)
+    can_manage = serializers.BooleanField()
+
+
+class PosSettingsSerializer(serializers.Serializer):
+    """Send only the settings to change."""
+
+    cart_alert_target = serializers.ChoiceField(choices=["personal", "group", "both", "none"], required=False)
+    # F-03: the most any one line may be discounted by staff (the owner has no limit).
+    max_discount_percent = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100"), required=False
+    )
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("O‘zgartiriladigan sozlamani yuboring.")
+        return attrs
+
+
+class PosSettingsOutputSerializer(serializers.Serializer):
+    cart_alert_target = serializers.ChoiceField(choices=["personal", "group", "both", "none"])
+    max_discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    can_manage = serializers.BooleanField()
+    # Hints for the settings screen: where an alert could actually go today.
+    owner_telegram_linked = serializers.BooleanField()
+    telegram_group_set = serializers.BooleanField()
+    # For the till: whether this user may give a discount, and up to what percent of a
+    # line (null: no limit, the shop owner).
+    can_give_discount = serializers.BooleanField()
+    discount_limit_percent = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
+
+
+class CartAlertItemSerializer(serializers.Serializer):
+    product_variant_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.001"))
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True)
+
+
+class CartAlertInputSerializer(serializers.Serializer):
+    client_key = serializers.UUIDField()
+    reason = serializers.ChoiceField(choices=["cleared", "emptied"])
+    items = CartAlertItemSerializer(many=True, allow_empty=False, max_length=100)
+
+
+class CartAlertOutputSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    created = serializers.BooleanField()
+    total_uzs = serializers.DecimalField(max_digits=16, decimal_places=2)
+    telegram = serializers.CharField()

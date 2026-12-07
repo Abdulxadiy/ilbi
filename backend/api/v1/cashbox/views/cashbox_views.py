@@ -183,8 +183,8 @@ class DailyCashReportListView(_BaseCashboxAPIView):
     """
     @extend_schema(request=None, responses={200: optional_pagination(DailyCashReportListSerializer)})
     def get(self, request):
-        reports = CashboxService.with_void_totals(DailyCashReport.objects.filter(tenant=self.tenant).select_related(
-            "tenant", "closed_by",
+        reports = CashboxService.with_discount_totals(CashboxService.with_void_totals(
+            DailyCashReport.objects.filter(tenant=self.tenant).select_related("tenant", "closed_by"),
         )).order_by("-closed_at", "-pk")
         reports = filter_cashbox_rows(reports, request, "staff_notes")
         if request.query_params.get("page"):
@@ -204,7 +204,9 @@ class DailyCashReportDetailView(_BaseCashboxAPIView):
     @extend_schema(request=None, responses={200: DailyCashReportSerializer})
     def get(self, request, pk):
         report = get_object_or_404(
-            CashboxService.with_void_totals(DailyCashReport.objects.all()).select_related("tenant", "closed_by").prefetch_related(
+            CashboxService.with_discount_totals(
+                CashboxService.with_void_totals(DailyCashReport.objects.all()),
+            ).select_related("tenant", "closed_by").prefetch_related(
                 Prefetch("incomes", queryset=CashIncome.objects.select_related("recorded_by")),
                 Prefetch("expenses", queryset=CashExpense.objects.select_related("recorded_by")),
             ), tenant=self.tenant, pk=pk,

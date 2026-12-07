@@ -6,7 +6,7 @@ from django.db import transaction
 
 from apps.tenants.models import Tenant
 from apps.inventory.services.deficit_service import DeficitService
-from apps.tg_bot.models import TelegramContact
+from apps.tg_bot.recipients import shop_report_chats
 from apps.sales.models import Notification
 from apps.sales.tasks import send_async_telegram_message_task
 
@@ -31,18 +31,8 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
         return {"success": False, "detail": "Hisobot o'chirib qo'yilgan"}
 
     deficit_items = DeficitService.get_deficit_variants(tenant)
-    dest_chat_ids = set()
-
-    if target in (Tenant.TARGET_PERSONAL, Tenant.TARGET_BOTH):
-        owner = tenant.owner
-        if owner and owner.phone_number:
-            contact = TelegramContact.objects.filter(phone_number=owner.phone_number).first()
-            if contact and contact.chat_id:
-                dest_chat_ids.add(contact.chat_id)
-
-    if target in (Tenant.TARGET_GROUP, Tenant.TARGET_BOTH):
-        if tenant.telegram_group_id and tenant.telegram_group_id.strip():
-            dest_chat_ids.add(tenant.telegram_group_id.strip())
+    # The owner and the shop group only; never a platform admin's chat.
+    dest_chat_ids = shop_report_chats(tenant, target)
 
     # 1. Send to Telegram
     if dest_chat_ids:
@@ -63,8 +53,9 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
             type=Notification.TYPE_LOW_STOCK_ALERT,
             title=f"⚠️ Kamayib qolgan tovarlar ({count} ta)",
             message=(
-                f"So'nggi 30 kunda 10+ sotilgan va ayni paytda omborda ≤5 dona qolgan {count} ta tovar mavjud: "
-                f"{first_names}. Ombor bo'limida kamchiliklarni ko'rishingiz va tezkor kirim qilishingiz mumkin."
+                f"{count} ta tovar kamayib qolgan (minimal qoldiqqa tushgan yoki so‘nggi 30 kunda 10+ sotilib, "
+                f"≤5 qolgan): {first_names}. Ombor bo‘limida kamchiliklarni, “Ombor tahlili”da buyurtma "
+                f"tavsiyasini ko‘rishingiz mumkin."
             ),
             link="/inventory",
         )
@@ -142,3 +133,32 @@ def check_and_send_low_stock_reports_task():
                 count += 1
 
     return count
+
+
+@shared_task(name="apps.inventory.tasks.complete_stocktake_task")
+def complete_stocktake_task(document_id: int, user_id: int):
+    """Complete a large stocktake that a user asked to complete (see
+    StocktakeService.queue_completion). All or nothing, like a direct completion;
+    a failure frees the draft and keeps the reason for the user."""
+    from apps.accounts.models import User
+    from apps.inventory.models import WarehouseDocument
+    from apps.inventory.services import StocktakeService, WarehouseDocumentError
+
+    document = WarehouseDocument.objects.filter(
+        pk=document_id, kind=WarehouseDocument.KIND_STOCKTAKE, status=WarehouseDocument.STATUS_DRAFT
+    ).first()
+    user = User.objects.filter(pk=user_id).first()
+    if document is None or user is None:
+        return {"completed": False}
+    try:
+        StocktakeService.complete(document, user=user, queued=True)
+    except WarehouseDocumentError as exc:
+        StocktakeService.record_failure(document_id, str(exc))
+        return {"completed": False}
+    except Exception:
+        logger.exception("Stocktake %s could not be completed", document_id)
+        StocktakeService.record_failure(
+            document_id, "Yakunlashda kutilmagan xato yuz berdi. Qayta urinib ko‘ring yoki yordamga yozing."
+        )
+        raise
+    return {"completed": True}

@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from apps.sales.discounts import pos_policy
+
 from .cloud import apply_operation, device_for, device_uuid
 from .grants import check_credential_ticket, credential_ticket, issue_grant, issue_mfa_proof, public_key
 from .models import SyncActor, SyncDevice
@@ -127,6 +129,8 @@ class DeviceEnrollView(APIView):
                 "actor_ticket": actor_ticket(device, actor),
                 "lease_until": device.lease_until,
                 "snapshot": export_snapshot(tenant),
+                # Till rules kept beside the replica, which the register checks offline (F-03).
+                "pos_policy": pos_policy(tenant),
                 **grant_bundle(device, request.user, trusted=request.data.get("credential_mode") == "account"),
             }
         )
@@ -151,13 +155,15 @@ class SnapshotView(APIView):
             if actor.token_version == employee.user.token_version:
                 actors[str(actor.user_id)] = actor_ticket(device, actor)
                 grants[str(actor.user_id)] = issue_grant(device, employee.user)
+        tenant = authorize(request.user, device.tenant_id)
         return Response(
             {
                 "lease_until": device.lease_until,
                 "actors": actors,
                 "offline_grants": grants,
                 "grant_key": public_key(),
-                "snapshot": export_snapshot(authorize(request.user, device.tenant_id)),
+                "snapshot": export_snapshot(tenant),
+                "pos_policy": pos_policy(tenant),
             }
         )
 

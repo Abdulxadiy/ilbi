@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     'apps.support',
     'apps.desktop_sync',
     'apps.notifications',
+    'apps.platform_alerts',
 ]
 
 # Disabled until Firebase credentials, migrations, worker and acceptance are ready.
@@ -191,6 +192,8 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'api.schema.IlbiAutoSchema',
     'DEFAULT_THROTTLE_RATES': {
         'tenant_create': '5/day',
+        # A cashier reports each cart emptied without a sale (F-16).
+        'cart_alert': '120/hour',
     },
 }
 
@@ -229,6 +232,13 @@ SPECTACULAR_SETTINGS = {
         'DebtPaymentTypeEnum': [('cash', 'Naqd'), ('card', 'Karta'), ('none', 'Hisob tuzatish')],
         'DebtAdjustmentKindEnum': ['credit_refund', 'correction'],
         'ReportTargetEnum': 'apps.tenants.models.Tenant.TARGET_CHOICES',
+        'WarehouseDocumentKindEnum': 'apps.inventory.models.WarehouseDocument.KIND_CHOICES',
+        'WarehouseDocumentStatusEnum': 'apps.inventory.models.WarehouseDocument.STATUS_CHOICES',
+        # Stock movements keep their old enum name next to the supplier payment's direction.
+        'DirectionEnum': 'apps.inventory.models.StockMovement.DIRECTION_CHOICES',
+        'SupplierPaymentDirectionEnum': 'api.v1.inventory.supplier_ledger_serializers.DIRECTION_CHOICES',
+        # F-03: a till discount is a percent or an amount.
+        'DiscountKindEnum': ['percent', 'amount'],
     },
 }
 
@@ -270,6 +280,9 @@ MAILERS = {
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "ILBI <noreply@ilbi.uz>")
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+# The Celery container reaches the HTTPS edge here for the platform health probe
+# (the compose service "frontend"); empty = the public host itself.
+PLATFORM_HEALTH_EDGE_HOST = os.getenv("PLATFORM_HEALTH_EDGE_HOST", "")
 
 # Media (catalog product/variant images -- 9-bosqich).
 # MinIO isn't in docker-compose yet (12-bosqich, still open in the

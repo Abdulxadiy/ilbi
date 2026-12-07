@@ -3,13 +3,15 @@ import { request } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { useAuth } from '../auth/AuthContext';
 import type { CartItem } from '../cart/CartContext';
-import { buildRetailQuote, type RetailQuote } from './quote';
+import { buildRetailQuote, type QuoteDiscounts, type RetailQuote } from './quote';
 import { failureDetails } from '../../api/errors';
-export function useRetailQuote(items: CartItem[], partner: boolean) {
+export function useRetailQuote(items: CartItem[], partner: boolean, discounts: QuoteDiscounts = {}) {
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.id;
   const cart = JSON.stringify(items);
-  const key = [getServerScope(), user?.id, activeTenant?.id, partner, cart].join('|');
+  // The receipt discount and the limit change the total, so they are part of what was quoted (F-03).
+  const discount = JSON.stringify({ receipt: discounts.receipt ?? null, limit: discounts.limit ?? null });
+  const key = [getServerScope(), user?.id, activeTenant?.id, partner, cart, discount].join('|');
   const [state, setState] = useState<{ key: string; quote: RetailQuote | null; error: string; loading: boolean }>({ key: '', quote: null, error: '', loading: false });
   const latest = useRef(key), sequence = useRef(0), abort = useRef<AbortController | null>(null);
   useLayoutEffect(() => { latest.current = key; }, [key]);
@@ -25,13 +27,13 @@ export function useRetailQuote(items: CartItem[], partner: boolean) {
       if (tenant?.id !== tenantId) throw Error('Do‘kon sozlamalarining manbasi mos kelmadi.');
       const variants = Array.isArray(rawVariants) ? rawVariants : rawVariants?.results;
       if (!Array.isArray(variants)) throw Error('Qoldiqlar tasdiqlanmadi.');
-      const quote = buildRetailQuote(rows, variants, tenant.receipt_settings, partner);
+      const quote = buildRetailQuote(rows, variants, tenant.receipt_settings, partner, JSON.parse(discount));
       setState({ key, quote, error: '', loading: false }); return quote;
     } catch (error) {
       if (current === sequence.current && latest.current === key && !controller.signal.aborted) setState({ key, quote: null, error: failureDetails(error).message, loading: false });
       throw error;
     }
-  }, [tenantId, cart, key, partner]);
+  }, [tenantId, cart, discount, key, partner]);
   const cancel = useCallback(() => { sequence.current++; abort.current?.abort(); }, []);
   useEffect(() => {
     let active = true;

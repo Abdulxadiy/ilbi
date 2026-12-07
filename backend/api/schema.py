@@ -74,7 +74,7 @@ class ShiftStatusSerializer(serializers.Serializer):
 for _name in (
     'opening_cash', 'suggested_opening_cash', 'total_sale_cash', 'total_sale_card',
     'total_sale_debt', 'total_extra_income', 'total_expenses', 'collected_debt_cash',
-    'refund_cash', 'refund_card', 'voided_debt', 'expected_cash',
+    'refund_cash', 'refund_card', 'voided_debt', 'expected_cash', 'discount',
 ):
     for _currency in ('uzs', 'usd'):
         ShiftStatusSerializer._declared_fields[f'{_name}_{_currency}'] = serializers.DecimalField(

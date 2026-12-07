@@ -28,7 +28,7 @@ describe('Real core API screen contracts', () => {
     jest.mocked(request).mockImplementation(async path => path.startsWith('/analytics') ? dashboard() : { results: [], next: null, count: 0 });
     const screen = await render(<ThemeProvider><ReportsScreen /></ThemeProvider>);
     expect(await screen.findByText('1 000,25 UZS')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Davr: Haftalik'));
+    await fireEvent.press(screen.getByLabelText('Hisobot davri: 7 kun'));
     await waitFor(() => expect(jest.mocked(request).mock.calls.some(([path]) => path === '/analytics/dashboard/?period=this_week')).toBe(true));
     expect(screen.queryByText('API integratsiyasi kutilmoqda')).toBeNull();
   });

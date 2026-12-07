@@ -6,6 +6,9 @@ import { isDesignPreview } from '../../dev/preview';
 import { useAuth } from '../auth/AuthContext';
 import { cartDraftKey, newDraft, readCartDraft, emptyPayment, type PaymentDraft } from './drafts';
 import { failureDetails } from '../../api/errors';
+import * as Crypto from 'expo-crypto';
+import { cartAlertItems, parseWatch, queueCartAlert, sendCartAlerts, watchCart, type CartAlertItem, type CartAlertReason, type WatchLine } from './cartAlert';
+import { parseDiscountRequest, type DiscountRequest } from './discounts';
 
 export interface CartItem {
   variantId: number;
@@ -21,6 +24,8 @@ export interface CartItem {
   currency?: 'UZS' | 'USD';
   minimumPrice?: number;
   partnerPrice?: number;
+  /** This line's own discount (F-03), as the cashier typed it. */
+  discount?: DiscountRequest | null;
 }
 
 export interface SelectedCustomer {
@@ -30,6 +35,9 @@ export interface SelectedCustomer {
   targetTenantId?: number | null;
   targetTenantName?: string;
   debtDueDate?: string | null;
+  // Credit limit (F-30) and UZS debt when the customer was chosen; the server checks again.
+  debtBalanceUzs?: string;
+  debtLimitUzs?: string | null;
 }
 
 interface CartContextType {
@@ -49,8 +57,16 @@ interface CartContextType {
   updateQuantity: (variantId: number, quantity: number) => void;
   updateItemPrice: (variantId: number, newUnitPrice: number) => void;
   removeItem: (variantId: number) => void;
+  /** Empties the cart after a sale or a sync; nothing is reported. */
   clearCart: () => void;
+  /** The cashier empties the cart without a sale: reported (F-16), then cleared. */
+  discardCart: () => void;
   setCustomer: (customer: SelectedCustomer | null) => void;
+  /** A line's own discount, or null to take it off (F-03). */
+  setItemDiscount: (variantId: number, discount: DiscountRequest | null) => void;
+  /** The discount on the whole receipt (F-03); it goes when the cart empties. */
+  receiptDiscount: DiscountRequest | null;
+  setReceiptDiscount: (discount: DiscountRequest | null) => void;
   loadCanonicalFixture: () => void;
 }
 
@@ -68,7 +84,11 @@ const CartContext = createContext<CartContextType>({
   updateItemPrice: () => {},
   removeItem: () => {},
   clearCart: () => {},
+  discardCart: () => {},
   setCustomer: () => {},
+  setItemDiscount: () => {},
+  receiptDiscount: null,
+  setReceiptDiscount: () => {},
   loadCanonicalFixture: () => {},
 });
 
@@ -95,7 +115,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { user, activeTenant } = useAuth();
   const userId = user?.id, tenantId = activeTenant?.id;
   const scope = userId && tenantId ? cartDraftKey(userId, tenantId) : null;
-  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null }>({ scope: null, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null });
+  // `watch` is what the cart has held since it was last empty (F-16), kept with the draft.
+  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; watch: WatchLine[]; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, watch: [], discount: null });
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [restoreVersion, retryRestore] = useState(0);
@@ -115,11 +136,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setState({ scope, ready: true, id: identity.id, partner: identity.partner || false, payment: identity.payment,
           items: draft?.items ?? (isDesignPreview ? CANONICAL_CART_ITEMS.map(i => ({ ...i })) : []),
           customer: draft?.customer ?? (isDesignPreview ? { ...CANONICAL_CUSTOMER } : null),
+          watch: parseWatch(draft?.watch),
+          discount: parseDiscountRequest(draft?.discount),
         });
         setPersistenceError(null);
       } catch (error) {
         if (active) {
-          setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null });
+          setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, watch: [], discount: null });
           setPersistenceError(failureDetails(error).message || 'Savat qoralamasi yuklanmadi. Qayta urinib ko‘ring.');
         }
       }
@@ -130,7 +153,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!scope || !userId || !tenantId || state.scope !== scope || !state.ready) return;
     if (skipInitialWrite.current) { skipInitialWrite.current = false; return; }
-    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner }));
+    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner, watch: state.watch, discount: state.discount }));
     const pending = writes.current.catch(() => {}).then(async () => {
       setSaving(true);
       try {
@@ -146,11 +169,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [scope, state, userId, tenantId]);
 
   const ready = state.scope === scope && state.ready;
-  const current = ready ? state : { items: [], customer: null };
+  // Reports wait on the phone until the server has them; once a shop's cart is restored, try again.
+  useEffect(() => { if (ready && userId && tenantId) void sendCartAlerts(userId, tenantId).catch(() => {}); }, [ready, userId, tenantId]);
+  const current = ready ? state : { items: [], customer: null, watch: [] as WatchLine[], discount: null };
   const items = current.items, customer = current.customer;
-  const mutate = (update: (previous: typeof state) => typeof state) => {
+  // Each change also remembers what the cart held, unless it starts the cart afresh.
+  const mutate = (update: (previous: typeof state) => typeof state, watched = true) => {
     if (!ready) throw Error('Savat yuklanishini kuting yoki qoralamani qayta tiklang.');
-    setState(previous => previous.scope === scope && previous.ready ? update(previous) : previous);
+    setState(previous => {
+      if (previous.scope !== scope || !previous.ready) return previous;
+      const next = update(previous);
+      return watched ? { ...next, watch: watchCart(watchCart(previous.watch, previous.items), next.items) } : next;
+    });
+  };
+  const report = (reason: CartAlertReason, lines: CartAlertItem[]) => {
+    if (!userId || !tenantId || !lines.length) return;
+    void queueCartAlert(userId, tenantId, { client_key: Crypto.randomUUID(), reason, items: lines })
+      .then(() => sendCartAlerts(userId, tenantId)).catch(() => {});
   };
   const retryPersistence = () => {
     if (!ready) retryRestore(value => value + 1);
@@ -158,7 +193,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   const flushDraft = async () => { await writes.current; };
 
-  const removeItem = (variantId: number) => mutate(previous => ({ ...previous, items: previous.items.filter(i => i.variantId !== variantId) }));
+  const removeItem = (variantId: number) => {
+    if (ready && items.length > 0 && items.every(i => i.variantId === variantId)) {
+      // The last line goes: the cart is empty without a sale.
+      const lines = cartAlertItems(current.watch, items);
+      mutate(previous => ({ ...previous, items: [], watch: [], discount: null }), false);
+      report('emptied', lines);
+      return;
+    }
+    mutate(previous => ({ ...previous, items: previous.items.filter(i => i.variantId !== variantId) }));
+  };
   const addItem: CartContextType['addItem'] = item => {
     if (item.currency === 'USD') throw Error('USD tovar POS savdosiga qo‘shilmaydi.');
     const quantity = parseQuantity(item.quantity ?? 1), unitPrice = item.unitPrice ?? (state.partner ? item.partnerPrice : item.defaultPrice) ?? 0;
@@ -178,7 +222,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) return;
     mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, unitPrice } : i) }));
   };
-  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, partner: false, payment: fresh.payment, items: [], customer: null })); };
+  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, partner: false, payment: fresh.payment, items: [], customer: null, watch: [], discount: null }), false); };
+  // Discounts are not cart changes for F-16: the watch keeps what the cart held.
+  const setItemDiscount = (variantId: number, discount: DiscountRequest | null) => mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, discount } : i) }), false);
+  const setReceiptDiscount = (discount: DiscountRequest | null) => mutate(previous => ({ ...previous, discount: previous.items.length ? discount : null }), false);
+  const discardCart = () => {
+    const lines = ready ? cartAlertItems(current.watch, items) : [];
+    clearCart();
+    report('cleared', lines);
+  };
   const setPayment = (patch: Partial<PaymentDraft>) => mutate(previous => ({ ...previous, payment: { ...previous.payment, ...patch } }));
   const setCustomer = (value: SelectedCustomer | null) => mutate(previous => ({ ...previous, customer: value, payment: { ...previous.payment, dueDate: previous.customer?.id === value?.id ? previous.payment.dueDate : value?.debtDueDate || '' } }));
   const loadCanonicalFixture = () => {
@@ -193,7 +245,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   const totalQuantity = Number(items.reduce((sum, item) => sum + quantityMilli(item.quantity), 0n)) / 1000;
   const totalAmount = Number(items.reduce((sum, item) => sum + taxLine(item.quantity, item.unitPrice, { is_vat_payer: false, vat_rate: '0.00', price_includes_vat: true }).totalMinor, 0n)) / 100;
-  return <CartContext.Provider value={{ partner: ready ? state.partner : false, setPartner, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, setCustomer, loadCanonicalFixture }}>{children}</CartContext.Provider>;
+  return <CartContext.Provider value={{ partner: ready ? state.partner : false, setPartner, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, discardCart, setCustomer, setItemDiscount, receiptDiscount: ready ? state.discount : null, setReceiptDiscount, loadCanonicalFixture }}>{children}</CartContext.Provider>;
 };
 
 export const useCart = () => useContext(CartContext);

@@ -15,7 +15,8 @@ for ref in "$@"; do
     }
 done
 exec 9>.operations.lock
-flock -n 9 || { echo 'Another deployment or backup is running.' >&2; exit 1; }
+# A nightly backup holds the lock for a minute or two: wait for it rather than fail the release.
+flock -w 900 9 || { echo 'Another deployment or backup is running.' >&2; exit 1; }
 for ref in "$@"; do docker pull "$ref"; done
 source ./ops/backup.sh
 backup_data

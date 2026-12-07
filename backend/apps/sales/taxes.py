@@ -10,7 +10,17 @@ def money(value):
 
 
 def calculate_line(*, quantity, unit_price, is_vat_payer=False, vat_rate=0, price_includes_vat=True):
-    amount = money(Decimal(str(quantity)) * Decimal(str(unit_price)))
+    return calculate_amount(
+        money(Decimal(str(quantity)) * Decimal(str(unit_price))),
+        is_vat_payer=is_vat_payer, vat_rate=vat_rate, price_includes_vat=price_includes_vat,
+    )
+
+
+def calculate_amount(amount, *, is_vat_payer=False, vat_rate=0, price_includes_vat=True):
+    """Net, VAT and total of a line whose price base (quantity × price, less any
+    discount) is ``amount``. The base is what the cashier types: VAT included or not,
+    as the shop's settings say."""
+    amount = money(amount)
     if not is_vat_payer:
         return amount, Decimal("0.00"), amount
     rate = Decimal(str(vat_rate)) / 100

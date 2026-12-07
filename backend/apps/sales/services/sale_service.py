@@ -13,12 +13,14 @@ from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
 from apps.inventory.services.batch_service import BatchService
+from apps.sales import discounts
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
+from apps.desktop_sync.protocol import replaying
+from apps.sales.services.debt_limit_service import DebtLimitService
 from apps.sales.services.debt_reminder_service import UNSET, set_debt_due_date
 from apps.sales.services.debt_service import DebtService
-from apps.sales.taxes import calculate_line
 from apps.tenants.models import SellerProfile
 from apps.tenants.receipt_settings import receipt_settings
 
@@ -27,6 +29,13 @@ logger = logging.getLogger(__name__)
 
 class SaleServiceError(Exception):
     pass
+
+
+def variant_label(variant):
+    label = variant.product.name
+    if variant.name and variant.name.lower() != 'standart' and variant.name != variant.product.name:
+        label = f"{variant.product.name} ({variant.name})"
+    return label
 
 
 class InsufficientStockError(SaleServiceError, StockServiceError):
@@ -75,6 +84,33 @@ class SaleService:
             next_seq = 1
         return f"{prefix}{next_seq:04d}"
 
+    @staticmethod
+    def _plan_discounts(tenant, user, items_by_currency, receipt):
+        """Each currency group's discounts, after the giver's permission and limit (F-03).
+
+        A queued desktop sale already happened at the till, which checked both with its
+        replica's permissions and the limit the cloud last sent it; the cloud records it
+        as it was."""
+        from apps.accounts.services.permission_service import PermissionService
+
+        checked = not replaying.get()
+        if checked and not PermissionService.has_permission(user, discounts.PERMISSION, tenant=tenant):
+            raise SaleServiceError("Chegirma berishga ruxsatingiz yo‘q. Do‘kon egasidan “Chegirma berish” ruxsatini so‘rang.")
+        limit = None if not checked or tenant.owner_id == user.pk else discounts.max_discount_percent(tenant)
+        plans = {}
+        try:
+            for currency, items in items_by_currency.items():
+                plans[currency] = discounts.plan_discounts(
+                    [(item['variant'].id, variant_label(item['variant']), item['quantity'] * item['unit_price'], item['discount'])
+                     for item in items],
+                    receipt,
+                )
+                if limit is not None:
+                    discounts.check_limit(plans[currency], limit)
+        except discounts.DiscountError as exc:
+            raise SaleServiceError(str(exc)) from exc
+        return plans
+
     @classmethod
     @transaction.atomic
     def create_sale(
@@ -89,9 +125,20 @@ class SaleService:
         idempotency_key: str = None,
         expected_tax_settings: dict = None,
         debt_due_date=UNSET,
+        allow_over_limit: bool = False,
+        discount: dict = None,
     ) -> list[Sale]:
         """
         Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
+
+        A credit sale past the customer's debt limit is refused unless ``allow_over_limit``
+        comes from a user who may confirm it. The flag is a confirmation, not part of the
+        cart, so it stays out of the idempotency fingerprint.
+
+        Each item may carry its own ``discount`` and ``discount`` is the receipt's, each
+        ``{"kind": "percent"|"amount", "value": ...}`` (F-03, see apps.sales.discounts).
+        They are part of the cart, so they enter the fingerprint, but only when given:
+        a sale without a discount hashes as it always did.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -103,10 +150,13 @@ class SaleService:
             "items": sorted([
                 {"variant": int(item['product_variant_id']),
                  "quantity": str(Decimal(str(item['quantity'])).normalize()),
-                 "price": str(Decimal(str(item['unit_price'])).normalize()) if item.get('unit_price') is not None else None}
+                 "price": str(Decimal(str(item['unit_price'])).normalize()) if item.get('unit_price') is not None else None,
+                 **({"discount": discounts.canonical(item["discount"])} if item.get("discount") else {})}
                 for item in items_data
             ], key=lambda item: (item['variant'], item['quantity'], str(item['price']))),
         }
+        if discount:
+            canonical["discount"] = discounts.canonical(discount)
         if debt_due_date is not UNSET:
             if payment_type != Sale.PAYMENT_DEBT:
                 raise SaleServiceError('Qaytarish sanasi faqat nasiya savdosida belgilanadi.')
@@ -142,6 +192,9 @@ class SaleService:
 
         if len(items_data) > 100:
             raise SaleServiceError("Bitta chekda ko'pi bilan 100 ta tovar bo'lishi mumkin.")
+        has_discount = bool(discount) or any(item.get("discount") for item in items_data)
+        if has_discount and is_b2b_sale:
+            raise SaleServiceError("B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.")
         if len({item["product_variant_id"] for item in items_data}) != len(items_data):
             raise SaleServiceError("Bir variant savatda takrorlanmasligi kerak; miqdorlarini birlashtiring.")
 
@@ -212,7 +265,14 @@ class SaleService:
                 'quantity': qty,
                 'unit_price': unit_price,
                 'stock_rec': stock_rec,
+                'discount': item.get('discount'),
             })
+
+        plans = cls._plan_discounts(tenant, user, items_by_currency, discount) if has_discount else {}
+        tax = {
+            "is_vat_payer": tenant.is_vat_payer, "vat_rate": tenant.vat_rate,
+            "price_includes_vat": tenant.price_includes_vat,
+        }
 
         created_sales = []
 
@@ -224,6 +284,20 @@ class SaleService:
             is_b2b = bool(counterparty and counterparty.target_tenant)
             status = Sale.STATUS_B2B_PENDING if is_b2b else Sale.STATUS_COMPLETED
             b2b_expires_at = timezone.now() + timedelta(days=7) if is_b2b else None
+
+            # Each line's money after any discount, worked out before anything is written.
+            plan = plans.get(currency) or discounts.plan_discounts(
+                [(item['variant'].id, variant_label(item['variant']), item['quantity'] * item['unit_price'], None)
+                 for item in sorted_items]
+            )
+            lines = plan.by_key()
+            priced = {item['variant'].id: discounts.line_money(lines[item['variant'].id], tax) for item in sorted_items}
+            snapshot = document_snapshot(tenant, user, counterparty)
+            if plan.any:
+                snapshot["discount"] = discounts.receipt_snapshot(
+                    plan, [saved for _, saved in priced.values()],
+                    total_before=sum((saved["amount"] + amounts[2] for amounts, saved in priced.values()), Decimal("0.00")),
+                )
 
             sale = Sale.objects.create(
                 tenant=tenant,
@@ -240,7 +314,7 @@ class SaleService:
                 b2b_expires_at=b2b_expires_at,
                 idempotency_key=idempotency_key,
                 request_fingerprint=fingerprint,
-                receipt_snapshot=document_snapshot(tenant, user, counterparty),
+                receipt_snapshot=snapshot,
             )
 
             total_amount = Decimal('0.00')
@@ -252,10 +326,8 @@ class SaleService:
                 qty = item['quantity']
                 price = item['unit_price']
                 st_rec = item['stock_rec']
-                line_net, line_tax, line_total = calculate_line(
-                    quantity=qty, unit_price=price, is_vat_payer=tenant.is_vat_payer,
-                    vat_rate=tenant.vat_rate, price_includes_vat=tenant.price_includes_vat,
-                )
+                (line_net, line_tax, line_total), saved = priced[variant.id]
+                line_discount = discounts.line_snapshot(lines[variant.id], saved)
 
                 # Reduce stock & link to sale
                 try:
@@ -278,9 +350,7 @@ class SaleService:
                     except Exception:
                         # The shortage is still reported, only without the amount left.
                         logger.warning("Could not read the stock left for a shortage message", exc_info=True)
-                    product_label = variant.product.name
-                    if variant.name and variant.name.lower() != 'standart' and variant.name != variant.product.name:
-                        product_label = f"{variant.product.name} ({variant.name})"
+                    product_label = variant_label(variant)
                     raise InsufficientStockError(
                         f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {stock_qty}, so'ralgan: {qty}. (Not enough stock)"
                     ) from err
@@ -295,7 +365,9 @@ class SaleService:
                     product_variant=variant,
                     quantity=qty,
                     unit_price=price,
-                    product_snapshot=product_snapshot(variant),
+                    product_snapshot={
+                        **product_snapshot(variant), **({"discount": line_discount} if line_discount else {}),
+                    },
                     cost_price=cost_price,
                     original_partner_price=variant.price_partner,
                     total_price=line_total,
@@ -317,6 +389,12 @@ class SaleService:
             # If debt payment, update counterparty balance
             if payment_type == Sale.PAYMENT_DEBT:
                 cp = Counterparty.objects.select_for_update().get(pk=counterparty.pk)
+                # A queued desktop sale already happened at the till: the cloud records it
+                # as it was (the desktop replica has no limits to check against).
+                if currency == Sale.CURRENCY_UZS and not replaying.get():
+                    DebtLimitService.check_sale(
+                        cp, total_amount, user=user, tenant=tenant, allow_over_limit=allow_over_limit
+                    )
                 set_debt_due_date(cp, debt_due_date)
                 if currency == 'UZS':
                     cp.debt_balance_uzs += total_amount

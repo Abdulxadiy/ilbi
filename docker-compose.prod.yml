@@ -51,6 +51,7 @@ services:
       GUNICORN_RELOAD: 'False'
       ALLOWED_HOSTS: '${PUBLIC_HOST:?Set PUBLIC_HOST in .env.production},ilbi'
       FRONTEND_URL: 'https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env.production}'
+      PLATFORM_HEALTH_EDGE_HOST: frontend
       SECURE_HSTS_SECONDS: '${SECURE_HSTS_SECONDS:-3600}'
       POSTGRES_HOST: postgres
       POSTGRES_PORT: '5432'

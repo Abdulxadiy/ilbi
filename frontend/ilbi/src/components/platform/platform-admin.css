@@ -11,7 +11,11 @@
 .admin-actions{justify-content:flex-end}
 .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
 .admin-form{display:grid;gap:16px}
-.admin-field{display:grid;gap:7px;font-size:13px;font-weight:600;min-width:0}
+.admin-kinds{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 18px}
+.admin-kinds legend{padding:0;margin-bottom:10px;font-size:13px;font-weight:600;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.admin-kinds legend .admin-muted{font-weight:400}
+.admin-field input[type=time]:disabled{opacity:.55}
+.admin-field{display:grid;gap:7px;align-content:start;font-size:13px;font-weight:600;min-width:0}
 .admin-field .input-field,.admin-field input,.admin-field textarea,.admin-field select{width:100%;box-sizing:border-box}
 .admin-field .admin-muted{font-weight:400}
 .admin-field textarea{resize:vertical}
@@ -21,6 +25,18 @@
 .admin-note svg{flex-shrink:0;margin-top:2px;color:var(--primary)}
 .admin-warning svg{color:var(--accent-amber)}
 .admin-error{color:var(--accent-rose);font-size:13px;line-height:1.6}
+.admin-backup>div{display:grid;gap:4px}
+.admin-backup ul{margin:0;padding-left:18px}
+.admin-backup .admin-link{display:inline-flex;align-items:center;gap:4px;width:max-content;max-width:100%}
+.admin-backup-line.admin-backup-muted{color:var(--text-muted)}
+.admin-backup-line.admin-backup-warning{color:var(--accent-amber)}
+.admin-backup-line.admin-backup-error{color:var(--accent-rose)}
+.admin-backup.admin-backup-ok>svg{color:var(--accent-emerald)}
+.admin-backup.admin-backup-warning{border-color:var(--accent-amber)}
+.admin-backup.admin-backup-warning>svg{color:var(--accent-amber)}
+.admin-backup.admin-backup-error{border-color:var(--accent-rose)}
+.admin-backup.admin-backup-error>svg{color:var(--accent-rose)}
+.admin-backup.admin-backup-muted>svg{color:var(--text-muted)}
 .admin-table-wrap{overflow-x:auto;border:1px solid var(--border-subtle);border-radius:12px}
 .admin-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 .admin-table th,.admin-table td{padding:13px 15px;border-bottom:1px solid var(--border-subtle);vertical-align:middle}

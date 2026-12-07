@@ -23,6 +23,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../hooks/useAuth';
 import { canUse } from '../../utils/workspace';
 import { formatNumber, formatUSD, formatUZS, formatShortDateTime } from '../../utils/displayFormat';
+import DateRangeFilter from '../common/DateRangeFilter';
 
 // The figure of a card: the digits stay on one line and the unit is a small label beside them
 // (or under them in a narrow card) instead of the number breaking in two.
@@ -36,7 +37,7 @@ function Figure({ value, unit = 'UZS', loading }) {
   );
 }
 
-export default function WorkDesktop({ data, loading, period, setPeriod }) {
+export default function WorkDesktop({ data, loading, period, range, setRange }) {
   const navigate = useNavigate();
   const { activeTenant } = useTenant();
   const { isOwner } = useAuth();
@@ -73,13 +74,6 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
   const usd = (val) => (Math.abs(Number(val) || 0) >= 0.005 ? formatUSD(val) : '');
   const line = (...parts) => parts.filter(Boolean).join(' · ');
 
-  const periods = [
-    { key: 'today', label: 'Bugun' },
-    { key: 'yesterday', label: 'Kecha' },
-    { key: 'this_week', label: '7 kun' },
-    { key: 'this_month', label: 'Shu oy' },
-    { key: 'this_year', label: 'Shu yil' },
-  ];
 
   const paymentMethodsList = useMemo(() => {
     if (data?.payment_methods_list) return data.payment_methods_list;
@@ -102,42 +96,8 @@ export default function WorkDesktop({ data, loading, period, setPeriod }) {
           <p>Bugungi savdo, moliyaviy tahlillar va muhim vazifalar bir joyda</p>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            background: 'var(--bg-chip)',
-            padding: 4,
-            borderRadius: 'var(--radius-sm, 8px)',
-            border: '1px solid var(--border-subtle)',
-            gap: 4,
-            flexWrap: 'wrap',
-          }}
-        >
-          {periods.map((p) => {
-            const active = period === p.key;
-            return (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setPeriod(p.key)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 'var(--radius-xs, 6px)',
-                  border: 'none',
-                  background: active ? 'var(--primary)' : 'transparent',
-                  color: active ? 'var(--text-on-primary, #fff)' : 'var(--text-secondary)',
-                  fontSize: 12,
-                  fontWeight: active ? 700 : 500,
-                  cursor: 'pointer',
-                  boxShadow: active ? 'var(--shadow-sm)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* The same filter as the full dashboard: presets and any from–to range on a calendar. */}
+        <DateRangeFilter value={range} preset={range.preset} onChange={setRange} maxDays={731} label="Tahlil davri" compact />
       </div>
 
       {/* 2. DO'KONNING UMUMIY HOLATI & BALANSI (Store Overview - All-Time) */}

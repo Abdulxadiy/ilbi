@@ -59,6 +59,7 @@ jobs:
           python3 desktop/release_version.py
           for script in ops/*.sh; do bash -n "$script"; done
           python3 -m unittest discover -s tests/deployment -p 'test_operations.py' -v
+          python3 -m unittest discover -s tests/deployment -p 'test_backup_schedule.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_ci_handoff.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_backend_layout.py' -v
           python3 -m unittest discover -s tests/deployment -p 'test_image_versions.py' -v
@@ -137,6 +138,8 @@ jobs:
         run: npm run test:downloads
       - name: Check that long inventory lists are read a page at a time
         run: npm run test:inventory-lists
+      - name: Check warehouse documents (scanning, saving, completing, a clerk without prices)
+        run: npm run test:warehouse-documents
       - name: Check desktop update notices
         run: node tests/updates.browser.mjs
       - run: npm run build

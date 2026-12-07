@@ -3,7 +3,7 @@ import { usePermissions } from '../features/auth/usePermissions';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Archive, BarChart3, Bell, Clock, Download, FileText, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, ShoppingCart, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
+import { Archive, BarChart3, Bell, ClipboardCheck, Clock, Download, FileText, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, ShoppingCart, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
 import { useAppNavigation } from './useAppNavigation';
 import { IlbiLogo } from '../components/brand/IlbiLogo';
 import { useAuth } from '../features/auth/AuthContext';
@@ -27,6 +27,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
     { id: 'smena', label: 'Kassa va smena', icon: Wallet, route: 'Cashbox' },
     { id: 'tovarlar', label: 'Tovarlar', icon: Package, route: 'Tovar' },
     { id: 'ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory' },
+    { id: 'inventarizatsiya', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake' },
     { id: 'mijozlar', label: 'Mijozlar', icon: Users, drawerRoute: 'Customers' },
     { id: 'xodimlar', label: 'Xodimlar', icon: Users, route: 'Employees' },
     { id: 'qarzlar', label: 'Qarzlar', icon: Clock, route: 'Qarz' },

@@ -39,7 +39,12 @@ import RevenueCostAnalyticsChart from '../components/dashboard/RevenueCostAnalyt
 import { InlineCardSparkline } from '../components/dashboard/MiniVisualizers';
 import PhoneInput from '../components/common/PhoneInput';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
-import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime, formatExtraUSD } from '../utils/displayFormat';
+import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime, formatExtraUSD, shopDayKey } from '../utils/displayFormat';
+import DateRangeFilter from '../components/common/DateRangeFilter';
+import { dashboardQuery, presetRange } from '../utils/dateRange';
+
+// The dashboard server answers at most two years at a time.
+const DASHBOARD_MAX_DAYS = 731;
 
 const WorkDesktop = React.lazy(() => import('../components/workspace/WorkDesktop'));
 const Reminders = React.lazy(() => import('../components/workspace/Reminders'));
@@ -71,7 +76,13 @@ function TenantDashboard() {
   const { settings: currencySettings } = useTenantCurrency(canViewDashboard ? activeTenant?.id : null);
   const currencyRate = Number(currencySettings?.usd_rate || 0);
 
-  const [period, setPeriod] = useState('today');
+  // The days and the pill that chose them ("custom" for calendar days).
+  const [range, setRangeState] = useState(() => ({ ...presetRange('today', shopDayKey()), preset: 'today' }));
+  const setRange = useCallback((picked, { preset = 'custom' } = {}) => setRangeState({ dateFrom: picked.dateFrom, dateTo: picked.dateTo, preset }), []);
+  // The server's own name for the period where it has one (it then compares with the right
+  // previous period), else "custom" with both dates.
+  const query = useMemo(() => dashboardQuery(range.dateFrom, range.dateTo, shopDayKey(), range.preset), [range]);
+  const period = query.period;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -123,12 +134,12 @@ function TenantDashboard() {
 
   // Fetch financial dashboard for store owners & permitted staff (never called for platform_admin)
   const fetchDashboard = useCallback(
-    async (selectedPeriod, signal) => {
+    async (selected, signal) => {
       if (isAdmin || !canViewDashboard) return;
 
       setLoading(true);
       try {
-        const res = await analyticsApi.getDashboard(selectedPeriod, null, null, null, { signal });
+        const res = await analyticsApi.getDashboard(selected.period, selected.start_date, selected.end_date, null, { signal });
         if (!signal?.aborted) setData(res);
       } catch (err) {
         if (!signal?.aborted) toast.error(err.message || 'Ish stoli ma’lumotlarini yuklashda xatolik');
@@ -142,10 +153,10 @@ function TenantDashboard() {
   useEffect(() => {
     const controller = new AbortController();
     if (!isAdmin && canViewDashboard) {
-      fetchDashboard(period, controller.signal);
+      fetchDashboard(query, controller.signal);
     }
     return () => controller.abort();
-  }, [period, isAdmin, canViewDashboard, fetchDashboard]);
+  }, [query, isAdmin, canViewDashboard, fetchDashboard]);
 
   const handleCreateTenant = async (e) => {
     e.preventDefault();
@@ -235,13 +246,6 @@ function TenantDashboard() {
 
   const activeCount = tenantList.summary?.active_count || 0;
   const inactiveCount = tenantList.summary?.inactive_count || 0;
-
-  const periods = [
-    { key: 'today', label: 'Bugun' },
-    { key: 'this_week', label: 'So‘nggi 7 kun' },
-    { key: 'this_month', label: 'Shu oy' },
-    { key: 'this_year', label: 'Shu yil' },
-  ];
 
   // =========================================================================
   // 1. PLATFORM ADMIN VIEW (verified operational data only)
@@ -766,7 +770,7 @@ function TenantDashboard() {
     : Math.max(0, Number(kpi.total_sales_usd || kpi.total_revenue_usd || 0) - Number(kpi.net_profit_usd || 0));
 
   if (mode === 'fast') return <React.Suspense fallback={<IlbiLoader />}><WorkDesktop data={data} loading={loading}
-    period={period} setPeriod={setPeriod} currencyRate={currencyRate} /></React.Suspense>;
+    period={period} range={range} setRange={setRange} currencyRate={currencyRate} /></React.Suspense>;
 
   return (
     <div className="dashboard-page" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
@@ -1033,45 +1037,7 @@ function TenantDashboard() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            {/* Period Selector Pills */}
-            <div
-              style={{
-                display: 'flex',
-                background: 'var(--bg-chip)',
-                padding: 4,
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-subtle)',
-                gap: 4,
-              }}
-            >
-              {periods.map((p) => {
-                const active = period === p.key;
-                return (
-                  <button
-                    key={p.key}
-                    onClick={() => setPeriod(p.key)}
-                    style={{
-                      padding: '7px 16px',
-                      borderRadius: 'var(--radius-xs)',
-                      border: 'none',
-                      background: active
-                        ? 'var(--primary)'
-                        : 'transparent',
-                      color: active ? 'var(--text-on-primary)' : 'var(--text-secondary)',
-                      fontSize: 13,
-                      fontWeight: active ? 700 : 500,
-                      cursor: 'pointer',
-                      boxShadow: active ? 'var(--shadow-sm)' : 'none',
-                      transition: 'all var(--transition-fast)',
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <DateRangeFilter value={range} preset={range.preset} onChange={setRange} maxDays={DASHBOARD_MAX_DAYS} label="Tahlil davri" />
         </div>
 
         {/* 5 ta Davriy KPI Kartochkasi */}

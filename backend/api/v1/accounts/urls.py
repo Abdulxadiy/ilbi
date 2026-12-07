@@ -23,6 +23,7 @@ from api.v1.accounts.views.token_refresh import RevocableTokenRefreshView
 from apps.notifications.views import PushRegistrationView, PushRevokeView
 
 from .views.docs_views import documentation_image
+from .views.platform_alerts import PlatformAlertSettingsView, PlatformAlertTestView
 from .views.platform_views import (
     PlatformAccountStatusView,
     PlatformAccountsView,
@@ -36,6 +37,8 @@ urlpatterns = [
     path('auth/push/revoke/', PushRevokeView.as_view(), name='push-installation-revoke'),
     path('platform/support-unread/', PlatformSupportUnreadView.as_view()),
     path('platform/overview/', PlatformOverviewView.as_view()),
+    path('platform/alerts/settings/', PlatformAlertSettingsView.as_view()),
+    path('platform/alerts/test/', PlatformAlertTestView.as_view()),
     path('platform/accounts/', PlatformAccountsView.as_view()),
     path('platform/accounts/<int:pk>/identity/', PlatformIdentityView.as_view()),
     path('platform/accounts/<int:pk>/status/', PlatformAccountStatusView.as_view()),

@@ -18,6 +18,8 @@ export const modulePermissions: Record<string, string | string[]> = {
   B2B: 'sales.manage_b2b',
   StoreSettings: 'tenants.manage_settings',
   Inventory: 'inventory.view_stock', Reports: ['analytics.view_dashboard', 'cashbox.view_cashbox'],
+  // Counting a stocktake; whoever may adjust stock may count too.
+  Stocktake: ['inventory.count_stock', 'inventory.adjust_stock'],
 };
 export function canOpenModule(user: UserProfile | null, tenant: UserTenant | null, module: string) {
   if (module === 'Employees') return Boolean(user?.terms_accepted && (user.role === 'platform_admin' || user.role === 'owner' && tenant && user.tenants.some(row => row.id === tenant.id && row.is_owner)));

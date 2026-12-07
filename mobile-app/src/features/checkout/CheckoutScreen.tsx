@@ -21,6 +21,9 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { formError } from '../../api/validation';
 import { Input } from '../../components/ui/Input';
 import { failureDetails } from '../../api/errors';
+import { debtLimitRefusal, type DebtLimitRefusal } from './debtLimit';
+import { DebtLimitLine, OverLimitPanel } from './DebtLimitPanel';
+import { cartPlanLines, discountPayload, planCart, saleDiscountView } from '../cart/discounts';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt';
 
@@ -39,14 +42,21 @@ const CheckoutBody: React.FC = () => {
     totalQuantity,
     totalTypes,
     clearCart,
+    receiptDiscount,
   } = useCart();
 
-  const quoteState = useRetailQuote(items, partner);
-  const payableTotal = quoteState.quote?.totalAmount ?? totalAmount;
+  // Discounts (F-03): the quote counts them with the shop's VAT; until it answers, the cart's own sum.
+  // The cart already held them to this user's limit, and the server checks it again on the sale.
+  const discounts = { receipt: receiptDiscount ?? null };
+  const quoteState = useRetailQuote(items, partner, discounts);
+  const localPlan = planCart(cartPlanLines(items), discounts.receipt);
+  const payableTotal = quoteState.quote?.totalAmount ?? (localPlan.problem ? totalAmount : localPlan.total);
+  const discounted = Boolean(discountPayload(discounts.receipt)) || items.some(item => Boolean(discountPayload(item.discount)));
   const [expiryConsent, setExpiryConsent] = useState('');
   const validation = useFormErrors();
   const paymentMethod = payment.method, cashReceivedStr = payment.cashReceived;
-  const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); };
+  const [overLimit, setOverLimit] = useState<DebtLimitRefusal | null>(null);
+  const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); setOverLimit(null); };
   const setCashReceivedStr = (value: string) => { setPayment({ cashReceived: value }); validation.clear('cash_received'); };
   const [loading, setLoading] = useState(false);
   const [confirmedSale, setConfirmedSale] = useState<any | null>(null);
@@ -66,14 +76,17 @@ const CheckoutBody: React.FC = () => {
       setCompletionWarning('Savdo serverda tasdiqlandi, qurilmaga yozish yakunlanmadi. Savdoni qayta yaratmang. ' + (failureDetails(error).message || 'Qayta saqlang.'));
     }
   };
-  const handleCompleteSale = async () => {
+  // allowOverLimit: sent again after the server refused a credit sale past the customer's
+  // limit (F-30) and a user who may confirm it did; the server ignores it from anyone else.
+  const handleCompleteSale = async (allowOverLimit = false) => {
     if (submitting.current) return;
-    validation.clear();
+    validation.clear(); setOverLimit(null);
     if (!ready || !cartId) { setError('Savat qoralamasi tayyor emas.'); return; }
     if (!items.length) { setError('Savat bo‘sh'); return; }
     if (paymentMethod === 'debt' && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
     if (paymentMethod === 'debt' && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
     if (paymentMethod === 'cash' && parsedCash === null) { validation.setErrors({ cash_received: 'Berilgan summani to‘g‘ri kiriting' }); return; }
+    if (discounted && customer?.targetTenantId) { setError('B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.'); return; }
     submitting.current = true; setError(null); setLoading(true);
     const operation = 'sale:' + cartId;
     const authScope = captureAuthScope(user?.id, activeTenant?.id);
@@ -81,7 +94,12 @@ const CheckoutBody: React.FC = () => {
     const payload = {
       is_partner_sale: partner, payment_type: paymentMethod, counterparty_id: customer?.id || null,
       ...(paymentMethod === 'debt' ? { debt_due_date: payment.dueDate || null } : {}),
-      items: items.map(i => ({ product_variant_id: i.variantId, quantity: i.quantity, unit_price: i.unitPrice })),
+      ...(allowOverLimit ? { allow_over_limit: true } : {}),
+      items: items.map(i => {
+        const discount = discountPayload(i.discount);
+        return { product_variant_id: i.variantId, quantity: i.quantity, unit_price: i.unitPrice, ...(discount ? { discount } : {}) };
+      }),
+      ...(discountPayload(discounts.receipt) ? { discount: discountPayload(discounts.receipt) } : {}),
     };
     try {
       requirePermission('sales.add_sale');
@@ -116,7 +134,9 @@ const CheckoutBody: React.FC = () => {
         try { await rejectFinancialIdentity(operation, user.id, activeTenant.id, identity, details.message); }
         catch { storageFailure = ' Amalning rad etilgan holati qurilmaga yozilmadi; avvalgi yozuv saqlandi.'; }
       }
-      setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
+      const refusal = debtLimitRefusal(err);
+      if (refusal) { setOverLimit(refusal); setError(storageFailure.trim() || null); }
+      else setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
     } finally { submitting.current = false; setLoading(false); }
   };
 
@@ -159,6 +179,15 @@ const CheckoutBody: React.FC = () => {
                 {Number(confirmedSale.total_amount).toLocaleString('ru-RU')} so&#39;m
               </Text>
             </View>
+
+            {saleDiscountView(confirmedSale) ? (
+              <View style={styles.detailRow}>
+                <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Chegirma</Text>
+                <Text testID="confirmed-sale-discount" style={[styles.detailValue, { color: colors.success }]}>
+                  −{saleDiscountView(confirmedSale)!.amount.toLocaleString('ru-RU')} so&#39;m
+                </Text>
+              </View>
+            ) : null}
 
             <View style={styles.detailRow}>
               <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Mijoz</Text>
@@ -281,6 +310,13 @@ const CheckoutBody: React.FC = () => {
 
         {quoteState.loading && <Text style={{ color: colors.textSecondary }}>Qoldiq va soliq sozlamalari tekshirilmoqda…</Text>}
         {quoteState.error ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: colors.danger }}>{quoteState.error}</Text><Button title="Qoldiq va soliqlarni qayta tekshirish" variant="secondary" onPress={() => { void quoteState.reload().catch(() => {}); }} /></View> : null}
+        {quoteState.quote?.discount ? (
+          <View testID="checkout-discount" style={{ gap: 2, marginBottom: 8 }}>
+            <Text style={{ color: colors.textSecondary }}>Chegirmasiz: {quoteState.quote.discount.totalBefore.toLocaleString('ru-RU')} so‘m</Text>
+            {quoteState.quote.discount.lines > 0 ? <Text style={{ color: colors.success }}>Tovar chegirmalari: −{quoteState.quote.discount.lines.toLocaleString('ru-RU')} so‘m</Text> : null}
+            {quoteState.quote.discount.receipt > 0 ? <Text style={{ color: colors.success }}>Chek chegirmasi: −{quoteState.quote.discount.receipt.toLocaleString('ru-RU')} so‘m</Text> : null}
+          </View>
+        ) : null}
         {quoteState.quote ? <Text style={{ color: colors.textSecondary, marginBottom: 16 }}>Soliqsiz: {quoteState.quote.subtotalAmount.toLocaleString('ru-RU')} · QQS: {quoteState.quote.taxAmount.toLocaleString('ru-RU')} · {quoteState.quote.settings.price_includes_vat ? 'QQS narx ichida' : 'QQS narxga qo‘shiladi'}</Text> : null}
         {quoteState.quote?.warnings.length ? <View style={{ gap: 10, padding: 12, marginBottom: 16, borderColor: colors.warning, borderWidth: 1, borderRadius: 10 }}><Text accessibilityRole="alert" style={{ color: colors.text }}>Muddati o‘tgan partiyalar: {quoteState.quote.warnings.join('; ')}</Text><TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: expiryConsent === quoteState.quote.warningKey }} onPress={() => setExpiryConsent(expiryConsent === quoteState.quote!.warningKey ? '' : quoteState.quote!.warningKey)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.text }}>{expiryConsent === quoteState.quote.warningKey ? '☑' : '☐'} Ogohlantirishni o‘qidim</Text></TouchableOpacity></View> : null}
         {/* 3 Payment Methods: Naqd, Karta, Nasiya */}
@@ -358,6 +394,7 @@ const CheckoutBody: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        {paymentMethod === 'debt' ? <DebtLimitLine customer={customer} total={payableTotal} /> : null}
         {paymentMethod === 'debt' && <Input label="Qarzni qaytarish sanasi (ixtiyoriy)" accessibilityLabel="Qarzni qaytarish sanasi" placeholder="YYYY-MM-DD" value={payment.dueDate} error={validation.errors.debt_due_date} onChangeText={dueDate => { setPayment({ dueDate }); validation.clear('debt_due_date'); }} maxLength={10} />}
         {/* Cash Received Input & Change (For Cash) */}
         {paymentMethod === 'cash' ? (
@@ -414,6 +451,7 @@ const CheckoutBody: React.FC = () => {
           />
         </View>
 
+        {overLimit ? <OverLimitPanel refusal={overLimit} customerName={customer?.name} loading={loading} onConfirm={() => { void handleCompleteSale(true); }} onDismiss={() => setOverLimit(null)} /> : null}
         {error && error !== quoteState.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text> : null}
 
         {/* Complete Sale Button */}
@@ -422,7 +460,7 @@ const CheckoutBody: React.FC = () => {
           size="lg"
           fullWidth
           loading={loading}
-          onPress={handleCompleteSale}
+          onPress={() => { void handleCompleteSale(); }}
           style={styles.submitBtn}
         />
       </ScrollView>

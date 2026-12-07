@@ -29,6 +29,8 @@ CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 MONEY_FORMAT = "#,##0.00;[Red](#,##0.00);0.00"
 QUANTITY_FORMAT = "#,##0.000;[Red](#,##0.000);0"
 INTEGER_FORMAT = "#,##0;[Red](#,##0);0"
+PERCENT_FORMAT = "0.0%;[Red]-0.0%;0.0%"
+NUMBER_FORMATS = (MONEY_FORMAT, QUANTITY_FORMAT, INTEGER_FORMAT, PERCENT_FORMAT)
 NAVY = "17324D"
 TEAL = "007F86"
 CENTERED_COLUMNS = {
@@ -39,6 +41,7 @@ CENTERED_COLUMNS = {
     "Qoldiq",
     "Valyuta",
     "Holat",
+    "Tafovut holati",
     "Chek",
     "Telefon",
     "Vaqt (Toshkent)",
@@ -172,6 +175,14 @@ def _report_sheet(workbook, title, report, row_count, totals):
                 line(f"{label} · {key}", sums[column], number_format=group.get("format", MONEY_FORMAT))
         if not values:
             line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
+    # Breakdowns a page already computed (such as expenses by kind), each under its own heading.
+    for section in report.get("sections", []):
+        line("")
+        line(section["title"], section.get("value_header", "Jami"), heading=True)
+        for label, value in section["lines"]:
+            line(label, value, number_format=section.get("format", MONEY_FORMAT))
+        if not section["lines"]:
+            line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
     if row_count == 0 and not report.get("notes"):
         line("Ma’lumot yo‘q", "Tanlangan qamrovda qatorlar mavjud emas.")
     if report.get("notes"):
@@ -181,19 +192,129 @@ def _report_sheet(workbook, title, report, row_count, totals):
             line(label, description)
 
 
-def excel_response(headers, rows, filename, title="ILBI", *, formats=None, widths=None, report=None):
-    """Stream a styled data sheet and an optional summary without buffering all rows."""
+def heading_lines(title, report):
+    """The title block over a data sheet: what the file is, for which shop and which filters."""
+    report = report or {}
+    context = [report.get("tenant", "")]
+    shown = report.get("heading_details", report.get("details", []))
+    details = [f"{label}: {value}" for label, value in shown]
+    context += details or [report.get("scope", "")]
+    prepared = timezone.localtime().strftime("%d.%m.%Y %H:%M")
+    return [
+        report.get("heading", title),
+        " · ".join(part for part in context if part),
+        f"Tayyorlandi: {prepared} (Toshkent vaqti) · ILBI",
+    ]
+
+
+def _heading_rows(sheet, lines, width):
+    """Write the title block; the header row follows a thin spacer row."""
+    styles = [
+        (Font(name="Calibri", size=16, bold=True, color=NAVY), 30),
+        (Font(name="Calibri", size=11, bold=True, color=TEAL), 22),
+        (Font(name="Calibri", size=9, italic=True, color="5B6B7C"), 18),
+    ]
+    for number, (text, (font, height)) in enumerate(zip(lines, styles, strict=True), start=1):
+        cell = _cell(sheet, text)
+        cell.font = font
+        # No wrapping: a long line runs over the empty cells to its right, like a report title.
+        cell.alignment = Alignment(horizontal="left", vertical="center")
+        sheet.row_dimensions[number].height = height
+        sheet.append([cell] + [None] * (width - 1))
+    sheet.row_dimensions[len(lines) + 1].height = 8
+    sheet.append([None] * width)
+    return len(lines) + 2
+
+
+def _footer_rows(sheet, headers, report, totals, formats, first_row):
+    """Totals under the table: one line per currency (or unit) of each chosen summary group.
+
+    Groups that give the same line name (such as money and receipt counts, both "Jami") share it.
+    """
+    fill = PatternFill("solid", fgColor="E3F1F2")
+    edge = Side(style="medium", color=NAVY)
+    font = Font(name="Calibri", size=11, bold=True, color=NAVY)
+    label_alignment = Alignment(horizontal="left", vertical="center", indent=1)
+    number_alignment = Alignment(horizontal="right", vertical="center", indent=1, shrink_to_fit=True)
+    lines = {}
+    for index in report.get("footer", []):
+        group = report["groups"][index]
+        label = group.get("footer_label", "Jami")
+        for key, sums in sorted(totals[index].items(), key=lambda item: str(item[0])):
+            name = label if group.get("key") is None else f"{label} · {key}"
+            values, number_formats = lines.setdefault(name, ([None] * len(headers), {}))
+            for column in group["columns"]:
+                values[column] = sums[column]
+                number_formats[column] = group.get("format") or formats.get(headers[column]) or MONEY_FORMAT
+    row_number = first_row + 1
+    sheet.append([None] * len(headers))
+    for name, (values, number_formats) in lines.items():
+        cells = []
+        for column, value in enumerate([name, *values[1:]]):
+            cell = _cell(sheet, value, number_formats.get(column))
+            cell.font = font
+            cell.fill = fill
+            cell.border = Border(top=edge, bottom=Side(style="thin", color="CCD8E4"))
+            cell.alignment = label_alignment if column == 0 else number_alignment
+            cells.append(cell)
+        row_number += 1
+        sheet.row_dimensions[row_number].height = 28
+        sheet.append(cells)
+    return row_number
+
+
+def new_workbook(title, subject=""):
+    """A streamed (write-only) workbook: write its sheets one after another."""
     workbook = Workbook(write_only=True)
     workbook.properties.creator = "ILBI"
     workbook.properties.title = title
-    workbook.properties.subject = report.get("tenant", "") if report else title
-    sheet = workbook.create_sheet(title)
-    sheet.freeze_panes = "B2"
+    workbook.properties.subject = subject or title
+    return workbook
+
+
+def workbook_response(workbook, filename):
+    output = io.BytesIO()
+    workbook.save(output)
+    response = HttpResponse(output.getvalue(), content_type=XLSX_MIME)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def excel_response(
+    headers, rows, filename, title="ILBI", *, formats=None, widths=None, report=None, heading=False
+):
+    """Stream a styled data sheet and an optional summary without buffering all rows.
+
+    ``heading`` puts a title block (report, shop, filters, time) over the table, for exports that
+    people read and print; import templates leave it off so their first row stays the header.
+    ``report["footer"]`` lists the summary groups whose totals are also written under the table;
+    ``report["sections"]`` adds titled breakdowns (label, value) to the summary sheet.
+    """
+    workbook = new_workbook(title, report.get("tenant", "") if report else title)
+    row_count, totals = write_table_sheet(
+        workbook, headers, rows, title, formats=formats, widths=widths, report=report, heading=heading
+    )
+    if report:
+        _report_sheet(workbook, title, report, row_count, totals)
+    return workbook_response(workbook, filename)
+
+
+def write_table_sheet(
+    workbook, headers, rows, title, *, sheet_title=None, formats=None, widths=None, report=None, heading=False
+):
+    """Write one styled table sheet (see ``excel_response``); returns its row count and group totals."""
+    sheet = workbook.create_sheet(sheet_title or title)
+    # A write-only sheet fixes its views, widths and print setup when its first row is written,
+    # so everything below is set before the title block and the table are streamed.
+    lines = heading_lines(title, report) if heading else []
+    header_row = len(lines) + 2 if lines else 1
+    sheet.freeze_panes = f"B{header_row + 1}"
     sheet.sheet_properties.tabColor = TEAL
     sheet.sheet_format.defaultRowHeight = 24
-    sheet.row_dimensions[1].height = 36
+    sheet.row_dimensions[header_row].height = 36
     _page_layout(sheet, title, landscape=len(headers) > 6)
-    sheet.print_title_rows = "1:1"
+    sheet.print_title_rows = f"{header_row}:{header_row}"
     formats = formats or {}
     rows = iter(rows)
     sample = list(islice(rows, 200))
@@ -203,6 +324,8 @@ def excel_response(headers, rows, filename, title="ILBI", *, formats=None, width
         dimension.width = column_widths[column - 1]
         if header in formats:
             dimension.number_format = formats[header]
+    if lines:
+        _heading_rows(sheet, lines, len(headers))
     totals = [{} for _ in (report or {}).get("groups", [])]
     header_fill = PatternFill("solid", fgColor=NAVY)
     stripe_fill = PatternFill("solid", fgColor="F0F5FA")
@@ -217,7 +340,7 @@ def excel_response(headers, rows, filename, title="ILBI", *, formats=None, width
     center_alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     alignments = []
     for column, header in enumerate(headers):
-        numeric = formats.get(header) in (MONEY_FORMAT, QUANTITY_FORMAT) or any(
+        numeric = formats.get(header) in NUMBER_FORMATS or any(
             isinstance(row[column], (int, float, Decimal)) for row in sample
         )
         alignments.append(
@@ -245,7 +368,7 @@ def excel_response(headers, rows, filename, title="ILBI", *, formats=None, width
             elif index % 2 == 0:
                 cell.fill = stripe_fill
             cells.append(cell)
-        _append_sized_row(sheet, cells, column_widths, index + 1, minimum=44 if index == 0 else 32)
+        _append_sized_row(sheet, cells, column_widths, header_row + index, minimum=44 if index == 0 else 32)
         if index:
             row_count += 1
             for group, grouped_totals in zip((report or {}).get("groups", []), totals, strict=True):
@@ -255,19 +378,76 @@ def excel_response(headers, rows, filename, title="ILBI", *, formats=None, width
                     if values[column] is not None:
                         sums[column] += Decimal(str(values[column]))
     last_column = get_column_letter(len(headers))
-    sheet.auto_filter.ref = f"A1:{last_column}{row_count + 1}"
-    sheet.print_area = f"A1:{last_column}{row_count + 1}"
-    if report:
-        _report_sheet(workbook, title, report, row_count, totals)
-    output = io.BytesIO()
-    workbook.save(output)
-    response = HttpResponse(output.getvalue(), content_type=XLSX_MIME)
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    response["Cache-Control"] = "private, no-store"
-    return response
+    last_row = header_row + row_count
+    sheet.auto_filter.ref = f"A{header_row}:{last_column}{last_row}"
+    if report and report.get("footer") and row_count:
+        last_row = _footer_rows(sheet, headers, report, totals, formats, last_row)
+    sheet.print_area = f"A1:{last_column}{last_row}"
+    return row_count, totals
 
 
-def read_import_file(upload):
+def write_overview_sheet(workbook, sheet_title, lines, sections, *, value_header="Qiymat"):
+    """A report's first page: the title block, then sections of label, value and explanation.
+
+    ``sections`` are ``{"title", "rows": [{"label", "value", "kind", "note"}]}`` where ``kind`` is
+    money, count or percent (a fraction shown as a percent).
+    """
+    sheet = workbook.create_sheet(sheet_title)
+    widths = [44, 24, 72]
+    sheet.sheet_properties.tabColor = NAVY
+    sheet.sheet_format.defaultRowHeight = 24
+    _page_layout(sheet, lines[0])
+    for column, width in enumerate(widths, start=1):
+        sheet.column_dimensions[get_column_letter(column)].width = width
+    row_number = _heading_rows(sheet, lines, len(widths))
+    kinds = {"money": MONEY_FORMAT, "count": INTEGER_FORMAT, "percent": PERCENT_FORMAT}
+    header_fill = PatternFill("solid", fgColor=NAVY)
+    stripe_fill = PatternFill("solid", fgColor="F0F5FA")
+    edge = Side(style="thin", color="CCD8E4")
+    border = Border(left=edge, right=edge, bottom=edge)
+    fonts = [
+        Font(name="Calibri", size=11, bold=True, color=NAVY),
+        Font(name="Calibri", size=11, bold=True, color=NAVY),
+        Font(name="Calibri", size=10, color="5B6B7C"),
+    ]
+    alignments = [
+        Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1),
+        Alignment(horizontal="right", vertical="center", indent=1, shrink_to_fit=True),
+        Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1),
+    ]
+    for number, section in enumerate(sections):
+        if number:
+            row_number += 1
+            sheet.row_dimensions[row_number].height = 12
+            sheet.append([None] * len(widths))
+        cells = []
+        for column, text in enumerate([section["title"], value_header, "Izoh"]):
+            cell = _cell(sheet, text)
+            cell.font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+            cell.fill = header_fill
+            cell.alignment = Alignment(
+                horizontal="right" if column == 1 else "left", vertical="center", wrap_text=True, indent=1
+            )
+            cells.append(cell)
+        row_number += 1
+        _append_sized_row(sheet, cells, widths, row_number, minimum=30)
+        for index, item in enumerate(section["rows"]):
+            values = [item["label"], item["value"], item.get("note", "")]
+            cells = []
+            for column, value in enumerate(values):
+                cell = _cell(sheet, value, kinds.get(item.get("kind", "money")) if column == 1 else None)
+                cell.font = fonts[column]
+                cell.alignment = alignments[column]
+                cell.border = border
+                if index % 2:
+                    cell.fill = stripe_fill
+                cells.append(cell)
+            row_number += 1
+            _append_sized_row(sheet, cells, widths, row_number, minimum=26)
+    sheet.print_area = f"A1:C{row_number}"
+
+
+def read_import_file(upload, *, max_rows=MAX_IMPORT_ROWS):
     if upload.size > 8 * 1024 * 1024:
         raise ValidationError("Fayl 8 MB dan kichik bo‘lishi kerak.")
     suffix = Path(upload.name).suffix.lower()
@@ -283,8 +463,8 @@ def read_import_file(upload):
             reader = csv.reader(io.StringIO(text), dialect)
             for row in reader:
                 rows.append(row)
-                if len(rows) > MAX_IMPORT_ROWS + 1:
-                    raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                if len(rows) > max_rows + 1:
+                    raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
         elif suffix == ".xlsx":
             with ZipFile(io.BytesIO(content)) as archive:
                 if (
@@ -299,14 +479,14 @@ def read_import_file(upload):
                     raise ValidationError("Excel faylida jadval yo‘q.")
                 if sheet.max_column and sheet.max_column > 20:
                     raise ValidationError("Faylda ko‘pi bilan 20 ustun bo‘lsin.")
-                if sheet.max_row and sheet.max_row > MAX_IMPORT_ROWS + 1:
+                if sheet.max_row and sheet.max_row > max_rows + 1:
                     raise ValidationError(
-                        "Bitta faylda ko‘pi bilan 1000 qator bo‘lsin; ortiqcha bo‘sh qatorlarni olib tashlang."
+                        f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin; ortiqcha bo‘sh qatorlarni olib tashlang."
                     )
                 sheet.reset_dimensions()
                 for number, row in enumerate(sheet.iter_rows(max_col=21), start=1):
-                    if number > MAX_IMPORT_ROWS + 1:
-                        raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                    if number > max_rows + 1:
+                        raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
                     values = []
                     for cell in row:
                         if cell.data_type == "f":
@@ -324,8 +504,8 @@ def read_import_file(upload):
                     while values and values[-1] == "":
                         values.pop()
                     rows.append(values)
-                    if len(rows) > MAX_IMPORT_ROWS + 1:
-                        raise ValidationError("Bitta faylda ko‘pi bilan 1000 qator bo‘lsin.")
+                    if len(rows) > max_rows + 1:
+                        raise ValidationError(f"Bitta faylda ko‘pi bilan {max_rows} qator bo‘lsin.")
             finally:
                 workbook.close()
         else:

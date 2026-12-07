@@ -21,6 +21,9 @@ from api.v1.sales.views.counterparty_views import (
     DebtPaymentQuoteView,
 )
 from api.v1.sales.views.debt_adjustment_views import DebtAdjustmentCommitView, DebtAdjustmentQuoteView
+from api.v1.sales.views.debt_journal_views import DebtPaymentJournalExportView, DebtPaymentJournalView
+from api.v1.sales.views.debt_limit_views import CounterpartyDebtLimitView
+from api.v1.sales.views.pos_views import CartAlertView, PosSettingsView
 from api.v1.sales.views.import_views import (
     CounterpartyImportCommitView,
     CounterpartyImportPreviewView,
@@ -85,6 +88,14 @@ urlpatterns = [
         DebtPaymentCorrectionView.as_view(),
         name="debt-payment-correct",
     ),
+    # Nasiya daftari: every customer's payments in one list, and its Excel file.
+    path("debt-payments/", DebtPaymentJournalView.as_view(), name="debt-payment-journal"),
+    path("debt-payments/export/", DebtPaymentJournalExportView.as_view(), name="debt-payment-journal-export"),
+    # Credit limits live in the cloud only: the desktop forwards this prefix live.
+    path("debt-limits/<int:counterparty_id>/", CounterpartyDebtLimitView.as_view(), name="counterparty-debt-limit"),
+    # Till settings and carts emptied without a sale (F-16): cloud only, like the limits.
+    path("pos-settings/", PosSettingsView.as_view(), name="pos-settings"),
+    path("cart-alerts/", CartAlertView.as_view(), name="cart-alerts"),
     # B2B
     path("b2b/mapping/<str:kind>/", B2BMappingListView.as_view(), name="b2b-mapping"),
     path("b2b/capabilities/", B2BCapabilitiesView.as_view(), name="b2b-capabilities"),

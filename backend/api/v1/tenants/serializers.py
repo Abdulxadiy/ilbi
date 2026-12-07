@@ -5,7 +5,8 @@ from rest_framework import serializers
 
 from api.fields import PhoneNumberField
 from apps.tenants.models import SellerProfile, Tenant
-from apps.tg_bot.destinations import GROUP_DESTINATION_ERROR, is_group_destination
+from apps.tg_bot.destinations import ADMIN_DESTINATION_ERROR, GROUP_DESTINATION_ERROR, is_group_destination
+from apps.tg_bot.recipients import platform_admin_chats
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
 from apps.tenants.settings_revision import settings_revision
 
@@ -32,6 +33,9 @@ class ReceiptSettingsMixin:
         unchanged = value == getattr(self.instance, "telegram_group_id", None)
         if value and not unchanged and not is_group_destination(value):
             raise serializers.ValidationError(GROUP_DESTINATION_ERROR)
+        # A shop's reports never go to a platform admin's group or chat.
+        if value and not unchanged and value.strip() in platform_admin_chats():
+            raise serializers.ValidationError(ADMIN_DESTINATION_ERROR)
         return value
 
     def get_receipt_settings(self, obj) -> dict:

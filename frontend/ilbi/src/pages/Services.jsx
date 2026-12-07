@@ -27,6 +27,8 @@ import ReceiptSettingsPanel from '../components/common/ReceiptSettingsPanel';
 import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
+import CartAlertSettings from '../components/sales/CartAlertSettings';
+import DiscountLimitSettings from '../components/sales/DiscountLimitSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
@@ -756,7 +758,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan guruhga jo‘natadi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Telegramga kunlik hisobot yuborilmaydi' },
                 ].map((opt) => {
                   const isChecked = formData.daily_report_target === opt.value;
@@ -813,7 +815,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Guruhga hamda egasining shaxsiy Telegramiga jo‘natadi' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Faqat do‘kon guruhiga yuboriladi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasiga yuboriladi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasiga yuboriladi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Smena yopilganda Telegramga hisobot bormaydi' },
                 ].map((opt) => {
                   const isChecked = formData.shift_report_target === opt.value;
@@ -870,7 +872,7 @@ function TenantServices() {
                 {[
                   { value: 'both', title: 'Ikkalasiga ham (Tavsiya)', desc: 'Ham guruh/kanalga, ham do‘kon egasining shaxsiy Telegramiga' },
                   { value: 'group', title: 'Faqat Guruh / Kanalga', desc: 'Shaxsiy chatni bezovta qilmasdan faqat guruhga jo‘natadi' },
-                  { value: 'user', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
+                  { value: 'personal', title: 'Faqat Shaxsiy Chatga', desc: 'Faqat do‘kon egasining shaxsiy Telegramiga boradi' },
                   { value: 'none', title: 'O‘chirib qo‘yish', desc: 'Telegramga kamchiliklar haqida hisobot yuborilmaydi' },
                 ].map((opt) => {
                   const isChecked = formData.low_stock_report_target === opt.value;
@@ -1056,6 +1058,9 @@ function TenantServices() {
               </button>
             </div>
           </div>
+
+          {/* Card: carts emptied at the till without a sale (F-16); the shop's own staff only */}
+          {!isAdmin && <CartAlertSettings key={activeTenantId} />}
         </div>
       )}
 
@@ -1063,8 +1068,12 @@ function TenantServices() {
       {/* TAB 3: CHEK & KASSA SOZLAMALARI */}
       {/* ========================================================================= */}
       {activeTab === 'receipt' && (
-        <ReceiptSettingsPanel tenant={tenant} value={formData} onChange={setFormData}
-          onSave={handleSave} saving={saving} previewDate={previewDate} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <ReceiptSettingsPanel tenant={tenant} value={formData} onChange={setFormData}
+            onSave={handleSave} saving={saving} previewDate={previewDate} />
+          {/* Card: the most staff may discount at the till (F-03); the shop's own staff only */}
+          {!isAdmin && <DiscountLimitSettings key={activeTenantId} />}
+        </div>
       )}
 
       {/* ========================================================================= */}

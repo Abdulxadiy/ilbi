@@ -90,6 +90,53 @@ describe('Checkout confirmation boundary', () => {
     expect(mockClearCart).not.toHaveBeenCalled();
     expect(screen.queryByText('Savdo yakunlandi')).toBeNull();
   });
+  const limitRefusal = (canOverride: boolean) => Object.assign(Error('Customer uchun nasiya limiti 30 000 UZS.'), {
+    status: 400,
+    data: { detail: 'Customer uchun nasiya limiti 30 000 UZS.', code: 'debt_limit_exceeded', debt_limit: {
+      limit_uzs: '30000.00', debt_uzs: '20000.00', available_uzs: '10000.00', sale_uzs: '23000.00', debt_after_uzs: '43000.00', can_override: canOverride,
+    } },
+  });
+  test('the debt checkout shows the customer limit and warns before paying (F-30)', async () => {
+    mockCustomer = { id: 9, name: 'Customer', debtBalanceUzs: '20000.00', debtLimitUzs: '30000.00' };
+    const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+    expect(screen.queryByTestId('checkout-debt-limit')).toBeNull();
+    await fireEvent.press(screen.getByText('Nasiya'));
+    expect(screen.getByText(/Nasiya limiti: 30\s000 so‘m · Yana berish mumkin: 10\s000 so‘m/)).toBeTruthy();
+    expect(screen.getByText(/qarz 43\s000 so‘m bo‘ladi va limitdan 13\s000 so‘m oshadi/)).toBeTruthy();
+    mockCustomer = { id: 9, name: 'Customer', debtBalanceUzs: '0', debtLimitUzs: null };
+    await screen.rerender(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+    expect(screen.queryByTestId('checkout-debt-limit')).toBeNull();
+  });
+  test('an owner confirms a credit sale past the limit and it is sent again with the flag (F-30)', async () => {
+    mockCustomer = { id: 9, name: 'Customer', debtBalanceUzs: '20000.00', debtLimitUzs: '30000.00' };
+    jest.mocked(request).mockRejectedValueOnce(limitRefusal(true)).mockResolvedValueOnce([{ id: 56, total_amount: '23000', payment_type: 'debt' }]);
+    const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+    await fireEvent.press(screen.getByText('Nasiya'));
+    await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+    expect(await screen.findByText('Nasiya limitidan oshadi')).toBeTruthy();
+    expect(screen.getByText('Limitdan oshadi')).toBeTruthy();
+    expect(screen.getAllByText(/13\s000 so‘m/).length).toBeGreaterThan(0);
+    // The refused attempt is closed on the phone; the confirmation is a new request.
+    expect(rejectFinancialIdentity).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(request).mock.calls[0][1]!.body).not.toHaveProperty('allow_over_limit');
+    await fireEvent.press(screen.getByText('Baribir nasiyaga berish'));
+    expect(await screen.findByText('Savdo yakunlandi')).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(jest.mocked(request).mock.calls[1][1]!.body).toEqual(expect.objectContaining({ payment_type: 'debt', counterparty_id: 9, allow_over_limit: true }));
+  });
+  test('a cashier past the limit is told who can confirm and cannot send it again (F-30)', async () => {
+    mockCustomer = { id: 9, name: 'Customer', debtBalanceUzs: '20000.00', debtLimitUzs: '30000.00' };
+    jest.mocked(request).mockRejectedValueOnce(limitRefusal(false));
+    const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+    await fireEvent.press(screen.getByText('Nasiya'));
+    await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+    expect(await screen.findByText('Nasiya limiti yetmaydi')).toBeTruthy();
+    expect(screen.getByText(/faqat qarz limitiga ruxsati bor xodim/)).toBeTruthy();
+    expect(screen.queryByText('Baribir nasiyaga berish')).toBeNull();
+    await fireEvent.press(screen.getByText('Tushunarli'));
+    expect(screen.queryByTestId('checkout-over-limit')).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1); expect(mockClearCart).not.toHaveBeenCalled();
+  });
   test('only a server-confirmed sale clears the cart', async () => {
     jest.mocked(request).mockResolvedValueOnce([{ id: 55, total_amount: 23000, payment_type: 'cash' }]);
     const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);

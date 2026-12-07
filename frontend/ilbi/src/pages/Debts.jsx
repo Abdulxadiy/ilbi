@@ -3,6 +3,7 @@ import IlbiLoader from '../components/common/IlbiLoader';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import Pagination from '../components/common/Pagination';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CreditCard,
   Search,
@@ -30,6 +31,8 @@ import CustomSelect from '../components/common/CustomSelect';
 import PriceInput from '../components/common/PriceInput';
 import PhoneInput from '../components/common/PhoneInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
+import DebtLimitCard from '../components/sales/DebtLimitCard';
+import DebtPaymentJournal from '../components/debts/DebtPaymentJournal';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
@@ -97,6 +100,15 @@ export default function Debts() {
   // Invoice A4 Modal
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [selectedInvoiceSale, setSelectedInvoiceSale] = useState(null);
+  // Two views of one page: customers with their balances, or every payment (?bolim=tolovlar).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const section = searchParams.get('bolim') === 'tolovlar' ? 'journal' : 'customers';
+  const showSection = next => setSearchParams(previous => {
+    const params = new URLSearchParams(previous);
+    if (next === 'journal') params.set('bolim', 'tolovlar');
+    else params.delete('bolim');
+    return params;
+  }, { replace: true });
 
   const search = useDebouncedValue(counterpartySearch.trim());
   const listParams = { search, balance_status: counterpartyFilter };
@@ -225,6 +237,13 @@ export default function Debts() {
     setRefundState({ customer: cp, actorId: user.id, tenantId: activeTenant.id, generation: getAuthenticationGeneration() });
   };
 
+  // A journal row opens the customer's own history on its payments tab.
+  const handleOpenJournalCustomer = (id) => {
+    salesApi.getCounterparty(id)
+      .then(cp => handleOpenCounterpartyPurchases(cp, 'payments'))
+      .catch(error => toast.error(error.message));
+  };
+
   const handleOpenInvoice = (sale) => {
     setSelectedInvoiceSale(sale);
     setInvoiceModalOpen(true);
@@ -307,8 +326,20 @@ export default function Debts() {
         </div>
       </div>
 
+      <div className="glass-card" role="tablist" aria-label="Nasiya bo‘limi" style={{ padding: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {[['customers', 'Mijozlar va qarzlar', CreditCard], ['journal', 'Qarz to‘lovlari jurnali', History]].map(([value, label, Icon]) => (
+          <button key={value} type="button" role="tab" aria-selected={section === value}
+            className={section === value ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 14px' }}
+            onClick={() => showSection(value)}>
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {section === 'journal' && <DebtPaymentJournal onOpenCustomer={handleOpenJournalCustomer} />}
+
       {/* Control & Search Bar */}
-      <div
+      {section === 'customers' && <div
         className="glass-card"
         style={{
           padding: '16px 20px',
@@ -443,13 +474,13 @@ export default function Debts() {
             <span>Yangi Kontragent</span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {importModalOpen && <CounterpartyImportModal key={activeTenant?.id}
         onClose={() => setImportModalOpen(false)} onSuccess={loadCounterparties} />}
 
       {/* Counterparties Table */}
-      <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+      {section === 'customers' && <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
           <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
             <thead>
@@ -800,10 +831,10 @@ export default function Debts() {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
 
       {/* Modal 1: Create Counterparty */}
-      <Pagination currentPage={list.page} totalItems={list.total} onPageChange={list.setPage} />
+      {section === 'customers' && <Pagination currentPage={list.page} totalItems={list.total} onPageChange={list.setPage} />}
       <Modal isOpen={newCpModalOpen} onClose={() => setNewCpModalOpen(false)} title={editingCp ? "Kontragentni tahrirlash" : "Yangi Mijoz / Kontragent Qo‘shish"}>
         <form onSubmit={handleCreateCounterparty} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
@@ -1201,6 +1232,15 @@ export default function Debts() {
               )}
             </div>
           </div>
+
+          <DebtLimitCard
+            key={selectedCpDetail?.id}
+            customer={selectedCpDetail}
+            onSaved={(limit) => {
+              setSelectedCpDetail((current) => (current ? { ...current, debt_limit_uzs: limit } : current));
+              loadCounterparties();
+            }}
+          />
 
           {/* Action buttons inside header */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

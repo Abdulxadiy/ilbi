@@ -1,0 +1,5 @@
+$ EXPO_PUBLIC_DESIGN_PREVIEW=1 node scripts/dev-server.mjs   # separate terminal
+$ node tests/stocktake.browser.mjs
+PASS: phone stocktake counting: open list, completing stocktake locked, continuous camera screen, hand-scanner code +1, +1, exact 47 with difference -3, unknown code, half-piece refusal, own-line removal. Synthetic design preview; no server stock changed.
+
+Headless Chrome has no camera, so 02 shows the permission step of the camera sheet; barcode decoding is covered by the mocked-camera unit tests (tests/scanner.test.tsx, tests/stocktake.test.tsx) and needs a real phone for acceptance.

@@ -22,10 +22,15 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const POS = lazy(() => import('./pages/POS'));
 const Catalog = lazy(() => import('./pages/Catalog'));
 const Inventory = lazy(() => import('./pages/Inventory'));
+const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Stocktakes = lazy(() => import('./pages/Stocktakes'));
+const InventoryAnalysis = lazy(() => import('./pages/InventoryAnalysis'));
 const Sales = lazy(() => import('./pages/Sales'));
 const Debts = lazy(() => import('./pages/Debts'));
 const B2BTransactions = lazy(() => import('./pages/B2BTransactions'));
 const Shifts = lazy(() => import('./pages/Shifts'));
+const Reports = lazy(() => import('./pages/Reports'));
 const Audit = lazy(() => import('./pages/Audit'));
 const History = lazy(() => import('./pages/History'));
 const Tenants = lazy(() => import('./pages/Tenants'));
@@ -137,10 +142,19 @@ export default function App() {
                   <Route path="pos" element={<POS />} />
                   <Route path="catalog" element={<Catalog />} />
                   <Route path="inventory" element={<Inventory />} />
+                  <Route path="inventory/documents" element={<WarehouseDocuments />} />
+                  <Route path="inventory/documents/new/:kind" element={<WarehouseDocuments />} />
+                  <Route path="inventory/documents/:documentId" element={<WarehouseDocuments />} />
+                  <Route path="inventory/stocktakes" element={<Stocktakes />} />
+                  <Route path="inventory/stocktakes/new" element={<Stocktakes mode="new" />} />
+                  <Route path="inventory/stocktakes/:documentId" element={<Stocktakes />} />
+                  <Route path="inventory/analysis" element={<InventoryAnalysis />} />
+                  <Route path="suppliers" element={<Suppliers />} />
                   <Route path="sales" element={<Sales />} />
                   <Route path="debts" element={<Debts />} />
                   <Route path="b2b" element={<B2BTransactions />} />
                   <Route path="shifts" element={<Shifts />} />
+                  <Route path="reports" element={<Reports />} />
                   <Route path="history" element={<RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}><History /></RoleProtectedRoute>} />
                   <Route
                     path="tenants"

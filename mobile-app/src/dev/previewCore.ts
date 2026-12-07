@@ -1,3 +1,5 @@
+import { previewDays } from './previewDailySummary';
+
 /** Explicit synthetic backend-shaped responses; never a fallback for live failures. */
 export function createPreviewCore({ user, customers, sales, products }: { user: any; customers: any[]; sales: Map<number, any>; products: any[] }) {
   const payments = new Map<string, { fingerprint: string; result: any }>();
@@ -38,8 +40,8 @@ export function createPreviewCore({ user, customers, sales, products }: { user: 
     return { ...result, expected_quote: debtQuoteTokens.get(fingerprint)! };
   };
   const voidRequests = new Map<string, { fingerprint: string; result: any }>();
-  const cashReport = { id: 71, date: '2026-10-27', tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', is_closed: true, actual_cash_uzs: '1800000.00', expected_cash_uzs: '1800000.00', discrepancy_uzs: '0.00', total_sale_cash_uzs: '1800000.00', total_sale_card_uzs: '490000.00', total_sale_debt_uzs: '160000.00', closed_at: '2026-10-27T12:00:00+05:00' };
-  for (const field of ['opening_cash', 'total_sale_cash', 'total_sale_card', 'total_sale_debt', 'collected_debt_cash', 'refund_cash', 'total_extra_income', 'total_expenses', 'expected_cash', 'actual_cash', 'discrepancy']) for (const currency of ['uzs', 'usd']) { const key = field + '_' + currency; if (!(key in cashReport)) Object.assign(cashReport, { [key]: '0.00' }); }
+  const cashReport = { id: 71, date: '2026-10-27', tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', is_closed: true, actual_cash_uzs: '1800000.00', expected_cash_uzs: '1800000.00', discrepancy_uzs: '0.00', total_sale_cash_uzs: '1800000.00', total_sale_card_uzs: '490000.00', total_sale_debt_uzs: '160000.00', discount_uzs: '35000.00', closed_at: '2026-10-27T12:00:00+05:00' };
+  for (const field of ['opening_cash', 'total_sale_cash', 'total_sale_card', 'total_sale_debt', 'discount', 'collected_debt_cash', 'refund_cash', 'total_extra_income', 'total_expenses', 'expected_cash', 'actual_cash', 'discrepancy']) for (const currency of ['uzs', 'usd']) { const key = field + '_' + currency; if (!(key in cashReport)) Object.assign(cashReport, { [key]: '0.00' }); }
   const normalizeCustomer = (value: any) => ({ ...value, debt_balance_uzs: String(value.debt_balance_uzs ?? value.debt_amount ?? 0), debt_balance_usd: String(value.debt_balance_usd ?? 0), is_active: true, debt_due_date: value.debt_due_date || null, note: value.note || '' });
   const page = (rows: any[], url: URL, summary?: any) => {
     const number = Math.max(1, Number(url.searchParams.get('page') || 1)), size = Math.max(1, Math.min(100, Number(url.searchParams.get('page_size') || 50)));
@@ -75,9 +77,21 @@ export function createPreviewCore({ user, customers, sales, products }: { user: 
       }
     }
     else if (path === '/analytics/dashboard/' && method === 'GET') {
-      const kpi = { total_sales_uzs: '2450000.00', total_sales_usd: '0.00', sales_count: 24, average_check_uzs: '102083.33', cash_revenue_uzs: '1800000.00', card_revenue_uzs: '490000.00', debt_sales_uzs: '160000.00', total_debt_uzs: '860000.00' };
-      data = { period: url.searchParams.get('period') || 'today', kpi, sales_chart: [{ date: '2026-10-27', total_sales_uzs: kpi.total_sales_uzs, total_sales_usd: '0', sales_count: 24 }] };
-    } else if (path === '/sales/counterparties/' && method === 'GET') {
+      const period = url.searchParams.get('period') || 'today';
+      if (period === 'today') {
+        const kpi = { total_sales_uzs: '2450000.00', total_sales_usd: '0.00', sales_count: 24, average_check_uzs: '102083.33', cash_revenue_uzs: '1800000.00', card_revenue_uzs: '490000.00', debt_sales_uzs: '160000.00', total_debt_uzs: '860000.00' };
+        data = { period, kpi, sales_chart: [{ date: '2026-10-27', total_sales_uzs: kpi.total_sales_uzs, total_sales_usd: '0', sales_count: 24 }] };
+      } else {
+        // Any other period counts the same made-up days as the day-by-day report preview.
+        const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        const start = period === 'custom' ? url.searchParams.get('start_date') || today : period === 'this_week' ? new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10) : period === 'this_year' ? today.slice(0, 4) + '-01-01' : today.slice(0, 8) + '01';
+        const end = period === 'custom' ? url.searchParams.get('end_date') || today : today;
+        if (start > end) throw Object.assign(Error('start_date end_date dan katta bo‘lishi mumkin emas.'), { status: 400 });
+        const { days, totals } = previewDays(start, end, 'UZS'), receipts = Number(totals.receipts), sum = Number(totals.sales);
+        const kpi = { total_sales_uzs: totals.sales, total_sales_usd: '0.00', sales_count: receipts, average_check_uzs: (receipts ? sum / receipts : 0).toFixed(2), cash_revenue_uzs: totals.cash, card_revenue_uzs: totals.card, debt_sales_uzs: totals.debt, total_debt_uzs: '860000.00' };
+        data = { period, kpi, sales_chart: days.map(day => ({ date: day.date, total_sales_uzs: day.sales, total_sales_usd: '0', sales_count: day.receipts })) };
+      }
+    } else if (path === '/sales/export/' && method === 'GET') data = new Blob(['ILBI design preview: synthetic sales ' + (url.searchParams.get('lines') ? 'lines' : 'receipts')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); else if (path === '/sales/counterparties/' && method === 'GET') {
       let rows = customers.map(normalizeCustomer); const all = [...rows];
       const search = (url.searchParams.get('search') || '').toLowerCase();
       if (search) rows = rows.filter(row => (row.name + ' ' + row.phone_number).toLowerCase().includes(search));

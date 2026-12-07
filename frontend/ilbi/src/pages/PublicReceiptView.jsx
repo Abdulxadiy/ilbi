@@ -13,6 +13,7 @@ import {
 import { salesApi } from '../api/client';
 import IlbiLogo from '../components/common/IlbiLogo';
 import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
+import { itemDiscountView, saleDiscountView } from '../utils/discounts.js';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import { saveSharedDocument } from '../utils/documentShare';
@@ -275,7 +276,8 @@ export default function PublicReceiptView() {
                   : '';
               const qty = Number(it.quantity || 1);
               const unitPrice = Number(it.unit_price || 0);
-              const lineTotal = Number(it.total_price || (unitPrice * qty) || 0);
+              const discount = itemDiscountView(it);
+              const lineTotal = discount ? discount.gross : Number(it.total_price || (unitPrice * qty) || 0);
 
               return (
                 <div key={it.id || idx} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: 10 }}>
@@ -290,6 +292,12 @@ export default function PublicReceiptView() {
                       {formatMoney(lineTotal, cur)}
                     </strong>
                   </div>
+                  {discount && discount.line > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#047857', marginTop: 2 }}>
+                      <span>{discount.lineLabel}</span>
+                      <span>−{formatMoney(discount.line, cur)}</span>
+                    </div>
+                  )}
                   <ReceiptItemCodes item={it} />
                   {config.is_vat_payer && config.receipt_show_item_tax !== false && it.tax_rate != null && <div style={{ fontSize: 11, color: '#475569', marginTop: 3 }}>QQS {Number(it.tax_rate)}%: {formatMoney(it.tax_amount, cur)}</div>}
                 </div>
@@ -297,6 +305,33 @@ export default function PublicReceiptView() {
             })}
           </div>
 
+          {saleDiscountView(receipt) && (() => {
+            const saleDiscount = saleDiscountView(receipt);
+            return (
+              <div data-testid="public-receipt-discount" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: '#475569' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Chegirmasiz</span>
+                  <span>{formatMoney(saleDiscount.totalBefore, cur)}</span>
+                </div>
+                {saleDiscount.lines > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
+                    <span>Tovar chegirmalari</span>
+                    <span>−{formatMoney(saleDiscount.lines, cur)}</span>
+                  </div>
+                )}
+                {saleDiscount.receipt > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
+                    <span>{saleDiscount.receiptLabel}</span>
+                    <span>−{formatMoney(saleDiscount.receipt, cur)}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#047857' }}>
+                  <span>Siz tejadingiz</span>
+                  <span>{formatMoney(saleDiscount.amount, cur)}</span>
+                </div>
+              </div>
+            );
+          })()}
           {Number(receipt.refunded_amount || 0) > 0 && <p>Chekning asl summasi: {formatMoney(receipt.total_amount, cur)} · Qaytarilgan: {formatMoney(receipt.refunded_amount, cur)}</p>}
           {/* Grand Total */}
           <div style={{ marginTop: 20, paddingTop: 14, borderTop: '2px solid #0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

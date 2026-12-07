@@ -43,7 +43,10 @@ class AuditAction(models.TextChoices):
     CATALOG_DELETE = "catalog_delete", "Katalogdan o‘chirildi"
     ACCOUNT_IDENTITY_UPDATE = "account_identity_update", "Login va Telegram yangilandi"
     SUPPORT_TELEGRAM_SETTINGS = "support_telegram_settings", "Yordam bildirishnomalari sozlandi"
+    PLATFORM_ALERT_SETTINGS = "platform_alert_settings", "Platforma xabarlari sozlandi"
     DOCUMENT_UPDATE = "document_update", "Hujjat tahrirlandi"
+    STOCK_NORM_UPDATE = "stock_norm_update", "Minimal qoldiq o‘zgartirildi"
+    STOCK_PLANNING_SETTINGS = "stock_planning_settings", "Buyurtma sozlamalari o‘zgartirildi"
     CATALOG_IMPORT = "catalog_import", "Catalog import"
     COUNTERPARTY_IMPORT = "counterparty_import", "Mijozlar fayldan yuklandi"
     BARCODE_GENERATE = "barcode_generate", "Barcode generated"
@@ -75,6 +78,14 @@ class AuditAction(models.TextChoices):
     B2B_RETURN_PENDING = "b2b_return_pending", "B2B Return Pending"
     B2B_RETURN_RECEIVE = "b2b_return_receive", "B2B Return Receive"
     B2B_RETURN_DISCREPANCY_CLOSE = "b2b_return_discrepancy_close", "B2B Return Discrepancy Close"
+    WAREHOUSE_DOCUMENT_COMPLETE = "warehouse_document_complete", "Ombor hujjati yakunlandi"
+    WAREHOUSE_DOCUMENT_CANCEL = "warehouse_document_cancel", "Ombor hujjati bekor qilindi"
+    SUPPLIER_CHANGE = "supplier_change", "Ta’minotchi kartasi o‘zgartirildi"
+    SUPPLIER_PAYMENT = "supplier_payment", "Ta’minotchi bilan hisob-kitob"
+    SUPPLIER_BALANCE_CORRECTION = "supplier_balance_correction", "Ta’minotchi balansi tuzatildi"
+    DEBT_LIMIT_CHANGE = "debt_limit_change", "Mijoz qarz limiti o‘zgartirildi"
+    DEBT_LIMIT_OVERRIDE = "debt_limit_override", "Qarz limitidan oshirib nasiya berildi"
+    CART_CLEARED = "cart_cleared", "To‘lovsiz savat tozalandi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):

@@ -3,6 +3,7 @@ import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteVariantSelect from '../components/common/RemoteVariantSelect';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   PackagePlus,
   RefreshCw,
@@ -14,7 +15,6 @@ import {
   ArrowUpRight,
   Info,
   ArrowUpDown,
-  CalendarDays,
   AlertTriangle,
   Store,
   CheckCircle2,
@@ -27,6 +27,8 @@ import TenantTransfersPanel from '../components/inventory/TenantTransfersPanel';
 import StockBatchesPanel from '../components/inventory/StockBatchesPanel';
 import BatchSelector from '../components/inventory/BatchSelector';
 import CustomSelect from '../components/common/CustomSelect';
+import DateRangeFilter from '../components/common/DateRangeFilter';
+import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 import Pagination from '../components/common/Pagination';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -35,7 +37,7 @@ import { useTenant } from '../context/TenantContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
-import { formatNumber, formatDateTime } from '../utils/displayFormat';
+import { formatNumber, formatDateTime, shopDayKey } from '../utils/displayFormat';
 
 const NO_FILTERS = {};
 const DEFAULT_INVENTORY_FILTERS = {
@@ -43,9 +45,27 @@ const DEFAULT_INVENTORY_FILTERS = {
   stockCategory: 'all',
   stockSort: 'name_asc', // 'name_asc' | 'name_desc' | 'qty_desc' | 'qty_asc' | 'price_desc' | 'price_asc'
   movementType: 'all',
-  movementDate: 'all',
+  movementDate: 'all', // 'all' | a preset of DateRangeFilter | 'custom' (movementStart–movementEnd)
+  movementStart: '',
+  movementEnd: '',
   movementSearch: '',
 };
+
+// Movement kinds as people say them; the list and its filter use the same words as the Excel file.
+const MOVEMENT_TYPES = [
+  { value: 'kirim', label: 'Kirim' },
+  { value: 'sotuv', label: 'Sotuv' },
+  { value: 'mijoz_qaytardi', label: 'Mijoz qaytardi' },
+  { value: 'sotuv_qaytarildi', label: 'Sotuv bekor qilindi (qaytdi)' },
+  { value: 'yetkazib_beruvchiga_qaytarish', label: 'Ta’minotchiga qaytarildi' },
+  { value: 'isrofgarchilik', label: 'Hisobdan chiqarildi (isrof)' },
+  { value: 'tuzatish', label: 'Tuzatish' },
+  { value: 'tenant_transfer_out', label: 'Boshqa do‘konga o‘tkazildi' },
+  { value: 'tenant_transfer_in', label: 'Boshqa do‘kondan keldi' },
+  { value: 'transfer_return_out', label: 'O‘tkazma qaytarildi (chiqim)' },
+  { value: 'transfer_return_in', label: 'O‘tkazma qaytdi (kirim)' },
+];
+const MOVEMENT_LABELS = Object.fromEntries(MOVEMENT_TYPES.map(({ value, label }) => [value, label]));
 
 function savedIntakeItemCount(userId, tenantId) {
   try {
@@ -90,10 +110,26 @@ export default function Inventory() {
     inventoryApi.getStock, stockParams,
     { tenantId: activeTenant?.id, pageSize: STOCK_PAGE_SIZE, enabled: activeTab === 'stock' },
   );
+  // "Bugun" stays today tomorrow too; hand-picked days stay as picked.
+  const movementRange = rangeOfChoice(
+    inventoryFilters.movementDate, inventoryFilters.movementStart, inventoryFilters.movementEnd, shopDayKey(),
+  );
+  const chooseMovementRange = (range, { preset = 'custom' } = {}) => setInventoryFilters(previous => ({
+    ...previous,
+    movementDate: preset,
+    movementStart: preset === 'custom' ? range.dateFrom : '',
+    movementEnd: preset === 'custom' ? range.dateTo : '',
+  }));
+  const movementParams = {
+    search: movementSearch || undefined,
+    type: inventoryFilters.movementType === 'all' ? undefined : inventoryFilters.movementType,
+    date_from: movementRange.dateFrom || undefined,
+    date_to: movementRange.dateTo || undefined,
+  };
   const { items: movements, total: movementCount, page: movementPage, setPage: setMovementPage,
     refresh: refreshMovements, loading: loadingMovements, error: movementError } = usePaginatedList(
     inventoryApi.getMovements,
-    { search: movementSearch, type: inventoryFilters.movementType, date: inventoryFilters.movementDate },
+    movementParams,
     { tenantId: activeTenant?.id, pageSize: MOVEMENT_PAGE_SIZE, enabled: activeTab === 'movements' },
   );
   const { items: transfers, total: transferCount, page: transferPage, setPage: setTransferPage,
@@ -487,6 +523,11 @@ export default function Inventory() {
               <ExcelExportButton endpoint="/inventory/stock/export/" params={stockParams}
                 filename="ilbi-ombor-filtrlangan.xlsx" disabled={loading} label="Filtrlangan ro‘yxatni yuklash" />}
           </>}
+          {activeTab === 'movements' && isOwner &&
+            <ExcelExportButton endpoint="/inventory/movements/export/" params={movementParams} disabled={loading}
+              filename={rangeFileName('ilbi-ombor-harakatlari', movementRange.dateFrom, movementRange.dateTo)}
+              label="Excel: harakatlar"
+              title="Joriy filtrlarga mos ombor harakatlari: kirim, sotuv, qaytarish, isrof, tuzatish, miqdor va tannarx bilan" />}
           <button
             className="action-strip-primary"
             onClick={() => {
@@ -760,7 +801,7 @@ export default function Inventory() {
           >
             <AlertTriangle size={18} style={{ color: 'var(--accent-rose)', flexShrink: 0 }} />
             <div>
-              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> So‘nggi 30 kun ichida kamida <strong style={{ color: 'var(--primary)' }}>10 ta sotilgan</strong> va ayni paytda ombordagi qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 yoki undan kam qolgan (≤5)</strong> tovarlar. Yangi tovar kirimi qilinib, qoldiq 5 tadan oshsa, tovar ushbu ro‘yxatdan avtomatik ravishda chiqib ketadi.
+              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> <strong style={{ color: 'var(--accent-rose)' }}>minimal qoldiq</strong> qo‘yilgan tovar qoldig‘i shu chegaraga tushganda; qolgan tovarlar so‘nggi 30 kunda kamida <strong style={{ color: 'var(--primary)' }}>10 ta sotilib</strong>, qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 yoki undan kam (≤5)</strong> qolganda. Kirimdan keyin qoldiq chegaradan oshsa, tovar ro‘yxatdan o‘zi chiqadi. Qancha buyurtma qilishni <Link to="/inventory/analysis" style={{ color: 'var(--primary)', fontWeight: 700 }}>Ombor tahlili → Buyurtma tavsiyasi</Link>da ko‘ring.
             </div>
           </div>
 
@@ -876,15 +917,7 @@ export default function Inventory() {
               <CustomSelect data-api-field="movementType"
                 value={inventoryFilters.movementType}
                 onChange={(val) => setInventoryFilters({ ...inventoryFilters, movementType: val })}
-                options={[
-                  { value: 'all', label: 'Barcha harakatlar' },
-                  { value: 'kirim', label: 'Kirim (Intake)' },
-                  { value: 'sotuv', label: 'Sotuv (Sale)' },
-                  { value: 'mijoz_qaytardi', label: 'Mijoz qaytardi' },
-                  { value: 'yetkazib_beruvchiga_qaytarish', label: 'Yetkazib beruvchiga qaytarish' },
-                  { value: 'tuzatish', label: 'Tuzatish (Adjustment)' },
-                  { value: 'isrofgarchilik', label: 'Isrofgarchilik (Write-off)' },
-                ]}
+                options={[{ value: 'all', label: 'Barcha harakatlar' }, ...MOVEMENT_TYPES]}
                 size="md"
                 style={{ minWidth: 180 }}
               />
@@ -915,39 +948,9 @@ export default function Inventory() {
             )}
           </div>
 
-          {/* Row 2: Date presets for Movements */}
+          {/* Row 2: the shared calendar date filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 10 }}>
-            <CalendarDays size={14} style={{ color: 'var(--text-muted)' }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', marginRight: 4 }}>Sana:</span>
-            {[
-              { id: 'all', label: 'Barchasi' },
-              { id: 'today', label: 'Bugun' },
-              { id: 'yesterday', label: 'Kecha' },
-              { id: 'week', label: 'Oxirgi 7 kun' },
-              { id: 'month', label: 'Shu oy' },
-            ].map((p) => {
-              const isSelected = inventoryFilters.movementDate === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setInventoryFilters({ ...inventoryFilters, movementDate: p.id })}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: 'var(--radius-xs)',
-                    border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-card)',
-                    background: isSelected ? 'var(--primary)' : 'var(--bg-app)',
-                    color: isSelected ? 'var(--primary-foreground)' : 'var(--text-secondary)',
-                    fontSize: 12,
-                    fontWeight: isSelected ? 700 : 500,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+            <DateRangeFilter value={movementRange} preset={inventoryFilters.movementDate} onChange={chooseMovementRange} allowAll label="Sana" />
 
             <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
               Topildi: <strong style={{ color: 'var(--text-primary)' }}>{formatNumber(movementCount)}</strong> ta harakat
@@ -1188,7 +1191,7 @@ export default function Inventory() {
                           }}
                         >
                           <AlertTriangle size={12} />
-                          {isZero ? 'Tugagan (0 dona)' : `Kam qolgan (${formatQuantity(currentStock, item.unit)} dona)`}
+                          {item.status_label || (isZero ? `Tugagan (0 ${item.unit || 'dona'})` : `Kam qolgan (${formatQuantity(currentStock, item.unit)} ${item.unit || 'dona'})`)}
                         </span>
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'center' }}>
@@ -1228,7 +1231,7 @@ export default function Inventory() {
                       <span style={{ fontSize: 13, maxWidth: 460 }}>
                         {deficitSearch
                           ? 'Boshqa so‘z yoki kod bilan qidirib ko‘ring'
-                          : 'Barcha talabgir tovarlar omborda 5 tadan ortiq yetarli miqdorda mavjud.'}
+                          : 'Talabgir tovarlar va minimal qoldiq qo‘yilgan tovarlar omborda yetarli.'}
                       </span>
                     </div>
                   </td>
@@ -1273,7 +1276,7 @@ export default function Inventory() {
                           }}
                         >
                           {isIn ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}
-                          {m.type_display || m.movement_type || m.type}
+                          {MOVEMENT_LABELS[m.type] || m.type_display || m.type}
                         </span>
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontWeight: 600 }}>

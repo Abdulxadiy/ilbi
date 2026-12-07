@@ -250,6 +250,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                       <Text style={styles.receiptItemCalc}>
                         {item.quantity} {item.unit} × {item.unitPrice}
                       </Text>
+                      {item.discountLine ? <Text testID={'receipt-line-discount-' + index} style={styles.receiptItemCalc}>{item.discountLabel}: −{item.discountLine} {currencyLabel}</Text> : null}
                       {savedReceipt.showItemTax && item.taxAmount !== '—' ? <Text style={styles.receiptItemCalc}>QQS{item.taxRate !== '—' ? ' ' + item.taxRate + '%' : ''}: {item.taxAmount} {currencyLabel}</Text> : null}
                     </View>
                     <Text style={styles.receiptItemTotal}>
@@ -261,7 +262,14 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
               </View>
 
               <View style={styles.receiptDashedLine} />
-              {/* Totals */}
+              {/* Totals: the discounts first (F-03), then what was paid */}
+              {savedReceipt.discount ? (
+                <View testID="receipt-discount">
+                  <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Chegirmasiz:</Text><Text style={styles.receiptSubValue}>{savedReceipt.discount.totalBefore} {currencyLabel}</Text></View>
+                  {savedReceipt.discount.lines ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Tovar chegirmalari:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.lines} {currencyLabel}</Text></View> : null}
+                  {savedReceipt.discount.receipt ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{savedReceipt.discount.receiptLabel}:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.receipt} {currencyLabel}</Text></View> : null}
+                </View>
+              ) : null}
               <View style={styles.receiptTotalRow}>
                 <Text style={styles.receiptTotalLabel}>Jami:</Text>
                 <Text style={styles.receiptTotalValue}>
