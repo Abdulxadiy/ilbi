@@ -100,9 +100,9 @@ function assertPublicFeed(value) {
     assert.match(android.url, /^(?:\/downloads\/.*\.apk|https:\/\/play\.google\.com\/store\/apps\/details\?)/);
     available++;
   }
+  // The page shows no iPhone/iPad card (v1.14.0), so an iOS build in the feed adds no link.
   if (mobile?.ios?.url) {
     assert.match(mobile.ios.url, /^https:\/\/(?:apps\.apple\.com|testflight\.apple\.com)\//);
-    available++;
   }
   return available;
 }
@@ -149,9 +149,9 @@ test('default installed launch opens downloads before setup, recovers a failed r
     await guide.evaluate('location.href="/download";true');
     await waitFor(() => guide.evaluate('Boolean(document.querySelector("#panel-updates")) && !document.querySelector(".ilbi-loading")'), 'default public updates before setup');
     assert.equal(await guide.evaluate('document.querySelector("#tab-updates").getAttribute("aria-selected")'), 'true');
-    assert.equal(await guide.evaluate('document.querySelectorAll(".updates-platform-link").length'), 4);
+    assert.equal(await guide.evaluate('document.querySelectorAll(".updates-platform-link").length'), 3, 'Windows, Linux and Android: no iPhone/iPad card since v1.14.0');
     await guide.evaluate('document.querySelector("#tab-downloads").click()');
-    await waitFor(() => guide.evaluate(`Boolean(document.querySelector(".downloads-grid")) && document.querySelectorAll(".downloads-button[href]").length === ${available} && !document.querySelector(".ilbi-loading")`), 'public downloads before store setup');
+    await waitFor(() => guide.evaluate(`Boolean(document.querySelector(".downloads-carousel")) && document.querySelectorAll(".downloads-button[href]").length === ${available} && !document.querySelector(".ilbi-loading")`), 'public downloads before store setup');
     await capture(guide, 'downloads-before-setup');
     await guide.call('Network.enable');
     await guide.call('Network.setBlockedURLs', { urls: ['*desktop/releases/*'] });
@@ -162,7 +162,7 @@ test('default installed launch opens downloads before setup, recovers a failed r
     await capture(guide, 'downloads-retry');
     await guide.call('Network.setBlockedURLs', { urls: [] });
     await guide.evaluate('document.querySelector(".downloads-notice .retry-button").click()');
-    await waitFor(() => guide.evaluate(`Boolean(document.querySelector(".downloads-grid")) && document.querySelectorAll(".downloads-button[href]").length === ${available} && !document.querySelector(".downloads-notice") && !document.querySelector(".ilbi-loading")`), 'download retry recovery');
+    await waitFor(() => guide.evaluate(`Boolean(document.querySelector(".downloads-carousel")) && document.querySelectorAll(".downloads-button[href]").length === ${available} && !document.querySelector(".downloads-notice") && !document.querySelector(".ilbi-loading")`), 'download retry recovery');
     await setup.evaluate('window.ilbiDesktop.openGuide()');
     await waitFor(() => guide.evaluate('location.pathname === "/desktop-guide" && Boolean(document.querySelector(".desktop-guide-header button"))'), 'return from downloads to illustrated guide');
     await guide.evaluate('setTimeout(()=>document.querySelector(".desktop-guide-header button").click(),50);true');
