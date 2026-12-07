@@ -7,6 +7,7 @@ import { useTenant } from '../../../context/TenantContext';
 import { useToast } from '../../../context/ToastContext';
 import { downloadFile } from '../../../utils/downloadFile';
 import { formatDate, formatDateTime, formatNumber } from '../../../utils/displayFormat';
+import { packQuantity } from '../../../utils/variantCard';
 import { printInvoiceA4 } from '../../common/InvoiceA4Modal';
 import CustomSelect from '../../common/CustomSelect';
 import IlbiLoader from '../../common/IlbiLoader';
@@ -697,6 +698,23 @@ export default function DocumentEditor({ documentId, newKind }) {
                         />
                       ) : formatNumber(line.quantity, 3)}
                       {' '}<small>{line.unit}</small>
+                      {editable && kind === 'intake' && line.pack && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }} data-testid={`line-pack-${line.key}`}>
+                          <input
+                            className="input-field" inputMode="decimal" style={{ width: 56, padding: '4px 6px', fontSize: 12 }}
+                            value={line.packs}
+                            placeholder="0"
+                            aria-label={`${line.productName}: ${line.pack.name} soni`}
+                            onChange={event => {
+                              const packs = decimalInput(event.target.value);
+                              updateLine(line.key, 'packs', packs);
+                              const units = packQuantity(packs, { pack_size: line.pack.size });
+                              if (units) updateLine(line.key, 'quantity', String(units));
+                            }}
+                          />
+                          <small style={{ color: 'var(--text-muted)' }}>{line.pack.name} × {formatNumber(line.pack.size, 3)}</small>
+                        </div>
+                      )}
                     </td>
                     {kind === 'intake' && showCost && (
                       <td>

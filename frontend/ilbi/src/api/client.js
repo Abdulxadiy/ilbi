@@ -609,6 +609,15 @@ export const bundlesApi = {
   remove: id => request(`/catalog/bundles/${id}/`, { method: 'DELETE' }),
 };
 
+// F-28, F-07: product cards and label scales (live-only on the desktop).
+export const cardsApi = {
+  get: (variantId) => request(`/catalog/cards/${variantId}/`),
+  update: (variantId, data) => request(`/catalog/cards/${variantId}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  scale: () => request('/catalog/cards/scale/'),
+  updateScale: (data) => request('/catalog/cards/scale/', { method: 'PATCH', body: JSON.stringify(data) }),
+  exportScale: (turi = 'xlsx') => request(`/catalog/cards/scale/export/?turi=${turi}`, { responseType: 'blob' }),
+};
+
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),

@@ -112,6 +112,10 @@ export function lineFromVariant(variant, kind) {
       price_partner: variant.price_partner ?? null,
     },
     newPrices: { ...EMPTY_PRICES },
+    // F-14: the pack from the product card, so an intake can be counted in packs.
+    pack: variant.card?.pack_name && Number(variant.card?.pack_size) > 0
+      ? { name: variant.card.pack_name, size: Number(variant.card.pack_size) } : null,
+    packs: '',
     quantity: '1',
     costPrice: kind === 'intake' && variant.last_cost_price != null ? String(variant.last_cost_price) : '',
     estimatedCost: kind !== 'intake' && variant.last_cost_price != null ? String(variant.last_cost_price) : '',

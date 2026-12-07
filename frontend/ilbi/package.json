@@ -46,6 +46,7 @@
     "test:promotions": "node tests/promotions.browser.mjs",
     "test:bonus": "node tests/bonus.browser.mjs",
     "test:bundles": "node tests/bundles.browser.mjs",
+    "test:product-card": "node tests/productCard.browser.mjs",
     "test:counterparty-import": "node tests/counterpartyImport.browser.mjs",
     "test:workspace": "node tests/workspace.browser.mjs",
     "test:selections": "node tests/selectionDialogs.browser.mjs",
