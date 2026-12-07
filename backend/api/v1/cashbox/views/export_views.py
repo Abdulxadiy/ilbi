@@ -165,6 +165,8 @@ Z_MONEY = (
     ("Karta qaytarildi", "refund_card", True),
     ("Bekor qilingan nasiya", "voided_debt", True),
     ("Chegirma", "discount", True),
+    ("Aksiya", "promotion", True),
+    ("Bonus bilan to‘landi", "bonus", True),
 )
 Z_HEADERS = [
     "Z-hisobot", "Sana", "Yopgan xodim", "Valyuta", *(header for header, _, _ in Z_MONEY),

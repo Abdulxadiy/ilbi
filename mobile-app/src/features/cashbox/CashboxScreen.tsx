@@ -67,7 +67,9 @@ function CashboxBody() {
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>Kutilgan naqd: {formatAmount(shift.data.values.expected_cash_uzs)} UZS / {formatAmount(shift.data.values.expected_cash_usd)} USD</Text>
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
-            ['total_sale_debt', 'Qarzga savdo'], ['discount', 'Berilgan chegirma'], ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
+            ['total_sale_debt', 'Qarzga savdo'], ['discount', 'Berilgan chegirma'], ['promotion', 'Aksiyalar'],
+            ['bonus', 'Bonus bilan to‘landi'],
+            ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
             ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],
           ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}

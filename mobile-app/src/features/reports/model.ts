@@ -41,8 +41,13 @@ export function cashReportHtml(report: CashReport): string {
   // Card refunds and voided debt come from servers that report them; older reports have none.
   const voids = ([['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya']] as [string, string][])
     .filter(([key]) => report[key + '_uzs'] != null);
-  // Till discounts (F-03) likewise: what came off the shift's sales, from servers that report it.
-  const discount = ([['discount', 'Chegirma (savdodan ayrilgan)']] as [string, string][]).filter(([key]) => report[key + '_uzs'] != null);
+  // Till discounts (F-03), promotions (F-11) and bonus points (F-10) likewise: what came off the
+  // shift's sales, from servers that report them. Points are paid with, not money, so they are
+  // listed beside the sales rather than counted into the cash drawer.
+  const discount = ([
+    ['discount', 'Chegirma (savdodan ayrilgan)'], ['promotion', 'Aksiyalar (savdodan ayrilgan)'],
+    ['bonus', 'Bonus bilan to‘landi'],
+  ] as [string, string][]).filter(([key]) => report[key + '_uzs'] != null);
   const labels: [string, string][] = [
     ['opening_cash', 'Boshlang‘ich qoldiq'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdo'],
     ['total_sale_debt', 'Nasiya savdo'], ...discount, ['collected_debt_cash', 'Qaytgan qarz'], ['refund_cash', 'Qaytarilgan pul'], ...voids,

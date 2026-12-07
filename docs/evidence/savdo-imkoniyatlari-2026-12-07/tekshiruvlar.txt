@@ -1,0 +1,62 @@
+Savdo imkoniyatlari (v1.18.0), 2026-12-07.
+
+Besh ish: aralash to'lov, narx tarixi va qayta baholash, aksiyalar, bonus ballar va
+to'plam mahsulotlar. Har bir rasm Chrome'da, haqiqiy saytning o'zida olingan; API o'rnida
+sinov nusxasi (fixture) javob beradi, uning javoblari serverning o'z qoidalari bo'yicha
+yozilgan va o'ylab topilgan namuna do'konga tegishli. Haqiqiy do'kon ma'lumoti yo'q.
+
+1-aralash-tolov (npm run test:mixed-payment)
+- 01 bitta chekni naqd + karta + nasiyaga bo'lish oynasi: har qism alohida, qolgani
+  ko'rinib turadi, "Qolganini naqdga" tugmasi bor;
+- 02 chop etilgan chekda to'lov qismlari qatorlab yozilgani.
+
+2-narxlar (npm run test:prices)
+- 01 "Qayta baholash" jadvali: uch narx, qoldiq, oxirgi kirim narxi va ustama;
+- 02 ustama foizi bilan hisoblangan narxlar (yaxlitlash bilan);
+- 03 boshqa joyda narx o'zgargani aniqlanib, sahifa yangi narxni ko'rsatgani (409);
+- 04 "Narx tarixi": har o'zgarish kim, qachon, qayerdan (kirim, import, qayta baholash);
+- 05 390 px telefon ekranida jadval karta ichida suriladi.
+
+3-aksiyalar (npm run test:promotions)
+- 01 kassada "yana 1 dona qo'shilsa sovg'a" maslahati va "Qo'shish" tugmasi;
+- 02 aksiya narxidan hisoblangan kassir chegirmasi; 03 to'lov oynasida aksiya summasi;
+- 04 chekda aksiya qatorlari; 05 aksiya boshqa joyda o'zgarib, kassa qayta so'ragani (409);
+- 06 elektron chek sahifasida aksiya; 07 Z-hisobotda aksiya summasi;
+- 08 "Aksiyalar" sahifasi; 09 yangi aksiya oynasi;
+- 10 ruxsati yo'q kassir sahifani ko'rmaydi, lekin kassa sovg'ani o'zi beradi.
+
+4-bonus (npm run test:bonus)
+- 01 mijoz tanlanmaganda kassa faqat "mijozni tanlang" deydi;
+- 02 mijoz kartasi: qoldiq, shu chekning qancha qismini qoplashi va nechta ball yig'ilishi;
+- 03 ball to'lov qismi bo'lib tushgani, qolgani naqdga; 04 chekda bonus qatorlari;
+- 05 ball yetmaganda kassa aytgani; 06 elektron chekda bonus; 07 Z-hisobotda bonus;
+- 08 "Bonuslar" sahifasi (qoidalar); 09 yangi qoida oynasi;
+- 10 mijozlar hisoboti; 11 bitta mijoz kartasi va qo'lda tuzatish;
+- 12 "Bonus qoidalari" ruxsatisiz kassir ball bilan to'lashi mumkin, qoidalarni ko'rmaydi.
+
+5-toplamlar (npm run test:bundles)
+- 01 "To'plamlar" sahifasi: tarkibi bir gap bilan, hozir nechta yasash mumkin, tannarxi;
+- 02 tarkib formasi: tovar qidirib qo'shiladi, tannarx va son joyida hisoblanadi;
+- 03 yig'ish qoralamasi: nima ishlatilishi va omborda yetarli-yo'qligi;
+- 04 yig'ish yakunlandi: 20 × 2 000 + 40 × 5 000 = 240 000, bitta to'plam 24 000 —
+  do'kon mulki kamaymadi;
+- 05 ajratish yakunlandi: 4 to'plam 96 000 bo'lib tarkibga qaytdi, tiyinigacha;
+- 06 tarkib o'zgargan qoralama yakunlanmadi (409), yangi tarkib ko'rsatildi;
+- 07 faqat ko'rish ruxsati: tarkib ko'rinadi, o'zgartiradigan tugma yo'q.
+
+Reliz oldidan o'tkazilgan tekshiruvlar
+- server: 2135 test o'tdi, 5 xato (faqat Docker talab qiladigan readiness va throttle
+  testlari). Yangi fayllar: test_mixed_payments.py (22), test_price_history.py (27),
+  test_promotions.py (35), test_bonus.py (26), test_bundles.py (26). ruff; makemigrations
+  --check --dry-run; spectacular --validate --fail-on-warn. Ish stoli bazasining tuzilishi
+  (schema_signature) o'zgarmagan: yangi jadvallar LABELS ro'yxatida yo'q, yangi harakat
+  turlari va hujjat turlari esa faqat "choices", ustun emas — eski ish stoli dasturlari
+  ishlashda davom etadi.
+- veb: npm test 273 o'tdi, oxlint 62 ogohlantirish (chegara 62), vite build. Brauzer
+  sinovlari: mixed-payment, prices, promotions, bonus, bundles — hammasi o'tdi; ularga
+  qo'shimcha warehouse-documents, stocktake, stock-analysis, discount, cart-alert,
+  debt-limit, daily-summary, period-report, sales-filters, catalog-fiscal,
+  receipt-settings, document-share qayta o'tkazildi.
+- telefon: 873 test o'tdi (yangi: mixedPayment, promotionsPhone, bonusPhone, bundlesPhone),
+  tsc --noEmit, expo lint. Mobil shartnoma fayllari qayta yozildi
+  (ILBI_WRITE_MOBILE_CONTRACTS=1 ILBI_WRITE_DOCUMENT_CONTRACT=1).

@@ -85,6 +85,7 @@ class TenantTransferService:
             price_partner=Decimal("0"),
             price_min=Decimal("0"),
             price_recommended=Decimal("0"),
+            price_reference="Do‘konlararo ko‘chirish",
         )
 
     @staticmethod

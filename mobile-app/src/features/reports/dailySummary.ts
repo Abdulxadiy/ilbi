@@ -9,18 +9,22 @@ export type DailyRange = DayRange;
 /** The longest period the day-by-day and period reports accept (the server's limit). */
 export const REPORT_MAX_DAYS = 366;
 export const MONEY_KEYS = [
-  'intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount',
-  'gross_profit', 'expenses', 'write_offs', 'net_profit',
+  'intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'bonus', 'debt_collected',
+  'discount', 'promotion', 'gross_profit', 'expenses', 'write_offs', 'net_profit',
 ] as const;
+/** Columns an older server does not send: none were given there, so they read as zero. */
+const OPTIONAL_KEYS: MoneyKeyName[] = ['discount', 'promotion', 'bonus'];
 export type MoneyKey = (typeof MONEY_KEYS)[number];
+type MoneyKeyName = MoneyKey;
 export type DailyFigures = { receipts: number } & Record<MoneyKey, string>;
 export type DailyRow = DailyFigures & { date: string };
 export type DailySummary = { currency: DailyCurrency; dateFrom: string; dateTo: string; days: DailyRow[]; totals: DailyFigures; notes: { label: string; text: string }[] };
 // The order a shop reads its day, as on the web page and in the Excel file.
 export const DAILY_LINES: { key: MoneyKey | 'receipts'; label: string }[] = [
   { key: 'sales', label: 'Savdo' }, { key: 'receipts', label: 'Cheklar' }, { key: 'returned', label: 'Qaytarildi' },
-  { key: 'cash', label: 'Naqd' }, { key: 'card', label: 'Karta' }, { key: 'debt', label: 'Nasiya' }, { key: 'debt_collected', label: 'Qaytgan qarz' },
-  { key: 'discount', label: 'Chegirma' },
+  { key: 'cash', label: 'Naqd' }, { key: 'card', label: 'Karta' }, { key: 'debt', label: 'Nasiya' },
+  { key: 'bonus', label: 'Bonus bilan' }, { key: 'debt_collected', label: 'Qaytgan qarz' },
+  { key: 'discount', label: 'Chegirma' }, { key: 'promotion', label: 'Aksiya' },
   { key: 'gross_profit', label: 'Yalpi foyda' }, { key: 'expenses', label: 'Xarajat' }, { key: 'write_offs', label: 'Hisobdan chiqarildi (tannarx)' },
   { key: 'net_profit', label: 'Sof foyda' }, { key: 'intake', label: 'Kirim (tannarx)' }, { key: 'supplier_returns', label: 'Ta’minotchiga qaytarildi (tannarx)' },
   { key: 'supplier_paid', label: 'Ta’minotchiga to‘landi' },
@@ -48,8 +52,10 @@ function figures(value: unknown): DailyFigures {
   const row = record(value, 'hisobot qatori');
   const receipts = Number(row.receipts);
   if (!Number.isSafeInteger(receipts) || receipts < 0) throw Error('Cheklar soni tasdiqlanmadi.');
-  // A server from before till discounts (F-03) sends no discount column: none were given there.
-  const money = Object.fromEntries(MONEY_KEYS.map(key => [key, key === 'discount' && row[key] == null ? '0.00' : requiredDecimal(row[key])])) as Record<MoneyKey, string>;
+  // A server from before till discounts (F-03), promotions (F-11) or bonus points (F-10)
+  // sends no such column.
+  const money = Object.fromEntries(MONEY_KEYS.map(key =>
+    [key, OPTIONAL_KEYS.includes(key) && row[key] == null ? '0.00' : requiredDecimal(row[key])])) as Record<MoneyKey, string>;
   return { receipts, ...money };
 }
 function day(value: unknown): string {

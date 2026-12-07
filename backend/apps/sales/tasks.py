@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from celery import shared_task
 from apps.core.formatting import format_money
+from apps.sales import bonus, payments
 from apps.sales.services.b2b_transfer_service import B2BTransferService
 from apps.tg_bot.services import send_telegram_message
 
@@ -57,9 +58,16 @@ def notify_sale_task(sale_id):
     chats = shop_report_chats(sale.tenant, "personal")
     if not chats:
         return False
-    text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {sale.get_payment_type_display()}"
+    text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {payments.label(sale)}"
+    if promotion := sale.promotion_snapshot:
+        text += f"\nAksiya: {format_money(Decimal(promotion['amount']), sale.currency)}"
     if discount := sale.discount_snapshot:
         text += f"\nChegirma: {format_money(Decimal(discount['amount']), sale.currency)}"
+    points = bonus.sale_snapshot(sale)
+    if points.get("spent"):
+        text += f"\nBonus bilan: {format_money(points['spent'], sale.currency)}"
+    if points.get("earned"):
+        text += f"\nBonus yig‘ildi: {format_money(points['earned'], sale.currency)}"
     # Plain text: shop names may hold characters that Markdown would read as formatting.
     send_async_telegram_message_task.delay(chats[0], text, parse_mode=None)
     return True

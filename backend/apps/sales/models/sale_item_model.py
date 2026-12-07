@@ -108,6 +108,13 @@ class SaleItem(BaseModel):
         return item_discount(self)
 
     @property
+    def promotion_snapshot(self):
+        """This line's promotions as sold (F-11), or None."""
+        from apps.sales.promotions import item_promotion
+
+        return item_promotion(self)
+
+    @property
     def receipt_product(self):
         if self.product_snapshot is not None:
             return self.product_snapshot

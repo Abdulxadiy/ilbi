@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_LINES, addVariant, decimalInput, editorSnapshot, editorTotals, isPlainLineOf, lineFromServer, lineFromVariant,
-  linePayload, lineProblems, moneyText, serverTotalsText, totalsText, withLastCost,
+  MAX_LINES, addVariant, decimalInput, editorSnapshot, editorTotals, hasNewPrices, isPlainLineOf, lineFromServer, lineFromVariant,
+  linePayload, lineProblems, lineSalePrice, moneyText, serverTotalsText, totalsText, withLastCost,
 } from '../src/components/inventory/documents/documentModel.js';
 
 const plain = text => text.replace(/ /g, ' ');
@@ -119,4 +119,56 @@ test('the unsaved-changes check ignores row keys and sees every real edit', () =
   assert.equal(editorSnapshot(header, first, 'intake'), editorSnapshot(header, same, 'intake'));
   assert.notEqual(editorSnapshot(header, first, 'intake'), editorSnapshot({ ...header, note: 'x' }, first, 'intake'));
   assert.notEqual(editorSnapshot(header, first, 'intake'), editorSnapshot(header, [{ ...first[0], quantity: '2' }], 'intake'));
+});
+
+test('an intake line carries new sale prices only for those who may change prices', () => {
+  const line = { ...lineFromVariant({ ...variant, price_min: '9000.00', price_partner: '8500.00' }, 'intake'), costPrice: '8000' };
+  line.newPrices = { price_recommended: '12000', price_min: '', price_partner: '' };
+  const withPrices = linePayload(line, 'intake', { prices: true });
+  assert.deepEqual(
+    [withPrices.new_price_recommended, withPrices.new_price_min, withPrices.new_price_partner],
+    ['12000', null, null],
+  );
+  // Without the right the keys are left out, so the server keeps the prices already saved.
+  const clerk = linePayload(line, 'intake');
+  assert.equal('new_price_recommended' in clerk, false);
+  // Other documents never send them.
+  assert.equal('new_price_recommended' in linePayload({ ...line, batchId: '' }, 'write_off', { prices: true }), false);
+  assert.equal(hasNewPrices(line), true);
+  assert.equal(hasNewPrices(lineFromVariant(variant, 'intake')), false);
+});
+
+test('a saved intake line shows the product price now and the new one apart', () => {
+  const line = lineFromServer({
+    id: 3, product_variant: 51, product_name: 'Qoralama mahsuloti', variant_name: 'Standart', unit: 'dona', currency: 'UZS',
+    quantity: '5.000', cost_price: '8000.00', sale_price: '13500.00', current_price_recommended: '12000.00',
+    current_price_min: '10000.00', current_price_partner: '9000.00', new_price_recommended: '13500.00',
+    new_price_min: null, new_price_partner: null,
+  });
+  assert.equal(line.salePrice, '12000.00');
+  assert.deepEqual(line.newPrices, { price_recommended: '13500', price_min: '', price_partner: '' });
+  assert.equal(lineSalePrice(line), '13500');
+  assert.equal(lineSalePrice({ ...line, newPrices: { ...line.newPrices, price_recommended: '' } }), '12000.00');
+  // The sale sum follows the new price, as on the server.
+  assert.deepEqual(editorTotals([line], 'intake').sale, { UZS: 6750000 });
+  assert.deepEqual(editorTotals([line], 'intake').profit, { UZS: 2750000 });
+  // Editing other fields keeps it in the payload, so nothing is lost on save.
+  assert.equal(linePayload(line, 'intake', { prices: true }).new_price_recommended, '13500');
+  assert.match(editorSnapshot({}, [line], 'intake'), /"new_price_recommended":"13500"/);
+});
+
+test('new prices: a minimum above the price, and two lines of one product with different prices', () => {
+  const base = { ...lineFromVariant({ ...variant, price_min: '9000.00', price_partner: '8000.00' }, 'intake'), costPrice: '8000' };
+  const high = { ...base, newPrices: { price_recommended: '', price_min: '11000', price_partner: '' } };
+  assert.match(plain(lineProblems([high], 'intake')[0].message), /minimal narx \(11 000 UZS\) sotuv narxidan \(10 000 UZS\) yuqori\. Minimal narxni ham yozing\./);
+  assert.equal(lineProblems([high], 'intake')[0].field, 'priceMin');
+  const fine = { ...base, newPrices: { price_recommended: '12000', price_min: '11000', price_partner: '' } };
+  assert.deepEqual(lineProblems([fine], 'intake'), []);
+  const lot = { ...fine, key: 'lot', batchCode: 'P-2', newPrices: { ...fine.newPrices, price_recommended: '12500' } };
+  assert.match(lineProblems([fine, lot], 'intake')[0].message, /boshqa qatorida yangi narx boshqacha/);
+  const same = { ...lot, newPrices: { ...fine.newPrices, price_recommended: '12000.00' } };
+  assert.deepEqual(lineProblems([fine, same], 'intake'), []);
+  // A second lot without its own prices takes the first line's.
+  const plainLot = { ...lot, newPrices: { price_recommended: '', price_min: '', price_partner: '' } };
+  assert.deepEqual(lineProblems([fine, plainLot], 'intake'), []);
 });

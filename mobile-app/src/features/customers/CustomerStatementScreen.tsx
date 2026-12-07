@@ -20,6 +20,7 @@ import { DebtAdjustmentSheet } from '../debts/DebtAdjustmentSheet';
 import { DebtLimitSection } from './DebtLimitSection';
 import type { AdjustmentKind } from '../debts/adjustmentModel';
 import { parseMoneyMinor } from '../../domain/money';
+import { receiptParts } from '../checkout/mixedPayment';
 
 export function CustomerStatementScreen() {
   const { user, activeTenant } = useAuth(), params = useLocalSearchParams<{ id?: string }>();
@@ -78,7 +79,7 @@ function CustomerStatement({ customerId }: { customerId: number }) {
         ListFooterComponent={<>{sales.rows.length > 0 && sales.error && <ListState error={sales.error} onRetry={sales.retry} />}{sales.hasMore && <Button title="Yana xaridlar" loading={sales.loadingMore} variant="secondary" onPress={sales.loadMore} />}</>}
         renderItem={({ item }) => <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 }}>
           <Text style={{ color: colors.text, fontWeight: '700' }}>#{item.receipt_number} · {formatAmount(item.net_amount)} {item.currency}</Text>
-          <Notice>{date(item.created_at)} · {saleStatuses[item.status]} · {item.payment_type === 'debt' ? 'Nasiya' : item.payment_type === 'cash' ? 'Naqd' : 'Karta'}</Notice>
+          <Notice>{date(item.created_at)} · {saleStatuses[item.status]} · {item.payment_type === 'mixed' ? 'Aralash: ' + receiptParts(item).map(part => part.label.toLowerCase() + ' ' + part.amount.toLocaleString('ru-RU')).join(', ') : item.payment_type === 'debt' ? 'Nasiya' : item.payment_type === 'cash' ? 'Naqd' : 'Karta'}</Notice>
           {Number(item.refunded_amount) > 0 && <Notice>Qaytarilgan: {formatAmount(item.refunded_amount)} {item.currency}</Notice>}
           {can('sales.view_sale') && <Button title={'Chekni ochish: ' + item.receipt_number} variant="secondary" onPress={() => navigation.navigate('ReceiptView', { sale: item })} />}
         </View>} />}

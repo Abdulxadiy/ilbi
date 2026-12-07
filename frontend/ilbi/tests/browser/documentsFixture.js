@@ -3,7 +3,10 @@
 // Like the server, it hides purchase prices and suppliers from a user without those rights,
 // and it keeps a saved price that a re-save does not send. A supplier ledger follows the
 // server's rules: completed intakes raise the debt, payments lower it, a payment named for
-// a document pays it first and the rest pays the oldest debt. No real API is ever called.
+// a document pays it first and the rest pays the oldest debt. Intake lines may carry new sale
+// prices: like the server, only someone with "Mahsulotni tahrirlash" may send them, a line sent
+// without them keeps its own, and completing the intake sets them on the product. No real API
+// is ever called.
 export function installDocumentsFixture() {
   const clerk = sessionStorage.getItem('documentsQA.clerk') === '1';
   if (clerk) {
@@ -16,16 +19,18 @@ export function installDocumentsFixture() {
   const showSupplier = !clerk;
   const now = '2026-12-05T09:30:00Z';
   const variants = [
-    { id: 51, product: 51, product_name: 'Qoralama mahsuloti', name: 'Standart', sku: 'SKU-51', barcode: '00051', unit: 'dona', currency: 'UZS', stock_quantity: '4.000', price_recommended: '10000.00', expired_batches: [] },
-    { id: 52, product: 52, product_name: 'Guruch', name: 'Lazer', sku: 'SKU-52', barcode: '00052', unit: 'kg', currency: 'UZS', stock_quantity: '12.500', price_recommended: '18000.00', expired_batches: [] },
-    { id: 53, product: 53, product_name: 'Guruch', name: 'Devzira', sku: 'SKU-53', barcode: '00053', unit: 'kg', currency: 'UZS', stock_quantity: '0.000', price_recommended: '26000.00', expired_batches: [] },
+    { id: 51, product: 51, product_name: 'Qoralama mahsuloti', name: 'Standart', sku: 'SKU-51', barcode: '00051', unit: 'dona', currency: 'UZS', stock_quantity: '4.000', price_recommended: '10000.00', price_min: '9000.00', price_partner: '8500.00', expired_batches: [] },
+    { id: 52, product: 52, product_name: 'Guruch', name: 'Lazer', sku: 'SKU-52', barcode: '00052', unit: 'kg', currency: 'UZS', stock_quantity: '12.500', price_recommended: '18000.00', price_min: '17000.00', price_partner: '16500.00', expired_batches: [] },
+    { id: 53, product: 53, product_name: 'Guruch', name: 'Devzira', sku: 'SKU-53', barcode: '00053', unit: 'kg', currency: 'UZS', stock_quantity: '0.000', price_recommended: '26000.00', price_min: '25000.00', price_partner: '24000.00', expired_batches: [] },
   ];
   const lastCost = { 51: '5000.00', 52: '15000.00' };
   const suppliers = [{ id: 3, name: 'Asl Ta’minot MCHJ', phone_number: '+998 90 123 45 67', director_phone: '', accountant_phone: '', tax_id: '301234567', legal_name: '', legal_address: '', note: '', is_active: true, created_at: now }];
   const kinds = { intake: ['KR', 'Kirim'], supplier_return: ['QT', 'Ta’minotchiga qaytarish'], write_off: ['HC', 'Hisobdan chiqarish'] };
   const money = value => (Math.round(Number(value) * 100) / 100).toFixed(2);
   const variantOf = id => variants.find(variant => variant.id === Number(id));
-  const qa = window.documentsQA = { requests: [], docs: new Map(), suppliers, clerk, historyNames: ['Eski Ta’minot', 'Bozor Ulgurji'], ledger: [], dropNextPayment: false };
+  const canPrice = !clerk;
+  const PRICE_FIELDS = ['price_recommended', 'price_min', 'price_partner'];
+  const qa = window.documentsQA = { requests: [], docs: new Map(), suppliers, clerk, variants, historyNames: ['Eski Ta’minot', 'Bozor Ulgurji'], ledger: [], dropNextPayment: false };
   let nextDocument = 1, nextLine = 100, nextSupplier = 4, nextEntry = 900;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -34,11 +39,17 @@ export function installDocumentsFixture() {
     const cost = kind === 'intake'
       ? ('cost_price' in input ? input.cost_price : keep?.cost_price ?? null)
       : keep?.cost_price ?? null;
+    // A line sent without a new price keeps its own (a clerk's re-save sends none).
+    const newPrice = field => {
+      const value = `new_${field}` in input ? input[`new_${field}`] : keep?.[`new_${field}`] ?? null;
+      return value == null ? null : (Math.round(Number(value) * 100) / 100).toFixed(2);
+    };
     return {
+      new_price_recommended: newPrice('price_recommended'), new_price_min: newPrice('price_min'), new_price_partner: newPrice('price_partner'),
       id: keep?.id ?? nextLine++, product_variant: variant.id, product_name: variant.product_name, variant_name: variant.name,
       sku: variant.sku, barcode: variant.barcode, unit: variant.unit, currency: variant.currency,
       quantity: Number(input.quantity).toFixed(3), cost_price: cost == null ? null : money(cost),
-      sale_price: variant.price_recommended, batch: input.batch_id ?? null, batch_code: input.batch_code || '',
+      sale_price: null, batch: input.batch_id ?? null, batch_code: input.batch_code || '',
       expires_on: input.expires_on || null, reason: input.reason || '', note: input.note || '', movement: null,
     };
   };
@@ -56,7 +67,7 @@ export function installDocumentsFixture() {
   addDocument({ kind: 'intake', number: 1, status: 'completed', supplier: 3, invoice_number: 'F-12', payment_due_on: '2026-11-20', completed_by_name: 'Sessiya Sinov', completed_at: now }, [{ product_variant_id: 51, quantity: '150', cost_price: '10000' }]);
   addDocument({ kind: 'write_off', number: 1 }, [{ product_variant_id: 52, quantity: '2.5', reason: 'damaged' }]);
   nextDocument = 5;
-  addDocument({ kind: 'intake', number: 2, invoice_number: 'F-30' }, [{ product_variant_id: 51, quantity: '2', cost_price: '5000' }]);
+  addDocument({ kind: 'intake', number: 2, invoice_number: 'F-30' }, [{ product_variant_id: 51, quantity: '2', cost_price: '5000', new_price_recommended: '11000' }]);
 
   const unitCost = (line, kind) => line.cost_price ?? (kind === 'intake' ? null : lastCost[line.product_variant] ?? null);
   const costTotals = row => row.lines.reduce((totals, line) => {
@@ -146,8 +157,11 @@ export function installDocumentsFixture() {
       sale_totals: {}, expected_profit: null,
       lines: row.lines.map(line => {
         const cost = unitCost(line, row.kind);
+        const variant = variantOf(line.product_variant);
         const shown = {
           ...line, cost_price: cost, cost_total: cost == null ? null : money(Number(line.quantity) * Number(cost)),
+          sale_price: line.new_price_recommended ?? variant.price_recommended,
+          current_price_recommended: variant.price_recommended, current_price_min: variant.price_min, current_price_partner: variant.price_partner,
           batch_label: line.batch ? `P-${line.batch}` : '', reason_label: line.reason ? 'Buzilgan, singan' : '',
           stock_quantity: row.status === 'draft' ? variantOf(line.product_variant).stock_quantity : null,
         };
@@ -298,6 +312,29 @@ export function installDocumentsFixture() {
     if (path === '/api/v1/inventory/documents/export/') {
       return new Response(new Blob(['hujjatlar']), { status: 200, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } });
     }
+    // Like the server: new sale prices need "Mahsulotni tahrirlash"; without it a null is dropped
+    // (the saved price stays) and a price is refused. Only an intake carries them, one per product.
+    if (body?.lines && (method === 'POST' || method === 'PATCH')) {
+      const keys = PRICE_FIELDS.map(field => `new_${field}`);
+      if (!canPrice) {
+        if (body.lines.some(line => keys.some(key => line[key] != null))) {
+          return json({ detail: 'Yangi sotuv narxini yozish uchun “Mahsulotni tahrirlash” ruxsati kerak.', code: 'permission_denied' }, 403);
+        }
+        body.lines.forEach(line => keys.forEach(key => delete line[key]));
+      }
+      const kind = body.kind || qa.docs.get(Number(path.match(/documents\/(\d+)\//)?.[1]))?.kind;
+      const seen = new Map();
+      for (const [index, line] of body.lines.entries()) {
+        const prices = JSON.stringify(keys.map(key => (line[key] == null ? null : money(line[key]))));
+        if (!keys.some(key => line[key] != null)) continue;
+        const label = `${index + 1}-qator (${variantOf(line.product_variant_id)?.product_name})`;
+        if (kind !== 'intake') return json({ detail: `${label}: yangi sotuv narxi faqat kirim hujjatida yoziladi.`, code: 'validation_error' }, 400);
+        if (seen.has(line.product_variant_id) && seen.get(line.product_variant_id) !== prices) {
+          return json({ detail: `${label}: shu tovarning boshqa qatorida yangi narx boshqacha. Narxni bitta qilib yozing.`, code: 'validation_error' }, 400);
+        }
+        seen.set(line.product_variant_id, prices);
+      }
+    }
     if (path === '/api/v1/inventory/documents/') {
       if (method === 'GET') {
         if (!page) return json({ detail: 'Ro‘yxat juda katta.', code: 'pagination_required' }, 400);
@@ -334,6 +371,15 @@ export function installDocumentsFixture() {
       return json(detail(row));
     }
     if (match[2] === 'complete/') {
+      // The first line of a product with new prices sets them on the product.
+      const priced = new Set();
+      for (const line of row.lines) {
+        if (row.kind !== 'intake' || priced.has(line.product_variant)) continue;
+        const prices = PRICE_FIELDS.filter(field => line[`new_${field}`] != null);
+        if (!prices.length) continue;
+        priced.add(line.product_variant);
+        prices.forEach(field => { variantOf(line.product_variant)[field] = line[`new_${field}`]; });
+      }
       Object.assign(row, { status: 'completed', completed_by_name: 'Sessiya Sinov', completed_at: '2026-12-05T09:45:00Z' });
       row.lines.forEach((line, index) => { line.movement = 700 + index; });
       recordDocument(row);

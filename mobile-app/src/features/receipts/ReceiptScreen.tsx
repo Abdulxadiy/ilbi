@@ -24,6 +24,7 @@ import type { SavedSale } from '../sales/model';
 import { saleStatuses } from '../sales/model';
 import { observeResource } from '../../api/invalidation';
 import { failureDetails } from '../../api/errors';
+import { receiptParts } from '../checkout/mixedPayment';
 
 export const ReceiptScreen: React.FC = () => {
   const params = useLocalSearchParams<{ saleId?: string; mode?: string }>();
@@ -71,7 +72,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
   const savedReceipt = receiptView(sale), receiptItems = savedReceipt.items;
   const currencyLabel = sale.currency === 'USD' ? 'USD' : sale.currency === 'UZS' || !sale.currency ? 'so‘m' : String(sale.currency);
   const statusLabel = saleRecord ? saleStatuses[saleRecord.status] : '';
-  const paymentLabel = ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' } as Record<string, string>)[sale.payment_type || ''] || 'To‘lov';
+  const paymentLabel = ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya', mixed: 'Aralash' } as Record<string, string>)[sale.payment_type || ''] || 'To‘lov';
   const paymentAmount = sale.payment_type === 'cash' ? sale.cash_received : sale.total_amount;
 
   const [showShareModal, setShowShareModal] = useState(params.mode === 'ShareSheet' || params.mode === 'PdfExport');
@@ -250,6 +251,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                       <Text style={styles.receiptItemCalc}>
                         {item.quantity} {item.unit} × {item.unitPrice}
                       </Text>
+                      {item.promotionLine ? <Text testID={'receipt-line-promotion-' + index} style={styles.receiptItemCalc}>{item.promotionLabel}: −{item.promotionLine} {currencyLabel}</Text> : null}
                       {item.discountLine ? <Text testID={'receipt-line-discount-' + index} style={styles.receiptItemCalc}>{item.discountLabel}: −{item.discountLine} {currencyLabel}</Text> : null}
                       {savedReceipt.showItemTax && item.taxAmount !== '—' ? <Text style={styles.receiptItemCalc}>QQS{item.taxRate !== '—' ? ' ' + item.taxRate + '%' : ''}: {item.taxAmount} {currencyLabel}</Text> : null}
                     </View>
@@ -265,7 +267,15 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
               {/* Totals: the discounts first (F-03), then what was paid */}
               {savedReceipt.discount ? (
                 <View testID="receipt-discount">
-                  <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Chegirmasiz:</Text><Text style={styles.receiptSubValue}>{savedReceipt.discount.totalBefore} {currencyLabel}</Text></View>
+                  <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{savedReceipt.discount.label}:</Text><Text style={styles.receiptSubValue}>{savedReceipt.discount.totalBefore} {currencyLabel}</Text></View>
+                  {savedReceipt.discount.promotion ? (
+                    <View testID="receipt-promotion">
+                      <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Aksiyalar:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.promotion} {currencyLabel}</Text></View>
+                      {savedReceipt.discount.promotionItems.map(row => (
+                        <View key={row.label} style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{row.label}</Text><Text style={styles.receiptSubValue}>−{row.off} {currencyLabel}</Text></View>
+                      ))}
+                    </View>
+                  ) : null}
                   {savedReceipt.discount.lines ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Tovar chegirmalari:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.lines} {currencyLabel}</Text></View> : null}
                   {savedReceipt.discount.receipt ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{savedReceipt.discount.receiptLabel}:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.receipt} {currencyLabel}</Text></View> : null}
                 </View>
@@ -281,12 +291,17 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
               {Number(sale.tax_amount) > 0 ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>QQS:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.tax_amount)} {currencyLabel}</Text></View> : null}
               {Number(sale.refunded_amount) > 0 ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Qaytarilgan:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.refunded_amount)} {currencyLabel}</Text></View> : null}
               {Number(sale.refunded_amount) > 0 && sale.net_amount != null ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Qolgan summa:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.net_amount)} {currencyLabel}</Text></View> : null}
-              <View style={styles.receiptSubRow}>
+              {sale.payment_type === 'mixed' ? receiptParts(sale).map(part => (
+                <View key={part.kind} testID={`receipt-part-${part.kind}`} style={styles.receiptSubRow}>
+                  <Text style={styles.receiptSubLabel}>{part.label}:</Text>
+                  <Text style={styles.receiptSubValue}>{receiptMoney(String(part.amount))} {currencyLabel}</Text>
+                </View>
+              )) : <View style={styles.receiptSubRow}>
                 <Text style={styles.receiptSubLabel}>{paymentLabel}:</Text>
                 <Text style={styles.receiptSubValue}>
                   {paymentAmount == null ? '—' : receiptMoney(paymentAmount)} {currencyLabel}
                 </Text>
-              </View>
+              </View>}
 
               {sale.payment_type === 'cash' && <View style={styles.receiptSubRow}>
                 <Text style={styles.receiptSubLabel}>Qaytim:</Text>
@@ -294,6 +309,22 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                   {sale.change == null ? '—' : receiptMoney(sale.change)} {currencyLabel}
                 </Text>
               </View>}
+
+              {/* F-10: nechta ball yig'ildi va karta qoldig'i */}
+              {savedReceipt.bonus ? (
+                <View testID="receipt-bonus">
+                  {savedReceipt.bonus.earned ? (
+                    <View style={styles.receiptSubRow}>
+                      <Text style={styles.receiptSubLabel}>{savedReceipt.bonus.earnedLabel}:</Text>
+                      <Text style={styles.receiptSubValue}>{savedReceipt.bonus.earned} {currencyLabel}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.receiptSubRow}>
+                    <Text style={styles.receiptSubLabel}>Bonus qoldiq:</Text>
+                    <Text style={styles.receiptSubValue}>{savedReceipt.bonus.balanceAfter} {currencyLabel}</Text>
+                  </View>
+                </View>
+              ) : null}
 
               <View style={styles.receiptDashedLine} />
 

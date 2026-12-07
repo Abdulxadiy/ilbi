@@ -49,6 +49,8 @@ Klassik va Tezkor ish stoli shu ilovaning ichida ham bor. Tashqi ko‘rinishni a
 
 Internet yo‘q paytda bajarilgan ishlar avval shu do‘kon kompyuterida saqlanadi. Webdagi boshqa qurilmalar ularni **serverga yuborilgandan keyin** ko‘radi. Faqat yuklangan ma’lumotlar va rasmlar ochiladi; Telegram, to‘lov xizmatlari va do‘konlararo tasdiqlar uchun internet kerak.
 
+Ba’zi bo‘limlar faqat internet orqali ishlaydi: Ombor hujjatlari, Ombor tahlili, Narxlar, To‘plamlar, Aksiyalar, Bonuslar, Kunlik va davriy hisobotlar, do‘konlararo ko‘chirish, hamkor (B2B) savdosi va Yordam markazi. Kundalik savdo, qaytarish, kirim, inventarizatsiya, smena va chek — aralash to‘lov ham — internetsiz ishlaydi; bonus ball bilan to‘lash esa internet bo‘lganda ishlaydi.
+
 **24 soatlik 2FA tasdig‘i tugagach internet va yangi Telegram kodi kerak.** Shu vaqtda internetsiz qayta kirib bo‘lmaydi. Mahalliy baza, yuborilmagan ishlar va qoralamalar o‘chmaydi.
 
 Qurilmaning sinxronlash ruxsati oxirgi muvaffaqiyatli yangilanishdan keyin **7 kun** amal qiladi. Bu 24 soatlik kirish tasdig‘idan alohida: qurilma ruxsatining yangilanishi 2FA muddatini uzaytirmaydi. Qolgan vaqt **Sinxronlash markazi → Kassalar va xavfsizlik**da ko‘rinadi; 24 soatdan kam qolsa ogohlantiradi. Internet borida, navbat bo‘shamaganida ham, ruxsat avtomatik yangilanadi. Muddati tugasa, egasi internet orqali qayta kiradi. Server bekor qilgan ruxsat tekshirilgach to‘xtatiladi. Yuborilmagan ishlar o‘chirilmaydi. Kompyuter vaqtini orqaga o‘zgartirish aniqlansa, internet orqali qayta tasdiqlash talab qilinadi.

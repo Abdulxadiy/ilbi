@@ -419,6 +419,7 @@ class BalanceExportView(BalanceMixin, StockAnalysisExportView):
             ("Hisobdan chiqarildi", "write_offs", QUANTITY_FORMAT, False),
             ("Tuzatish", "adjustments", QUANTITY_FORMAT, False),
             ("Do‘konlararo", "transfers", QUANTITY_FORMAT, False),
+            ("To‘plam", "bundles", QUANTITY_FORMAT, False),
             ("Davr oxirida", "closing", QUANTITY_FORMAT, False),
             ("Tannarx", "unit_cost", MONEY_FORMAT, True),
             ("Boshida, tannarxda", "opening_value", MONEY_FORMAT, True),

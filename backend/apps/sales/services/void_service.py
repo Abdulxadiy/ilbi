@@ -5,6 +5,7 @@ from django.db import transaction
 from apps.core import event_clock as timezone
 
 from apps.inventory.services import StockService, whole_pieces_error
+from apps.sales import bonus, payments
 from apps.sales.models import Sale, SaleItem, SaleVoidLog, SaleVoidRequest
 from apps.sales.models.sale_model import SaleRefund
 from apps.cashbox.services.cashbox_service import CashboxService, CashboxServiceError
@@ -97,15 +98,39 @@ class VoidService:
 
     @staticmethod
     def _record_refund(sale, user, amount, reason):
+        """Give back ``amount``: a SaleRefund per kind it comes from, and less debt.
+
+        A mixed receipt (F-04) gives back its debt part first, then the bonus points it
+        was paid with (F-10), then cash, then card (apps.sales.payments.plan_refund).
+        Cash and card leave through the open shift; debt and bonus need none, as before.
+        Points go back on the customer's card as a ledger entry rather than a SaleRefund
+        row, and what the receipt earned is taken back for the goods returned."""
+        plan = payments.plan_refund(sale, amount)
         shift = None
-        if sale.payment_type != Sale.PAYMENT_DEBT:
+        if any(kind not in (Sale.PAYMENT_DEBT, payments.BONUS) for kind, _ in plan):
             try:
                 shift = CashboxService.lock_open_shift(sale.tenant)
             except CashboxServiceError as exc:
                 raise VoidServiceError(str(exc)) from exc
-        SaleRefund.objects.create(tenant=sale.tenant, sale=sale, shift=shift, amount=amount,
-                                  currency=sale.currency, payment_type=sale.payment_type,
-                                  recorded_by=user, reason=reason)
+        for kind, part in plan:
+            if kind == payments.BONUS:
+                bonus.give_back(sale, part, actor=user, reason=reason)
+                continue
+            SaleRefund.objects.create(tenant=sale.tenant, sale=sale, shift=None if kind == Sale.PAYMENT_DEBT else shift,
+                                      amount=part, currency=sale.currency, payment_type=kind,
+                                      recorded_by=user, reason=reason)
+        bonus.reverse_accrual(sale, amount, actor=user, reason=reason)
+        debt = sum((part for kind, part in plan if kind == Sale.PAYMENT_DEBT), Decimal("0.00"))
+        if debt and sale.counterparty_id:
+            from apps.sales.models import Counterparty
+
+            cp = Counterparty.objects.select_for_update().get(pk=sale.counterparty_id)
+            if sale.currency == "UZS":
+                cp.debt_balance_uzs -= debt
+            else:
+                cp.debt_balance_usd -= debt
+            cp.save(update_fields=["debt_balance_uzs", "debt_balance_usd"])
+            DebtService.check_threshold_and_notify(cp)
 
     @classmethod
     @transaction.atomic
@@ -150,18 +175,6 @@ class VoidService:
         sale.void_reason = reason
         sale.refunded_amount += refund_amount
         sale.save(update_fields=["status", "voided_at", "voided_by", "void_reason", "refunded_amount"])
-
-        # Adjust counterparty debt if sale was on debt
-        if sale.payment_type == Sale.PAYMENT_DEBT and sale.counterparty_id:
-            from apps.sales.models import Counterparty
-
-            cp = Counterparty.objects.select_for_update().get(pk=sale.counterparty_id)
-            if sale.currency == "UZS":
-                cp.debt_balance_uzs -= refund_amount
-            else:
-                cp.debt_balance_usd -= refund_amount
-            cp.save(update_fields=["debt_balance_uzs", "debt_balance_usd"])
-            DebtService.check_threshold_and_notify(cp)
 
         from apps.core.models import AuditAction
         from apps.core.services.audit_service import AuditService
@@ -237,16 +250,6 @@ class VoidService:
         )
         refund_amount = min(refund_amount, sale.net_amount)
         cls._record_refund(sale, user, refund_amount, reason)
-        if sale.payment_type == Sale.PAYMENT_DEBT and sale.counterparty_id:
-            from apps.sales.models import Counterparty
-
-            cp = Counterparty.objects.select_for_update().get(pk=sale.counterparty_id)
-            if sale.currency == "UZS":
-                cp.debt_balance_uzs -= refund_amount
-            else:
-                cp.debt_balance_usd -= refund_amount
-            cp.save(update_fields=["debt_balance_uzs", "debt_balance_usd"])
-            DebtService.check_threshold_and_notify(cp)
 
         # Adjust sale total amount
         sale.refunded_amount += refund_amount

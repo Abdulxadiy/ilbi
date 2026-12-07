@@ -74,8 +74,10 @@ def max_discount_percent(tenant) -> Decimal:
 
 
 def pos_policy(tenant) -> dict:
-    """What the desktop register needs to check discounts offline."""
-    return {"max_discount_percent": str(max_discount_percent(tenant))}
+    """What the desktop register needs offline: the discount limit and the promotions (F-11)."""
+    from apps.sales.promotions import policy_rules
+
+    return {"max_discount_percent": str(max_discount_percent(tenant)), "promotions": policy_rules(tenant)}
 
 
 def canonical(discount):
@@ -153,8 +155,9 @@ def plan_discounts(lines, receipt=None) -> DiscountPlan:
     """Work out each line's discount.
 
     ``lines`` are ``(key, label, base, request)`` in any order; ``base`` is the line's
-    quantity × price rounded to the tiyin and ``request`` its own ``{"kind", "value"}`` or
-    None. ``receipt`` is the receipt's request or None.
+    quantity × price rounded to the tiyin, less what promotions took off it (F-11), and
+    ``request`` its own ``{"kind", "value"}`` or None. ``receipt`` is the receipt's request
+    or None.
     """
     plans = sorted(
         (LinePlan(key=key, label=label, base=money(base), request=request) for key, label, base, request in lines),
@@ -185,7 +188,8 @@ def plan_discounts(lines, receipt=None) -> DiscountPlan:
         shares[index] += 1
     for line, share, left in zip(plans, shares, remaining, strict=True):
         line.receipt_cut = _from_cents(share)
-        if left - line.receipt_cut < CENT:
+        # A line a promotion made free has nothing to share and takes nothing (F-11).
+        if left and left - line.receipt_cut < CENT:
             raise DiscountError(f"Chek chegirmasidan keyin «{line.label}» qatorida pul qolmaydi: chegirmani kamaytiring.")
     return plan
 

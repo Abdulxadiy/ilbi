@@ -21,6 +21,20 @@ Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx om
 
 **Partiyalar:** kirimda partiya va yaroqlilik sanasi ixtiyoriy. Sarflashda muddati oldin tugaydigan partiyalar ustun; sanasizlari keyin keladi. Muddati o‘tgan partiya bo‘yicha ogohlantirishga e’tibor bering — u sotuvni avtomatik taqiqlamaydi. Chek bo‘yicha qaytarish asl partiyani tiklaydi.
 
+**Narxlar** (menyuda Katalogdan keyin) ikki bo‘limdan iborat.
+
+- **Qayta baholash** — bir nechta tovarning sotuv, minimal va hamkor narxini bitta jadvalda o‘zgartirish, bir martada 500 qatorgacha. Tannarxni ko‘rish ruxsati bo‘lsa, oxirgi kirim narxi va ustama foizi ham ko‘rinadi; «Sotuv narxi = kirim narxi + N%» vositasi narxni o‘zi hisoblab, kerakli pulga yaxlitlaydi. Siz jadvalni ochganingizdan keyin narx boshqa joyda o‘zgargan bo‘lsa, saqlash to‘xtaydi va yangi narx ko‘rsatiladi: o‘zgarishni ko‘rmasdan ustiga yozib ketmaysiz.
+- **Narx tarixi** — har bir narx o‘zgarishi: qachon, kim, qayerdan (yaratilganda, tahrirlanganda, qayta baholashda, kirim hujjatida yoki importda), eski va yangi narx, shu paytdagi tannarx. Bitta tovar yoki bitta qayta baholash bo‘yicha filtr bor; Excel fayli do‘kon egasi uchun.
+
+Kirim hujjati qatoriga **yangi sotuv narxi** yozib qo‘yish mumkin: hujjat yakunlanganda tovar narxi o‘zgaradi va bu narx tarixiga «kirim hujjati» deb yoziladi. Yangi narx yozish uchun «Mahsulotni tahrirlash» ruxsati kerak.
+
+**To‘plamlar** (menyuda Narxlardan keyin) — do‘kon o‘zi yasaydigan tovarlar. To‘plam ham oddiy tovar: avval uni katalogga qo‘shasiz, keyin «To‘plamlar» sahifasida nimadan yasalishini yozasiz (masalan: 2 dona choy + 4 dona piyola).
+
+- Sahifa har to‘plamning tarkibini, **hozir nechta yasash mumkinligini** (eng kam qolgan tarkib qismi bo‘yicha) va bitta to‘plamning tannarxini ko‘rsatadi.
+- **Yig‘ish** va **Ajratish** ombor hujjati bilan bo‘ladi: hujjatda bitta qator — to‘plam va soni; tarkibdagi miqdorlar tarkibdan olinadi. Yig‘ilganda tarkib ombordan chiqadi, to‘plam kirim bo‘ladi va tarkibning tannarxi to‘plamga o‘tadi; ajratilganda teskarisi, qiymat tarkibga tiyinigacha qaytadi. **Do‘kon mulki kamaymaydi:** bu hisobdan chiqarish emas, shuning uchun kunlik xulosadagi «Hisobdan chiqarildi» ustuniga kirmaydi. Qoldiq va harakat hisobotida ular alohida «To‘plam» ustunida ko‘rinadi.
+- Tarkibni o‘zgartirsangiz, shu to‘plamning **saqlangan qoralamalari yakunlanmaydi**: ularni ochib, yangi tarkibni ko‘rib, qaytadan saqlashingiz kerak. Yakunlangan hujjat o‘zgarmaydi — u nima ko‘chganini o‘zida saqlaydi.
+- To‘plam ichiga boshqa to‘plam qo‘shilmaydi. Hujjatlarda ishlatilgan tarkib o‘chirilmaydi, faqat to‘xtatiladi. Tarkibni ko‘rish uchun «Mahsulotlarni ko‘rish», o‘zgartirish uchun «Mahsulotni tahrirlash», yig‘ish-ajratish uchun «Zaxirani tuzatish» ruxsati kerak. Bu bo‘lim internet orqali ishlaydi.
+
 **Ombor tahlili** (menyuda Inventarizatsiyadan keyin) olti bo‘limdan iborat. Hisob tanlangan do‘kon va valyuta katalogi bo‘yicha yuradi; ekranda bir vaqtda 1 000 qatorgacha, Excel faylida hammasi bo‘ladi.
 
 - **Buyurtma tavsiyasi** — oxirgi 30 kunlik (sozlanadi) kunlik o‘rtacha sotuv, tovar omborda bo‘lmagan kunlarsiz. Norma = o‘rtacha × (yetkazib berish kunlari + buyurtma yetadigan kunlar), minimal qoldiqdan kam emas; buyurtma = norma − qoldiq. Ro‘yxat tovarni oxirgi olib kelgan ta’minotchi bo‘yicha guruhlanadi: har ta’minotchi uchun alohida Excel va **Kirim qoralamasi** tugmasi bor. Qoralama faqat hujjat yaratadi; miqdor va narxni tekshirib, keyin o‘zingiz yakunlaysiz.
@@ -43,6 +57,12 @@ USD, EUR va RUB rasmiy kurslari yonida amal qilish sanasi va oxirgi muvaffaqiyat
 Sotuvchi tasdiqlanishi va ochiq smena talab etiladi. **Hozir production savdosi fiskal provayder integratsiyasi tayyor bo‘lmagani sabab server tomonidan yopilgan.** Rasmli qo‘llanmadagi savdolar alohida demo muhitiga tegishli. Ichki chekni fiskal chek sifatida taqdim etmang.
 
 Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Hamkor narxi rejimida tovarlarning tegishli narxlari to‘ldirilgan bo‘lishi lozim.
+
+**Aralash to‘lov:** bitta chekni naqd, karta va nasiyaga bo‘lish mumkin. To‘lov oynasida har qism alohida yoziladi, qolgan summa ko‘rinib turadi; «Qolganini naqdga» tugmasi qolganini bitta qismga to‘ldiradi. Nasiya qismi uchun mijoz kerak va uning qarz chegarasi shu qismga qarab tekshiriladi. Chekni qaytarganda pul avval nasiyadan, keyin naqd va kartadan qaytariladi. Hamkor (B2B) cheklarida aralash to‘lov yo‘q.
+
+**Aksiyalar** (menyuda) — «N + M sovg‘a» va muddatli foizli chegirmalar. Kassa ularni o‘zi qo‘llaydi: aksiya ruxsati bo‘lmagan kassirda ham ishlaydi, chunki bu kassirning chegirmasi emas, do‘konning qoidasi. Kassa «yana 1 dona qo‘shilsa, sovg‘a bo‘ladi» deb maslahat beradi va sovg‘ani savatga qo‘shish tugmasini ko‘rsatadi. Kassir chegirmasi aksiya narxidan hisoblanadi, ya’ni ikki chegirma bir-birining ustiga tushmaydi. Agar siz aksiyani o‘zgartirsangiz va kassada ochiq savat eski summani ko‘rsatib turgan bo‘lsa, savdo yuborilmaydi: kassa yangi summani ko‘rsatadi va kassir tasdiqlaydi. Aksiya summasi chekda, elektron chekda, smena va Z-hisobotda, kunlik va davriy hisobotda alohida ko‘rinadi. Aksiya yaratish uchun «Aksiyalarni boshqarish» ruxsati kerak; cheklarda ishlatilgan aksiya o‘chirilmaydi, to‘xtatiladi.
+
+**Bonus ballar** (menyuda) — mijoz chekdan ball yig‘adi va keyingi chekni shu ballar bilan to‘lashi mumkin. Qoida: chek summasi qaysi oraliqda bo‘lsa, shu oraliqning foizi (masalan 50 000 so‘mdan yuqori cheklarga 2%). Ball **pul emas, to‘lov qismi**: ball bilan to‘langan chek aralash to‘lov deb yoziladi, kassa pulini oshirmaydi va savdo pul tarkibiga kirmaydi. Ball faqat pulga to‘langan qismdan yig‘iladi. Chekning ko‘pi bilan qancha qismi ball bilan to‘lanishini siz belgilaysiz. Chek qaytarilsa, ishlatilgan ball mijozga qaytadi va yig‘ilgan ball ulushiga qarab ayiriladi (qoldiq yetmasa, farq kechiriladi va shunday yoziladi). Qoidalar va mijozlar hisoboti «Bonus qoidalarini boshqarish» ruxsati bilan, kassada ball bilan to‘lash esa alohida «Bonus ball bilan to‘lash» ruxsati bilan ishlaydi. Bu bo‘lim internet orqali ishlaydi.
 
 **Qaytarish:** savdodan keyin 7 kun ichida, sabab bilan, to‘liq yoki qisman. Qaytarish ombor, qarz va qaytarilgan to‘lov hisobiga ta’sir qiladi. Savdoni yashirish yoki tarixni o‘chirish uchun ishlatilmaydi.
 

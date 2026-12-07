@@ -17,7 +17,9 @@ from api.v1.sales.serializers import (
     PosSettingsSerializer,
 )
 from apps.accounts.services.permission_service import PermissionService
+from apps.sales import bonus
 from apps.sales.discounts import PERMISSION as DISCOUNT_PERMISSION
+from apps.sales.promotions import running_rules
 from apps.sales.services.cart_alert_service import CartAlertError, CartAlertService, pos_settings
 
 from ._base import SalesAPIView
@@ -46,6 +48,12 @@ class PosSettingsView(SalesAPIView):
             "telegram_group_set": bool((self.tenant.telegram_group_id or "").strip()),
             "can_give_discount": PermissionService.has_permission(request.user, DISCOUNT_PERMISSION, tenant=self.tenant),
             "discount_limit_percent": None if is_owner else row.max_discount_percent,
+            # F-11: the till asks what a cart gets only while some promotion runs.
+            "promotions_running": len(running_rules(self.tenant)),
+            # F-10: paying with points is its own permission, apart from discounts.
+            "can_use_bonus": PermissionService.has_permission(request.user, bonus.PERMISSION, tenant=self.tenant),
+            "bonus_rules_running": len(bonus.active_rules(self.tenant)),
+            "bonus_max_spend_percent": row.bonus_max_spend_percent,
         }
 
     @extend_schema(request=None, responses={200: PosSettingsOutputSerializer})

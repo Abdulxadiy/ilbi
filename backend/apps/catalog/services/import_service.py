@@ -260,14 +260,15 @@ class CatalogImportService:
         batch_code = data.pop("batch_code")
         expires_on = data.pop("expires_on", None)
         variant_name = data.pop("variant_name")
+        history = {"actor": user, "price_source": "import", "price_reference": f"Import #{job.pk}"}
         product = Product.objects.filter(tenant=tenant, category=category, name__iexact=name).first()
         if product is None:
             product = ProductService.create(
-                tenant=tenant, name=name, category=category, variant_name=variant_name, **data
+                tenant=tenant, name=name, category=category, variant_name=variant_name, **data, **history
             )
             variant = product.variants.get()
         else:
-            variant = ProductService.add_variant(product=product, name=variant_name, **data)
+            variant = ProductService.add_variant(product=product, name=variant_name, **data, **history)
         if quantity > 0:
             StockService.intake(
                 tenant=tenant,

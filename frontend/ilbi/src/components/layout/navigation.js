@@ -21,6 +21,10 @@ import {
   ClipboardCheck,
   FileChartColumn,
   ChartNoAxesCombined,
+  Tags,
+  Gift,
+  Sparkles,
+  PackageOpen,
 } from 'lucide-react';
 
 
@@ -37,6 +41,19 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     isOwner ||
     userPerms.includes('*') ||
     (userPerms.includes('analytics.view_dashboard') && userPerms.includes('catalog.view_cost_price'));
+  // Prices: the history needs "Mahsulotlarni ko‘rish", revaluation "Mahsulotni tahrirlash".
+  const canSeePrices =
+    isOwner ||
+    userPerms.includes('*') ||
+    userPerms.includes('catalog.view_product') ||
+    userPerms.includes('catalog.change_product');
+  // Bundles (F-12): a bundle is a product, so its recipe goes with the product permissions.
+  const canSeeBundles = canSeePrices;
+  // Promotions (F-11): the till applies them for everyone; managing them is a permission of its own.
+  const canManagePromotions = isOwner || userPerms.includes('*') || userPerms.includes('sales.manage_promotions');
+  // Bonus points (F-10): the tiers and the customers' cards are their own permission; paying
+  // with points at the till is another one.
+  const canManageBonus = isOwner || userPerms.includes('*') || userPerms.includes('sales.manage_bonus');
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -78,6 +95,18 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             keywords: 'tovar mahsulot narx',
             icon: Package,
           },
+          ...(canSeePrices
+            ? [{ to: '/catalog/prices', label: 'Narxlar', keywords: 'qayta baholash narx tarixi ustama foiz yangi narx', icon: Tags }]
+            : []),
+          ...(canSeeBundles
+            ? [{ to: '/catalog/bundles', label: 'To‘plamlar', keywords: 'toplam komplekt nabor sovga yigish ajratish tarkib', icon: PackageOpen }]
+            : []),
+          ...(canManagePromotions
+            ? [{ to: '/sales/promotions', label: 'Aksiyalar', keywords: 'aksiya sovg‘a 2+1 bepul foiz chegirma bayram', icon: Gift }]
+            : []),
+          ...(canManageBonus
+            ? [{ to: '/sales/bonus', label: 'Bonuslar', keywords: 'bonus ball sodiqlik mijoz karta foiz yig‘ildi', icon: Sparkles }]
+            : []),
           {
             to: '/inventory',
             label: 'Ombor',

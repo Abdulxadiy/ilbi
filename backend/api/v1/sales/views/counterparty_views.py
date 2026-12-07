@@ -19,6 +19,7 @@ from api.v1.sales.serializers import (
     DebtPaymentQuoteSerializer,
     SaleOutputSerializer,
 )
+from apps.sales import payments
 from apps.sales.models import Counterparty, DebtPayment, Sale
 from apps.sales.services import (
     CounterpartyService,
@@ -289,7 +290,10 @@ class CounterpartySalesListView(SalesAPIView):
         ).order_by('-created_at')
 
         payment_type = request.query_params.get('payment_type')
-        if payment_type:
+        if payment_type in payments.KINDS:
+            # A mixed receipt with a debt part is one of the customer's debt sales (F-04).
+            qs = qs.filter(payments.has_part(payment_type))
+        elif payment_type:
             qs = qs.filter(payment_type=payment_type)
 
         search = request.query_params.get('search')
@@ -304,7 +308,7 @@ class CounterpartySalesListView(SalesAPIView):
             ).distinct()
 
         summary = Sale.objects.filter(tenant=self.tenant, counterparty=cp).aggregate(
-            total_sales_count=Count('pk'), debt_sales_count=Count('pk', filter=Q(payment_type=Sale.PAYMENT_DEBT)),
+            total_sales_count=Count('pk'), debt_sales_count=Count('pk', filter=payments.has_part(Sale.PAYMENT_DEBT)),
             total_spent_uzs=Sum(F('total_amount') - F('refunded_amount'), filter=Q(currency='UZS')),
             total_spent_usd=Sum(F('total_amount') - F('refunded_amount'), filter=Q(currency='USD')),
         )

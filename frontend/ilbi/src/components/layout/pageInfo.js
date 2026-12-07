@@ -40,6 +40,21 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Mahsulotlar katalogi',
         subtitle: 'Barcha tovarlar, narxlar va rasmlar',
       };
+    case '/catalog/prices':
+      return {
+        title: 'Narxlar',
+        subtitle: 'Qayta baholash: ko‘p tovar narxini birdan o‘zgartirish, va har bir narx o‘zgarishi tarixi',
+      };
+    case '/catalog/bundles':
+      return {
+        title: 'To‘plamlar',
+        subtitle: 'Do‘kon o‘zi yasaydigan tovarlar: tarkibi, nechta yasash mumkin, yig‘ish va ajratish',
+      };
+    case '/sales/promotions':
+      return {
+        title: 'Aksiyalar',
+        subtitle: '“N + M sovg‘a” va muddatli foizli chegirmalar: kassa ularni o‘zi qo‘llaydi',
+      };
     case '/inventory':
       return {
         title: 'Ombor',

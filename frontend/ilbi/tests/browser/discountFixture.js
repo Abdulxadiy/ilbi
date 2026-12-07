@@ -92,9 +92,23 @@ export function installDiscountFixture() {
     const linesOff = lines.reduce((sum, line) => sum + line.lineOff, 0);
     const before = lines.reduce((sum, line) => sum + line.base, 0);
     const buyer = customers.find(row => row.id === Number(body.counterparty_id)) || null;
+    // F-04: a mixed receipt's parts add up to its total, as the server checks.
+    let parts = { [body.payment_type]: money(total) };
+    if (body.payment_type === 'mixed') {
+      const asked = Object.entries(body.payments || {}).filter(([, value]) => cents(value) > 0);
+      const paid = asked.reduce((sum, [, value]) => sum + cents(value), 0);
+      if (paid !== total) return json({ detail: `To‘lov qismlari jami ${paid / 100} so‘m, chek esa ${total / 100} so‘m: ular teng bo‘lishi kerak.` }, 400);
+      if (asked.some(([kind]) => kind === 'debt') && !buyer) return json({ detail: 'Qarz (nasiya) savdosi uchun kontragent tanlanishi shart.' }, 400);
+      parts = Object.fromEntries(['cash', 'card', 'debt'].filter(kind => cents(body.payments[kind] || 0) > 0).map(kind => [kind, money(cents(body.payments[kind]))]));
+    }
+    const labels = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
     const sale = {
       id, receipt_number: `REC-${id}`, public_token: `${'Q'.repeat(40)}${id}`, created_at: '2026-12-06T09:20:00Z',
       counterparty: buyer?.id ?? null, counterparty_name: buyer?.name ?? null, currency: 'UZS', payment_type: body.payment_type, status: 'completed',
+      payment_parts: parts,
+      payment_type_display: body.payment_type === 'mixed'
+        ? 'Aralash: ' + Object.entries(parts).map(([kind, value]) => `${labels[kind].toLowerCase()} ${Number(value).toLocaleString('ru-RU').replace(/\s/g, ' ')}`).join(', ')
+        : labels[body.payment_type],
       total_amount: money(total), net_amount: money(total), subtotal_amount: money(total), tax_amount: '0.00', refunded_amount: '0.00',
       sold_by_name: role === 'owner' ? 'Sessiya Sinov' : 'Kassir Katta', idempotency_key: body.idempotency_key,
       store_name: 'Birinchi do‘kon', store_address: 'Toshkent', store_phone: '+998901234567',

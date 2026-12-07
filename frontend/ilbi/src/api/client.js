@@ -593,6 +593,22 @@ export const stockAnalysisApi = {
   saveSettings: data => request('/inventory/stock-norms/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
+// Sale prices (F-13): the revaluation table, saving it, and the history of every change.
+export const pricesApi = {
+  table: (params = {}, options = {}) => request(`/catalog/prices/?${queryString(params)}`, options),
+  revalue: data => request('/catalog/prices/revalue/', { method: 'POST', body: JSON.stringify(data) }),
+  history: (params = {}, options = {}) => request(`/catalog/prices/history/?${queryString(params)}`, options),
+};
+
+// Bundles (F-12): a bundle's recipe. Assembling and taking apart go through the warehouse
+// documents (inventoryApi), since that is what moves the stock.
+export const bundlesApi = {
+  list: (params = {}, options = {}) => request(`/catalog/bundles/?${queryString(params)}`, options),
+  create: data => request('/catalog/bundles/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/catalog/bundles/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: id => request(`/catalog/bundles/${id}/`, { method: 'DELETE' }),
+};
+
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),
@@ -1028,6 +1044,26 @@ export const salesApi = {
       method: 'POST',
       body: JSON.stringify(alert),
     }),
+  // Promotions (F-11). The list is kept in the cloud (the desktop forwards it live); the till's
+  // list and its cart quote are answered by the register itself from what the cloud last sent.
+  getPromotions: (params = {}, options = {}) => request(`/sales/promotions/?${queryString(params)}`, options),
+  createPromotion: (data) => request('/sales/promotions/', { method: 'POST', body: JSON.stringify(data) }),
+  updatePromotion: (id, data) => request(`/sales/promotions/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deletePromotion: (id) => request(`/sales/promotions/${id}/`, { method: 'DELETE' }),
+  getTillPromotions: (options = {}) => request('/sales/pos-promotions/', options),
+  quotePromotions: (items, options = {}) => request(`/sales/pos-promotions/quote/?${queryString({ items })}`, options),
+  // Bonus points (F-10). Balances live in the cloud only, so the desktop forwards the whole
+  // prefix live and a receipt paid with points is rung up live.
+  getBonusRules: (options = {}) => request('/sales/bonus/rules/', options),
+  createBonusRule: (data) => request('/sales/bonus/rules/', { method: 'POST', body: JSON.stringify(data) }),
+  updateBonusRule: (id, data) => request(`/sales/bonus/rules/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteBonusRule: (id) => request(`/sales/bonus/rules/${id}/`, { method: 'DELETE' }),
+  updateBonusSettings: (data) => request('/sales/bonus/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
+  getBonusReport: (params = {}, options = {}) => request(`/sales/bonus/report/?${queryString(params)}`, options),
+  exportBonusReport: (params = {}) => request(`/sales/bonus/report/export/?${queryString(params)}`, { responseType: 'blob' }),
+  getBonusCustomer: (id, params = {}, options = {}) => request(`/sales/bonus/customer/${id}/?${queryString(params)}`, options),
+  correctBonus: (id, data) => request(`/sales/bonus/customer/${id}/`, { method: 'POST', body: JSON.stringify(data) }),
+  getTillBonus: (params = {}, options = {}) => request(`/sales/bonus/pos/?${queryString(params)}`, options),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),
 

@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.catalog.services.price_service import LINE_PRICE_FIELDS, PriceService
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, StockBatch, WarehouseDocument, WarehouseDocumentLine
@@ -18,6 +19,9 @@ KIND_PERMISSIONS = {
     WarehouseDocument.KIND_SUPPLIER_RETURN: "inventory.adjust_stock",
     WarehouseDocument.KIND_WRITE_OFF: "inventory.adjust_stock",
     WarehouseDocument.KIND_STOCKTAKE: "inventory.adjust_stock",
+    # F-12: assembling a bundle moves stock inside the shop, like a correction does.
+    WarehouseDocument.KIND_ASSEMBLE: "inventory.adjust_stock",
+    WarehouseDocument.KIND_DISASSEMBLE: "inventory.adjust_stock",
 }
 _NOT_ENOUGH = re.compile(r"Not enough stock: ([\d.]+) available, ([\d.]+) requested\.")
 COMPLETING = "Inventarizatsiya yakunlanmoqda. Tugaguncha uni o‘zgartirib bo‘lmaydi; biroz kuting."
@@ -51,9 +55,12 @@ class WarehouseDocumentService:
     # -- drafts -----------------------------------------------------------
 
     @classmethod
-    def _check_lines(cls, kind, lines):
+    def _check_lines(cls, kind, lines, *, tenant=None):
         if len(lines) > MAX_LINES:
             raise WarehouseDocumentError(f"Bitta hujjatda ko‘pi bilan {MAX_LINES} ta qator bo‘lishi mumkin.")
+        if kind in WarehouseDocument.BUNDLE_KINDS and len(lines) != 1:
+            raise WarehouseDocumentError("To‘plam hujjatida bitta qator bo‘ladi: to‘plam va soni.")
+        new_prices = {}
         for position, line in enumerate(lines, start=1):
             variant = line["product_variant"]
             label = f"{position}-qator ({variant})"
@@ -64,6 +71,15 @@ class WarehouseDocumentService:
             if message:
                 raise WarehouseDocumentError(f"{label}: “dona” tovar miqdori butun son bo‘lishi kerak.")
             batch = line.get("batch")
+            prices = {field: line.get(field) for field in LINE_PRICE_FIELDS if line.get(field) is not None}
+            if prices and kind != WarehouseDocument.KIND_INTAKE:
+                raise WarehouseDocumentError(f"{label}: yangi sotuv narxi faqat kirim hujjatida yoziladi.")
+            if prices:
+                earlier = new_prices.setdefault(variant.pk, prices)
+                if earlier != prices:
+                    raise WarehouseDocumentError(
+                        f"{label}: shu tovarning boshqa qatorida yangi narx boshqacha. Narxni bitta qilib yozing."
+                    )
             if kind == WarehouseDocument.KIND_INTAKE:
                 if batch is not None:
                     raise WarehouseDocumentError(f"{label}: kirimda mavjud partiya tanlanmaydi.")
@@ -78,8 +94,20 @@ class WarehouseDocumentService:
                     batch.product_variant_id != variant.pk or batch.tenant_id != variant.tenant_id
                 ):
                     raise WarehouseDocumentError(f"{label}: partiya shu tovarga tegishli emas.")
-                if kind == WarehouseDocument.KIND_SUPPLIER_RETURN and line.get("reason"):
+                if kind != WarehouseDocument.KIND_WRITE_OFF and line.get("reason"):
                     raise WarehouseDocumentError(f"{label}: sabab faqat hisobdan chiqarishda yoziladi.")
+            if kind in WarehouseDocument.BUNDLE_KINDS:
+                if kind == WarehouseDocument.KIND_ASSEMBLE and batch is not None:
+                    raise WarehouseDocumentError(f"{label}: to‘plam yig‘ishda partiya tanlanmaydi.")
+                # The recipe is read now as well, so a person is told before they save that
+                # the product is not a bundle or that its recipe has been stopped.
+                from .bundle_assembly import BundleDocumentError, check_line
+
+                try:
+                    recipe, _ = check_line(tenant or variant.tenant, variant, quantity, label)
+                except BundleDocumentError as exc:
+                    raise WarehouseDocumentError(str(exc)) from None
+                line["bundle_revision"] = recipe.revision
 
     @staticmethod
     def _replace_lines(document, lines):
@@ -88,12 +116,22 @@ class WarehouseDocumentService:
         previous = {line.pk: line for line in document.lines.all()}
         document.lines.all().delete()
 
-        def cost_of(line):
-            if "cost_price" in line:
-                return line["cost_price"]
+        def kept_value(line, field):
+            if field in line:
+                return line[field]
             kept = previous.get(line.get("id"))
             if kept is not None and kept.product_variant_id == line["product_variant"].pk:
-                return kept.cost_price
+                return getattr(kept, field)
+            return None
+
+        def cost_of(line):
+            return kept_value(line, "cost_price")
+
+        def revision_of(line):
+            # Only ``_check_lines`` puts this on the line, and only after reading the recipe,
+            # so a client cannot choose which revision its document was written against.
+            if document.kind in WarehouseDocument.BUNDLE_KINDS:
+                return line.get("bundle_revision")
             return None
 
         WarehouseDocumentLine.objects.bulk_create(
@@ -109,6 +147,9 @@ class WarehouseDocumentService:
                     batch=line.get("batch"),
                     reason=line.get("reason") or "",
                     note=(line.get("note") or "").strip(),
+                    bundle_revision=revision_of(line),
+                    # A client that may not change prices sends lines without them; they keep theirs.
+                    **{field: kept_value(line, field) for field in LINE_PRICE_FIELDS},
                 )
                 for position, line in enumerate(lines, start=1)
             ]
@@ -126,6 +167,8 @@ class WarehouseDocumentService:
             raise WarehouseDocumentError(
                 "Inventarizatsiyada ta’minotchi tanlanmaydi; uning tovarlarini sanash uchun qismni tanlang."
             )
+        if kind in WarehouseDocument.BUNDLE_KINDS:
+            raise WarehouseDocumentError("To‘plam hujjatida ta’minotchi bo‘lmaydi: tovar do‘kon ichida ko‘chadi.")
         if not supplier.is_active:
             raise WarehouseDocumentError("Ta’minotchi arxivlangan. Avval uni tiklang.")
 
@@ -171,7 +214,7 @@ class WarehouseDocumentService:
         cls._check_due_date(kind, payment_due_on)
         cls._check_scope(tenant, kind, scope_category, scope_supplier)
         cls._refuse_stocktake_lines(kind, lines or None)
-        cls._check_lines(kind, lines)
+        cls._check_lines(kind, lines, tenant=tenant)
         from apps.tenants.models import Tenant
 
         # The tenant row lock serializes numbering, exactly as sale receipt numbers do.
@@ -243,7 +286,7 @@ class WarehouseDocumentService:
         if lines is not None:
             lines = list(lines)
             cls._refuse_stocktake_lines(document.kind, lines)
-            cls._check_lines(document.kind, lines)
+            cls._check_lines(document.kind, lines, tenant=document.tenant)
             cls._replace_lines(document, lines)
         document.save()
         return document
@@ -265,19 +308,7 @@ class WarehouseDocumentService:
 
     @staticmethod
     def _consumed_cost(movement):
-        """Average cost of the batches an outgoing movement took, or the last known cost."""
-        total = Decimal("0")
-        for allocation in movement.batch_allocations.select_related("batch"):
-            if allocation.batch.cost_price is None:
-                total = None
-                break
-            total += allocation.quantity * allocation.batch.cost_price
-        if total is not None and movement.quantity:
-            return (total / movement.quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        stock = Stock.objects.filter(
-            tenant_id=movement.tenant_id, product_variant_id=movement.product_variant_id
-        ).first()
-        return stock.last_cost_price if stock else None
+        return consumed_cost(movement)
 
     @classmethod
     @transaction.atomic
@@ -286,6 +317,10 @@ class WarehouseDocumentService:
             from .stocktake_service import StocktakeService
 
             return StocktakeService.complete(document, user=user)
+        if document.kind in WarehouseDocument.BUNDLE_KINDS:
+            from .bundle_assembly import complete as complete_bundle
+
+            return complete_bundle(document, user=user)
         document = cls._locked(document)
         lines = list(document.lines.select_related("product_variant", "product_variant__product", "batch"))
         if not lines:
@@ -344,6 +379,9 @@ class WarehouseDocumentService:
                 line.cost_price = cls._consumed_cost(movement)
                 update.append("cost_price")
             line.save(update_fields=update)
+        if kind == WarehouseDocument.KIND_INTAKE:
+            # The new sale prices the lines carry (F-13), recorded with the document's number.
+            PriceService.apply_intake(document, lines, actor=user)
         document.status = WarehouseDocument.STATUS_COMPLETED
         document.completed_by = user
         document.completed_at = timezone.now()
@@ -387,6 +425,22 @@ class WarehouseDocumentService:
             description=f"{document.get_kind_display()} {document.display_number} qoralamasi bekor qilindi",
         )
         return document
+
+
+def consumed_cost(movement):
+    """Average cost of the batches an outgoing movement took, or the last known cost."""
+    total = Decimal("0")
+    for allocation in movement.batch_allocations.select_related("batch"):
+        if allocation.batch.cost_price is None:
+            total = None
+            break
+        total += allocation.quantity * allocation.batch.cost_price
+    if total is not None and movement.quantity:
+        return (total / movement.quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    stock = Stock.objects.filter(
+        tenant_id=movement.tenant_id, product_variant_id=movement.product_variant_id
+    ).first()
+    return stock.last_cost_price if stock else None
 
 
 def line_unit_cost(line, stock_costs=None):

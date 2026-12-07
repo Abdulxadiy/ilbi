@@ -230,7 +230,7 @@ export function ReorderView({ report, onNorm, onSettings, onDraft, canDraft, dra
 
 // Movements most shops rarely have. A column that is zero in every row only widens the table, so the
 // screen leaves it out and says so; the Excel file keeps every column.
-const RARE_MOVES = new Set(['customer_returns', 'supplier_returns', 'write_offs', 'adjustments', 'transfers']);
+const RARE_MOVES = new Set(['customer_returns', 'supplier_returns', 'write_offs', 'adjustments', 'transfers', 'bundles']);
 
 export function BalanceView({ report, mode }) {
   const { money, totals, currency } = report;
@@ -240,7 +240,7 @@ export function BalanceView({ report, mode }) {
   const moves = [
     q('opening', 'Davr boshida'), q('intake', 'Kirim'), q('customer_returns', 'Mijoz qaytardi'), q('sold', 'Sotildi'),
     q('supplier_returns', 'Ta’minotchiga'), q('write_offs', 'Hisobdan chiq.'), q('adjustments', 'Tuzatish'),
-    q('transfers', 'Do‘konlararo'),
+    q('transfers', 'Do‘konlararo'), q('bundles', 'To‘plam'),
   ];
   const quiet = single ? [] : moves.filter(column => RARE_MOVES.has(column.key) && report.rows.every(row => !Number(row[column.key])));
   const shownMoves = moves.filter(column => !quiet.includes(column));

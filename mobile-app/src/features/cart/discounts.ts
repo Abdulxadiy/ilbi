@@ -2,10 +2,11 @@
 // and as the web till does (frontend utils/discounts.js): whole tiyin with BigInt, so the phone shows
 // the total the receipt will carry.
 //
-// A line discount comes off quantity × price (a percent of it, or an amount for the whole line).
-// A receipt discount comes off what is left and is shared among the lines in proportion, tiyin by
-// tiyin: the largest remainders get the extra tiyin, ties go to the line with the smaller variant
-// id. VAT is worked out after the discount.
+// A line discount comes off quantity × price, less what promotions took off it (F-11, see
+// promotions.ts), as a percent of it or an amount for the whole line. A receipt discount comes off
+// what is left and is shared among the lines in proportion, tiyin by tiyin: the largest remainders
+// get the extra tiyin, ties go to the line with the smaller variant id. A line a promotion made
+// free takes no share. VAT is worked out after the discount.
 import type { TaxSettings } from '../../domain/tax';
 
 export type DiscountKind = 'percent' | 'amount';
@@ -73,8 +74,13 @@ function cut(request: DiscountRequest, base: bigint, what: string, key: ProblemK
   return { off, fraction: request.kind === 'percent' ? [value, 10000n] : [off, base] };
 }
 
-export interface PlanLineInput { key: number; label: string; quantity: string | number; price: string | number; discount?: DiscountRequest | null; }
-export interface LineMoney { gross: number; total: number; net: number; tax: number; saved: { line: number; receipt: number; amount: number }; }
+export interface PlanLineInput {
+  key: number; label: string; quantity: string | number; price: string | number; discount?: DiscountRequest | null;
+  /** What promotions took off this line's quantity × price, in so'm (F-11). */
+  promoOff?: string | number | null;
+}
+/** `full` is quantity × price; `gross` is what is left after promotions, before discounts. */
+export interface LineMoney { full: number; gross: number; total: number; net: number; tax: number; promoOff: number; saved: { line: number; receipt: number; amount: number }; }
 export interface CartPlan {
   lines: Map<number, LineMoney>; total: number; net: number; tax: number; totalBefore: number;
   saved: { lines: number; receipt: number; amount: number };
@@ -87,10 +93,12 @@ export interface CartPlan {
  * A discount that cannot be given leaves the plain totals and says why in `problem`.
  */
 export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null = null, tax: Partial<TaxSettings> = {}, limit: string | number | null = null): CartPlan {
-  const sorted = lines.map(line => ({
-    ...line, base: roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n),
-    lineOff: 0n, receiptOff: 0n, fraction: [0n, 1n] as Fraction,
-  })).sort((a, b) => a.key - b.key);
+  const sorted = lines.map(line => {
+    const full = roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n);
+    const promo = scaled(line.promoOff || '0', 2) ?? 0n;
+    const promoOff = promo > full ? full : promo;
+    return { ...line, full, promoOff, base: full - promoOff, lineOff: 0n, receiptOff: 0n, fraction: [0n, 1n] as Fraction };
+  }).sort((a, b) => a.key - b.key);
   const result: CartPlan = { lines: new Map(), total: 0, net: 0, tax: 0, totalBefore: 0, saved: { lines: 0, receipt: 0, amount: 0 }, problem: null };
   try {
     for (const line of sorted) {
@@ -118,7 +126,8 @@ export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null
       }
       sorted.forEach((line, index) => {
         line.receiptOff = shares[index];
-        if (remaining[index] - shares[index] < 1n) {
+        // A line a promotion made free has nothing to share and takes nothing.
+        if (remaining[index] && remaining[index] - shares[index] < 1n) {
           throw problem(`Chek chegirmasidan keyin «${line.label}» qatorida pul qolmaydi: chegirmani kamaytiring.`, 'receipt');
         }
       });
@@ -153,7 +162,8 @@ export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null
     total += money.total; net += money.net; vat += money.tax; before += full;
     savedLines += full - afterLine; savedReceipt += afterLine - money.total;
     result.lines.set(line.key, {
-      gross: som(full), total: som(money.total), net: som(money.net), tax: som(money.tax),
+      full: som(taxed(line.full, tax).total), gross: som(full), total: som(money.total), net: som(money.net), tax: som(money.tax),
+      promoOff: som(line.promoOff),
       saved: { line: som(full - afterLine), receipt: som(afterLine - money.total), amount: som(full - money.total) },
     });
   }
@@ -227,10 +237,12 @@ export function limitPayload(text: string): string | null {
 export function cartPlanLines(
   items: { variantId: number; productName: string; variantName?: string; quantity: number | string; unitPrice: number | string; discount?: DiscountRequest | null }[],
   override: { variantId: number; discount: DiscountRequest | null } | null = null,
+  promoOffs: Map<number, number> | null = null,
 ): PlanLineInput[] {
   return items.map(item => ({
     key: item.variantId, label: lineLabel(item.productName, item.variantName), quantity: item.quantity, price: item.unitPrice,
     discount: override && override.variantId === item.variantId ? override.discount : item.discount ?? null,
+    promoOff: promoOffs?.get(item.variantId) ?? 0,
   }));
 }
 

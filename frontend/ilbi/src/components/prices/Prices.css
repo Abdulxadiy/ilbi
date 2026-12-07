@@ -1,0 +1,143 @@
+/* Prices page (/catalog/prices): revaluation table and price history. */
+.price-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.price-filters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+}
+
+.price-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.price-field > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.price-table td {
+  vertical-align: top;
+}
+
+.price-product-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: normal;
+  min-width: 160px;
+}
+
+.price-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.price-input {
+  width: 128px;
+  padding: 6px 8px !important;
+  text-align: right;
+}
+
+.price-input[data-edited="true"] {
+  border-color: var(--accent-amber) !important;
+  background: rgba(var(--warning-rgb), 0.08) !important;
+}
+
+.price-row[data-conflict="true"] td {
+  background: rgba(var(--danger-rgb), 0.06);
+}
+
+.price-row[data-problem="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-rose);
+}
+
+.price-was {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.price-markup {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.price-markup[data-tone="danger"] {
+  color: var(--accent-rose);
+}
+
+.price-markup[data-tone="ok"] {
+  color: var(--accent-emerald);
+}
+
+.price-bulk {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+}
+
+.price-save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-amber);
+  box-shadow: var(--shadow-lg, 0 10px 30px rgba(15, 23, 42, 0.18));
+}
+
+.price-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+.price-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.price-source {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .price-input {
+    width: 104px;
+  }
+
+  .price-save-bar {
+    bottom: 76px;
+  }
+}

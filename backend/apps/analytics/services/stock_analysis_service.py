@@ -74,6 +74,10 @@ MOVEMENT_COLUMNS = {
     StockMovement.TYPE_TENANT_TRANSFER_IN: "transfers",
     StockMovement.TYPE_TENANT_TRANSFER_RETURN_OUT: "transfers",
     StockMovement.TYPE_TENANT_TRANSFER_RETURN_IN: "transfers",
+    # F-12: value moving between a bundle and its components, inside the shop. One column for
+    # both directions, so a shop that assembles and takes apart the same goods nets to zero.
+    StockMovement.TYPE_BUNDLE_OUT: "bundles",
+    StockMovement.TYPE_BUNDLE_IN: "bundles",
 }
 # How each column reads a movement: +1 counts what came in, -1 what went out ("sold" counts
 # sales out and voided sales back in, so it is net sales).
@@ -85,6 +89,7 @@ COLUMN_SIGNS = {
     "write_offs": -1,
     "adjustments": 1,
     "transfers": 1,
+    "bundles": 1,
     "other": 1,
 }
 

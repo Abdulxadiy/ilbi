@@ -13,13 +13,17 @@ import IlbiLoader from '../../common/IlbiLoader';
 import Modal from '../../common/Modal';
 import SupplierPaymentModal from '../suppliers/SupplierPaymentModal';
 import { amountsText, paymentBadge, remainingTotals } from '../suppliers/supplierMoney';
+import BundlePanel from './BundlePanel';
 import DocumentPrintSheet from './DocumentPrintSheet';
 import VariantSearchBox from './VariantSearchBox';
 import {
-  KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, isPlainLineOf, lineCostTotal,
-  lineFromServer, lineFromVariant, linePayload, lineProblems, moneyText, totalsText, withLastCost,
+  KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, hasNewPrices, isBundleKind,
+  isPlainLineOf, lineCostTotal, lineFromServer, lineFromVariant, linePayload, lineProblems, lineSalePrice, moneyText, totalsText,
+  withLastCost,
 } from './documentModel';
 import { usePermission } from './usePermission';
+import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
+import '../../prices/Prices.css';
 
 const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '' };
 const PRINT_ID = 'printable-warehouse-document';
@@ -38,6 +42,37 @@ function newKey() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+const NEW_PRICE_LABELS = { price_recommended: 'sotuv narxi', price_min: 'minimal narx', price_partner: 'hamkor narxi' };
+
+/**
+ * An intake line's new sale price (F-13): typed here, set on the product when the document is
+ * completed. Empty keeps the product's price; the current one is shown under the box.
+ */
+function NewPriceCell({ line, field, editable, showCost, onChange }) {
+  const current = field === 'price_recommended' ? line.salePrice : line.currentPrices?.[field];
+  const typed = line.newPrices?.[field] ?? '';
+  const markup = showCost && field === 'price_recommended' ? markupPercent(lineSalePrice(line), line.costPrice) : null;
+  return (
+    <td style={{ whiteSpace: 'nowrap' }}>
+      {editable ? (
+        <input className="input-field price-input" inputMode="decimal" value={typed} data-edited={typed !== '' || undefined}
+          placeholder={current != null ? formatNumber(current) : '0'}
+          aria-label={`${line.productName}: yangi ${NEW_PRICE_LABELS[field]}`}
+          onChange={event => onChange(decimalInput(event.target.value))} />
+      ) : (
+        <span>{typed !== '' ? changeText(current, typed, line.currency) : priceText(current, line.currency)}</span>
+      )}
+      {editable && <div className="price-was">{typed !== '' ? 'hozir ' : ''}{priceText(current, line.currency)}</div>}
+      {!editable && typed !== '' && <div className="price-was">yangi narx</div>}
+      {markup !== null && (
+        <div className="price-markup" data-tone={markup < 0 ? 'danger' : 'ok'} title="Kirim narxiga nisbatan ustama">
+          ustama {markupText(lineSalePrice(line), line.costPrice)}
+        </div>
+      )}
+    </td>
+  );
+}
+
 function StatusBadge({ status }) {
   const meta = STATUSES[status] || STATUSES.draft;
   return (
@@ -54,7 +89,7 @@ function HeaderSummary({ document, kind, showSupplier }) {
     rows.push(['Ta’minotchi', document.supplier_name
       ? `${document.supplier_name}${document.supplier_tax_id ? ` · STIR ${document.supplier_tax_id}` : ''}` : '—']);
   }
-  if (kind !== 'write_off') {
+  if (kind !== 'write_off' && !KINDS[kind]?.bundle) {
     rows.push(['Faktura (nakladnoy)', document.invoice_number
       ? `№ ${document.invoice_number}${document.invoice_date ? `, ${formatDate(document.invoice_date)}` : ''}` : '—']);
   }
@@ -199,9 +234,15 @@ export default function DocumentEditor({ documentId, newKind }) {
   const meta = KINDS[kind];
   const editable = (!document || document.status === 'draft') && Boolean(meta) && can(meta.permission);
   const showCost = can('catalog.view_cost_price');
-  const showSupplier = can('inventory.view_supplier') && kind !== 'write_off';
+  const bundleKind = isBundleKind(kind);
+  // A bundle moves goods inside the shop: no supplier, no invoice, no payment date.
+  const showSupplier = can('inventory.view_supplier') && kind !== 'write_off' && !bundleKind;
   const canManageSuppliers = can('inventory.manage_suppliers');
   const canPay = showCost && showSupplier && can('inventory.pay_supplier');
+  // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
+  const canPrice = can('catalog.change_product');
+  const [allPrices, setAllPrices] = useState(false);
+  const [markupRule, setMarkupRule] = useState({ percent: '', step: '0' });
 
   const applyDocument = useCallback(data => {
     const nextHeader = headerFromServer(data);
@@ -258,17 +299,43 @@ export default function DocumentEditor({ documentId, newKind }) {
   }, [dirty, editable]);
 
   const totals = useMemo(() => editorTotals(lines, kind), [lines, kind]);
+  const priceColumns = kind === 'intake' && (canPrice || lines.some(hasNewPrices));
+  const morePrices = priceColumns && (allPrices || lines.some(line => line.newPrices?.price_min || line.newPrices?.price_partner));
+  const pricesEditable = editable && canPrice;
+  const roundingCurrency = lines[0]?.currency || 'UZS';
 
   const updateLine = (key, field, value) => {
     setLines(current => current.map(line => (line.key === key ? { ...line, [field]: value } : line)));
     setProblemKeys(current => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); return next; });
+  };
+  const updatePrice = (key, field, value) => {
+    setLines(current => current.map(line => (line.key === key ? { ...line, newPrices: { ...line.newPrices, [field]: value } } : line)));
+    setProblemKeys(current => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); return next; });
+  };
+  // The markup tool: every line with a purchase price gets cost + percent as its new sale price.
+  const applyMarkup = () => {
+    const percent = numberInput(markupRule.percent, { signed: true });
+    if (percent === '' || percent === '-' || !Number.isFinite(Number(percent))) { toast.error('Ustama foizini kiriting.'); return; }
+    let priced = 0;
+    // The rounding steps are in the first line's currency; a line in the other currency is not rounded.
+    const next = lines.map(line => {
+      const step = line.currency === roundingCurrency ? markupRule.step : '0';
+      const price = line.costPrice !== '' ? priceFromMarkup(line.costPrice, percent, step) : '';
+      if (price === '') return line;
+      priced += 1;
+      return { ...line, newPrices: { ...line.newPrices, price_recommended: price } };
+    });
+    setLines(next);
+    if (priced) toast.success(`${priced} ta qatorga sotuv narxi hisoblandi. Hujjat yakunlanganda tovar narxi o‘zgaradi.`);
+    if (priced < lines.length) toast.error(`${lines.length - priced} ta qatorda kirim narxi yo‘q: sotuv narxi hisoblanmadi.`);
   };
   const removeLine = key => setLines(current => current.filter(line => line.key !== key));
   const pickVariant = (variant, { scanned = false } = {}) => {
     // Built outside the updater and merged against the newest rows, so two scans whose
     // lookups finish close together both land.
     const fresh = lineFromVariant(variant, kind);
-    setLines(current => addVariant(current, variant, kind, fresh).lines);
+    // A bundle document names one bundle: picking another replaces it instead of adding a row.
+    setLines(current => (bundleKind ? [fresh] : addVariant(current, variant, kind, fresh).lines));
     // A scanner sends the next code at once, so after a scan the cursor stays in the
     // search box; a product chosen by name moves the cursor to its quantity.
     if (!scanned) pendingFocus.current = { key: fresh.key, variantId: variant.id };
@@ -285,11 +352,13 @@ export default function DocumentEditor({ documentId, newKind }) {
     invoice_date: header.invoiceDate || null,
     payment_due_on: kind === 'intake' && showSupplier ? (header.paymentDueOn || null) : undefined,
     note: header.note.trim(),
-    lines: lines.map(line => linePayload(line, kind)),
+    lines: lines.map(line => linePayload(line, kind, { prices: canPrice })),
   });
 
   const report = problems => {
     setProblemKeys(new Set(problems.map(problem => problem.key).filter(Boolean)));
+    // A minimum above the new sale price is fixed in the minimum column: show it.
+    if (problems.some(problem => problem.field === 'priceMin')) setAllPrices(true);
     toast.error(problems[0].message);
   };
 
@@ -323,9 +392,12 @@ export default function DocumentEditor({ documentId, newKind }) {
   const onComplete = () => run('complete', async () => {
     const problems = lineProblems(lines, kind, { completing: true });
     if (problems.length) { report(problems); return; }
+    const bundleMessage = kind === 'assemble'
+      ? `${formatNumber(lines[0]?.quantity || 0, 3)} ta to‘plam yig‘iladi: tarkibidagi tovarlar ombordan chiqib, to‘plam o‘zi kirim bo‘ladi. Do‘kon mulki kamaymaydi — qiymat to‘plamga o‘tadi.`
+      : `${formatNumber(lines[0]?.quantity || 0, 3)} ta to‘plam ajratiladi: to‘plam ombordan chiqib, tarkibidagi tovarlar qaytadi. Do‘kon mulki kamaymaydi — qiymat tovarlarga qaytadi.`;
     const accepted = await confirm({
       title: `${meta.label} hujjatini yakunlash`,
-      message: kind === 'intake'
+      message: bundleKind ? bundleMessage : kind === 'intake'
         ? `${lines.length} ta qator omborga kirim qilinadi. Yakunlangan hujjat o‘zgarmaydi; xato bo‘lsa, qaytarish yoki hisobdan chiqarish hujjati bilan tuzatiladi.`
         : `${lines.length} ta qator ombordan chiqariladi. Yakunlangan hujjat o‘zgarmaydi; xato bo‘lsa, kirim hujjati bilan tuzatiladi.`,
       confirmText: 'Yakunlash',
@@ -337,7 +409,20 @@ export default function DocumentEditor({ documentId, newKind }) {
     if (!current || dirty) current = await save({ quiet: true });
     if (!current) return;
     completionKey.current ||= newKey();
-    const data = await documentsApi.complete(current.id, completionKey.current);
+    let data;
+    try {
+      data = await documentsApi.complete(current.id, completionKey.current);
+    } catch (error) {
+      // The recipe changed after the draft was written (F-12): nothing moved. Show what it
+      // would move now and let the person save the draft again before trying once more.
+      if (error?.status === 409 && error.data?.code === 'bundle_recipe_changed') {
+        completionKey.current = null;
+        if (error.data.document) applyDocument(error.data.document);
+        toast.error(error.data.detail || 'To‘plam tarkibi o‘zgargan.');
+        return;
+      }
+      throw error;
+    }
     completionKey.current = null;
     applyDocument(data);
     toast.success(`${data.display_number} yakunlandi. Ombor qoldig‘i yangilandi.`);
@@ -405,6 +490,12 @@ export default function DocumentEditor({ documentId, newKind }) {
   }
 
   const out = kind !== 'intake';
+  // The recipe changed after this draft was written (F-12): saving it again is what says the
+  // person has seen the new one, so "Qoralamani saqlash" stays available with nothing edited.
+  const recipeChanged = Boolean(document?.bundle?.changed);
+  // Taking a bundle apart may name which of its batches; assembling takes the components in
+  // their own order, so it has no batch column.
+  const batchColumn = out && kind !== 'assemble';
   const supplierOptions = [
     { value: '', label: kind === 'supplier_return' ? 'Ta’minotchini tanlang' : 'Ta’minotchisiz' },
     ...suppliers.map(supplier => ({ value: String(supplier.id), label: supplier.tax_id ? `${supplier.name} · STIR ${supplier.tax_id}` : supplier.name })),
@@ -444,7 +535,7 @@ export default function DocumentEditor({ documentId, newKind }) {
             </button>
           )}
           {editable && (
-            <button type="button" className="btn btn-secondary" onClick={onSave} disabled={Boolean(busy) || (document && !dirty)}>
+            <button type="button" className="btn btn-secondary" onClick={onSave} disabled={Boolean(busy) || (document && !dirty && !recipeChanged)}>
               <Save size={16} /> {busy === 'save' ? 'Saqlanmoqda…' : 'Qoralamani saqlash'}
             </button>
           )}
@@ -490,14 +581,14 @@ export default function DocumentEditor({ documentId, newKind }) {
             </div>
           </div>
         )}
-        {kind !== 'write_off' && (
+        {kind !== 'write_off' && !bundleKind && (
           <label style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Faktura (nakladnoy) raqami</span>
             <input className="input-field" value={header.invoiceNumber} maxLength={64}
               onChange={event => setHeader(current => ({ ...current, invoiceNumber: event.target.value }))} />
           </label>
         )}
-        {kind !== 'write_off' && (
+        {kind !== 'write_off' && !bundleKind && (
           <label style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Faktura sanasi</span>
             <input className="input-field" type="date" value={header.invoiceDate}
@@ -511,7 +602,7 @@ export default function DocumentEditor({ documentId, newKind }) {
               onChange={event => setHeader(current => ({ ...current, paymentDueOn: event.target.value }))} />
           </label>
         )}
-        <label style={{ display: 'grid', gap: 6, gridColumn: kind === 'write_off' ? '1 / -1' : undefined }}>
+        <label style={{ display: 'grid', gap: 6, gridColumn: kind === 'write_off' || bundleKind ? '1 / -1' : undefined }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{kind === 'write_off' ? 'Izoh (komissiya, sabab tafsiloti)' : 'Izoh'}</span>
           <input className="input-field" value={header.note} maxLength={2000}
             onChange={event => setHeader(current => ({ ...current, note: event.target.value }))} />
@@ -519,10 +610,41 @@ export default function DocumentEditor({ documentId, newKind }) {
       </div>
       )}
 
+      {bundleKind && (
+        <div className="glass-card" role="note" style={{ padding: '12px 18px' }}>
+          {kind === 'assemble'
+            ? 'To‘plamni tanlang va nechta yig‘ilishini yozing. Tarkibidagi tovarlar ombordan chiqadi, to‘plam o‘zi kirim bo‘ladi.'
+            : 'To‘plamni tanlang va nechtasi ajratilishini yozing. To‘plam ombordan chiqadi, tarkibidagi tovarlar qaytadi.'}
+          {' '}Tarkibni <Link to="/catalog/bundles">To‘plamlar</Link> sahifasida kiritasiz.
+        </div>
+      )}
+
       <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
         {editable && (
           <div style={{ padding: 14, borderBottom: '1px solid var(--border-color, rgba(148,163,184,0.25))' }}>
             <VariantSearchBox onPick={pickVariant} autoFocus={!documentId} />
+            {kind === 'intake' && pricesEditable && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }} data-testid="intake-price-tools">
+                {showCost && (
+                  <>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Sotuv narxi = kirim narxi +</span>
+                    <input className="input-field" inputMode="decimal" style={{ width: 80, padding: '6px 8px' }} value={markupRule.percent}
+                      aria-label="Ustama foizi" placeholder="25" onChange={event => setMarkupRule({ ...markupRule, percent: event.target.value })} />
+                    <span style={{ fontSize: 13 }}>%</span>
+                    <div style={{ minWidth: 170 }}>
+                      <CustomSelect value={markupRule.step} onChange={value => setMarkupRule({ ...markupRule, step: String(value) })} fullWidth
+                        aria-label="Yaxlitlash" options={(ROUNDING[roundingCurrency] || ROUNDING.UZS).map(option => ({ ...option, label: option.value === '0' ? option.label : `${option.label}, yuqoriga` }))} />
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={applyMarkup} disabled={!lines.length}>Hisoblash</button>
+                  </>
+                )}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginLeft: 'auto' }}>
+                  <input type="checkbox" checked={morePrices} onChange={event => setAllPrices(event.target.checked)}
+                    disabled={lines.some(line => line.newPrices?.price_min || line.newPrices?.price_partner)} />
+                  Minimal va hamkor narxini ham yozish
+                </label>
+              </div>
+            )}
           </div>
         )}
         <div className="table-responsive">
@@ -534,9 +656,12 @@ export default function DocumentEditor({ documentId, newKind }) {
                 {editable && <th>Omborda</th>}
                 <th>Miqdor</th>
                 {kind === 'intake' && showCost && <th>Kirim narxi</th>}
+                {priceColumns && <th>Sotuv narxi</th>}
+                {morePrices && <th>Minimal narx</th>}
+                {morePrices && <th>Hamkor narxi</th>}
                 {kind === 'intake' && <th>Partiya kodi</th>}
                 {kind === 'intake' && <th>Yaroqlilik</th>}
-                {out && <th>Partiya</th>}
+                {batchColumn && <th>Partiya</th>}
                 {kind === 'write_off' && <th>Sabab</th>}
                 {showCost && <th>{out ? 'Qiymat' : 'Summa'}</th>}
                 <th>Izoh</th>
@@ -545,7 +670,7 @@ export default function DocumentEditor({ documentId, newKind }) {
             </thead>
             <tbody>
               {!lines.length && (
-                <tr><td colSpan={12} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                <tr><td colSpan={15} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
                   {editable ? 'Tovarni qidiring yoki shtrix-kodini skanerlang.' : 'Qatorlar yo‘q.'}
                 </td></tr>
               )}
@@ -583,6 +708,18 @@ export default function DocumentEditor({ documentId, newKind }) {
                         ) : (line.costPrice ? moneyText(Math.round(Number(line.costPrice) * 100), line.currency) : '—')}
                       </td>
                     )}
+                    {priceColumns && (
+                      <NewPriceCell line={line} field="price_recommended" editable={pricesEditable} showCost={showCost}
+                        onChange={value => updatePrice(line.key, 'price_recommended', value)} />
+                    )}
+                    {morePrices && (
+                      <NewPriceCell line={line} field="price_min" editable={pricesEditable} showCost={false}
+                        onChange={value => updatePrice(line.key, 'price_min', value)} />
+                    )}
+                    {morePrices && (
+                      <NewPriceCell line={line} field="price_partner" editable={pricesEditable} showCost={false}
+                        onChange={value => updatePrice(line.key, 'price_partner', value)} />
+                    )}
                     {kind === 'intake' && (
                       <td>
                         {editable ? (
@@ -601,7 +738,7 @@ export default function DocumentEditor({ documentId, newKind }) {
                         ) : (line.expiresOn || '—')}
                       </td>
                     )}
-                    {out && (
+                    {batchColumn && (
                       <td>
                         {editable
                           ? <LineBatchSelect line={line} onChange={value => updateLine(line.key, 'batchId', value)} />
@@ -653,6 +790,16 @@ export default function DocumentEditor({ documentId, newKind }) {
           {kind === 'intake' && showCost && totals.profit && <span>Kutilgan daromad: <strong>{totalsText(totals.profit)}</strong></span>}
         </div>
       </div>
+
+      {bundleKind && (
+        <BundlePanel
+          bundle={document?.bundle || (lines.length ? { components: [] } : null)}
+          costs={document?.bundle_cost}
+          kind={kind}
+          status={document?.status}
+          currency={lines[0]?.currency || 'UZS'}
+        />
+      )}
 
       {document && (
         <DocumentPrintSheet

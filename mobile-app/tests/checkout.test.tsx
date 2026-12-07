@@ -8,6 +8,8 @@ import { request } from '../src/api/client';
 const mockClearCart = jest.fn();
 const mockQuote = { totalAmount: 23000, subtotalAmount: 23000, taxAmount: 0, settings: { is_vat_payer: false, vat_rate: '12.00', price_includes_vat: true }, warnings: [] as string[], warningKey: '[]' };
 jest.mock('../src/features/checkout/useRetailQuote', () => ({ useRetailQuote: () => ({ quote: mockQuote, error: '', loading: false, reload: async () => mockQuote }) }));
+// No promotion runs in this shop (F-11), so the screen asks for no quote and sends none.
+jest.mock('../src/features/cart/useDiscountPolicy', () => ({ useDiscountPolicy: () => ({ canDiscount: true, limit: null, promotionsRunning: 0 }) }));
 let mockOwner = true;
 let mockCustomer: any = null;
 jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: () => ({}), assertAuthScope: jest.fn() }));

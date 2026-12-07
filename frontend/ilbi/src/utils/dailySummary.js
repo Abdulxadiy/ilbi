@@ -29,8 +29,10 @@ export const COLUMN_GROUPS = [
       { key: 'cash', label: 'Naqd' },
       { key: 'card', label: 'Karta' },
       { key: 'debt', label: 'Nasiya' },
+      { key: 'bonus', label: 'Bonus bilan' },
       { key: 'debt_collected', label: 'Qaytgan qarz' },
       { key: 'discount', label: 'Chegirma' },
+      { key: 'promotion', label: 'Aksiya' },
     ],
   },
   {
@@ -56,9 +58,12 @@ export function periodProblem(dateFrom, dateTo) {
   return rangeProblem(dateFrom, dateTo, { maxDays: MAX_REPORT_DAYS });
 }
 
-/** Days on which anything happened. */
+/** Days on which anything happened. A figure the server did not send counts as nothing. */
 export function activeDays(days) {
-  return (days || []).filter(day => REPORT_COLUMNS.some(({ key }) => Number(day[key]) !== 0));
+  return (days || []).filter(day => REPORT_COLUMNS.some(({ key }) => {
+    const value = Number(day[key]);
+    return Number.isFinite(value) && value !== 0;
+  }));
 }
 
 export function reportFileName(dateFrom, dateTo, currency) {

@@ -2,7 +2,7 @@ import { rangeFileName, rangeLabel, type DayRange } from '../../domain/dateRange
 import type { ExcelFile } from '../reports/excelFile';
 import { saleStatuses } from './model';
 
-const PAYMENTS: Record<string, string> = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
+const PAYMENTS: Record<string, string> = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya', mixed: 'Aralash' };
 
 /**
  * The owner's sales Excel from the list's own query (search, filters and days, never the page):

@@ -37,6 +37,14 @@ LIVE_ONLY_PREFIXES = (
     "analytics/stock/",
     "inventory/stock-norms/",
     "inventory/deficits/",
+    # Price history and revaluation (F-13): the history lives on the server only.
+    "catalog/prices/",
+    # Bundle recipes (F-12) live on the server only, like the documents that assemble them.
+    "catalog/bundles/",
+    # Promotions (F-11) are managed on the server; the till's sales/pos-promotions/ stays local.
+    "sales/promotions/",
+    # Bonus points (F-10): tiers, balances and the till's lookup all live on the server.
+    "sales/bonus/",
     "internal/",
 )
 
@@ -161,6 +169,18 @@ class DesktopMiddleware:
 
                 if Counterparty.objects.filter(pk=body["counterparty_id"], target_tenant__isnull=False).exists():
                     return JsonResponse({"detail": "B2B savdo uchun ikki do‘konning jonli tasdig‘i kerak."}, status=409)
+            if path == "sales/" and isinstance(body.get("payments"), dict) and body["payments"].get("bonus"):
+                # Bonus balances live on the server only (F-10), so a receipt paid with points
+                # is rung up live. Anything already waiting in the queue goes first, as for
+                # the other live-only actions.
+                from .models import LocalOperation
+
+                if LocalOperation.objects.exclude(status="done").exists():
+                    return JsonResponse(
+                        {"detail": "Bonus bilan to‘lash jonli serverda bajariladi. Avval mahalliy navbatni sinxronlang."},
+                        status=409,
+                    )
+                return self.proxy(request, path, enrolled=True)
             with transaction.atomic(), record_changes() as changes:
                 occurred = timezone.now()
                 clock_token = event_time.set(occurred)

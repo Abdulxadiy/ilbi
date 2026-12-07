@@ -15,7 +15,9 @@ from django.utils import timezone
 
 from apps.cashbox.models import CashExpense
 from apps.inventory.models import BatchAllocation, StockMovement, SupplierLedgerEntry
+from apps.sales import payments
 from apps.sales.discounts import item_discount_amount
+from apps.sales.promotions import item_promotion_amount
 from apps.sales.models import DebtPayment, Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression
 
@@ -33,8 +35,8 @@ SALE_STATUSES = (
     Sale.STATUS_B2B_RETURN_PENDING,
 )
 MONEY_COLUMNS = (
-    "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt",
-    "debt_collected", "discount", "gross_profit", "expenses", "write_offs", "net_profit",
+    "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt", "bonus",
+    "debt_collected", "discount", "promotion", "gross_profit", "expenses", "write_offs", "net_profit",
 )
 # Column labels in the order a shop reads a day (also the Excel headers).
 LABELS = {
@@ -48,8 +50,10 @@ LABELS = {
     "cash": "Naqd",
     "card": "Karta",
     "debt": "Nasiya",
+    "bonus": "Bonus bilan",
     "debt_collected": "Qaytgan qarz",
     "discount": "Chegirma",
+    "promotion": "Aksiya",
     "gross_profit": "Yalpi foyda",
     "expenses": "Xarajat",
     "write_offs": "Hisobdan chiqarildi (tannarx)",
@@ -58,9 +62,11 @@ LABELS = {
 NOTES = [
     ("Savdo", "Kun ichidagi cheklar summasi, keyin qaytarilgan tovarlarsiz. Bosh sahifadagi savdo bilan bir xil hisoblanadi."),
     ("Qaytarildi", "Shu kuni sotilib, keyin qaytarilgan (bekor qilingan) tovarlar summasi. Savdo + Qaytarildi = kun ichida sotilgan."),
-    ("Naqd, Karta, Nasiya", "Savdoning to‘lov turlari bo‘yicha bo‘linishi."),
+    ("Naqd, Karta, Nasiya, Bonus bilan", "Savdoning to‘lov turlari bo‘yicha bo‘linishi; to‘rtta ustun savdoga teng."),
+    ("Bonus bilan", "Cheklarning mijoz bonus ballari bilan to‘langan qismi. Tovar sotilgan, lekin bu pul kassaga tushmagan."),
     ("Qaytgan qarz", "Mijozlar shu kuni to‘lagan nasiya (tuzatishlarsiz)."),
     ("Chegirma", "Shu kuni sotilgan tovarlarga kassada berilgan chegirma, keyin qaytarilganlari ayirilgan. Savdo va foyda allaqachon chegirmadan keyingi summada: chegirma ulardan yana ayirilmaydi."),
+    ("Aksiya", "Shu kuni aksiyalar (sovg‘a tovar, foizli aksiya) tushirgan summa, keyin qaytarilganlari ayirilgan. U ham savdo va foydadan allaqachon ayirilgan."),
     ("Yalpi foyda", "Savdo summasidan (QQSsiz) sotilgan tovarlar tannarxi ayirilgan."),
     ("Xarajat", "Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda."),
     ("Hisobdan chiqarildi", "Buzilgan, muddati o‘tgan tovarlar tannarxi. Inventarizatsiya farqlari kirmaydi."),
@@ -145,9 +151,21 @@ def line_profit():
     return F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity") - line_cost()
 
 
+def paid_by_kind(sales):
+    """``{"cash": Sum, "card": Sum, "debt": Sum, "bonus": Sum}`` of ``sales`` by how it was
+    paid; a mixed receipt (F-04) is shared by what is left of its parts, bonus points
+    (F-10) included, so the four add up to the day's sales."""
+    return {kind: Sum(payments.paid_share(kind, sales, prefix="sale__")) for kind in payments.PART_KINDS}
+
+
 def line_discount():
     """What came off at the till (F-03), for the goods that stayed sold."""
     return F("active_quantity") * Coalesce(item_discount_amount(), Value(ZERO)) / F("quantity")
+
+
+def line_promotion():
+    """What promotions took off a line, for the goods that stayed sold."""
+    return F("active_quantity") * Coalesce(item_promotion_amount(), Value(ZERO)) / F("quantity")
 
 
 def returned_lines(tenant, currency, since, until):
@@ -197,14 +215,16 @@ class DailySummaryService:
         for row in receipts:
             add(row["day"], "receipts", row["count"])
         lines = counted_lines(tenant, currency, since, until)
-        for row in lines.values("sale__payment_type", day=_local_day("sale__created_at")).annotate(
+        for row in lines.values(day=_local_day("sale__created_at")).annotate(
             revenue=Sum(line_sales()), profit=Sum(line_profit()), discount=Sum(line_discount()),
+            promotion=Sum(line_promotion()), **paid_by_kind(line_sales()),
         ):
             add(row["day"], "sales", row["revenue"])
             add(row["day"], "gross_profit", row["profit"])
             add(row["day"], "discount", row["discount"])
-            if row["sale__payment_type"] in (Sale.PAYMENT_CASH, Sale.PAYMENT_CARD, Sale.PAYMENT_DEBT):
-                add(row["day"], row["sale__payment_type"], row["revenue"])
+            add(row["day"], "promotion", row["promotion"])
+            for kind in payments.PART_KINDS:
+                add(row["day"], kind, row[kind])
 
         # Goods sold that day and returned later.
         returned = (

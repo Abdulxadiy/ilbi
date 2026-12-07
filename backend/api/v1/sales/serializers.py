@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin
+from apps.sales import payments
 from apps.sales.document_identity import document_party, document_store, public_receipt_snapshot
 from apps.sales.models import (
     Counterparty,
@@ -215,6 +216,59 @@ class SaleDiscountSerializer(serializers.Serializer):
     total_before = serializers.DecimalField(max_digits=16, decimal_places=2)
 
 
+class PromotionEffectSerializer(serializers.Serializer):
+    """One promotion on a line or a receipt (F-11): ``off`` came off the price base."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    kind = serializers.ChoiceField(choices=["gift", "percent"])
+    off = serializers.DecimalField(max_digits=14, decimal_places=2)
+    free_quantity = serializers.DecimalField(max_digits=14, decimal_places=3, allow_null=True)
+    percent = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
+
+
+class LinePromotionSerializer(serializers.Serializer):
+    """A line's promotions as sold: what came off its base and what the customer did not pay."""
+
+    off = serializers.DecimalField(max_digits=14, decimal_places=2)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    items = PromotionEffectSerializer(many=True)
+
+
+class SalePromotionSerializer(serializers.Serializer):
+    """A receipt's promotions: each one's total, and what the customer did not pay in all."""
+
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    items = PromotionEffectSerializer(many=True)
+
+
+class SaleBonusSerializer(serializers.Serializer):
+    """A receipt's bonus points (F-10): what it was paid with, and what it earned."""
+
+    spent = serializers.DecimalField(max_digits=14, decimal_places=2)
+    earned = serializers.DecimalField(max_digits=14, decimal_places=2)
+    balance_after = serializers.DecimalField(max_digits=14, decimal_places=2)
+    percent = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
+    rule_name = serializers.CharField(allow_blank=True)
+
+
+class PromotionClaimSerializer(serializers.Serializer):
+    """One row of the till's promotion quote, sent back with the sale (F-11)."""
+
+    promotion = serializers.IntegerField(min_value=1)
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    kind = serializers.ChoiceField(choices=["gift", "percent"])
+    variant = serializers.IntegerField(min_value=1)
+    off = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
+    free_quantity = serializers.DecimalField(
+        max_digits=14, decimal_places=3, min_value=Decimal("0.001"), required=False, allow_null=True
+    )
+    percent = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("99.99"), required=False,
+        allow_null=True,
+    )
+
+
 class ReceiptProductSerializer(serializers.ModelSerializer):
     product_variant_name = serializers.CharField(source="receipt_product.product_variant_name", read_only=True)
     product_name = serializers.CharField(source="receipt_product.product_name", read_only=True)
@@ -231,6 +285,7 @@ class SaleItemOutputSerializer(SensitiveCostSerializerMixin, ReceiptProductSeria
         source="product_snapshot.version", read_only=True, default=None, allow_null=True
     )
     discount = LineDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
+    promotion = LinePromotionSerializer(source="promotion_snapshot", read_only=True, allow_null=True)
 
     class Meta:
         model = SaleItem
@@ -252,6 +307,7 @@ class SaleItemOutputSerializer(SensitiveCostSerializerMixin, ReceiptProductSeria
             "total_price",
             "net_amount", "tax_amount", "tax_rate",
             "discount",
+            "promotion",
             "status",
             "voided_quantity",
             "b2b_accepted_quantity",
@@ -271,6 +327,11 @@ class SaleOutputSerializer(serializers.ModelSerializer):
     counterparty_phone = serializers.SerializerMethodField()
     b2b_target_tenant_name = serializers.SerializerMethodField()
     discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
+    promotion = SalePromotionSerializer(source="promotion_snapshot", read_only=True, allow_null=True)
+    bonus = SaleBonusSerializer(source="bonus_snapshot", read_only=True, allow_null=True)
+    # F-04: {"cash": "...", "card": "...", "debt": "..."} with the kinds the receipt used.
+    payment_parts = serializers.SerializerMethodField()
+    payment_type_display = serializers.SerializerMethodField()
     items = SaleItemOutputSerializer(many=True, read_only=True)
 
     class Meta:
@@ -292,9 +353,13 @@ class SaleOutputSerializer(serializers.ModelSerializer):
             "total_amount",
             "subtotal_amount", "tax_amount", "receipt_snapshot",
             "discount",
+            "promotion",
+            "bonus",
             "refunded_amount",
             "net_amount",
             "payment_type",
+            "payment_type_display",
+            "payment_parts",
             "status",
             "b2b_target_tenant",
             "b2b_target_tenant_name",
@@ -307,6 +372,12 @@ class SaleOutputSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_payment_parts(self, obj) -> dict:
+        return payments.parts_text(payments.sale_parts(obj))
+
+    def get_payment_type_display(self, obj) -> str:
+        return payments.label(obj)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -347,11 +418,25 @@ class SaleCreateItemInputSerializer(serializers.Serializer):
     discount = DiscountInputSerializer(required=False, allow_null=True)
 
 
+class SalePaymentPartsSerializer(serializers.Serializer):
+    """F-04: how a mixed receipt is split; the parts add up to the receipt's total.
+
+    ``bonus`` is the customer's points (F-10): a receipt with one stays "mixed" even when
+    the points cover all of it."""
+
+    cash = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+    card = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+    debt = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+    bonus = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+
+
 class SaleCreateInputSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     expected_tax_settings = serializers.JSONField(required=False)
     items = SaleCreateItemInputSerializer(many=True)
-    payment_type = serializers.ChoiceField(choices=["cash", "card", "debt"], default="cash")
+    payment_type = serializers.ChoiceField(choices=["cash", "card", "debt", "mixed"], default="cash")
+    # Only with payment_type "mixed".
+    payments = SalePaymentPartsSerializer(required=False, allow_null=True)
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
     is_partner_sale = serializers.BooleanField(default=False)
     idempotency_key = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
@@ -360,9 +445,21 @@ class SaleCreateInputSerializer(serializers.Serializer):
     allow_over_limit = serializers.BooleanField(default=False)
     # F-03: a discount on the whole receipt, shared among the lines.
     discount = DiscountInputSerializer(required=False, allow_null=True)
+    # F-11: the till's promotion quote, sent back as it was shown ([] when none applied).
+    # Left out, the sale gets no promotions (apps that predate them).
+    promotions = PromotionClaimSerializer(many=True, required=False, allow_null=True, max_length=200)
 
     def validate(self, attrs):
-        if 'debt_due_date' in attrs and attrs['payment_type'] != 'debt':
+        mixed = attrs['payment_type'] == 'mixed'
+        parts = attrs.get('payments') or {}
+        if mixed and not any(parts.values()):
+            raise serializers.ValidationError(
+                {'payments': 'Aralash to‘lovda naqd, karta, nasiya yoki bonus summasi kiritilishi kerak.'}
+            )
+        if not mixed and parts:
+            raise serializers.ValidationError({'payments': 'To‘lov qismlari faqat aralash to‘lovda yuboriladi.'})
+        on_credit = attrs['payment_type'] == 'debt' or (mixed and parts.get('debt'))
+        if 'debt_due_date' in attrs and not on_credit:
             raise serializers.ValidationError({'debt_due_date': 'Qaytarish sanasi faqat nasiya savdosida belgilanadi.'})
         return attrs
 
@@ -470,6 +567,7 @@ class NotificationOutputSerializer(serializers.ModelSerializer):
 
 class PublicReceiptItemSerializer(ReceiptProductSerializer):
     discount = LineDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
+    promotion = LinePromotionSerializer(source="promotion_snapshot", read_only=True, allow_null=True)
 
     class Meta:
         model = SaleItem
@@ -486,6 +584,7 @@ class PublicReceiptItemSerializer(ReceiptProductSerializer):
             "total_price",
             "net_amount", "tax_amount", "tax_rate",
             "discount",
+            "promotion",
         ]
         read_only_fields = fields
 
@@ -495,9 +594,12 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
     store_address = serializers.SerializerMethodField()
     store_phone = serializers.SerializerMethodField()
     receipt_snapshot = serializers.SerializerMethodField()
-    payment_type_display = serializers.CharField(source="get_payment_type_display", read_only=True)
+    payment_type_display = serializers.SerializerMethodField()
+    payment_parts = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
+    promotion = SalePromotionSerializer(source="promotion_snapshot", read_only=True, allow_null=True)
+    bonus = SaleBonusSerializer(source="bonus_snapshot", read_only=True, allow_null=True)
     items = serializers.SerializerMethodField()
 
     class Meta:
@@ -511,16 +613,25 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
             "total_amount",
             "subtotal_amount", "tax_amount", "receipt_snapshot",
             "discount",
+            "promotion",
+            "bonus",
             "refunded_amount",
             "net_amount",
             "payment_type",
             "payment_type_display",
+            "payment_parts",
             "status",
             "status_display",
             "created_at",
             "items",
         ]
         read_only_fields = fields
+
+    def get_payment_type_display(self, obj) -> str:
+        return payments.label(obj)
+
+    def get_payment_parts(self, obj) -> dict:
+        return payments.parts_text(payments.sale_parts(obj))
 
     def get_items(self, obj) -> list[dict]:
         return sorted(PublicReceiptItemSerializer(obj.items.all(), many=True).data, key=lambda item: item["id"])
@@ -598,6 +709,13 @@ class PosSettingsOutputSerializer(serializers.Serializer):
     # line (null: no limit, the shop owner).
     can_give_discount = serializers.BooleanField()
     discount_limit_percent = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
+    # How many promotions run today (F-11): the till quotes the cart only when there are some.
+    promotions_running = serializers.IntegerField()
+    # Bonus points (F-10): whether this user may pay with them, how many tiers earn them
+    # today, and how much of a receipt they may cover.
+    can_use_bonus = serializers.BooleanField()
+    bonus_rules_running = serializers.IntegerField()
+    bonus_max_spend_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
 
 
 class CartAlertItemSerializer(serializers.Serializer):

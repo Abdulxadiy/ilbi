@@ -3,6 +3,8 @@ from .product_model import Product, ProductImage
 from .product_variant_model import ProductVariant
 
 from .import_model import CatalogImportJob
+from .price_change_model import PriceChange
+from .bundle_model import BundleRecipe, BundleRecipeLine
 
 __all__ = [
     "Category",
@@ -10,4 +12,7 @@ __all__ = [
     "ProductImage",
     "ProductVariant",
     "CatalogImportJob",
+    "PriceChange",
+    "BundleRecipe",
+    "BundleRecipeLine",
 ]
