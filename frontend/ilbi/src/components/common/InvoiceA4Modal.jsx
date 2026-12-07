@@ -18,6 +18,7 @@ import { useTenant } from '../../context/TenantContext';
 import { numberToWordsUzbek } from '../../utils/numberToWordsUzbek';
 import { formatNumber, formatDateTime } from '../../utils/displayFormat';
 import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
+import { paymentParts, saleHasDebt } from '../../utils/paymentLabels.js';
 
 /**
  * Print A4 invoice in a clean, fully isolated hidden iframe.
@@ -462,7 +463,9 @@ export default function InvoiceA4Modal({
   const dateFormatted = `${dateObj.getDate()}-${monthsUz[dateObj.getMonth()]} ${dateObj.getFullYear()}-yil`;
   const timeFormatted = `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
 
-  const isDebt = String(sale.payment_type || '').toLowerCase() === 'debt';
+  const isMixed = String(sale.payment_type || '').toLowerCase() === 'mixed';
+  // A mixed receipt (F-04) with a credit part is a credit invoice too.
+  const isDebt = saleHasDebt(sale);
   const isPartner = Boolean(sale.is_partner_sale);
 
   // Dynamic Document Title based on business type
@@ -479,6 +482,9 @@ export default function InvoiceA4Modal({
 
   const paymentTypeLabel = (() => {
     const p = String(sale.payment_type || 'cash').toLowerCase();
+    if (isMixed) {
+      return `Aralash: ${paymentParts(sale).map((part) => `${part.label.toLowerCase()} ${formatNumber(part.amount)} ${String(sale.currency || 'UZS').toUpperCase()}`).join(', ')}`;
+    }
     if (p === 'debt') return 'Nasiya (Qarz hisobiga — to‘lov muddati shartnoma bo‘yicha)';
     if (isPartner && p === 'cash') return 'To‘langan: Naqd pul (Ulgurji 1-Narx / Hamkor savdosi)';
     if (isPartner && p === 'card') return 'To‘langan: Bank plastik kartasi (Ulgurji 1-Narx)';

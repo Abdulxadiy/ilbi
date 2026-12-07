@@ -41,6 +41,7 @@
     "test:movement-filters": "node tests/movementFilters.browser.mjs",
     "test:debt-journal": "node tests/debtJournal.browser.mjs",
     "test:discount": "node tests/discount.browser.mjs",
+    "test:mixed-payment": "node tests/mixedPayment.browser.mjs",
     "test:counterparty-import": "node tests/counterpartyImport.browser.mjs",
     "test:workspace": "node tests/workspace.browser.mjs",
     "test:selections": "node tests/selectionDialogs.browser.mjs",

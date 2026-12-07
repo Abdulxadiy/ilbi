@@ -27,6 +27,7 @@ import {
   User,
   UserCheck,
   UserX,
+  Split,
 } from 'lucide-react';
 import { catalogApi, salesApi, tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
@@ -40,6 +41,9 @@ import PriceInput from '../components/common/PriceInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
 import DebtLimitNote, { DebtLimitFigures } from '../components/sales/DebtLimitNote';
 import DiscountEditor, { AddDiscountButton } from '../components/sales/DiscountEditor';
+import MixedPaymentFields from '../components/pos/MixedPaymentFields';
+import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
+import { saleHasDebt } from '../utils/paymentLabels';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { useToast } from '../context/ToastContext';
 import { useAlert, useConfirm } from '../context/ConfirmContext';
@@ -117,6 +121,8 @@ export default function POS() {
 
   // Checkout Modal State
   const [paymentMethod, setPaymentMethod, resetPaymentMethod] = useAccountDraft('checkout_method', 'CASH');
+  // F-04: the parts of a receipt paid partly in cash, by card and on credit.
+  const [mixedParts, setMixedParts, resetMixedParts] = useAccountDraft('checkout_mixed_parts', EMPTY_PARTS);
   const [paidAmountUZS, setPaidAmountUZS, resetPaidUZS] = useAccountDraft('checkout_paid_uzs', '');
   const [paidAmountUSD, setPaidAmountUSD, resetPaidUSD] = useAccountDraft('checkout_paid_usd', '');
   const [counterpartySearch, setCounterpartySearch, resetCounterpartySearch] = useAccountDraft('checkout_search', '');
@@ -408,6 +414,7 @@ export default function POS() {
       resetReceiptDiscount();
       reportEmptiedCart('cleared', cleared);
       resetPaymentMethod();
+      resetMixedParts();
       resetPaidUZS();
       resetPaidUSD();
       resetCounterpartySearch();
@@ -446,6 +453,11 @@ export default function POS() {
     [discountLines, activeReceiptDiscount, receiptSettings, discountLimit]
   );
   const cartTotalUZS = discountPlan.total;
+  const isMixed = paymentMethod === 'MIXED';
+  const mixedPlan = useMemo(() => mixedPaymentPlan(mixedParts, cartTotalUZS), [mixedParts, cartTotalUZS]);
+  // Credit needs a customer, whether the whole receipt or a part of it is on credit.
+  const creditAmount = paymentMethod === 'DEBT' ? cartTotalUZS : isMixed ? mixedPlan.debt : 0;
+  const needsCustomer = creditAmount > 0 || paymentMethod === 'DEBT';
 
   const cartTotalUSD = useMemo(
     () =>
@@ -609,8 +621,16 @@ export default function POS() {
       toast.error('USD narxli mahsulotni POS savdosiga qo‘shib bo‘lmaydi.');
       return;
     }
-    if (paymentMethod === 'DEBT' && !selectedCounterparty) {
+    if (isMixed && mixedPlan.problem) {
+      toast.error(`Aralash to‘lov: ${mixedPlan.problem}`);
+      return;
+    }
+    if (needsCustomer && !selectedCounterparty) {
       toast.warning('Nasiya uchun kontragent (mijoz)ni tanlash majburiy');
+      return;
+    }
+    if (isMixed && (selectedCounterpartyRow?.target_tenant || selectedCounterpartyRow?.target_tenant_name)) {
+      toast.error('B2B savdo bitta to‘lov turida rasmiylashtiriladi.');
       return;
     }
     if (discountPlan.problem) {
@@ -642,10 +662,11 @@ export default function POS() {
       if (!receiptSettings) throw new Error('Soliq sozlamalarini yuklash uchun to‘lov oynasini qayta oching.');
       const salePayload = {
         expected_tax_settings: taxExpectation(receiptSettings),
-        payment_type: paymentMethod.toLowerCase(), // 'cash' | 'card' | 'debt'
+        payment_type: paymentMethod.toLowerCase(), // 'cash' | 'card' | 'debt' | 'mixed'
+        ...(isMixed ? { payments: mixedPlan.payload } : {}),
         is_partner_sale: isPartnerSale,
         counterparty_id: selectedCounterparty ? parseInt(selectedCounterparty, 10) : null,
-        ...(paymentMethod === 'DEBT' ? { debt_due_date: debtDueDate || null } : {}),
+        ...(creditAmount > 0 ? { debt_due_date: debtDueDate || null } : {}),
         items: cart.map((i) => {
           const discount = discountPayload(i.discount);
           return {
@@ -677,6 +698,7 @@ export default function POS() {
       resetReceiptDiscount();
       writeCartWatch(accountId, tenantId, []);
       resetPaymentMethod();
+      resetMixedParts();
       resetPaidUZS();
       resetPaidUSD();
       resetCounterpartySearch();
@@ -1812,11 +1834,12 @@ export default function POS() {
             <label id="pos-tolov-usuli-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
               To‘lov Usuli
             </label>
-            <div role="group" aria-labelledby="pos-tolov-usuli-label" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            <div role="group" aria-labelledby="pos-tolov-usuli-label" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
               {[
                 { id: 'CASH', label: 'Naqd Pul', icon: Banknote },
                 { id: 'CARD', label: 'Bank Karta', icon: CreditCard },
                 { id: 'DEBT', label: 'Nasiya / Qarz', icon: Receipt },
+                { id: 'MIXED', label: 'Aralash', icon: Split },
               ].map((m) => {
                 const active = paymentMethod === m.id;
                 const Icon = m.icon;
@@ -1824,6 +1847,8 @@ export default function POS() {
                   <button
                     key={m.id}
                     type="button"
+                    aria-pressed={active}
+                    data-testid={`payment-${m.id.toLowerCase()}`}
                     onClick={() => setPaymentMethod(m.id)}
                     style={{
                       padding: '12px 10px',
@@ -1854,21 +1879,21 @@ export default function POS() {
                   id="pos-counterparty-label"
                   style={{
                     fontSize: 13,
-                    fontWeight: paymentMethod === 'DEBT' ? 700 : 500,
-                    color: paymentMethod === 'DEBT' && !selectedCounterparty ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                    fontWeight: needsCustomer ? 700 : 500,
+                    color: needsCustomer && !selectedCounterparty ? 'var(--accent-amber)' : 'var(--text-secondary)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
                   }}
                 >
                   <span>
-                    {paymentMethod === 'DEBT'
+                    {needsCustomer
                       ? 'Kontragent (Nasiya qarzdor mijoz) *'
                       : isPartnerSale
                       ? 'Hamkor Do‘kon / Kontragent (1-Narx xaridori)'
                       : 'Mijoz / Hamkor biriktirish (Ixtiyoriy)'}
                   </span>
-                  {paymentMethod === 'DEBT' && !selectedCounterparty && (
+                  {needsCustomer && !selectedCounterparty && (
                     <span
                       style={{
                         fontSize: 10.5,
@@ -1900,7 +1925,7 @@ export default function POS() {
                     background: 'var(--bg-input, rgba(255, 255, 255, 0.04))',
                     border: isPartnerSale
                       ? '1px solid var(--accent-emerald)'
-                      : paymentMethod === 'DEBT'
+                      : needsCustomer
                       ? '1px solid var(--primary)'
                       : '1px solid var(--border-card)',
                     display: 'flex',
@@ -2004,14 +2029,14 @@ export default function POS() {
                   searchLoading={counterpartyList.loading}
                   icon={User}
                   placeholder={
-                    paymentMethod === 'DEBT'
+                    needsCustomer
                       ? 'Mijozni tanlang (Majburiy)...'
                       : isPartnerSale
                       ? 'Hamkor do‘kon / sherikni tanlang...'
                       : 'Oddiy chakana xaridor (Biriktirilmagan)'
                   }
                   options={[
-                    ...(paymentMethod !== 'DEBT'
+                    ...(!needsCustomer
                       ? [
                           {
                             value: '',
@@ -2041,7 +2066,7 @@ export default function POS() {
                   }
                   fullWidth
                   style={{
-                    ...(paymentMethod === 'DEBT' && !selectedCounterparty
+                    ...(needsCustomer && !selectedCounterparty
                       ? { border: '1px solid var(--accent-amber)', background: 'rgba(245, 158, 11, 0.04)' }
                       : isPartnerSale
                       ? { border: '1px solid var(--accent-emerald)' }
@@ -2052,11 +2077,14 @@ export default function POS() {
             </div>
           )}
 
-          {paymentMethod === 'DEBT' && selectedCounterparty && (
+          {isMixed && (
+            <MixedPaymentFields parts={mixedParts} onChange={setMixedParts} total={cartTotalUZS} plan={mixedPlan} />
+          )}
+          {needsCustomer && selectedCounterparty && (
             <DebtDueDateField value={debtDueDate} onChange={setDebtDueDate} />
           )}
-          {paymentMethod === 'DEBT' && selectedCounterparty && (
-            <DebtLimitNote customer={selectedCounterpartyRow} saleTotal={cartTotalUZS} />
+          {needsCustomer && selectedCounterparty && (
+            <DebtLimitNote customer={selectedCounterpartyRow} saleTotal={creditAmount} />
           )}
 
           {/* DUAL-CURRENCY SPLIT VIEW (USD on Left, UZS on Right with vertical divider line) */}
@@ -2593,7 +2621,7 @@ export default function POS() {
             {/* A4 Invoice only for Debt or Partner/Counterparty/B2B sales */}
             {(completedSales || []).some(
               (s) =>
-                (s.payment_type || '').toLowerCase() === 'debt' ||
+                saleHasDebt(s) ||
                 Boolean(s.is_partner_sale) ||
                 Boolean(s.counterparty) ||
                 Boolean(s.counterparty_name) ||

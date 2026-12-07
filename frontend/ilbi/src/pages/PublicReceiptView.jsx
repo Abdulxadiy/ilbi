@@ -14,6 +14,7 @@ import { salesApi } from '../api/client';
 import IlbiLogo from '../components/common/IlbiLogo';
 import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
 import { itemDiscountView, saleDiscountView } from '../utils/discounts.js';
+import { debtPart, saleHasDebt } from '../utils/paymentLabels.js';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
 import { saveSharedDocument } from '../utils/documentShare';
@@ -103,7 +104,9 @@ export default function PublicReceiptView() {
   const storeAddress = config.version ? config.store_address : receipt.store_address;
   const storePhone = config.version ? config.receipt_phone : receipt.store_phone;
   const items = receipt.items || [];
-  const isDebt = receipt.payment_type === 'debt';
+  // F-04: a mixed receipt with a credit part was partly given on credit.
+  const isDebt = saleHasDebt(receipt);
+  const isPartlyDebt = isDebt && receipt.payment_type === 'mixed';
   const isVoided = receipt.status === 'voided';
 
   return (
@@ -221,7 +224,7 @@ export default function PublicReceiptView() {
             ) : isDebt ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 8, background: '#fffbeb', color: '#b45309', fontWeight: 700, fontSize: 13, border: '1px solid #fde68a' }}>
                 <CreditCard size={15} />
-                <span>Nasiya (Qarz) ga berilgan</span>
+                <span>{isPartlyDebt ? `Qisman nasiyaga berilgan (${formatNumber(debtPart(receipt))} ${cur})` : 'Nasiya (Qarz) ga berilgan'}</span>
               </span>
             ) : (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 8, background: '#f0fdf4', color: '#16a34a', fontWeight: 700, fontSize: 13, border: '1px solid #bbf7d0' }}>

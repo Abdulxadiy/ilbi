@@ -9,6 +9,7 @@ import ReceiptItemCodes from './ReceiptItemCodes';
 import { receiptShareURL } from '../../utils/documentShare';
 import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
 import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
+import { paymentParts } from '../../utils/paymentLabels.js';
 
 /**
  * High-resolution QR Code generator optimized for thermal printer heads (203 DPI)
@@ -407,6 +408,7 @@ export default function ReceiptSlip({
     const t = String(type || 'cash').toLowerCase();
     if (t === 'card') return 'BANK KARTASI';
     if (t === 'debt') return 'NASIYA (QARZ)';
+    if (t === 'mixed') return 'ARALASH';
     return 'NAQD PUL';
   };
 
@@ -529,6 +531,13 @@ export default function ReceiptSlip({
                   {formatPaymentType(sale?.payment_type)}
                 </span>
               </div>
+              {/* F-04: a receipt split between cash, card and credit prints each part. */}
+              {(String(sale?.payment_type || '').toLowerCase() === 'mixed' ? paymentParts(sale) : []).map((part) => (
+                <div key={part.kind} data-testid={`receipt-part-${part.kind}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingLeft: 8 }}>
+                  <span>{part.label}:</span>
+                  <span style={{ fontWeight: 600 }}>{formatMoney(part.amount, cur)}</span>
+                </div>
+              ))}
             </div>
 
             {/* Separator */}

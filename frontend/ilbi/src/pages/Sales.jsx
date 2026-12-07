@@ -29,7 +29,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
-import { paymentTypeLabel } from '../utils/paymentLabels';
+import { paymentParts, paymentTypeLabel, saleHasDebt } from '../utils/paymentLabels';
 import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
 import { itemDiscountView, voidRefund } from '../utils/discounts.js';
 import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
@@ -451,6 +451,7 @@ export default function Sales() {
                 { value: 'cash', label: 'Naqd pul' },
                 { value: 'card', label: 'Plastik karta' },
                 { value: 'debt', label: 'Nasiya / Qarz' },
+                { value: 'mixed', label: 'Aralash' },
               ]}
               size="md"
               style={{ minWidth: 160 }}
@@ -659,9 +660,14 @@ export default function Sales() {
                               #{s.receipt_number || s.id}
                             </td>
                             <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                              <span style={{ fontSize: 12, fontWeight: 600 }}>
+                              <span style={{ fontSize: 12, fontWeight: 600 }} title={s.payment_type_display || undefined}>
                                 {paymentTypeLabel(s.payment_type || s.payment_method)}
                               </span>
+                              {(s.payment_type || '').toLowerCase() === 'mixed' && (
+                                <span data-testid="sale-payment-parts" style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)' }}>
+                                  {paymentParts(s).map((part) => `${part.label} ${formatNumber(part.amount)}`).join(' · ')}
+                                </span>
+                              )}
                             </td>
                             <td
                               style={{
@@ -737,7 +743,7 @@ export default function Sales() {
                                   <span>Chek</span>
                                 </button>
 
-                                {((s.payment_type || '').toLowerCase() === 'debt' ||
+                                {(saleHasDebt(s) ||
                                   Boolean(s.is_partner_sale) ||
                                   Boolean(s.counterparty) ||
                                   Boolean(s.counterparty_name) ||
@@ -977,7 +983,7 @@ export default function Sales() {
               </button>
 
               {selectedSaleDetail &&
-                ((selectedSaleDetail.payment_type || '').toLowerCase() === 'debt' ||
+                (saleHasDebt(selectedSaleDetail) ||
                   Boolean(selectedSaleDetail.is_partner_sale) ||
                   Boolean(selectedSaleDetail.counterparty) ||
                   Boolean(selectedSaleDetail.counterparty_name) ||

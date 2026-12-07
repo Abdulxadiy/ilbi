@@ -39,6 +39,7 @@ import { useTenant } from '../context/TenantContext';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { showFormErrors } from '../utils/formValidation.js';
 import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
+import { debtPart, saleHasDebt } from '../utils/paymentLabels';
 
 export default function Debts() {
   const { activeTenant, tenants } = useTenant();
@@ -1430,9 +1431,9 @@ export default function Debts() {
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                               {formatDateTime(sale.created_at)}
                             </span>
-                            {sale.payment_type === 'debt' && (
+                            {saleHasDebt(sale) && (
                               <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--accent-amber)' }}>
-                                Nasiya
+                                {sale.payment_type === 'mixed' ? `Nasiya ${formatNumber(debtPart(sale))} · aralash` : 'Nasiya'}
                               </span>
                             )}
                           </div>
