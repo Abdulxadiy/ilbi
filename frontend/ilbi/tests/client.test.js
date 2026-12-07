@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, endServerSession, inventoryApi, catalogApi } from '../src/api/client.js';
+import { refreshAccessToken, request, getAccessToken, getRefreshToken, setTokens, clearTokens, endServerSession, retireStoredTokens, webSessionFacts, inventoryApi, catalogApi } from '../src/api/client.js';
 import { publicSupportRequest } from '../src/api/support.js';
 import { getOrCreateRequestKey } from '../src/utils/requestKey.js';
 
@@ -12,6 +12,8 @@ class Storage {
   removeItem(key) { this.data.delete(key); }
 }
 const token = (user = 1, expires = Date.now() / 1000 + 3600) => `test.${Buffer.from(JSON.stringify({ user_id: user, exp: expires })).toString('base64url')}.test`;
+// What the server says about a browser sign-in.
+const session = { client: 'web', idle_seconds: 1800, expires_at: Math.floor(Date.now() / 1000) + 86400 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(() => {
@@ -39,9 +41,26 @@ test('desktop online writes and refresh stay in the cloud; enrolled offline toke
   }
 });
 
-test('signing out sends only the refresh token, in the body, and never fails locally', async () => {
-  const refresh = token();
-  setTokens(token(), refresh);
+test('a browser keeps no token in storage: the access token is in memory, the refresh token in its cookie', async () => {
+  const access = token();
+  setTokens(access, 'never-kept', true, false, session);
+  assert.equal(getAccessToken(), access);
+  assert.match(getRefreshToken(), /^web:[0-9a-f]{24}$/);
+  for (const store of [localStorage, sessionStorage]) {
+    for (const [key, value] of store.data) assert.ok(!value.includes(access) && !value.includes('never-kept'), `${key} holds a token`);
+  }
+  assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem('ilbi_session_mark'))).sort(), ['exp', 'id', 'idle']);
+  assert.deepEqual(webSessionFacts(), { idleSeconds: 1800, expiresAt: session.expires_at });
+
+  // Another tab signed out (the mark is gone): this tab's token is not used any more.
+  localStorage.removeItem('ilbi_session_mark');
+  assert.equal(getAccessToken(), null);
+  assert.equal(getRefreshToken(), null);
+});
+
+test('a browser signs out through its cookie: nothing secret in the body, and it never fails locally', async () => {
+  setTokens(token(), null, null, false, session);
+  const name = getRefreshToken();
   const calls = [];
   globalThis.fetch = async (url, options) => { calls.push([url, options]); return new Response(null, { status: 204 }); };
   assert.equal(await endServerSession(), true);
@@ -49,16 +68,63 @@ test('signing out sends only the refresh token, in the body, and never fails loc
   assert.equal(url, '/api/v1/auth/logout/');
   assert.equal(options.method, 'POST');
   assert.equal(options.keepalive, true);
-  assert.deepEqual(JSON.parse(options.body), { refresh });
+  assert.deepEqual(JSON.parse(options.body), {});
+  assert.equal(options.headers['X-ILBI-Session'], 'web');
   assert.equal(options.headers.Authorization, undefined);
   assert.equal(options.headers['X-ILBI-Cloud-Session'], undefined);
-  assert.equal(getRefreshToken(), refresh, 'the caller decides when the local copy goes');
+  assert.equal(getRefreshToken(), name, 'the caller decides when the local mark goes');
 
   globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
   assert.equal(await endServerSession(), false);
   globalThis.fetch = async () => json({ detail: 'unavailable' }, 503);
   assert.equal(await endServerSession(), false);
 
+  clearTokens();
+  globalThis.fetch = async () => { throw new Error('nothing may be sent'); };
+  assert.equal(await endServerSession(), false);
+  // The login page ends whatever sign-in the cookie still names, mark or no mark.
+  let sent = 0;
+  globalThis.fetch = async () => { sent += 1; return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(null, { always: true }), true);
+  assert.equal(sent, 1);
+});
+
+test('tokens left in storage by an earlier build are ended on the server and removed', async () => {
+  const refresh = token(7);
+  const profile = { id: 7, tenants: [{ id: 3 }] };
+  localStorage.setItem('ilbi_access_token', token(7));
+  localStorage.setItem('ilbi_refresh_token', refresh);
+  localStorage.setItem('ilbi_user', JSON.stringify(profile));
+  sessionStorage.setItem('ilbi_refresh_token', token(7, 1));
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push([url, options]); return new Response(null, { status: 204 }); };
+  assert.deepEqual(retireStoredTokens(), { userId: 7, profile });
+  assert.equal(calls.length, 1, 'an expired token needs no call');
+  assert.equal(calls[0][0], '/api/v1/auth/logout/');
+  assert.deepEqual(JSON.parse(calls[0][1].body), { refresh });
+  for (const store of [localStorage, sessionStorage]) {
+    for (const key of ['ilbi_access_token', 'ilbi_refresh_token', 'ilbi_user', 'inventra_access_token', 'inventra_refresh_token']) assert.equal(store.getItem(key), null);
+  }
+  assert.equal(getAccessToken(), null);
+  assert.equal(retireStoredTokens(), null);
+
+  // The desktop app keeps its own tokens.
+  window.ilbiDesktop = { version: 'qa' };
+  localStorage.setItem('ilbi_refresh_token', refresh);
+  assert.equal(retireStoredTokens(), null);
+  assert.equal(localStorage.getItem('ilbi_refresh_token'), refresh);
+});
+
+test('desktop: signing out sends only the refresh token, in the body', async () => {
+  window.ilbiDesktop = { version: 'qa' };
+  const refresh = token();
+  setTokens(token(), refresh);
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push([url, options]); return new Response(null, { status: 204 }); };
+  assert.equal(await endServerSession(), true);
+  assert.deepEqual(JSON.parse(calls[0][1].body), { refresh });
+  assert.equal(calls[0][1].headers['X-ILBI-Session'], undefined);
+  assert.equal(getRefreshToken(), refresh, 'the caller decides when the local copy goes');
   globalThis.fetch = async () => { throw new Error('nothing may be sent'); };
   assert.equal(await endServerSession(token(1, Date.now() / 1000 - 60)), false);
   assert.equal(await endServerSession('not-a-token'), false);
@@ -100,14 +166,32 @@ test('inventory filtering and export can load the entire stock list', async () =
   assert.equal((await inventoryApi.getStock({})).length, 28);
 });
 
-test('expired access refreshes without losing the valid refresh token', async () => {
+test('expired access refreshes through the cookie and keeps the sign-in', async () => {
+  setTokens(token(1, 1), null, null, false, session);
+  const name = getRefreshToken();
+  const access = token(1, Date.now() / 1000 + 7200);
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push(options); return json({ access, session: { ...session, idle_seconds: 900 } }); };
+  assert.equal(await refreshAccessToken(), access);
+  assert.equal(getAccessToken(), access);
+  assert.equal(getRefreshToken(), name);
+  assert.equal(calls[0].headers['X-ILBI-Session'], 'web');
+  assert.deepEqual(JSON.parse(calls[0].body), {}, 'the page has no refresh token to send');
+  assert.equal(webSessionFacts().idleSeconds, 900, 'the server may change the idle limit');
+});
+
+test('desktop: expired access refreshes without losing the valid refresh token', async () => {
+  window.ilbiDesktop = { version: 'qa' };
   const refresh = token();
   setTokens(token(1, 1), refresh);
   const access = token(1, Date.now() / 1000 + 7200);
-  globalThis.fetch = async () => json({ access });
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push(options); return json({ access }); };
   assert.equal(await refreshAccessToken(), access);
   assert.equal(getAccessToken(), access);
   assert.equal(getRefreshToken(), refresh);
+  assert.deepEqual(JSON.parse(calls[0].body), { refresh });
+  assert.equal(calls[0].headers['X-ILBI-Session'], undefined);
 });
 
 test('parallel callers share one refresh request', async () => {
@@ -123,12 +207,12 @@ test('parallel callers share one refresh request', async () => {
   assert.deepEqual(await Promise.all([first, second]), [access, access]);
 });
 
-test('network failure preserves tokens for a later retry', async () => {
-  const refresh = token();
-  setTokens(token(1, 1), refresh);
+test('network failure preserves the sign-in for a later retry', async () => {
+  setTokens(token(1, 1), null, null, false, session);
+  const name = getRefreshToken();
   globalThis.fetch = async () => { throw new TypeError('offline'); };
   await assert.rejects(refreshAccessToken(), /offline/);
-  assert.equal(getRefreshToken(), refresh);
+  assert.equal(getRefreshToken(), name);
 });
 
 test('a rejected refresh logs out once', async () => {
@@ -147,10 +231,42 @@ test('an old refresh rejection cannot log out a newly logged in account', async 
   globalThis.fetch = () => new Promise((resolve) => { complete = resolve; });
   const pending = refreshAccessToken();
   const next = token(2);
-  setTokens(next, next);
+  setTokens(next, next, null, false, session);
+  const name = getRefreshToken();
   complete(json({ detail: 'revoked' }, 401));
   await assert.rejects(pending);
-  assert.equal(getRefreshToken(), next);
+  assert.equal(getRefreshToken(), name);
+  assert.equal(getAccessToken(), next);
+});
+
+test('a sign-in the server ended for idling says so when it logs out', async () => {
+  setTokens(token(1, 1), null, null, false, session);
+  const reasons = [];
+  window.addEventListener('auth:logout', event => reasons.push(event.detail?.reason));
+  globalThis.fetch = async () => json({ detail: 'Sessiya yopildi', code: 'session_idle' }, 401);
+  await assert.rejects(refreshAccessToken(), /Sessiya yopildi/);
+  assert.deepEqual(reasons, ['idle']);
+  assert.equal(getRefreshToken(), null);
+});
+
+test('a new tab asks for an access token before its first request', async () => {
+  setTokens(token(), null, null, false, session);
+  const mark = localStorage.getItem('ilbi_session_mark');
+  // What a second tab starts with: the shared mark, and nothing in memory.
+  clearTokens();
+  localStorage.setItem('ilbi_session_mark', mark);
+  localStorage.setItem('ilbi_active_tenant:1', '12');
+  const access = token();
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push([url, options.headers]);
+    return url.endsWith('/auth/token/refresh/') ? json({ access, session }) : json([]);
+  };
+  await request('/catalog/categories/');
+  assert.deepEqual(calls.map(([url]) => url), ['/api/v1/auth/token/refresh/', '/api/v1/catalog/categories/']);
+  assert.equal(calls[1][1].Authorization, `Bearer ${access}`);
+  assert.equal(calls[1][1]['X-Tenant-ID'], '12');
+  assert.equal(calls[1][1]['X-ILBI-Session'], undefined, 'only the sign-in endpoints get the browser header');
 });
 
 test('authenticated requests retry once, retaining the selected tenant', async () => {
@@ -380,8 +496,8 @@ test('a cancel by the caller stays a cancel and reaches the network request', as
 });
 
 test('a token refresh that hangs ends in time and keeps the session for a retry', async (t) => {
-  const refresh = token();
-  setTokens(token(1, 1), refresh);
+  setTokens(token(1, 1), null, null, false, session);
+  const refresh = getRefreshToken();
   t.mock.timers.enable({ apis: ['setTimeout'] });
   globalThis.fetch = hang;
   const pending = refreshAccessToken();

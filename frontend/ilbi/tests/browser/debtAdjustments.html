@@ -10,13 +10,13 @@ import {ThemeProvider} from '/src/context/ThemeContext.jsx';
 import {ToastProvider} from '/src/context/ToastContext.jsx';
 import {ConfirmProvider} from '/src/context/ConfirmContext.jsx';
 import Debts from '/src/pages/Debts.jsx';
+import { signInFixture } from './webSession.js';
 import '/src/index.css';
 const fixture=await(await fetch('/__adjustment-contract')).json();
 const tenant={id:fixture.tenant,name:'Controlled store',is_owner:true,permissions:['*']};
 const baseUser={id:fixture.actor,role:'owner',terms_accepted:true,first_name:'Controlled',last_name:'Owner',tenants:[tenant]};
-const encode=value=>btoa(JSON.stringify(value));
 // The server (SimpleJWT 5.5) writes user_id as text, so the controlled token does too.
-localStorage.setItem('ilbi_access_token',encode({alg:'controlled-only'})+'.'+encode({user_id:String(fixture.actor),exp:Math.floor(Date.now()/1000)+3600})+'.synthetic');
+signInFixture(String(fixture.actor));
 localStorage.setItem('ilbi_active_tenant:'+fixture.actor,String(fixture.tenant));
 const stored=JSON.parse(sessionStorage.getItem('controlled-refund-server')||'null');
 window.refundQA={requests:[],unexpected:[],writes:stored?.writes||0,accepted:stored?.accepted||null,balance:stored?.balance||'-10.00',mode:'normal',delayQuote:false};

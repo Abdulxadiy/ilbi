@@ -13,6 +13,8 @@ export default function ConfirmDialog({
   options = {},
   onConfirm,
   onCancel,
+  // Escape, the X and a click outside. The cancel button's answer unless a dialog says otherwise.
+  onDismiss = onCancel,
 }) {
   const dialogRef = useRef(null);
   const cancelBtnRef = useRef(null);
@@ -67,7 +69,7 @@ export default function ConfirmDialog({
 
     const handleCancel = (e) => {
       e.preventDefault();
-      onCancel?.();
+      onDismiss?.();
     };
 
     const handleBackdropClick = (event) => {
@@ -80,7 +82,7 @@ export default function ConfirmDialog({
         event.clientX <= rect.left + rect.width;
 
       if (!isDialogContent && dismissOnBackdrop) {
-        onCancel?.();
+        onDismiss?.();
       }
     };
 
@@ -95,7 +97,7 @@ export default function ConfirmDialog({
         dialog.removeEventListener('click', handleBackdropClick);
       }
     };
-  }, [onCancel, dismissOnBackdrop]);
+  }, [onDismiss, dismissOnBackdrop]);
 
   // Icon, color and default text configuration based on type
   let IconComponent = HelpCircle;
@@ -186,7 +188,7 @@ export default function ConfirmDialog({
           {/* Close (X) button */}
           <button
             type="button"
-            onClick={onCancel}
+            onClick={onDismiss}
             aria-label="Yopish"
             style={{
               position: 'absolute',

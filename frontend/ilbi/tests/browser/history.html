@@ -11,13 +11,14 @@ import { ToastProvider } from '/src/context/ToastContext.jsx';
 import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
 import Layout from '/src/components/layout/Layout.jsx';
 import History from '/src/pages/History.jsx';
+import { signInFixture } from './webSession.js';
 import '/src/index.css';
 
 const tenant = { id: 7, name: 'Chilonzor do‘koni', is_owner: true, permissions: ['*'] };
 const second = { id: 8, name: 'Yunusobod do‘koni', is_owner: true, permissions: ['*'] };
 const user = { id: 51, role: 'owner', first_name: 'Aziz', last_name: 'Karimov', username: 'aziz', tenants: [tenant, second] };
 localStorage.setItem('ilbi_active_tenant:51', '7');
-localStorage.setItem('ilbi_access_token', `fixture.${btoa(JSON.stringify({user_id:51}))}.fixture`);
+signInFixture(51);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Tashkent' }).format(new Date());
 const before = new Date(`${today}T12:00:00Z`);before.setUTCDate(before.getUTCDate()-1);
 const yesterday = before.toISOString().slice(0,10);

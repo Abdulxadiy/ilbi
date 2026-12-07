@@ -39,6 +39,7 @@ import {
 import IlbiLogo from "../components/common/IlbiLogo";
 import { paths } from "../components/common/ilbi/logo";
 import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../hooks/useAuth";
 import { docsApi } from "../api/client";
 import { useLandingMotion } from "../hooks/useLandingMotion";
 import "./Landing.css";
@@ -614,8 +615,11 @@ export default function Landing() {
       document.removeEventListener("pointerdown", outside);
     };
   }, [menu]);
-  const destination = "/login";
-  const entry = "Tizimga kirish";
+  // A signed-in visitor sees that at once: the public page never looks signed out
+  // while its links would open the account.
+  const { isAuthenticated, isAdmin } = useAuth();
+  const destination = isAuthenticated ? "/dashboard" : "/login";
+  const entry = isAuthenticated ? (isAdmin ? "Boshqaruv paneli" : "Ish stoliga o‘tish") : "Tizimga kirish";
   const StageIcon = steps[step].icon;
   const nav = [
     ["#platforma", "Platforma"],

@@ -11,17 +11,16 @@ import { ToastProvider } from '/src/context/ToastContext.jsx';
 import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
 import Debts from '/src/pages/Debts.jsx';
 import CatalogImportModal from '/src/components/common/CatalogImportModal.jsx';
+import { signInFixture } from './webSession.js';
 import '/src/index.css';
 
 const live = new URLSearchParams(location.search).has('live');
 const tenant = { id:7, name:'Import sinov do‘koni', is_owner:true, permissions:['*'] };
 const seed = live ? await (await fetch('/__import-qa/seed')).json() : {
   user:{id:51,role:'owner',first_name:'Sinov',last_name:'Egasi',tenants:[tenant]},
-  access:`fixture.${btoa(JSON.stringify({user_id:51}))}.fixture`,
 };
 localStorage.setItem(`ilbi_active_tenant:${seed.user.id}`, String(seed.user.tenants[0].id));
-localStorage.setItem('ilbi_access_token', seed.access);
-if(seed.refresh) localStorage.setItem('ilbi_refresh_token',seed.refresh);
+signInFixture(seed.user.id, { access: seed.access });
 window.importQA = {requests:[], records:[], jobs:new Map(), catalogSaved:false};
 const nativeFetch=window.fetch.bind(window);
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});

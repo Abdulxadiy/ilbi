@@ -10,6 +10,7 @@ import AppLoadingScreen, { AppLoadingProvider } from './components/common/AppLoa
 import SessionRecovery from './components/auth/SessionRecovery';
 import DesktopUpdateNotice from './components/sync/DesktopUpdateNotice';
 import DesktopSessionGuard from './components/sync/DesktopSessionGuard';
+import WebIdleGuard from './components/auth/WebIdleGuard';
 import { documentTitle } from './components/layout/pageInfo.js';
 const Layout = lazy(() => import('./components/layout/Layout'));
 const HelpLauncher = lazy(() => import('./components/support/HelpLauncher'));
@@ -115,6 +116,7 @@ export default function App() {
         <AppLoadingProvider>
         <AuthProvider>
           <DesktopSessionGuard />
+          <WebIdleGuard />
           <TenantProvider>
             <SessionUI>
                 <Suspense fallback={<AppLoadingScreen message="Sahifa yuklanmoqda..." />}>

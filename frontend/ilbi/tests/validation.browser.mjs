@@ -141,7 +141,7 @@ try {
     await wait(browser, 'document.querySelector("#otp-code")?.getAttribute("aria-invalid")==="true"');
     assert.equal(await browser.evaluate('authQA.requests.filter(row=>row.path.endsWith("/verify-otp/")).length'), 1);
     assert.ok(await browser.evaluate('document.querySelector("#otp-error").textContent.includes("Invalid OTP")'));
-    assert.equal(await browser.evaluate('Boolean(localStorage.getItem("ilbi_access_token"))'), false);
+    assert.equal(await browser.evaluate('Boolean(localStorage.getItem("ilbi_session_mark") || authQA.cookie)'), false);
     await delay(200);
     assert.equal(await browser.evaluate('authQA.requests.filter(row=>row.path.endsWith("/verify-otp/")).length'), 1);
     await fill(browser, '#otp-code', '12345');

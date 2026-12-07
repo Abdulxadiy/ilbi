@@ -2,15 +2,19 @@ import { localStore, sessionStore } from '../utils/brandStorage.js';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import AuthContext from './authContext.js';
-import { getAccessToken, getRefreshToken, refreshAccessToken, setTokens, clearTokens, endServerSession, parseJwt, isTokenExpired, authApi, getAuthenticationGeneration, invalidateAuthenticationRequests } from '../api/client';
+import { getAccessToken, getRefreshToken, refreshAccessToken, setTokens, clearTokens, endServerSession, parseJwt, isTokenExpired, authApi, getAuthenticationGeneration, invalidateAuthenticationRequests, usesCookieSession, cacheProfile, retireStoredTokens } from '../api/client';
 import { beginLoginSupportSession } from '../api/support';
 import { captureLegacyDraftOwner } from '../utils/accountDrafts';
 import { localAccountLogin, prepareDesktopAccount } from '../utils/desktopSession';
+import { leaveSignedOutNotice } from '../utils/sessionNotice.js';
 
 export function AuthProvider({ children }) {
   const { pathname } = useLocation();
   const loginPage = pathname === '/login';
   const [token, setToken] = useState(() => {
+    // A browser that still holds tokens from an earlier build gives them up here.
+    const retired = retireStoredTokens();
+    if (retired) captureLegacyDraftOwner(retired.userId, retired.profile);
     const access = getAccessToken();
     let cached = null;
     try { cached = JSON.parse(localStore.getItem('ilbi_user') || sessionStore.getItem('ilbi_user') || 'null'); } catch { /* Keep unidentified drafts archived. */ }
@@ -26,10 +30,14 @@ export function AuthProvider({ children }) {
   const profileRequest = useRef(0);
   const observedTokens = useRef([getAccessToken(), getRefreshToken()]);
 
-  const logout = useCallback(() => {
+  const logout = useCallback((event) => {
     const oldAccess = getAccessToken();
     if (oldAccess) void window.ilbiDesktop?.lockSession?.(oldAccess).catch(() => {});
-    void endServerSession(getRefreshToken());
+    // The login page ends whatever sign-in this browser's cookie still names, mark or no mark.
+    void endServerSession(getRefreshToken(), { always: window.location.pathname === '/login' });
+    // The login page tells the person why they are there again.
+    const reason = event?.detail?.reason || event?.reason;
+    leaveSignedOutNotice(reason);
     profileRequest.current += 1;
     clearTokens();
     beginLoginSupportSession();
@@ -64,9 +72,7 @@ export function AuthProvider({ children }) {
       setUser(profile);
       setToken(getAccessToken());
       setSessionError('');
-      const remember = Boolean(localStore.getItem('ilbi_access_token'));
-      (remember ? localStore : sessionStore).setItem('ilbi_user', JSON.stringify(profile));
-      (remember ? sessionStore : localStore).removeItem('ilbi_user');
+      cacheProfile(profile);
       observedTokens.current = [getAccessToken(), getRefreshToken()];
       return profile;
     } catch (error) {
@@ -92,7 +98,7 @@ export function AuthProvider({ children }) {
     };
     const handleProfileRefresh = () => { void refreshProfile(); };
     const handleStorage = event => {
-      if (event.key && !/^(ilbi|inventra)_(access_token|refresh_token|user)$/.test(event.key)) return;
+      if (event.key && !/^(ilbi|inventra)_(access_token|refresh_token|user|session_mark)$/.test(event.key)) return;
       const next = [getAccessToken(), getRefreshToken()];
       if (next.every((value, index) => value === observedTokens.current[index])) return;
       invalidateAuthenticationRequests();
@@ -121,7 +127,7 @@ export function AuthProvider({ children }) {
   }, [logout, refreshProfile]);
 
   const completeLogin = (username, response, remember) => {
-    setTokens(response.access, response.refresh, remember);
+    setTokens(response.access, response.refresh, remember, false, response.session);
     observedTokens.current = [getAccessToken(), getRefreshToken()];
     setToken(response.access);
     setUser(null);
@@ -144,7 +150,8 @@ export function AuthProvider({ children }) {
       }
       const response = await authApi.adminLogin(username, password);
       if(generation!==getAuthenticationGeneration())throw Error('Kirish bekor qilindi. Qayta urinib ko‘ring.');
-      if ((response.demo_login === true || response.password_login === true) && response.access && response.refresh) {
+      // A browser's refresh token arrives in an HttpOnly cookie, never in the answer.
+      if ((response.demo_login === true || response.password_login === true) && response.access && (response.refresh || usesCookieSession())) {
         const prepared=await prepareDesktopAccount(username,password,response);
         if(generation!==getAuthenticationGeneration())throw Error('Kirish bekor qilindi. Qayta urinib ko‘ring.');
         completeLogin(username,prepared,remember);
@@ -173,7 +180,7 @@ export function AuthProvider({ children }) {
       const response = await authApi.acceptTerms();
       const updatedUser = response.user || { ...user, terms_accepted: true };
       setUser(updatedUser);
-      (localStore.getItem('ilbi_access_token') ? localStore : sessionStore).setItem('ilbi_user', JSON.stringify(updatedUser));
+      cacheProfile(updatedUser);
       return updatedUser;
     } finally { setBusy(false); }
   };

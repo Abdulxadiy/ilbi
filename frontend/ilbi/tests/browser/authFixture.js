@@ -1,12 +1,21 @@
 // Synthetic responses only: this fixture never calls a real API or sends an OTP.
-export function installAuthFixture({ saved = true, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false, shopChosen = true, overdueReminders = 0 } = {}) {
+// `saved` is a browser that is signed in; `legacy` is one that still holds the tokens an older build kept in storage.
+export function installAuthFixture({ saved = true, legacy = false, profileFailure = false, guestHistory = false, role = 'platform_admin', desktop = false, dailyMfa = false, shopChosen = true, overdueReminders = 0, idleSeconds = 7200, idleOut = false } = {}) {
   const tenants = role === 'owner' ? [{ id: 7, name: 'Birinchi do‘kon', is_owner: true, permissions: ['*'] }, { id: 8, name: 'Ikkinchi do‘kon', is_owner: true, permissions: ['*'] }] : [];
   const user = { id: 41, username: 'session_test', first_name: 'Sessiya', last_name: 'Sinov', role, terms_accepted: true, tenants, permissions: ['*'], phone_number: '+998900000041' };
   const jwt = (id, kind) => `fixture.${btoa(JSON.stringify({ user_id: id, exp: Date.now() / 1000 + 3600, token_type: kind }))}.fixture`;
   const tokens = { access: jwt(user.id, 'access'), refresh: jwt(user.id, 'refresh') };
   const conversation = { id: 'private-41', subject: 'Shaxsiy sinov suhbati', name: 'Sinov', status: 'active', operator_id: user.id, unread_count: 0 };
   const message = { id: 101, text: 'PRIVATE_HISTORY_SENTINEL', sender: 'visitor', author_name: 'Sinov', created_at: '2026-10-16T07:00:00Z' };
-  window.authQA = { requests: [], endedSessions: [], passwordChanges: [], user, tokens, profileFailure, dailyMfa, idle:false, holdProfile: false, pendingProfiles: [], holdList: false, pendingLists: [] };
+  // In a browser the refresh token is an HttpOnly cookie that the page cannot read.
+  // `authQA.cookie` stands for it: only this double of the server sets, reads and removes it.
+  window.authQA = { requests: [], endedSessions: [], passwordChanges: [], user, tokens, profileFailure, dailyMfa, idle:false, holdProfile: false, pendingProfiles: [], holdList: false, pendingLists: [], cookie: null, idleSeconds, idleOut, renewals: 0 };
+  const webSession = () => ({ client: 'web', idle_seconds: authQA.idleSeconds, expires_at: Math.floor(Date.now() / 1000) + 3600 });
+  const signedIn = (extra = {}) => {
+    if (desktop) return { ...authQA.tokens, ...extra };
+    authQA.cookie = authQA.tokens.refresh;
+    return { access: authQA.tokens.access, session: webSession(), ...extra };
+  };
   if (desktop) {
     // In-memory bridge double only. Native acceptance verifies the real encrypted file.
     const vault = new Map();
@@ -19,10 +28,13 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
   }
   // shopChosen:false is a browser that never worked in any of the owner's shops.
   if (tenants.length && shopChosen) localStorage.setItem('ilbi_active_tenant:41', '7');
-  if (saved) {
+  if (legacy || (saved && desktop)) {
     localStorage.setItem('ilbi_access_token', tokens.access);
     localStorage.setItem('ilbi_refresh_token', tokens.refresh);
     localStorage.setItem('ilbi_user', JSON.stringify(user));
+  } else if (saved) {
+    localStorage.setItem('ilbi_session_mark', JSON.stringify({ id: 'fixture-sign-in', exp: Math.floor(Date.now() / 1000) + 3600, idle: idleSeconds }));
+    authQA.cookie = tokens.refresh;
   }
   localStorage.setItem('ilbi_support_guest', 'a'.repeat(64));
   const nativeFetch = window.fetch.bind(window);
@@ -33,13 +45,22 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
     if (!url.pathname.startsWith('/api/')) return nativeFetch(input, options);
     const path = url.pathname;
     const body = typeof options.body === 'string' ? JSON.parse(options.body) : null;
-    authQA.requests.push({ path, query: url.search, method: options.method || 'GET', authorized: Boolean(options.headers?.Authorization) });
+    const web = options.headers?.['X-ILBI-Session'] === 'web';
+    authQA.requests.push({ path, query: url.search, method: options.method || 'GET', authorized: Boolean(options.headers?.Authorization), web });
     if (path === '/api/v1/auth/me/') {
       if (authQA.holdProfile) await new Promise(resolve => authQA.pendingProfiles.push(resolve));
       if (authQA.profileFailure) throw new TypeError('Synthetic offline response');
       return json(authQA.user);
     }
-    if (path === '/api/v1/auth/token/refresh/') return json(authQA.tokens);
+    if (path === '/api/v1/auth/token/refresh/') {
+      if (desktop) return json(authQA.tokens);
+      // Like the server: the cookie counts only with the browser's header, and never a token in the body.
+      if (!web || body?.refresh) return json({ refresh: ['This field is required.'] }, 400);
+      if (!authQA.cookie) return json({ detail: 'Avval tizimga kiring.', code: 'session_missing' }, 401);
+      if (authQA.idleOut) { authQA.cookie = null; return json({ detail: 'Synthetic: idle sign-in ended', code: 'session_idle' }, 401); }
+      authQA.renewals += 1;
+      return json({ access: authQA.tokens.access, session: webSession() });
+    }
     if (path === '/api/v1/auth/password-reset/request/') return json({ detail: 'Synthetic: no e-mail on this account', has_email: false, email_hint: null });
     if (path === '/api/v1/auth/password-reset/change-with-old/') {
       // Mirrors the server: the old password alone only sends the Telegram code.
@@ -48,13 +69,18 @@ export function installAuthFixture({ saved = true, profileFailure = false, guest
       if (body.verification_code !== '123456') return json({ error: 'invalid_otp', detail: 'Tasdiqlash kodi noto‘g‘ri yoki muddati o‘tgan.' }, 400);
       return json({ detail: 'Parolingiz muvaffaqiyatli yangilandi!' });
     }
-    if (path === '/api/v1/auth/logout/') { authQA.endedSessions.push(body?.refresh); return new Response(null, { status: 204 }); }
+    if (path === '/api/v1/auth/logout/') {
+      // A browser sends no token: the server ends the sign-in its cookie names and removes the cookie.
+      if (web) { if (authQA.cookie) authQA.endedSessions.push(authQA.cookie); authQA.cookie = null; }
+      else authQA.endedSessions.push(body?.refresh);
+      return new Response(null, { status: 204 });
+    }
     if (path === '/api/v1/auth/admin-login/') {
       if (authQA.rejectCredentials) return json({ detail: 'Username or password incorrect!' }, 401);
-      return authQA.dailyMfa?json({...authQA.tokens,password_login:true}):json({ login_ticket: 'synthetic-ticket', telegram_linked: true, phone_hint: '+998 ** *** ** 41' });
+      return authQA.dailyMfa?json(signedIn({password_login:true})):json({ login_ticket: 'synthetic-ticket', telegram_linked: true, phone_hint: '+998 ** *** ** 41' });
     }
     if (path === '/api/v1/auth/admin-login/send-otp/') return json({ otp_sent: true });
-    if (path === '/api/v1/auth/admin-login/verify-otp/') return body?.verification_code === '123456' ? json(authQA.tokens) : json({ detail: 'Invalid OTP' }, 401);
+    if (path === '/api/v1/auth/admin-login/verify-otp/') return body?.verification_code === '123456' ? json(signedIn()) : json({ detail: 'Invalid OTP' }, 401);
     if (path === '/api/v1/tenants/current/') return json({ id: 7, usd_rate: '12800', receipt_settings: { tax_regime: 'aos', vat_enabled: false, vat_rate: '0', vat_price_mode: 'included' } });
     if (path === '/api/v1/catalog/categories/') return json([{ id: 1, name: 'Sinov', kod: '01', currency: 'UZS' }]);
     if (path === '/api/v1/catalog/variants/') return json({ count: 1, results: [{ id: 51, product: 51, product_name: 'Qoralama mahsuloti', name: 'Standart', stock_quantity: '100', price_recommended: '10000', price_min: '9000', cost_price: '5000', currency: 'UZS', unit: 'dona', barcode: '00051', category: 1, expired_batches: [] }] });

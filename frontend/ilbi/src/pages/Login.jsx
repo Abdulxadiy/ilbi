@@ -14,6 +14,7 @@ import { rememberIntroSeen, shouldShowIntro } from '../utils/introSeen.js';
 import TelegramConnectionGate from '../components/auth/TelegramConnectionGate';
 import DesktopAccess from '../components/sync/DesktopAccess';
 import { readRememberedLogin, rememberLogin, forgetRememberedLogin } from '../utils/rememberedLogin';
+import { takeSignedOutNotice } from '../utils/sessionNotice.js';
 import { showFormErrors } from '../utils/formValidation.js';
 
 const OTP_EXPIRY_SECONDS = 180; // 3 daqiqa
@@ -48,6 +49,8 @@ export default function Login() {
   const lastAutomaticOtp = useRef('');
   const [phoneHint, setPhoneHint] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  // Shown once when the previous sign-in was ended for idling.
+  const [signedOutNotice] = useState(takeSignedOutNotice);
   const [otpTimeLeft, setOtpTimeLeft] = useState(OTP_EXPIRY_SECONDS);
   const [resending, setResending] = useState(false);
   const passwordInputRef = useRef(null);
@@ -143,7 +146,8 @@ export default function Login() {
         void forgetRememberedLogin('online').catch(() => {});
       }
       const res = await loginStep1(username.trim(), password, rememberMe);
-      if ((res.local_login === true || res.demo_login === true || res.password_login === true) && res.access && res.refresh) {
+      // In a browser the refresh token is an HttpOnly cookie; the answer carries the session facts instead.
+      if ((res.local_login === true || res.demo_login === true || res.password_login === true) && res.access && (res.refresh || res.session)) {
         await saveRememberedLogin();
         toast.success(res.demo_login ? 'Sinov akkauntiga kirildi' : 'Hisobingizga kirildi');
         navigate('/dashboard');
@@ -525,6 +529,26 @@ export default function Login() {
           </div>
         )}
 
+        {signedOutNotice && !errorMsg && step === 1 && (
+          <div
+            role="status"
+            data-signed-out-notice
+            style={{
+              background: 'var(--primary-light)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: '10px 14px',
+              color: 'var(--text-secondary)',
+              fontSize: 13,
+              lineHeight: 1.5,
+              marginBottom: 20,
+              fontWeight: 500,
+            }}
+          >
+            {signedOutNotice}
+          </div>
+        )}
+
         <DesktopAccess />
         {step === 1 ? (
           <form id="login-form" autoComplete={rememberMe ? 'on' : 'off'} onSubmit={handleStep1} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -686,6 +710,7 @@ export default function Login() {
             </button>
             {requiresPassword && <p role="status" style={{fontSize:13,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Hisob xavfsizlik uchun qulflandi. Saqlangan parolingiz o‘chirilmagan; uni qayta kiriting.</p>}
             <p style={{fontSize:12,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Telegram tasdig‘i shu qurilmada 24 soat amal qiladi. Shu vaqt ichida qayta kirish uchun login va parol yetarli.</p>
+            {!window.ilbiDesktop && <p data-session-policy style={{fontSize:12,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Xavfsizlik uchun brauzer yopilganda yoki uzoq vaqt harakat bo‘lmaganda tizimdan chiqiladi. “Meni eslab qol” faqat loginni eslab qoladi; parolni brauzeringizning parol saqlagichi eslab qolishi mumkin.</p>}
           </form>
         ) : step === 2 ? (
           <TelegramConnectionGate
