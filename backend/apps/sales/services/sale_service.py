@@ -13,10 +13,11 @@ from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
 from apps.inventory.services.batch_service import BatchService
-from apps.sales import discounts, payments
+from apps.sales import discounts, payments, promotions as promos
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
+from apps.sales.taxes import money
 from apps.desktop_sync.protocol import replaying
 from apps.sales.services.debt_limit_service import DebtLimitService
 from apps.sales.services.debt_reminder_service import UNSET, set_debt_due_date
@@ -101,13 +102,61 @@ class SaleService:
         try:
             for currency, items in items_by_currency.items():
                 plans[currency] = discounts.plan_discounts(
-                    [(item['variant'].id, variant_label(item['variant']), item['quantity'] * item['unit_price'], item['discount'])
+                    [(item['variant'].id, variant_label(item['variant']), item['base'], item['discount'])
                      for item in items],
                     receipt,
                 )
                 if limit is not None:
                     discounts.check_limit(plans[currency], limit)
         except discounts.DiscountError as exc:
+            raise SaleServiceError(str(exc)) from exc
+        return plans
+
+    @staticmethod
+    def _plan_promotions(tenant, items_by_currency, claim, *, excluded):
+        """Each currency group's promotions (F-11, see apps.sales.promotions).
+
+        The till sends what it showed; the server works it out again and refuses a sale
+        whose promotions changed meanwhile. A replayed desktop sale already happened at the
+        till, so the cloud records its claim as it was."""
+        if excluded:
+            if claim:
+                raise SaleServiceError("Hamkor va B2B savdoda aksiya qo‘llanmaydi: savatni yangilang.")
+            return {}
+        lines_by_currency = {
+            currency: [
+                promos.Line(
+                    item['variant'].id, variant_label(item['variant']), item['quantity'], item['unit_price'],
+                    item['variant'].product.category_id,
+                )
+                for item in items
+            ]
+            for currency, items in items_by_currency.items()
+        }
+        plans = {}
+        try:
+            if replaying.get():
+                used = 0
+                for currency, lines in lines_by_currency.items():
+                    keys = {line.key for line in lines}
+                    rows = [row for row in claim if isinstance(row, dict) and str(row.get("variant")) in {str(key) for key in keys}]
+                    used += len(rows)
+                    plans[currency] = promos.from_claim(rows, lines)
+                if used != len(claim):
+                    raise promos.PromotionError("Chekdagi aksiyalar savatga mos kelmadi.")
+                return plans
+            rules = promos.running_rules(tenant)
+            for currency, lines in lines_by_currency.items():
+                plans[currency] = promos.plan(rules, lines)
+            computed = [row for plan in plans.values() for row in promos.claim_rows(plan)]
+            if promos.canonical(computed) != promos.canonical(claim):
+                raise promos.PromotionsChanged(
+                    "Aksiyalar o‘zgardi: savat yangi aksiyalar bilan qayta hisoblandi. Summani tekshirib, qayta yuboring.",
+                    quote=promos.quote_payload(plans, lines_by_currency, tenant),
+                )
+        except promos.PromotionsChanged:
+            raise
+        except promos.PromotionError as exc:
             raise SaleServiceError(str(exc)) from exc
         return plans
 
@@ -128,6 +177,7 @@ class SaleService:
         allow_over_limit: bool = False,
         discount: dict = None,
         payment_parts: dict = None,
+        promotions: list = None,
     ) -> list[Sale]:
         """
         Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
@@ -144,6 +194,10 @@ class SaleService:
         ``payment_type="mixed"`` splits the receipt between cash, card and debt by
         ``payment_parts`` (F-04, see apps.sales.payments); the parts must add up to the
         receipt's total, and they enter the fingerprint too.
+
+        ``promotions`` is what the till's quote said the cart gets (F-11, see
+        apps.sales.promotions): the server checks it and refuses a sale whose promotions
+        changed. Left out (an older app), the sale gets no promotions.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -162,6 +216,11 @@ class SaleService:
         }
         if discount:
             canonical["discount"] = discounts.canonical(discount)
+        if promotions is not None:
+            try:
+                canonical["promotions"] = promos.canonical(promotions)
+            except promos.PromotionError as exc:
+                raise SaleServiceError(str(exc)) from exc
         parts = None
         if payment_type == Sale.PAYMENT_MIXED:
             try:
@@ -289,10 +348,22 @@ class SaleService:
                 'unit_price': unit_price,
                 'stock_rec': stock_rec,
                 'discount': item.get('discount'),
+                # quantity × price; promotions below take their part off it before any discount.
+                'base': money(qty * unit_price),
             })
 
         if parts is not None and len(items_by_currency) > 1:
             raise SaleServiceError("Aralash to‘lov bitta valyutadagi chek uchun.")
+        promotion_plans = (
+            cls._plan_promotions(tenant, items_by_currency, promotions, excluded=is_partner_sale or is_b2b_sale)
+            if promotions is not None else {}
+        )
+        for currency, items in items_by_currency.items():
+            offs = promotion_plans[currency].off_by_line() if currency in promotion_plans else {}
+            for item in items:
+                item['promotion_off'] = offs.get(item['variant'].id, Decimal('0.00'))
+                item['full_base'] = item['base']
+                item['base'] = item['base'] - item['promotion_off']
         plans = cls._plan_discounts(tenant, user, items_by_currency, discount) if has_discount else {}
         tax = {
             "is_vat_payer": tenant.is_vat_payer, "vat_rate": tenant.vat_rate,
@@ -312,12 +383,20 @@ class SaleService:
 
             # Each line's money after any discount, worked out before anything is written.
             plan = plans.get(currency) or discounts.plan_discounts(
-                [(item['variant'].id, variant_label(item['variant']), item['quantity'] * item['unit_price'], None)
+                [(item['variant'].id, variant_label(item['variant']), item['base'], None)
                  for item in sorted_items]
             )
             lines = plan.by_key()
             priced = {item['variant'].id: discounts.line_money(lines[item['variant'].id], tax) for item in sorted_items}
+            promotion_plan = promotion_plans.get(currency) or promos.PromotionPlan()
+            promotion_effects = promotion_plan.by_line()
+            promotion_saved = {
+                item['variant'].id: promos.saved_amount(item['full_base'], item['promotion_off'], tax)
+                for item in sorted_items
+            }
             snapshot = document_snapshot(tenant, user, counterparty)
+            if promotion_plan.effects:
+                snapshot["promotion"] = promos.receipt_snapshot(promotion_plan, list(promotion_saved.values()))
             if plan.any:
                 snapshot["discount"] = discounts.receipt_snapshot(
                     plan, [saved for _, saved in priced.values()],
@@ -355,6 +434,7 @@ class SaleService:
                 st_rec = item['stock_rec']
                 (line_net, line_tax, line_total), saved = priced[variant.id]
                 line_discount = discounts.line_snapshot(lines[variant.id], saved)
+                line_promotion = promos.line_snapshot(promotion_effects.get(variant.id, []), promotion_saved[variant.id])
 
                 # Reduce stock & link to sale
                 try:
@@ -393,7 +473,9 @@ class SaleService:
                     quantity=qty,
                     unit_price=price,
                     product_snapshot={
-                        **product_snapshot(variant), **({"discount": line_discount} if line_discount else {}),
+                        **product_snapshot(variant),
+                        **({"promotion": line_promotion} if line_promotion else {}),
+                        **({"discount": line_discount} if line_discount else {}),
                     },
                     cost_price=cost_price,
                     original_partner_price=variant.price_partner,

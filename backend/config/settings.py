@@ -239,6 +239,8 @@ SPECTACULAR_SETTINGS = {
         'SupplierPaymentDirectionEnum': 'api.v1.inventory.supplier_ledger_serializers.DIRECTION_CHOICES',
         # F-03: a till discount is a percent or an amount.
         'DiscountKindEnum': ['percent', 'amount'],
+        # F-11: a promotion gives units free or takes a percent off.
+        'PromotionKindEnum': ['gift', 'percent'],
     },
 }
 

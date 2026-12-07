@@ -9,6 +9,7 @@ from .sale_void_log_model import SaleVoidLog
 from .sale_void_request_model import SaleVoidRequest
 from .notification_model import Notification
 from .pos_settings_model import AbandonedCart, PosSettings
+from .promotion_model import Promotion
 from .b2b_return_receipt_model import (
     B2BReturnDiscrepancyClosure,
     B2BReturnDiscrepancyClosureItem,
@@ -30,6 +31,7 @@ __all__ = [
     'Notification',
     'AbandonedCart',
     'PosSettings',
+    'Promotion',
     'B2BReturnReceipt',
     'B2BReturnReceiptItem',
     'B2BReturnDiscrepancyClosure',

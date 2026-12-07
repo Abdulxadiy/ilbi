@@ -118,30 +118,32 @@ class PeriodReportExportView(PeriodReportBaseView):
             },
         )
 
-        money = {"Savdo", "Chegirma", "Tannarx", "Yalpi foyda"}
+        money = {"Savdo", "Chegirma", "Aksiya", "Tannarx", "Yalpi foyda"}
         write_table_sheet(
             workbook,
-            ["Mahsulot", "Variant", "Kategoriya", "SKU", "Birlik", "Sotildi", "Savdo", "Chegirma", "Tannarx",
+            ["Mahsulot", "Variant", "Kategoriya", "SKU", "Birlik", "Sotildi", "Savdo", "Chegirma", "Aksiya", "Tannarx",
              "Yalpi foyda", "Marja", "Savdodagi ulushi"],
             (
                 [row["product"], row["variant"], row["category"], row["sku"], row["unit"], row["quantity"],
-                 row["sales"], row["discount"], row["cost"], row["profit"], row["margin"], row["share"]]
+                 row["sales"], row["discount"], row["promotion"], row["cost"], row["profit"], row["margin"], row["share"]]
                 for row in report["products"]
             ),
             "Tovarlar", heading=True, widths={"Mahsulot": 34},
             formats={"Sotildi": QUANTITY_FORMAT, "Marja": PERCENT_FORMAT, "Savdodagi ulushi": PERCENT_FORMAT}
             | dict.fromkeys(money, MONEY_FORMAT),
             report=heading("Tovarlar bo‘yicha") | {
-                "groups": [{"title": "Jami", "label": currency, "columns": {6: "Savdo", 7: "Chegirma", 8: "Tannarx", 9: "Yalpi foyda"}}],
+                "groups": [{"title": "Jami", "label": currency,
+                            "columns": {6: "Savdo", 7: "Chegirma", 8: "Aksiya", 9: "Tannarx", 10: "Yalpi foyda"}}],
                 "footer": [0],
             },
         )
 
         write_table_sheet(
             workbook,
-            ["Kategoriya", "Tovar turlari", "Savdo", "Chegirma", "Tannarx", "Yalpi foyda", "Marja", "Savdodagi ulushi"],
+            ["Kategoriya", "Tovar turlari", "Savdo", "Chegirma", "Aksiya", "Tannarx", "Yalpi foyda", "Marja",
+             "Savdodagi ulushi"],
             (
-                [row["name"], row["products"], row["sales"], row["discount"], row["cost"], row["profit"],
+                [row["name"], row["products"], row["sales"], row["discount"], row["promotion"], row["cost"], row["profit"],
                  row["margin"], row["share"]]
                 for row in report["categories"]
             ),
@@ -149,18 +151,19 @@ class PeriodReportExportView(PeriodReportBaseView):
             formats={"Tovar turlari": INTEGER_FORMAT, "Marja": PERCENT_FORMAT, "Savdodagi ulushi": PERCENT_FORMAT}
             | dict.fromkeys(money, MONEY_FORMAT),
             report=heading("Kategoriyalar bo‘yicha") | {
-                "groups": [{"title": "Jami", "label": currency, "columns": {2: "Savdo", 3: "Chegirma", 4: "Tannarx", 5: "Yalpi foyda"}}],
+                "groups": [{"title": "Jami", "label": currency,
+                            "columns": {2: "Savdo", 3: "Chegirma", 4: "Aksiya", 5: "Tannarx", 6: "Yalpi foyda"}}],
                 "footer": [0],
             },
         )
 
-        seller_money = ["Savdo", "O‘rtacha chek", "Naqd", "Karta", "Nasiya", "Chegirma", "Qaytarildi", "Yalpi foyda"]
+        seller_money = ["Savdo", "O‘rtacha chek", "Naqd", "Karta", "Nasiya", "Chegirma", "Aksiya", "Qaytarildi", "Yalpi foyda"]
         write_table_sheet(
             workbook,
             ["Sotuvchi", "Cheklar", *seller_money, "Savdodagi ulushi"],
             (
                 [row["name"], row["receipts"], row["sales"], row["average"], row["cash"], row["card"], row["debt"],
-                 row["discount"], row["returned"], row["profit"], row["share"]]
+                 row["discount"], row["promotion"], row["returned"], row["profit"], row["share"]]
                 for row in report["sellers"]
             ),
             "Sotuvchilar", heading=True, widths={"Sotuvchi": 28},
@@ -168,7 +171,8 @@ class PeriodReportExportView(PeriodReportBaseView):
             report=heading("Sotuvchilar bo‘yicha") | {
                 "groups": [
                     {"title": "Jami", "label": currency,
-                     "columns": {2: "Savdo", 4: "Naqd", 5: "Karta", 6: "Nasiya", 7: "Chegirma", 8: "Qaytarildi", 9: "Yalpi foyda"}},
+                     "columns": {2: "Savdo", 4: "Naqd", 5: "Karta", 6: "Nasiya", 7: "Chegirma", 8: "Aksiya", 9: "Qaytarildi",
+                                 10: "Yalpi foyda"}},
                     {"title": "Cheklar", "label": currency, "columns": {1: "Cheklar"}, "format": INTEGER_FORMAT},
                 ],
                 "footer": [0, 1],

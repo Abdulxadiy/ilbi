@@ -24,6 +24,7 @@ from apps.analytics.services.daily_summary_service import (
     line_cost,
     line_discount,
     line_profit,
+    line_promotion,
     line_sales,
     paid_by_kind,
     period_bounds,
@@ -99,7 +100,7 @@ class PeriodReportService:
             return row
 
         products = [
-            money_row(row, "sales", "discount", "cost", "profit")
+            money_row(row, "sales", "discount", "promotion", "cost", "profit")
             for row in lines.values(
                 "product_variant_id",
                 product=F("product_variant__product__name"),
@@ -111,7 +112,7 @@ class PeriodReportService:
             # Not "quantity": an annotation of that name would hide the line's own quantity.
             .annotate(
                 sold=Sum("active_quantity"), sales=Sum(line_sales()), discount=Sum(line_discount()),
-                cost=Sum(line_cost()), profit=Sum(line_profit()),
+                promotion=Sum(line_promotion()), cost=Sum(line_cost()), profit=Sum(line_profit()),
             )
             .order_by("-sales", "product", "variant", "product_variant_id")
         ]
@@ -121,14 +122,15 @@ class PeriodReportService:
             row["share"] = _share(row["sales"], sales_total)
 
         categories = [
-            money_row(row, "sales", "discount", "cost", "profit")
+            money_row(row, "sales", "discount", "promotion", "cost", "profit")
             for row in lines.values(
                 category_id=F("product_variant__product__category_id"),
                 name=F("product_variant__product__category__name"),
             )
             .annotate(
                 products=Count("product_variant_id", distinct=True), sales=Sum(line_sales()),
-                discount=Sum(line_discount()), cost=Sum(line_cost()), profit=Sum(line_profit()),
+                discount=Sum(line_discount()), promotion=Sum(line_promotion()), cost=Sum(line_cost()),
+                profit=Sum(line_profit()),
             )
             .order_by("-sales", "name")
         ]
@@ -141,16 +143,17 @@ class PeriodReportService:
         def seller(user_id):
             return sellers.setdefault(user_id, {
                 "user_id": user_id, "name": "", "receipts": 0, "sales": ZERO, "cash": ZERO, "card": ZERO,
-                "debt": ZERO, "discount": ZERO, "returned": ZERO, "profit": ZERO,
+                "debt": ZERO, "discount": ZERO, "promotion": ZERO, "returned": ZERO, "profit": ZERO,
             })
 
         for row in lines.values("sale__sold_by_id").annotate(
-            sales=Sum(line_sales()), discount=Sum(line_discount()), profit=Sum(line_profit()),
-            **paid_by_kind(line_sales()),
+            sales=Sum(line_sales()), discount=Sum(line_discount()), promotion=Sum(line_promotion()),
+            profit=Sum(line_profit()), **paid_by_kind(line_sales()),
         ):
             entry = seller(row["sale__sold_by_id"])
             entry["sales"] += row["sales"] or ZERO
             entry["discount"] += row["discount"] or ZERO
+            entry["promotion"] += row["promotion"] or ZERO
             entry["profit"] += row["profit"] or ZERO
             for kind in paid.KINDS:
                 entry[kind] += row[kind] or ZERO
@@ -163,7 +166,7 @@ class PeriodReportService:
         people = User.objects.in_bulk([key for key in sellers if key is not None])
         for entry in sellers.values():
             entry["name"] = _person(people.get(entry["user_id"]))
-            money_row(entry, "sales", "cash", "card", "debt", "discount", "returned", "profit")
+            money_row(entry, "sales", "cash", "card", "debt", "discount", "promotion", "returned", "profit")
             entry["average"] = _money(entry["sales"] / entry["receipts"]) if entry["receipts"] else ZERO
             entry["share"] = _share(entry["sales"], sales_total)
         seller_rows = sorted(sellers.values(), key=lambda row: (-row["sales"], row["name"]))
@@ -220,6 +223,8 @@ class PeriodReportService:
                 row("average", "O‘rtacha chek", average, "Savdo ÷ cheklar soni."),
                 row("returned", "Qaytarildi", totals["returned"], "Davrda sotilib, keyin qaytarilgan tovarlar."),
                 row("discount", "Chegirma", totals["discount"], "Kassada berilgan chegirma (savdo allaqachon undan keyin)."),
+                *([row("promotion", "Aksiyalar", totals["promotion"], "Aksiyalar tushirgan summa (savdo allaqachon undan keyin).")]
+                  if totals["promotion"] else []),
                 row("debt_collected", "Qaytgan qarz", totals["debt_collected"], "Mijozlar davrda to‘lagan nasiya."),
             ]},
             {"key": "profit", "title": "Foyda", "rows": [

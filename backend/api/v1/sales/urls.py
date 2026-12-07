@@ -24,6 +24,12 @@ from api.v1.sales.views.debt_adjustment_views import DebtAdjustmentCommitView, D
 from api.v1.sales.views.debt_journal_views import DebtPaymentJournalExportView, DebtPaymentJournalView
 from api.v1.sales.views.debt_limit_views import CounterpartyDebtLimitView
 from api.v1.sales.views.pos_views import CartAlertView, PosSettingsView
+from api.v1.sales.views.promotion_views import (
+    PosPromotionListView,
+    PosPromotionQuoteView,
+    PromotionDetailView,
+    PromotionListCreateView,
+)
 from api.v1.sales.views.import_views import (
     CounterpartyImportCommitView,
     CounterpartyImportPreviewView,
@@ -95,6 +101,11 @@ urlpatterns = [
     path("debt-limits/<int:counterparty_id>/", CounterpartyDebtLimitView.as_view(), name="counterparty-debt-limit"),
     # Till settings and carts emptied without a sale (F-16): cloud only, like the limits.
     path("pos-settings/", PosSettingsView.as_view(), name="pos-settings"),
+    # F-11: the shop's promotions (live only on desktop) and what the till asks about a cart.
+    path("promotions/", PromotionListCreateView.as_view(), name="promotion-list-create"),
+    path("promotions/<int:pk>/", PromotionDetailView.as_view(), name="promotion-detail"),
+    path("pos-promotions/", PosPromotionListView.as_view(), name="pos-promotion-list"),
+    path("pos-promotions/quote/", PosPromotionQuoteView.as_view(), name="pos-promotion-quote"),
     path("cart-alerts/", CartAlertView.as_view(), name="cart-alerts"),
     # B2B
     path("b2b/mapping/<str:kind>/", B2BMappingListView.as_view(), name="b2b-mapping"),

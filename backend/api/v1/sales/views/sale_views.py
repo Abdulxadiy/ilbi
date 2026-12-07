@@ -22,6 +22,7 @@ from api.v1.sales.serializers import (
 )
 from apps.inventory.services import StockServiceError
 from apps.sales import payments
+from apps.sales.promotions import PromotionsChanged
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services import SaleService, SaleServiceError, VoidService, VoidServiceError
 from apps.sales.services.debt_limit_service import DebtLimitError
@@ -141,6 +142,12 @@ class SaleListCreateView(SalesAPIView):
                 allow_over_limit=data.get('allow_over_limit', False),
                 discount=data.get('discount'),
                 payment_parts=data.get('payments'),
+                promotions=data.get('promotions'),
+            )
+        except PromotionsChanged as exc:
+            return Response(
+                {'detail': str(exc), 'code': 'promotions_changed', 'promotions': exc.quote},
+                status=status.HTTP_409_CONFLICT,
             )
         except DebtLimitError as exc:
             return Response(

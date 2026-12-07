@@ -59,6 +59,8 @@ def notify_sale_task(sale_id):
     if not chats:
         return False
     text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {payments.label(sale)}"
+    if promotion := sale.promotion_snapshot:
+        text += f"\nAksiya: {format_money(Decimal(promotion['amount']), sale.currency)}"
     if discount := sale.discount_snapshot:
         text += f"\nChegirma: {format_money(Decimal(discount['amount']), sale.currency)}"
     # Plain text: shop names may hold characters that Markdown would read as formatting.

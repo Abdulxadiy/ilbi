@@ -27,6 +27,7 @@ from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import Stock, StockMovement
 from apps.sales import payments
 from apps.sales.discounts import item_discount_amount, sale_discount_amount
+from apps.sales.promotions import item_promotion_amount, sale_promotion_amount
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services.counterparty_queries import (
     DUE_SOON_DAYS,
@@ -406,16 +407,17 @@ class SalesExportView(SaleListCreateView):
                 s.get_status_display(),
                 s.currency,
                 s.discount or Decimal("0"),
+                s.promotion or Decimal("0"),
                 s.total_amount,
                 s.refunded_amount,
                 s.net_amount,
             ]
             for s in sales.prefetch_related(None)
-            .annotate(discount=sale_discount_amount())
+            .annotate(discount=sale_discount_amount(), promotion=sale_promotion_amount())
             .order_by("-created_at", "-pk")
             .iterator(chunk_size=2000)
         )
-        money = ["Chegirma", "Chek summasi", "Qaytarilgan", "Sof summa"]
+        money = ["Chegirma", "Aksiya", "Chek summasi", "Qaytarilgan", "Sof summa"]
         return excel_response(
             [
                 "Chek",
@@ -442,7 +444,7 @@ class SalesExportView(SaleListCreateView):
                     {
                         "title": "Savdolar · valyutalar bo‘yicha",
                         "key": 6,
-                        "columns": {7: "Chegirma", 8: "Chek summasi", 9: "Qaytarilgan", 10: "Sof summa"},
+                        "columns": {7: "Chegirma", 8: "Aksiya", 9: "Chek summasi", 10: "Qaytarilgan", 11: "Sof summa"},
                     }
                 ],
                 "footer": [0],
@@ -452,8 +454,9 @@ class SalesExportView(SaleListCreateView):
                         "Jamlar fayldagi barcha savdolarni holatidan qat’i nazar qamraydi. "
                         "Sof summa = chek summasi − qaytarilgan summa.",
                     ),
-                    ("Chek summasi", "Mijoz to‘lagan summa: chegirmadan keyin."),
+                    ("Chek summasi", "Mijoz to‘lagan summa: aksiya va chegirmadan keyin."),
                     ("Chegirma", "Chekdagi tovar va chek chegirmalari jami; chegirmasiz chekda 0."),
+                    ("Aksiya", "Aksiyalar tushirgan summa: sovg‘a tovarlar narxi va foizli aksiyalar; aksiyasiz chekda 0."),
                 ],
             },
         )
@@ -463,7 +466,10 @@ class SalesExportView(SaleListCreateView):
         items = (
             SaleItem.objects.filter(sale__in=sales.prefetch_related(None).order_by().values("pk"))
             .select_related("sale__sold_by", "sale__counterparty", "product_variant__product")
-            .annotate(discount=Coalesce(item_discount_amount(), Value(Decimal("0"))))
+            .annotate(
+                discount=Coalesce(item_discount_amount(), Value(Decimal("0"))),
+                promotion=Coalesce(item_promotion_amount(), Value(Decimal("0"))),
+            )
             .order_by("-sale__created_at", "-sale_id", "pk")
         )
         if items.count() > MAX_EXPORT_ROWS:
@@ -486,12 +492,13 @@ class SalesExportView(SaleListCreateView):
                 item.voided_quantity,
                 item.unit_price,
                 item.discount,
+                item.promotion,
                 item.total_price,
                 sale.currency,
             ]
 
         quantities = ["Miqdor", "Qaytarildi"]
-        money = ["Narx", "Chegirma", "Summa"]
+        money = ["Narx", "Chegirma", "Aksiya", "Summa"]
         return excel_response(
             ["Chek", "Vaqt (Toshkent)", "Sotuvchi", "Mijoz / hamkor", "To‘lov", "Holat", "Tovar", "Variant", "SKU",
              "Birlik", *quantities, *money, "Valyuta"],
@@ -506,12 +513,15 @@ class SalesExportView(SaleListCreateView):
                 "heading": "Savdolar: tovarlar bilan",
                 "scope": "Joriy filtrlarga mos savdolarning har bir qatori",
                 "details": export_details(request, self.tenant),
-                "groups": [{"title": "Qatorlar · valyutalar bo‘yicha", "key": 15, "columns": {13: "Chegirma", 14: "Summa"}}],
+                "groups": [{
+                    "title": "Qatorlar · valyutalar bo‘yicha", "key": 16, "columns": {13: "Chegirma", 14: "Aksiya", 15: "Summa"},
+                }],
                 "footer": [0],
                 "notes": [
                     ("Qator", "Chekdagi bitta tovar: nomi, varianti va birligi sotuv paytidagidek."),
-                    ("Summa", "Qator summasi chegirmadan keyin. Qaytarilgan miqdor alohida ustunda."),
+                    ("Summa", "Qator summasi aksiya va chegirmadan keyin. Qaytarilgan miqdor alohida ustunda."),
                     ("Chegirma", "Shu qatorga tushgan tovar va chek chegirmasi."),
+                    ("Aksiya", "Shu qatorga aksiya tushirgan summa (sovg‘a tovar yoki foizli aksiya)."),
                 ],
             },
         )

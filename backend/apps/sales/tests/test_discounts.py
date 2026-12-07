@@ -391,7 +391,7 @@ def test_desktop_register_checks_the_limit_the_cloud_sent(tenant, owner):
     )
     snapshot = client.get(f"/api/v1/sync/snapshot/?device_id={device.pk}")
     assert snapshot.status_code == 200
-    assert snapshot.data["pos_policy"] == {"max_discount_percent": "25.00"}
+    assert snapshot.data["pos_policy"] == {"max_discount_percent": "25.00", "promotions": []}
     with override_settings(DESKTOP_MODE=True):
         assert max_discount_percent(tenant) == DEFAULT_MAX_PERCENT
         set_state("pos_policy", snapshot.data["pos_policy"])

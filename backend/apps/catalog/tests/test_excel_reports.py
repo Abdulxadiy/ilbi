@@ -280,13 +280,14 @@ def test_sales_report_totals_by_currency_and_preserves_tashkent_time(client, ten
     assert summary["Sof summa · UZS"] == 20000
     assert summary["Chegirma · UZS"] == 0
     header, rows = table(book.active)
-    assert header[6:] == ("Valyuta", "Chegirma", "Chek summasi", "Qaytarilgan", "Sof summa")
+    assert header[6:] == ("Valyuta", "Chegirma", "Aksiya", "Chek summasi", "Qaytarilgan", "Sof summa")
     row = next(row for row in rows if row[0] == first.receipt_number)
     assert row[1] == datetime(2026, 1, 2, 3, 30)
     assert row[3] == "Oddiy xaridor"  # A sale without a customer, named as on the Sales page.
     totals = footer(book.active)
-    assert totals["Jami · USD"][8:] == (10.25, 2.5, 7.75)
-    assert totals["Jami · UZS"][10] == 20000
+    assert totals["Jami · USD"][9:] == (10.25, 2.5, 7.75)
+    assert totals["Jami · UZS"][11] == 20000
+    assert summary["Aksiya · UZS"] == 0
     filtered = workbook(client.get("/api/v1/sales/export/", {"currency": "USD", "payment_type": "cash"}))
     summary = dict(filtered["Hisobot"].values)
     assert summary["Valyuta"] == "USD" and summary["To‘lov turi"] == "Naqd"
@@ -331,13 +332,16 @@ def test_sales_report_can_list_every_receipt_line(client, tenant, owner):
     assert sheet["A1"].value == "Savdolar: tovarlar bilan"
     assert sheet["A2"].value == f"{tenant.name} · Mijoz / hamkor: Ali Valiyev"
     header, rows = table(sheet)
-    assert header[6:] == ("Tovar", "Variant", "SKU", "Birlik", "Miqdor", "Qaytarildi", "Narx", "Chegirma", "Summa", "Valyuta")
+    assert header[6:] == (
+        "Tovar", "Variant", "SKU", "Birlik", "Miqdor", "Qaytarildi", "Narx", "Chegirma", "Aksiya", "Summa", "Valyuta",
+    )
     assert len(rows) == 2
     line = dict(zip(header, rows[0], strict=True))
     assert (line["Chek"], line["Mijoz / hamkor"], line["To‘lov"]) == (sale.receipt_number, "Ali Valiyev", "Nasiya")
     assert (line["Tovar"], line["Variant"], line["Birlik"]) == ("Sut", "1 l", "litr")
     assert (line["Miqdor"], line["Qaytarildi"], line["Narx"], line["Chegirma"], line["Summa"]) == (2, 1, 12000, 1200, 22800)
     assert rows[1][header.index("Chegirma")] == 0
+    assert (line["Aksiya"], rows[1][header.index("Aksiya")]) == (0, 0)
     assert footer(sheet)["Jami · UZS"][header.index("Summa")] == 27100
     assert "Qator" in dict(book["Hisobot"].values)
 

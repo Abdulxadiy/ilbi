@@ -2,15 +2,15 @@
   "source": "Actual scoped Django APIClient responses; isolated PostgreSQL, nonfiscal test sandbox; synthetic identities only",
   "sales": {
     "cash": {
-      "id": 17490,
+      "id": 20140,
       "receipt_number": "POS-20261207-0001",
-      "public_token": "_bp2cJnoMkyfDjMf0LlHb5EWbJQP1ioXK-qxsl3ZISE",
+      "public_token": "83-ocVR3ZxdFkhdJbyHXY_EQUKTdHzblubgpJxtovXU",
       "tenant_name": "Saved <store>",
       "tenant_address": "Original <address>",
       "tenant_phone": "",
-      "sold_by": 59679,
+      "sold_by": 74082,
       "sold_by_name": "owner2",
-      "counterparty": 12022,
+      "counterparty": 14534,
       "counterparty_name": "Document customer",
       "counterparty_phone": "+998930000001",
       "currency": "UZS",
@@ -21,10 +21,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "5D32307C",
+        "store_code": "28BD24FA",
         "store_name": "Saved <store>",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 59679",
+        "seller_name": "Test seller 74082",
         "is_vat_payer": true,
         "receipt_phone": "",
         "store_address": "Original <address>",
@@ -46,9 +46,10 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-59679"
+        "seller_tax_identifier": "TEST-74082"
       },
       "discount": null,
+      "promotion": null,
       "refunded_amount": "0.00",
       "net_amount": 274.4,
       "payment_type": "cash",
@@ -66,8 +67,8 @@
       "void_reason": "",
       "items": [
         {
-          "id": 16841,
-          "product_variant": 28671,
+          "id": 19368,
+          "product_variant": 36549,
           "product_name": "Saved <product 1>",
           "product_variant_name": "Size 1",
           "product_code": "DOC/UZS/1",
@@ -86,6 +87,7 @@
           "tax_amount": "15.00",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -94,8 +96,8 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         },
         {
-          "id": 16842,
-          "product_variant": 28672,
+          "id": 19369,
+          "product_variant": 36550,
           "product_name": "Saved <product 2>",
           "product_variant_name": "Size 2",
           "product_code": "DOC/UZS/2",
@@ -114,6 +116,7 @@
           "tax_amount": "14.40",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -122,18 +125,18 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T10:35:00.406797+05:00"
+      "created_at": "2026-12-07T12:32:14.751563+05:00"
     },
     "card": {
-      "id": 17491,
+      "id": 20141,
       "receipt_number": "POS-20261207-0002",
-      "public_token": "slO8XLlWjpYvcnU95yiwD5OyFY_OvseTgMaA0aucmnk",
+      "public_token": "1pKUdcUDmPcmEjqBC2me2HTTOfxW5MCxaN4EgpK1QRU",
       "tenant_name": "Saved <store>",
       "tenant_address": "Original <address>",
       "tenant_phone": "",
-      "sold_by": 59679,
+      "sold_by": 74082,
       "sold_by_name": "owner2",
-      "counterparty": 12022,
+      "counterparty": 14534,
       "counterparty_name": "Document customer",
       "counterparty_phone": "+998930000001",
       "currency": "UZS",
@@ -144,10 +147,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "5D32307C",
+        "store_code": "28BD24FA",
         "store_name": "Saved <store>",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 59679",
+        "seller_name": "Test seller 74082",
         "is_vat_payer": true,
         "receipt_phone": "",
         "store_address": "Original <address>",
@@ -169,9 +172,10 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-59679"
+        "seller_tax_identifier": "TEST-74082"
       },
       "discount": null,
+      "promotion": null,
       "refunded_amount": "0.00",
       "net_amount": 274.4,
       "payment_type": "card",
@@ -189,8 +193,8 @@
       "void_reason": "",
       "items": [
         {
-          "id": 16843,
-          "product_variant": 28671,
+          "id": 19370,
+          "product_variant": 36549,
           "product_name": "Saved <product 1>",
           "product_variant_name": "Size 1",
           "product_code": "DOC/UZS/1",
@@ -209,6 +213,7 @@
           "tax_amount": "15.00",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -217,8 +222,8 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         },
         {
-          "id": 16844,
-          "product_variant": 28672,
+          "id": 19371,
+          "product_variant": 36550,
           "product_name": "Saved <product 2>",
           "product_variant_name": "Size 2",
           "product_code": "DOC/UZS/2",
@@ -237,6 +242,7 @@
           "tax_amount": "14.40",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -245,18 +251,18 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T10:35:00.441084+05:00"
+      "created_at": "2026-12-07T12:32:14.804575+05:00"
     },
     "debt_returned": {
-      "id": 17492,
+      "id": 20142,
       "receipt_number": "POS-20261207-0003",
-      "public_token": "nKOLqoxdyRfi8sVHi_alSb2u9v-jHQR8sOeu5z66s0g",
+      "public_token": "DULZcs6K8OR4Z4wUvz4RCdBIATj1ZCqTyiam0KGrYcg",
       "tenant_name": "Saved <store>",
       "tenant_address": "Original <address>",
       "tenant_phone": "",
-      "sold_by": 59679,
+      "sold_by": 74082,
       "sold_by_name": "owner2",
-      "counterparty": 12022,
+      "counterparty": 14534,
       "counterparty_name": "Document customer",
       "counterparty_phone": "+998930000001",
       "currency": "UZS",
@@ -267,10 +273,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "5D32307C",
+        "store_code": "28BD24FA",
         "store_name": "Saved <store>",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 59679",
+        "seller_name": "Test seller 74082",
         "is_vat_payer": true,
         "receipt_phone": "",
         "store_address": "Original <address>",
@@ -292,9 +298,10 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-59679"
+        "seller_tax_identifier": "TEST-74082"
       },
       "discount": null,
+      "promotion": null,
       "refunded_amount": "28.00",
       "net_amount": 246.4,
       "payment_type": "debt",
@@ -312,8 +319,8 @@
       "void_reason": "",
       "items": [
         {
-          "id": 16845,
-          "product_variant": 28671,
+          "id": 19372,
+          "product_variant": 36549,
           "product_name": "Saved <product 1>",
           "product_variant_name": "Size 1",
           "product_code": "DOC/UZS/1",
@@ -332,6 +339,7 @@
           "tax_amount": "15.00",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "partially_voided",
           "voided_quantity": "0.250",
           "b2b_accepted_quantity": "0.000",
@@ -340,8 +348,8 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         },
         {
-          "id": 16846,
-          "product_variant": 28672,
+          "id": 19373,
+          "product_variant": 36550,
           "product_name": "Saved <product 2>",
           "product_variant_name": "Size 2",
           "product_code": "DOC/UZS/2",
@@ -360,6 +368,7 @@
           "tax_amount": "14.40",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -368,18 +377,18 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T10:35:00.474134+05:00"
+      "created_at": "2026-12-07T12:32:14.852522+05:00"
     },
     "partner": {
-      "id": 17493,
+      "id": 20143,
       "receipt_number": "POS-20261207-0004",
-      "public_token": "kN1Ft5SHwXu-SrZ8yyWu6hNIWDmmIMAabFjzndJtob4",
+      "public_token": "Rny_oMQgEbgfEBeDBjCCsd_6hIqvdMlBvv3sVk1aEv0",
       "tenant_name": "Saved <store>",
       "tenant_address": "Original <address>",
       "tenant_phone": "",
-      "sold_by": 59679,
+      "sold_by": 74082,
       "sold_by_name": "owner2",
-      "counterparty": 12022,
+      "counterparty": 14534,
       "counterparty_name": "Document customer",
       "counterparty_phone": "+998930000001",
       "currency": "UZS",
@@ -390,10 +399,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "5D32307C",
+        "store_code": "28BD24FA",
         "store_name": "Saved <store>",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 59679",
+        "seller_name": "Test seller 74082",
         "is_vat_payer": true,
         "receipt_phone": "",
         "store_address": "Original <address>",
@@ -415,9 +424,10 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-59679"
+        "seller_tax_identifier": "TEST-74082"
       },
       "discount": null,
+      "promotion": null,
       "refunded_amount": "0.00",
       "net_amount": 274.4,
       "payment_type": "card",
@@ -435,8 +445,8 @@
       "void_reason": "",
       "items": [
         {
-          "id": 16847,
-          "product_variant": 28671,
+          "id": 19374,
+          "product_variant": 36549,
           "product_name": "Saved <product 1>",
           "product_variant_name": "Size 1",
           "product_code": "DOC/UZS/1",
@@ -455,6 +465,7 @@
           "tax_amount": "15.00",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -463,8 +474,8 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         },
         {
-          "id": 16848,
-          "product_variant": 28672,
+          "id": 19375,
+          "product_variant": 36550,
           "product_name": "Saved <product 2>",
           "product_variant_name": "Size 2",
           "product_code": "DOC/UZS/2",
@@ -483,6 +494,7 @@
           "tax_amount": "14.40",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -491,18 +503,18 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T10:35:00.531771+05:00"
+      "created_at": "2026-12-07T12:32:14.933681+05:00"
     },
     "b2b": {
-      "id": 17494,
+      "id": 20144,
       "receipt_number": "POS-20261207-0005",
-      "public_token": "BF7pkHzxLqKstODMSaUJuIz0pFyC5sjRyYmR4PLPdNE",
+      "public_token": "-JDksQmH_kuEIXUyYBZ1Ut_96eSYIWJw86MAJnsNiJc",
       "tenant_name": "Saved <store>",
       "tenant_address": "Original <address>",
       "tenant_phone": "",
-      "sold_by": 59679,
+      "sold_by": 74082,
       "sold_by_name": "owner2",
-      "counterparty": 12023,
+      "counterparty": 14535,
       "counterparty_name": "Document B2B",
       "counterparty_phone": "+998930000002",
       "currency": "UZS",
@@ -513,10 +525,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "5D32307C",
+        "store_code": "28BD24FA",
         "store_name": "Saved <store>",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 59679",
+        "seller_name": "Test seller 74082",
         "is_vat_payer": true,
         "receipt_phone": "",
         "store_address": "Original <address>",
@@ -538,9 +550,10 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-59679"
+        "seller_tax_identifier": "TEST-74082"
       },
       "discount": null,
+      "promotion": null,
       "refunded_amount": "0.00",
       "net_amount": 274.4,
       "payment_type": "debt",
@@ -549,17 +562,17 @@
         "debt": "274.40"
       },
       "status": "b2b_pending",
-      "b2b_target_tenant": 24211,
+      "b2b_target_tenant": 30019,
       "b2b_target_tenant_name": "Tenant 2",
-      "b2b_expires_at": "2026-12-14T10:35:00.571867+05:00",
+      "b2b_expires_at": "2026-12-14T12:32:14.980666+05:00",
       "b2b_reject_reason": "",
       "voided_at": null,
       "voided_by": null,
       "void_reason": "",
       "items": [
         {
-          "id": 16849,
-          "product_variant": 28671,
+          "id": 19376,
+          "product_variant": 36549,
           "product_name": "Saved <product 1>",
           "product_variant_name": "Size 1",
           "product_code": "DOC/UZS/1",
@@ -578,6 +591,7 @@
           "tax_amount": "15.00",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -586,8 +600,8 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         },
         {
-          "id": 16850,
-          "product_variant": 28672,
+          "id": 19377,
+          "product_variant": 36550,
           "product_name": "Saved <product 2>",
           "product_variant_name": "Size 2",
           "product_code": "DOC/UZS/2",
@@ -606,6 +620,7 @@
           "tax_amount": "14.40",
           "tax_rate": "12.00",
           "discount": null,
+          "promotion": null,
           "status": "active",
           "voided_quantity": "0.000",
           "b2b_accepted_quantity": "0.000",
@@ -614,7 +629,7 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T10:35:00.572253+05:00"
+      "created_at": "2026-12-07T12:32:14.981085+05:00"
     }
   }
 }
