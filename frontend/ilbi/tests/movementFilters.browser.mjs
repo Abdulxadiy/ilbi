@@ -74,7 +74,11 @@ try {
   assert.deepEqual(await shown(), ['Tovar 701', 'Tovar 702', 'Tovar 703']);
   const remembered = await browser.evaluate(`JSON.parse(localStorage.getItem('ilbi_inventory_filters_v2:7')).movementDate`);
   assert.equal(remembered, 'week');
+  // Page.reload returns before the old page is gone: wait for the new one, so nothing below
+  // is read from (or clicked on) the page that is being replaced.
+  await browser.evaluate('window.qaBeforeReload = true');
   await browser.call('Page.reload', {});
+  await wait(`!window.qaBeforeReload && document.readyState === 'complete'`);
   await openTab();
   await waitList({ date_from: week.dateFrom, date_to: week.dateTo });
   assert.deepEqual(await pressed(), ['7 kun']);
