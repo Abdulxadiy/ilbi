@@ -97,7 +97,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
         </div>
 
         {/* The same filter as the full dashboard: presets and any from–to range on a calendar. */}
-        <DateRangeFilter value={range} onChange={setRange} maxDays={731} label="Tahlil davri" compact />
+        <DateRangeFilter value={range} preset={range.preset} onChange={setRange} maxDays={731} label="Tahlil davri" compact />
       </div>
 
       {/* 2. DO'KONNING UMUMIY HOLATI & BALANSI (Store Overview - All-Time) */}

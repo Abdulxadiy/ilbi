@@ -13,10 +13,13 @@ import './DateRangeFilter.css';
  * `onChange(range, { preset })` only ever receives a range the server will accept; while a
  * hand-picked range is incomplete or wrong it stays here, with the reason shown under the
  * calendars. `preset` names the pill that was chosen ("all", a preset's value, or "custom"), so a
- * page can remember "Bugun" as today rather than as a fixed day.
+ * page can remember "Bugun" as today rather than as a fixed day. A page that keeps it may pass it
+ * back as the `preset` prop: two pills can cover the same days (on the 7th "7 kun" is "Shu oy",
+ * on the 1st "Bugun" is "Shu oy"), and the one that was chosen is the one that stays marked.
  */
 export default function DateRangeFilter({
   value,
+  preset: chosenPreset = '',
   onChange,
   maxDays = 0,
   allowAll = false,
@@ -30,15 +33,23 @@ export default function DateRangeFilter({
   const today = shopDayKey();
   const [draft, setDraft] = useState(null);
   const [customOpen, setCustomOpen] = useState(false);
+  const [clicked, setClicked] = useState('');
   const current = draft || value || { dateFrom: '', dateTo: '' };
   const everything = allowAll && !current.dateFrom && !current.dateTo;
-  const preset = everything ? '' : presetOf(current.dateFrom, current.dateTo, today, presets);
+  const covers = key => {
+    if (!presets.some(option => option.value === key)) return false;
+    const range = presetRange(key, today);
+    return range.dateFrom === current.dateFrom && range.dateTo === current.dateTo;
+  };
+  const remembered = [chosenPreset, clicked].find(key => key && covers(key));
+  const preset = everything ? '' : remembered || presetOf(current.dateFrom, current.dateTo, today, presets);
   const showCustom = customOpen || draft !== null || (!everything && !preset);
   const problem = draft ? rangeProblem(draft.dateFrom, draft.dateTo, { maxDays, optional: allowAll }) : '';
 
   const choose = (range, chosen) => {
     setDraft(null);
     setCustomOpen(false);
+    setClicked(chosen);
     onChange(range, { preset: chosen });
   };
 
@@ -49,6 +60,7 @@ export default function DateRangeFilter({
       return;
     }
     setDraft(null);
+    setClicked('custom');
     onChange(next, { preset: 'custom' });
   };
 

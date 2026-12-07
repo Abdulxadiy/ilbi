@@ -76,10 +76,12 @@ function TenantDashboard() {
   const { settings: currencySettings } = useTenantCurrency(canViewDashboard ? activeTenant?.id : null);
   const currencyRate = Number(currencySettings?.usd_rate || 0);
 
-  const [range, setRange] = useState(() => presetRange('today', shopDayKey()));
+  // The days and the pill that chose them ("custom" for calendar days).
+  const [range, setRangeState] = useState(() => ({ ...presetRange('today', shopDayKey()), preset: 'today' }));
+  const setRange = useCallback((picked, { preset = 'custom' } = {}) => setRangeState({ dateFrom: picked.dateFrom, dateTo: picked.dateTo, preset }), []);
   // The server's own name for the period where it has one (it then compares with the right
   // previous period), else "custom" with both dates.
-  const query = useMemo(() => dashboardQuery(range.dateFrom, range.dateTo, shopDayKey()), [range]);
+  const query = useMemo(() => dashboardQuery(range.dateFrom, range.dateTo, shopDayKey(), range.preset), [range]);
   const period = query.period;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1035,7 +1037,7 @@ function TenantDashboard() {
             </p>
           </div>
 
-          <DateRangeFilter value={range} onChange={setRange} maxDays={DASHBOARD_MAX_DAYS} label="Tahlil davri" />
+          <DateRangeFilter value={range} preset={range.preset} onChange={setRange} maxDays={DASHBOARD_MAX_DAYS} label="Tahlil davri" />
         </div>
 
         {/* 5 ta Davriy KPI Kartochkasi */}
