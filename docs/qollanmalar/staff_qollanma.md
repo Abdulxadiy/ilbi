@@ -1,6 +1,6 @@
 # Xodim: ish qoidalari va ruxsatlar
 
-Yangilangan: **2026-10-14**. Ekrandagi qadamlar **Xodimlar: Amaliy Yo‘riqnoma**da berilgan.
+Yangilangan: **2026-12-07**. Ekrandagi qadamlar **Xodimlar: Amaliy Yo‘riqnoma**da berilgan.
 
 ## 1. Kirish va do‘kon
 
@@ -16,6 +16,9 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | Mahsulot yaratish/import | Mahsulot qo‘shish; kerak bo‘lsa kategoriya, variant va kirim ruxsati |
 | Ombor kirimi/tuzatish/transfer | Har bir amal uchun tegishli ombor ruxsati |
 | Tannarx va tannarxli eksport | Tannarxni ko‘rish ruxsati |
+| Ombor tahlili (buyurtma tavsiyasi, ABC va boshqalar) | Qoldiqlarni ko‘rish; summalar uchun tannarx, ta’minotchi nomlari uchun ta’minotchilarni ko‘rish ruxsati |
+| Tovar me’yori va buyurtma qoidasini o‘zgartirish | Minimal qoldiq va buyurtma sozlamalari ruxsati |
+| Buyurtma tavsiyasidan kirim qoralamasi | Kirim qo‘shish ruxsati; ta’minotchi bilan qoralama uchun ta’minotchilarni ko‘rish ruxsati |
 | POS’da savdo | Savdo ruxsati, ochiq smena va do‘konning sotuvchi profili |
 | Chekni qaytarish | Bekor qilish vakolati va 7 kunlik muddat |
 | Haqiqiy qarz to‘lovi | `sales.record_debt_payment` |
