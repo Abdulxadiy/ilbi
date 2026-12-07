@@ -1,6 +1,6 @@
 # Do‘kon egasi: vakolatlar va ish qoidalari
 
-Yangilangan: **2026-10-19**. Tugmalar va rasmli qadamlar uchun **Owner: Amaliy Yo‘riqnoma**ni oching. Bu hujjat kundalik qarorlar va cheklovlarni tushuntiradi.
+Yangilangan: **2026-12-07**. Tugmalar va rasmli qadamlar uchun **Owner: Amaliy Yo‘riqnoma**ni oching. Bu hujjat kundalik qarorlar va cheklovlarni tushuntiradi.
 
 ## 1. Do‘kon va sotuvchi
 
@@ -20,6 +20,17 @@ Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx om
 **Yorliq chop etish:** A4 yoki yorliq printeri; mahsulot nomi va narxini mustaqil yashirish mumkin. Printer masshtabi 100% bo‘lsin.
 
 **Partiyalar:** kirimda partiya va yaroqlilik sanasi ixtiyoriy. Sarflashda muddati oldin tugaydigan partiyalar ustun; sanasizlari keyin keladi. Muddati o‘tgan partiya bo‘yicha ogohlantirishga e’tibor bering — u sotuvni avtomatik taqiqlamaydi. Chek bo‘yicha qaytarish asl partiyani tiklaydi.
+
+**Ombor tahlili** (menyuda Inventarizatsiyadan keyin) olti bo‘limdan iborat. Hisob tanlangan do‘kon va valyuta katalogi bo‘yicha yuradi; ekranda bir vaqtda 1 000 qatorgacha, Excel faylida hammasi bo‘ladi.
+
+- **Buyurtma tavsiyasi** — oxirgi 30 kunlik (sozlanadi) kunlik o‘rtacha sotuv, tovar omborda bo‘lmagan kunlarsiz. Norma = o‘rtacha × (yetkazib berish kunlari + buyurtma yetadigan kunlar), minimal qoldiqdan kam emas; buyurtma = norma − qoldiq. Ro‘yxat tovarni oxirgi olib kelgan ta’minotchi bo‘yicha guruhlanadi: har ta’minotchi uchun alohida Excel va **Kirim qoralamasi** tugmasi bor. Qoralama faqat hujjat yaratadi; miqdor va narxni tekshirib, keyin o‘zingiz yakunlaysiz.
+- Har tovarning **minimal qoldig‘i** va **o‘z yetkazib berish kunlari** jadvaldagi sozlash tugmasidan, do‘kon bo‘yicha umumiy qoida **Sozlash**dan o‘zgartiriladi. Qoldig‘i o‘z minimal qoldig‘iga teng yoki undan kam tovar Ombordagi kamomad ro‘yxatiga va Telegram ogohlantirishiga chiqadi; minimal qoldig‘i yo‘q tovarlar uchun avvalgi umumiy qoida ishlaydi.
+- **Qoldiq va harakat** — tanlangan kun oxiridagi qoldiq yoki davr boshidagi qoldiq, kirim, sotuv, qaytarishlar, hisobdan chiqarish, tuzatish, do‘konlararo ko‘chirish va davr oxiridagi qoldiq. Davrda harakat bo‘lmagan ustunlar ekranda yashiriladi, Excelda qoladi.
+- **ABC tahlil** — oxirgi 90 kun uchta 30 kunlik oraliqda soni, savdo va foyda bo‘yicha A (80% gacha), B (95% gacha), C sinflar va sotuv barqarorligi. Omborga kelganiga 60 kun to‘lmagan tovar «yangi» deb belgilanadi.
+- **Tugab qolgan kunlar** — sotiladigan tovar omborda bo‘lmagan kunlar va shu kunlarda taxminan qo‘ldan ketgan savdo va foyda.
+- **Muzlagan mablag‘** — normadan ortiq qoldiq va unga bog‘langan tannarx pul. **Sotilmayotgan** — 30, 60, 90 yoki 180 kundan beri sotilmagan tovarlar, oxirgi kirim va inventarizatsiya bilan.
+
+Summalar faqat tannarxni ko‘rish ruxsati bo‘lgan xodimga, ta’minotchi nomlari faqat ta’minotchilarni ko‘rish ruxsati bo‘lganga ko‘rinadi. Bu ruxsat bo‘lmasa, ro‘yxat ham pul bo‘yicha emas, miqdor bo‘yicha tartiblanadi. Me’yor va qoidani **Minimal qoldiq va buyurtma sozlamalari** ruxsati bo‘lgan xodim o‘zgartiradi (omborchi, bosh omborchi va menejer andozalarida bor). Bu bo‘lim internet orqali ishlaydi; ish stoli dasturining oflayn rejimida ochilmaydi.
 
 ## 3. POS va cheklar
 
