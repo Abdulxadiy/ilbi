@@ -55,6 +55,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Inventarizatsiya',
         subtitle: 'Bir nechta xodim bilan sanash, kamomad va ortiqchani tuzatish',
       };
+    case '/inventory/analysis':
+      return {
+        title: 'Ombor tahlili',
+        subtitle: 'Buyurtma tavsiyasi, sanadagi qoldiq, ABC, tugab qolgan kunlar, muzlagan mablag‘ va sotilmayotgan tovarlar',
+      };
     case '/suppliers':
       return {
         title: 'Ta’minotchilar',

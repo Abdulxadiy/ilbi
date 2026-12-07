@@ -439,6 +439,18 @@ export const analyticsApi = {
   exportPeriodReport: (params = {}) => request(`/analytics/period-report/export/?${queryString(params)}`, { responseType: 'blob' }),
 };
 
+// Warehouse analysis: kind is reorder, balance, abc, oos, frozen or unsold.
+// Money and supplier names come only to people allowed to see them.
+export const stockAnalysisApi = {
+  get: (kind, params = {}, options = {}) => request(`/analytics/stock/${kind}/?${queryString(params)}`, options),
+  exportExcel: (kind, params = {}) => request(`/analytics/stock/${kind}/export/?${queryString(params)}`, { responseType: 'blob' }),
+  // Stock norms (F-09): a product's minimum and delivery days, and the shop's planning rule.
+  getNorm: (variantId, options = {}) => request(`/inventory/stock-norms/${variantId}/`, options),
+  saveNorm: (variantId, data) => request(`/inventory/stock-norms/${variantId}/`, { method: 'PUT', body: JSON.stringify(data) }),
+  getSettings: (options = {}) => request('/inventory/stock-norms/settings/', options),
+  saveSettings: data => request('/inventory/stock-norms/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
+};
+
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),

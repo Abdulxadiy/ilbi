@@ -47,6 +47,11 @@ export function presetRange(preset, todayKey) {
     }
     case 'week':
       return { dateFrom: shiftDayKey(todayKey, -6), dateTo: todayKey };
+    // Rolling windows some analysis pages offer (not in RANGE_PRESETS).
+    case 'days30':
+      return { dateFrom: shiftDayKey(todayKey, -29), dateTo: todayKey };
+    case 'days90':
+      return { dateFrom: shiftDayKey(todayKey, -89), dateTo: todayKey };
     case 'last_month':
       return {
         dateFrom: dayKey(new Date(Date.UTC(year, month - 1, 1))),
