@@ -134,6 +134,17 @@ class TestBrowserRenewal:
         # What another site could make the browser send: the cookie, but no custom header.
         assert client.post(REFRESH, {}, format="json").status_code == 400
 
+    @pytest.mark.parametrize("site", ["cross-site", "same-site"])
+    def test_a_request_the_browser_says_came_from_another_site_never_reaches_the_cookie(self, site):
+        user = StaffFactory(password=PASSWORD)
+        client, _ = sign_in(user)
+        foreign = client.post(REFRESH, {}, **WEB, HTTP_SEC_FETCH_SITE=site)
+        assert foreign.status_code == 400 and "access" not in foreign.data
+        assert client.post(LOGOUT, {}, **WEB, HTTP_SEC_FETCH_SITE=site).status_code == 400
+        assert AuthSession.objects.get(user=user).ended_at is None
+        own = client.post(REFRESH, {}, **WEB, HTTP_SEC_FETCH_SITE="same-origin")
+        assert own.status_code == 200 and "access" in own.data
+
     def test_a_browser_token_is_refused_outside_its_cookie(self):
         client, answer = sign_in(StaffFactory(password=PASSWORD))
         stolen = answer.cookies[auth_sessions.COOKIE].value

@@ -75,7 +75,8 @@ export function installAuthFixture({ saved = true, legacy = false, profileFailur
       else if (path !== '/api/v1/auth/sessions/') return json({ detail: 'Not found' }, 404);
       return json(authQA.devices);
     }
-    if (path === '/api/v1/auth/password-reset/request/') return json({ detail: 'Synthetic: no e-mail on this account', has_email: false, email_hint: null });
+    // Like the server: one answer for every login, with no word about the account or its mailbox.
+    if (path === '/api/v1/auth/password-reset/request/') return json({ detail: 'Synthetic: the same answer for every login', has_email: null, email_hint: null });
     if (path === '/api/v1/auth/password-reset/change-with-old/') {
       // Mirrors the server: the old password alone only sends the Telegram code.
       authQA.passwordChanges.push(body);

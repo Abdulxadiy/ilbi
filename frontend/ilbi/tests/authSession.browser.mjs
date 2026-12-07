@@ -392,8 +392,10 @@ try {
   await wait(change, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
   await fill(change, '#username', 'session_test');
   await clickText(change, 'Unutdingizmi?');
-  await wait(change, 'document.body.innerText.includes("Emailga yuborib bo‘lmadi")');
-  await clickText(change, 'Eski Parol Bilan Yangilash');
+  // The form answers every login alike: no word on whether the account or a mailbox exists.
+  await wait(change, 'document.querySelector("[data-reset-answer]")?.innerText.includes("Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa")');
+  assert.equal(await change.evaluate('document.querySelector("dialog[open]").innerText.includes("@")'), false, 'No part of a mailbox address is shown');
+  await clickText(change, 'Eski parol bilan yangilash →');
   await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
   assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');
   const submitChange = () => change.evaluate('document.querySelector("[data-api-field=old_password]").closest("form").requestSubmit()');

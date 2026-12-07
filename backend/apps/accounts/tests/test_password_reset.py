@@ -539,7 +539,7 @@ class TestPasswordResetEnhancements:
         assert mask_email("me@test.uz") == "m*@test.uz"
         assert mask_email("a@test.uz") == "*@test.uz"
 
-    def test_request_reset_by_username_returns_masked_hint(self, client, staff_with_email):
+    def test_request_reset_by_username_sends_the_letter_and_names_no_mailbox(self, client, staff_with_email):
         staff_with_email.username = "test_staff_user"
         staff_with_email.save()
 
@@ -550,8 +550,10 @@ class TestPasswordResetEnhancements:
         )
         assert response.status_code == 200
         data = response.json()
-        assert data.get("has_email") is True
-        assert data.get("email_hint") == "al***ce@example.com"
+        # The answer is the same for every login (SEC-08): no hint of the mailbox.
+        assert data.get("has_email") is None and data.get("email_hint") is None
+        assert "example.com" not in response.content.decode()
+        assert len(mail.outbox) == 1
 
     def test_change_password_with_old_success(self, client, staff_with_email, settings):
         settings.TELEGRAM_BOT_TOKEN = "123456789:unit-test-token"

@@ -119,8 +119,6 @@ export default function Login() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetMode, setResetMode] = useState('sent'); // 'sent' | 'change_with_old' | 'prompt_login'
   const [resetIdentifier, setResetIdentifier] = useState('');
-  const [emailHint, setEmailHint] = useState('');
-  const [hasEmail, setHasEmail] = useState(true);
   const [resetLoading, setResetLoading] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -286,17 +284,12 @@ export default function Login() {
     }
     setResetLoading(true);
     try {
-      const res = await authApi.passwordResetRequest(trimmed);
+      // The server answers every login alike, so this form cannot tell which accounts exist
+      // or which mailbox belongs to one.
+      await authApi.passwordResetRequest(trimmed);
       setResetIdentifier(trimmed);
-      setEmailHint(res.email_hint || '');
-      setHasEmail(Boolean(res.has_email));
       setResetMode('sent');
       setResetModalOpen(true);
-      if (res.has_email) {
-        toast.success(res.detail || 'Tiklash havolasi emailingizga yuborildi. Agar xat kelmasa, "Spam" papkasini ham tekshiring.');
-      } else {
-        toast.info(res.detail || 'Hisob ma’lumotlari qabul qilindi');
-      }
     } catch (err) {
       toast.error(err.message || 'Parolni tiklash so‘rovida xatolik');
     } finally {
@@ -995,7 +988,6 @@ export default function Login() {
 
         {resetMode === 'sent' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {hasEmail ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div
@@ -1015,7 +1007,7 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Tiklash havolasi yuborildi
+                      So‘rov qabul qilindi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Elektron pochtangizni tekshiring
@@ -1023,12 +1015,9 @@ export default function Login() {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Sizning hisobingizga biriktirilgan{' '}
-                  <strong style={{ color: 'var(--primary)', letterSpacing: '0.04em', fontWeight: 700 }}>
-                    {emailHint}
-                  </strong>{' '}
-                  pochtasiga parolni qayta tiklash uchun bir martalik havola yuborildi.
+                <div data-reset-answer style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                  Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa, o‘sha pochtaga parolni qayta
+                  tiklash uchun bir martalik havola yuborildi.
                 </div>
 
                 <div
@@ -1063,7 +1052,7 @@ export default function Login() {
                   }}
                 >
                   <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    Ushbu pochtaga kirish imkoni yo‘qmi yoki undan foydalanmaysizmi?
+                    Xat kelmadimi, pochtaga kira olmaysizmi yoki hisobga email biriktirilmaganmi?
                   </span>
                   <button
                     type="button"
@@ -1080,7 +1069,7 @@ export default function Login() {
                       textDecoration: 'underline',
                     }}
                   >
-                    Men bu emaildan foydalanmayman &rarr;
+                    Eski parol bilan yangilash &rarr;
                   </button>
                 </div>
 
@@ -1095,58 +1084,6 @@ export default function Login() {
                   </button>
                 </div>
               </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 14,
-                      background: 'rgba(var(--danger-rgb), 0.12)',
-                      color: 'var(--accent-rose)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <AlertCircle size={24} />
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Emailga yuborib bo‘lmadi
-                    </h4>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Email biriktirilmagan yoki login noto‘g‘ri
-                    </span>
-                  </div>
-                </div>
-
-                <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                  Bu login bo‘yicha emailga havola yuborib bo‘lmadi. Loginni tekshiring. Hisobga elektron
-                  pochta biriktirilmagan bo‘lsa, parolni eslab qolgan eski (joriy) parolingiz orqali
-                  yangilashingiz mumkin.
-                </p>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => setResetModalOpen(false)}
-                    className="btn btn-secondary"
-                  >
-                    Yopish
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openChangeWithOld}
-                    className="btn btn-primary"
-                  >
-                    Eski Parol Bilan Yangilash
-                  </button>
-                </div>
-              </>
-            )}
           </div>
         )}
 
@@ -1290,7 +1227,7 @@ export default function Login() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <button
                 type="button"
-                onClick={() => setResetMode(hasEmail ? 'sent' : 'prompt_login')}
+                onClick={() => setResetMode('sent')}
                 className="btn btn-secondary"
               >
                 Orqaga

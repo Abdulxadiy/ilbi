@@ -39,8 +39,16 @@ HISTORY_DAYS = 30
 
 
 def is_web(request) -> bool:
-    """Did the page ask for a browser sign-in? A form on another site cannot send this header."""
-    return request is not None and request.headers.get(WEB_HEADER, "").strip().lower() == WEB_VALUE
+    """Did the site's own page ask for a browser sign-in?
+
+    A form on another site cannot send the header, and a script there needs a
+    permission this server never gives. Browsers also say where a request comes
+    from: one that names another site, even a sibling subdomain, is not the
+    page's, so it never reaches the cookie.
+    """
+    if request is None or request.headers.get(WEB_HEADER, "").strip().lower() != WEB_VALUE:
+        return False
+    return request.headers.get("Sec-Fetch-Site", "same-origin").strip().lower() == "same-origin"
 
 
 def idle_limit(user) -> timedelta:

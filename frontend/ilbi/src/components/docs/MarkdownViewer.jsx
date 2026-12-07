@@ -190,7 +190,10 @@ function renderInline(text = '') {
         'yordam_uz'];
       if (docFile && documentKeys.includes(docFile[1])) href = `/support?doc=${docFile[1]}`;
       const isAnchor = href.startsWith('#');
-      const isInternal = isAnchor || href.startsWith('/');
+      const isInternal = isAnchor || (href.startsWith('/') && !href.startsWith('//'));
+      // A document may link to a page, a site, a mailbox or a phone; any other kind of
+      // address (javascript:, data: ...) is shown as plain text.
+      if (!isInternal && !/^(https?:\/\/|mailto:|tel:)/i.test(href)) return linkMatch[1];
 
       const handleAnchorClick = (e) => {
         if (!isAnchor) return;
