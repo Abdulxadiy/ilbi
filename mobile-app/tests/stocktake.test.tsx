@@ -77,6 +77,13 @@ describe('Stocktake counting on the phone', () => {
     expect(canOpenModule(user(['sales.add_sale']), tenant(['sales.add_sale']), 'Stocktake')).toBe(false);
   });
 
+  test('warehouse presets and the manager may set minimum stock; cashiers and the accountant may not', () => {
+    for (const preset of teamPresets) {
+      expect([preset.name, preset.codes.includes('inventory.manage_stock_norms')])
+        .toEqual([preset.name, ['Omborchi', 'Bosh omborchi', 'Menejer'].includes(preset.name)]);
+    }
+  });
+
   test('a cashier joins an open count, scans, corrects and writes an exact number', async () => {
     let quantity = 0;
     jest.mocked(request).mockImplementation(async (path: string, options: any = {}) => {
