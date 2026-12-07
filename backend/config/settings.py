@@ -249,6 +249,27 @@ SIMPLE_JWT = {
 }
 
 
+def _minutes(name, default, low, high):
+    """A whole number of minutes from the environment, refused outside its sane range."""
+    raw = os.getenv(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a whole number of minutes.") from exc
+    if not low <= value <= high:
+        raise ImproperlyConfigured(f"{name} must be between {low} and {high} minutes.")
+    return value
+
+
+# A sign-in made in a browser (see apps/accounts/services/auth_sessions.py) ends
+# when nothing renewed it for this long. The platform administrator's limit is
+# shorter: that account reaches every shop. The page renews its access token
+# this often, so a closed tab stops counting as "in use" within that time.
+WEB_SESSION_IDLE_MINUTES = _minutes("WEB_SESSION_IDLE_MINUTES", 120, 15, 720)
+WEB_SESSION_ADMIN_IDLE_MINUTES = _minutes("WEB_SESSION_ADMIN_IDLE_MINUTES", 30, 10, 240)
+WEB_ACCESS_TOKEN_MINUTES = _minutes("WEB_ACCESS_TOKEN_MINUTES", 10, 2, 60)
+
+
 INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 REDIS_URL = os.getenv('REDIS_URL')

@@ -47,7 +47,9 @@ def device_tokens(device, user):
 
     from api.v1.accounts.views.misc import issue_tokens
 
-    token = RefreshToken(issue_tokens(user)["refresh"])
+    from apps.accounts.models import AuthSession
+
+    token = RefreshToken(issue_tokens(user, client=AuthSession.CLIENT_DESKTOP)["refresh"])
     token["desktop_cloud_device"] = str(device.pk)
     return {"access": str(token.access_token), "refresh": str(token)}
 

@@ -23,6 +23,7 @@ from api.v1.accounts.views.token_refresh import RevocableTokenRefreshView
 from apps.notifications.views import PushRegistrationView, PushRevokeView
 
 from .views.docs_views import documentation_image
+from .views.session_views import MySessionEndView, MySessionsEndOthersView, MySessionsView
 from .views.platform_alerts import PlatformAlertSettingsView, PlatformAlertTestView
 from .views.platform_views import (
     PlatformAccountStatusView,
@@ -45,6 +46,9 @@ urlpatterns = [
     path('docs/images/<str:filename>', documentation_image, name='documentation-image'),
     path('auth/token/refresh/', RevocableTokenRefreshView.as_view(), name='token-refresh'),
     path('auth/logout/', LogoutView.as_view(), name='logout'),
+    path('auth/sessions/', MySessionsView.as_view(), name='my-sessions'),
+    path('auth/sessions/end-others/', MySessionsEndOthersView.as_view(), name='my-sessions-end-others'),
+    path('auth/sessions/<int:pk>/end/', MySessionEndView.as_view(), name='my-session-end'),
     path('auth/profile/', UserProfileView.as_view(), name='user-profile'),
     path('auth/me/', UserProfileView.as_view(), name='current-user-profile'),
     path('auth/profile/avatar/', UserAvatarUploadView.as_view(), name='user-avatar-upload'),

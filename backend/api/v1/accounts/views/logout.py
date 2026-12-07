@@ -8,7 +8,9 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.services.session_revocation import revoke
+from apps.accounts.models import AuthSession
+from apps.accounts.services import auth_sessions
+from apps.accounts.services.session_revocation import revoke, session_id
 
 __all__ = ["LogoutView"]
 
@@ -35,6 +37,9 @@ class LogoutView(APIView):
     the proof, so the call needs no access token (it may already have
     expired). An unknown, expired or already ended token gets the same
     answer: there is nothing left to end, and nothing to learn.
+
+    A browser's refresh token is in its HttpOnly cookie: the page sends no
+    body, and the answer removes the cookie.
     """
 
     authentication_classes = []
@@ -43,10 +48,22 @@ class LogoutView(APIView):
 
     @extend_schema(request=LogoutSerializer, responses={204: None})
     def post(self, request):
-        serializer = LogoutSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        web = auth_sessions.is_web(request)
+        if web:
+            raw = request.COOKIES.get(auth_sessions.COOKIE, "")
+        else:
+            serializer = LogoutSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            raw = serializer.validated_data["refresh"]
         try:
-            revoke(RefreshToken(serializer.validated_data["refresh"]))
+            token = RefreshToken(raw)
+            # A browser's token is accepted from its cookie only, and nothing else from there.
+            if (token.get(auth_sessions.CLIENT_CLAIM) == AuthSession.CLIENT_WEB) == web:
+                revoke(token)
+                AuthSession.objects.filter(session_id=session_id(token) or "", ended_at__isnull=True).update(
+                    ended_at=auth_sessions.timezone.now(), end_reason=AuthSession.END_SIGNED_OUT
+                )
         except TokenError:
             pass
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        return auth_sessions.clear_cookie(response) if web else response
