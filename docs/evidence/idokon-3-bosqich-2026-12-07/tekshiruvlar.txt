@@ -1,0 +1,30 @@
+iDokon 3-bosqich: Ombor tahlili (v1.17.0), 2026-12-07.
+
+01-09: the new "Ombor tahlili" page in Chrome (npm run test:stock-analysis). The page talks to a
+synthetic API whose answers are the real backend's own figures for a made-up sample shop (13 products,
+suppliers Alfa Savdo and Beta Ulgurji, a third one without a card, three own minimums, two own delivery
+times, a stocktake 20 days ago and a write-off). They were made by a scratch pytest on the test database;
+the generator is kept outside the repository and is not part of the release.
+- 01 the recommended order grouped by supplier, with each group's Excel and "Kirim qoralamasi" buttons;
+- 02 the draft intake made from Alfa Savdo's order, opened in "Ombor hujjati" for checking;
+- 03 frozen money: excess over the norm, its share and its cost;
+- 04 stock and movements of this month (columns with no movement are left out on screen and named
+  under the table; the Excel file keeps them);
+- 05 ABC by revenue with the C class chosen; 06 out-of-stock days with the lost sales and profit;
+- 07 goods unsold for 60+ days with the last sale, intake and stocktake;
+- 08-09 a 390 px phone: the filters, and the order table scrolling inside its card.
+
+10-12: Excel files made by the backend views for the same sample shop (the whole order list, Alfa
+Savdo's order, frozen money), opened in LibreOffice and cropped to the first page.
+
+Checks before the release commit:
+- backend: 1999 passed, 5 errors (the Docker-only readiness and shared-throttle tests);
+  apps/analytics/tests/test_stock_analysis.py 31 tests (norms and the shortage rule, audit, the
+  planning rule, reorder with suppliers and kilograms, balance on a date and over a period, ABC windows
+  and stability, out-of-stock days before the first intake, frozen money at batch cost, unsold goods,
+  permissions for money and suppliers, order without money, Excel for every report, other shops);
+  desktop sync tests for the live-only paths; ruff; makemigrations --check; spectacular --validate
+  --fail-on-warn; the desktop replica schema signature is unchanged (c8ef049b...504e).
+- web: npm test 224 passed, oxlint 62 warnings (limit 62), vite build; the browser test passed all
+  14 steps, including a check that every report table fits a 1440 px screen without sideways scroll.
+- mobile: jest tests/stocktake.test.tsx passed (the new permission in the storekeeper preset).
