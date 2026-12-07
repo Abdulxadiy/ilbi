@@ -29,6 +29,7 @@ from api.v1.catalog.serializers import (
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import Product, ProductVariant
 from apps.catalog.services import PriceService, ProductService, ProductServiceError
+from apps.catalog.services import card_service
 from apps.catalog.services.price_service import prices_of
 from apps.inventory.services import StockServiceError
 
@@ -75,7 +76,7 @@ class ProductListCreateView(CatalogAPIView):
                 ProductVariant.objects.all()
                 if is_archived
                 else ProductVariant.objects.filter(is_active=True)
-            ).select_related("stock").prefetch_related("stock_batches"),
+            ).select_related("stock", "card").prefetch_related("stock_batches", "extra_barcodes"),
         )
 
         qs = (
@@ -467,7 +468,8 @@ class ProductVariantListView(CatalogAPIView):
                 ProductVariant.objects.filter(tenant=self.tenant)
                 .filter(Q(is_active=False) | Q(product__is_active=False))
                 .select_related("product", "product__category", "stock")
-                .prefetch_related("stock_batches", "product__gallery_images")
+                .select_related("card")
+                .prefetch_related("stock_batches", "product__gallery_images", "extra_barcodes")
             )
         else:
             qs = (
@@ -475,7 +477,8 @@ class ProductVariantListView(CatalogAPIView):
                     tenant=self.tenant, is_active=True, product__is_active=True
                 )
                 .select_related("product", "product__category", "stock")
-                .prefetch_related("stock_batches", "product__gallery_images")
+                .select_related("card")
+                .prefetch_related("stock_batches", "product__gallery_images", "extra_barcodes")
             )
 
         ids = request.query_params.get("ids")
@@ -494,12 +497,25 @@ class ProductVariantListView(CatalogAPIView):
             values = serializers.ListField(child=serializers.CharField(max_length=64), max_length=1000).run_validation(
                 barcodes.split(",") if barcodes else []
             )
-            qs = qs.filter(barcode__in=values)
+            extra = card_service.variant_ids_for(self.tenant, values)
+            qs = qs.filter(Q(barcode__in=values) | Q(pk__in=extra.values()))
 
+        scale_quantity = {}
         lookup = request.query_params.get("lookup")
         if lookup:
             value = lookup.strip()
-            qs = qs.filter(Q(barcode__iexact=value) | Q(code__iexact=value) | Q(sku__iexact=value))
+            extra = card_service.variant_ids_for(self.tenant, [value])
+            found = qs.filter(
+                Q(barcode__iexact=value) | Q(code__iexact=value) | Q(sku__iexact=value) | Q(pk__in=extra.values())
+            )
+            if not found.exists():
+                # F-07: a barcode a label scale printed carries the PLU and the weight.
+                scale = card_service.read_scale(self.tenant, value)
+                variant_id = card_service.variant_for_plu(self.tenant, scale[0]) if scale else None
+                if variant_id:
+                    found = qs.filter(pk=variant_id)
+                    scale_quantity[variant_id] = scale[1]
+            qs = found
 
         in_stock = request.query_params.get("in_stock")
         if in_stock and in_stock.lower() in ("true", "1"):
@@ -514,11 +530,13 @@ class ProductVariantListView(CatalogAPIView):
                 | Q(sku__icontains=search)
                 | Q(code__icontains=search)
                 | Q(barcode__icontains=search)
+                | Q(pk__in=card_service.variant_ids_matching(self.tenant, search))
             )
 
         barcode = request.query_params.get("barcode")
         if barcode:
-            qs = qs.filter(barcode=barcode.strip())
+            extra = card_service.variant_ids_for(self.tenant, [barcode.strip()])
+            qs = qs.filter(Q(barcode=barcode.strip()) | Q(pk__in=extra.values()))
 
         sku = request.query_params.get("sku")
         if sku:
@@ -546,10 +564,14 @@ class ProductVariantListView(CatalogAPIView):
             paginator = StandardResultsSetPagination()
             page_data = paginator.paginate_queryset(ordered_qs, request)
             return paginator.get_paginated_response(
-                ProductVariantOutputSerializer(page_data, many=True, context={"request": request}).data
+                ProductVariantOutputSerializer(
+                    page_data, many=True, context={"request": request, "scale_quantity": scale_quantity}
+                ).data
             )
 
         return Response(
-            ProductVariantOutputSerializer(unpaginated(ordered_qs), many=True, context={"request": request}).data,
+            ProductVariantOutputSerializer(
+                unpaginated(ordered_qs), many=True, context={"request": request, "scale_quantity": scale_quantity}
+            ).data,
             status=status.HTTP_200_OK,
         )

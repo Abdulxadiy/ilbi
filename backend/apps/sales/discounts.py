@@ -74,10 +74,16 @@ def max_discount_percent(tenant) -> Decimal:
 
 
 def pos_policy(tenant) -> dict:
-    """What the desktop register needs offline: the discount limit and the promotions (F-11)."""
+    """What the desktop register needs offline: the discount limit, the promotions (F-11), and
+    the extra barcodes and scale PLUs of the product cards (F-28, F-07)."""
+    from apps.catalog.services import card_service
     from apps.sales.promotions import policy_rules
 
-    return {"max_discount_percent": str(max_discount_percent(tenant)), "promotions": policy_rules(tenant)}
+    return {
+        "max_discount_percent": str(max_discount_percent(tenant)),
+        "promotions": policy_rules(tenant),
+        **card_service.policy(tenant),
+    }
 
 
 def canonical(discount):

@@ -41,6 +41,8 @@ LIVE_ONLY_PREFIXES = (
     "catalog/prices/",
     # Bundle recipes (F-12) live on the server only, like the documents that assemble them.
     "catalog/bundles/",
+    # Product cards and scale settings (F-28, F-07); the till gets barcodes and PLUs in pos_policy.
+    "catalog/cards/",
     # Promotions (F-11) are managed on the server; the till's sales/pos-promotions/ stays local.
     "sales/promotions/",
     # Bonus points (F-10): tiers, balances and the till's lookup all live on the server.

@@ -93,6 +93,15 @@ MOVEMENT_LABELS = {
 MOVEMENT_PRESETS = {"today": "Bugun", "yesterday": "Kecha", "week": "Oxirgi 7 kun", "month": "Shu oy"}
 
 
+def card_columns(variant):
+    """Artikul and PLU from the product card (F-28, F-07); blanks when the variant has none."""
+    try:
+        card = variant.card
+    except Exception:  # noqa: BLE001 - RelatedObjectDoesNotExist
+        return ["", None]
+    return [card.article, card.plu if card.is_weighted else None]
+
+
 def person_name(user):
     """A staff member as the pages name them: full name, else login, else phone."""
     full = " ".join(part for part in (user.first_name, user.last_name) if part).strip()
@@ -212,12 +221,15 @@ class StockExportView(SelectedExportView):
         cost_allowed = PermissionService.has_permission(
             request.user, "catalog.view_cost_price", tenant=self.tenant, employee=self.employee
         )
+        stock = stock.select_related("product_variant__card").prefetch_related("product_variant__extra_barcodes")
         headers = ["Mahsulot", "Variant", "Kategoriya", "SKU", "Shtrix-kod", "Birlik", "Qoldiq", "Valyuta"]
         if cost_allowed:
             headers.append("Tannarx")
         headers += ["Mahsulot kodi", "Hamkor narxi", "Minimal narx", "Tavsiya etilgan narx", "Sotuv qiymati", "Holat"]
         if cost_allowed:
             headers.append("Tannarx qiymati")
+        # F-28, F-07: last, so the columns people already know keep their places.
+        headers += ["Qo‘shimcha shtrix-kodlar", "Artikul", "PLU"]
 
         def rows():
             for record in stock.iterator(chunk_size=2000):
@@ -244,13 +256,17 @@ class StockExportView(SelectedExportView):
                 ]
                 if cost_allowed:
                     row.append(record.quantity * record.last_cost_price if record.last_cost_price is not None else None)
+                row += [", ".join(extra.barcode for extra in v.extra_barcodes.all()), *card_columns(v)]
                 yield row
 
         amount_columns = {headers.index("Sotuv qiymati"): "Sotuv qiymati"}
         if cost_allowed:
             amount_columns[headers.index("Tannarx qiymati")] = "Tannarx qiymati"
         formats = {header: MONEY_FORMAT for header in headers if "narx" in header.lower() or "qiymati" in header}
-        formats.update({"SKU": "@", "Shtrix-kod": "@", "Mahsulot kodi": "@", "Qoldiq": QUANTITY_FORMAT})
+        formats.update({
+            "SKU": "@", "Shtrix-kod": "@", "Qo‘shimcha shtrix-kodlar": "@", "Artikul": "@", "Mahsulot kodi": "@",
+            "Qoldiq": QUANTITY_FORMAT,
+        })
         selected = request.method == "POST"
         all_stock = not selected and request.query_params.get("scope") == "all"
         scope = (
@@ -284,14 +300,14 @@ class StockExportView(SelectedExportView):
                 "groups": [
                     {
                         "title": "Qoldiq · o‘lchov birliklari bo‘yicha",
-                        "key": 5,
-                        "columns": {6: "Qoldiq"},
+                        "key": headers.index("Birlik"),
+                        "columns": {headers.index("Qoldiq"): "Qoldiq"},
                         "format": QUANTITY_FORMAT,
                         "footer_label": "Qoldiq",
                     },
                     {
                         "title": "Ombor qiymati · valyutalar bo‘yicha",
-                        "key": 7,
+                        "key": headers.index("Valyuta"),
                         "columns": amount_columns,
                         "footer_label": "Ombor qiymati",
                     },
