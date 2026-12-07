@@ -117,7 +117,7 @@ function BalancesExportModal({ open, onClose, filters, balanceLabel, tenantId })
           qoldiq, qarz oshgani, kamaygani va davr oxiridagi qoldiq yoziladi; muddati o‘tgan qarz bugungi holat bo‘yicha.
         </p>
         <div style={{ fontSize: 13 }}>Ro‘yxat filtrlari: <strong>{scope}</strong></div>
-        <DateRangeFilter value={days} onChange={choose} allowAll label="Davr" />
+        <DateRangeFilter value={days} preset={choice.datePreset} onChange={choose} allowAll label="Davr" />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <ExcelExportButton endpoint="/inventory/supplier-directory/export/"
             params={{ ...filters, date_from: days.dateFrom || undefined, date_to: days.dateTo || undefined }}

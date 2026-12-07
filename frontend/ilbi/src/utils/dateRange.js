@@ -108,9 +108,14 @@ export function rangeLabel(dateFrom, dateTo) {
  * The dashboard's own period for a range: its four built-in periods where the days match (they
  * compare with the right previous period), and `custom` with both dates for anything else.
  */
-export function dashboardQuery(dateFrom, dateTo, todayKey) {
+export function dashboardQuery(dateFrom, dateTo, todayKey, chosen = '') {
   const builtIn = { today: 'today', week: 'this_week', month: 'this_month', year: 'this_year' };
-  const preset = presetOf(dateFrom, dateTo, todayKey, RANGE_PRESETS.filter(({ value }) => builtIn[value]));
+  // The pill the user chose wins when it covers the same days as another one (on the 7th "Shu oy"
+  // is also "7 kun"): the server compares this month with last month, not with the week before.
+  const range = builtIn[chosen] ? presetRange(chosen, todayKey) : null;
+  const preset = range && range.dateFrom === dateFrom && range.dateTo === dateTo
+    ? chosen
+    : presetOf(dateFrom, dateTo, todayKey, RANGE_PRESETS.filter(({ value }) => builtIn[value]));
   if (preset) return { period: builtIn[preset] };
   return { period: 'custom', start_date: dateFrom, end_date: dateTo };
 }

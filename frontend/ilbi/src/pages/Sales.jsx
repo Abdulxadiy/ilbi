@@ -501,7 +501,7 @@ export default function Sales() {
 
         {/* Row 2: the shared calendar date filter */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
-          <DateRangeFilter value={salesRange} onChange={chooseSalesRange} allowAll label="Sana" />
+          <DateRangeFilter value={salesRange} preset={salesFilters.datePreset} onChange={chooseSalesRange} allowAll label="Sana" />
 
           <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
             Topildi: <strong style={{ color: 'var(--text-primary)' }}>{filteredSales.length}</strong> ta sotuv ({sortedDayGroups.length} kun)

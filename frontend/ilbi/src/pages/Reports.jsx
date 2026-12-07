@@ -108,7 +108,9 @@ export default function Reports() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('hisobot') === 'davr' ? 'period' : 'daily';
   const kind = VIEWS[view];
-  const [period, setPeriod] = useState(() => presetRange('month', shopDayKey()));
+  // The days and the pill that chose them: on the 1st and the 7th another pill covers the same days.
+  const [period, setPeriodState] = useState(() => ({ ...presetRange('month', shopDayKey()), preset: 'month' }));
+  const setPeriod = (picked, { preset = 'custom' } = {}) => setPeriodState({ dateFrom: picked.dateFrom, dateTo: picked.dateTo, preset });
   const [currency, setCurrency] = useState('UZS');
   const [onlyActive, setOnlyActive] = useState(false);
   const [result, setResult] = useState({ key: null, view: null, tenantId: null, report: null, error: null });
@@ -185,7 +187,7 @@ export default function Reports() {
             <FileSpreadsheet size={16} /> {exporting ? 'Tayyorlanmoqda...' : kind.excel}
           </button>
         </div>
-        <DateRangeFilter value={period} onChange={setPeriod} maxDays={MAX_REPORT_DAYS} label="Davr" />
+        <DateRangeFilter value={period} preset={period.preset} onChange={setPeriod} maxDays={MAX_REPORT_DAYS} label="Davr" />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <div role="radiogroup" aria-label="Valyuta" style={{ display: 'flex', gap: 6 }}>
             {['UZS', 'USD'].map(code => (

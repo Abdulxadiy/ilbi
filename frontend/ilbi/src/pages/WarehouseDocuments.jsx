@@ -83,7 +83,7 @@ function DocumentList() {
           {showSupplier && <CustomSelect value={payment} onChange={value => setPayment(String(value))} options={PAYMENT_FILTERS} fullWidth />}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
-          <DateRangeFilter value={range} onChange={chooseRange} allowAll label="Sana" />
+          <DateRangeFilter value={range} preset={days.preset} onChange={chooseRange} allowAll label="Sana" />
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               Topildi: <strong style={{ color: 'var(--text-primary)' }}>{list.loading ? '…' : list.total}</strong> ta hujjat

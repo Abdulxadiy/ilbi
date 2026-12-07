@@ -123,12 +123,16 @@ try {
   assert.equal(await browser.evaluate(`document.querySelector(${js(filter + ' [role="alert"]')})`), null);
   console.log('PASS a range the server would refuse is caught before asking');
 
-  // 6. The built-in periods keep their server names.
+  // 6. The built-in periods keep their server names, and the chosen pill stays marked even on a
+  // day when another pill covers the same days (the 1st: "Bugun"; the 7th: "7 kun").
   await clickPill('Shu oy');
   await waitFor({ period: 'this_month' });
   assert.equal(await browser.evaluate(`Boolean(document.querySelector(${js(filter + ' .date-range-custom')}))`), false);
+  assert.deepEqual(await pressed(), ['Shu oy']);
+  await screenshot('05-shu-oy-tanlangan.png');
   await clickPill('7 kun');
   await waitFor({ period: 'this_week' });
+  assert.deepEqual(await pressed(), ['7 kun']);
   await clickPill('Shu yil');
   await waitFor({ period: 'this_year' });
   console.log('PASS Bugun, 7 kun, Shu oy and Shu yil keep their server periods');

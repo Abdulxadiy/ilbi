@@ -120,7 +120,7 @@ export default function DebtPaymentJournal({ onOpenCustomer }) {
             label="Excel: qarz to‘lovlari" title="Tanlangan sana va filtrlarga mos barcha to‘lovlarni Excelga yuklash" />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
-          <DateRangeFilter value={range} onChange={chooseRange} allowAll label="Sana" />
+          <DateRangeFilter value={range} preset={filters.datePreset} onChange={chooseRange} allowAll label="Sana" />
           <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
             Topildi: <strong style={{ color: 'var(--text-primary)' }}>{list.loading ? '…' : list.total}</strong> ta
           </div>
