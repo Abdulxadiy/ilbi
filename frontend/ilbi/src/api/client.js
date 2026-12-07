@@ -1035,6 +1035,14 @@ export const salesApi = {
       method: 'POST',
       body: JSON.stringify(alert),
     }),
+  // Promotions (F-11). The list is kept in the cloud (the desktop forwards it live); the till's
+  // list and its cart quote are answered by the register itself from what the cloud last sent.
+  getPromotions: (params = {}, options = {}) => request(`/sales/promotions/?${queryString(params)}`, options),
+  createPromotion: (data) => request('/sales/promotions/', { method: 'POST', body: JSON.stringify(data) }),
+  updatePromotion: (id, data) => request(`/sales/promotions/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deletePromotion: (id) => request(`/sales/promotions/${id}/`, { method: 'DELETE' }),
+  getTillPromotions: (options = {}) => request('/sales/pos-promotions/', options),
+  quotePromotions: (items, options = {}) => request(`/sales/pos-promotions/quote/?${queryString({ items })}`, options),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),
 

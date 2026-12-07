@@ -16,6 +16,8 @@ export default function PeriodReport({ report, loading }) {
   const count = value => <Figure value={value} count />;
   const average = overviewValue(report, 'sales', 'average');
   const margin = overviewValue(report, 'profit', 'margin');
+  // Promotions (F-11) get their own column only when the period had some.
+  const hasPromotions = Number(totals.promotion || 0) > 0;
   const shown = report.products.length;
   const productsNote = report.products_count > shown
     ? `Eng ko‘p savdo bo‘lgan ${shown} tasi; jami ${report.products_count} ta. Hammasi Excel faylida.`
@@ -53,6 +55,7 @@ export default function PeriodReport({ report, loading }) {
             { key: 'quantity', label: 'Sotildi', align: 'right', render: row => `${quantityText(row.quantity)} ${row.unit}` },
             { key: 'sales', label: 'Savdo', align: 'right', render: row => money(row.sales) },
             { key: 'discount', label: 'Chegirma', align: 'right', render: row => money(row.discount) },
+            ...(hasPromotions ? [{ key: 'promotion', label: 'Aksiya', align: 'right', render: row => money(row.promotion) }] : []),
             { key: 'profit', label: 'Yalpi foyda', align: 'right', render: row => money(row.profit) },
             { key: 'margin', label: 'Marja', align: 'right', render: row => percentText(row.margin) },
             { key: 'share', label: 'Savdodagi ulushi', align: 'right', render: row => <ShareBar share={row.share} /> },
@@ -95,6 +98,9 @@ export default function PeriodReport({ report, loading }) {
             { key: 'card', label: 'Karta', align: 'right', render: row => money(row.card), total: money(totals.card) },
             { key: 'debt', label: 'Nasiya', align: 'right', render: row => money(row.debt), total: money(totals.debt) },
             { key: 'discount', label: 'Chegirma', align: 'right', render: row => money(row.discount), total: money(totals.discount) },
+            ...(hasPromotions ? [{
+              key: 'promotion', label: 'Aksiya', align: 'right', render: row => money(row.promotion), total: money(totals.promotion),
+            }] : []),
             { key: 'returned', label: 'Qaytarildi', align: 'right', render: row => money(row.returned), total: money(totals.returned) },
             { key: 'profit', label: 'Yalpi foyda', align: 'right', render: row => money(row.profit), total: money(totals.gross_profit) },
           ]} />

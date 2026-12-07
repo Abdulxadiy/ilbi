@@ -22,13 +22,13 @@ export function installDailySummaryFixture() {
     return click.call(this);
   };
   const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'receipts', 'sales', 'returned', 'cash', 'card', 'debt',
-    'debt_collected', 'discount', 'gross_profit', 'expenses', 'write_offs', 'net_profit'];
+    'debt_collected', 'discount', 'promotion', 'gross_profit', 'expenses', 'write_offs', 'net_profit'];
   const money = value => (Math.round(value * 100) / 100).toFixed(2);
   const utc = key => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
   const row = (key, currency) => {
     const day = Number(key.slice(8, 10));
     const scale = currency === 'USD' ? 1 / 12800 : 1;
-    const figures = { receipts: 0, intake: 0, supplier_returns: 0, supplier_paid: 0, sales: 0, returned: 0, cash: 0, card: 0, debt: 0, debt_collected: 0, discount: 0, gross_profit: 0, expenses: 0, write_offs: 0 };
+    const figures = { receipts: 0, intake: 0, supplier_returns: 0, supplier_paid: 0, sales: 0, returned: 0, cash: 0, card: 0, debt: 0, debt_collected: 0, discount: 0, promotion: 0, gross_profit: 0, expenses: 0, write_offs: 0 };
     if (day % 4 !== 0) {
       const sales = (1200000 + day * 85000) * scale;
       Object.assign(figures, {
@@ -40,6 +40,7 @@ export function installDailySummaryFixture() {
         debt: sales * 0.15,
         debt_collected: day % 2 ? 150000 * scale : 0,
         discount: day % 3 === 0 ? 25000 * scale : 0,
+        promotion: day % 5 === 1 ? 40000 * scale : 0,
         gross_profit: sales * 0.22,
         expenses: (day % 7 === 1 ? 350000 : 60000) * scale,
         write_offs: day % 6 === 2 ? 38000 * scale : 0,

@@ -22,6 +22,7 @@ import {
   FileChartColumn,
   ChartNoAxesCombined,
   Tags,
+  Gift,
 } from 'lucide-react';
 
 
@@ -44,6 +45,8 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     userPerms.includes('*') ||
     userPerms.includes('catalog.view_product') ||
     userPerms.includes('catalog.change_product');
+  // Promotions (F-11): the till applies them for everyone; managing them is a permission of its own.
+  const canManagePromotions = isOwner || userPerms.includes('*') || userPerms.includes('sales.manage_promotions');
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -87,6 +90,9 @@ export function getNavigation({ user, isOwner, isAdmin }) {
           },
           ...(canSeePrices
             ? [{ to: '/catalog/prices', label: 'Narxlar', keywords: 'qayta baholash narx tarixi ustama foiz yangi narx', icon: Tags }]
+            : []),
+          ...(canManagePromotions
+            ? [{ to: '/sales/promotions', label: 'Aksiyalar', keywords: 'aksiya sovg‘a 2+1 bepul foiz chegirma bayram', icon: Gift }]
             : []),
           {
             to: '/inventory',

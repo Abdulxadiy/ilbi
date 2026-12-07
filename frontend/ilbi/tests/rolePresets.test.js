@@ -67,3 +67,9 @@ test('the warehouse presets and the manager may set minimum stock and the reorde
     if (allowed) assert.ok(preset.permissions.includes('view_stock'), `${preset.key} sees the stock it plans`);
   }
 });
+
+test('only the manager preset may set up promotions; the till applies them for everyone', () => {
+  for (const preset of ROLE_PRESETS) {
+    assert.equal(preset.permissions.includes('manage_promotions'), preset.key === 'menejer', preset.key);
+  }
+});

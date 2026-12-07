@@ -13,7 +13,7 @@ import {
 import { salesApi } from '../api/client';
 import IlbiLogo from '../components/common/IlbiLogo';
 import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
-import { itemDiscountView, saleDiscountView } from '../utils/discounts.js';
+import { lineDeductions, receiptDeductions } from '../utils/promotions.js';
 import { debtPart, saleHasDebt } from '../utils/paymentLabels.js';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
@@ -279,8 +279,8 @@ export default function PublicReceiptView() {
                   : '';
               const qty = Number(it.quantity || 1);
               const unitPrice = Number(it.unit_price || 0);
-              const discount = itemDiscountView(it);
-              const lineTotal = discount ? discount.gross : Number(it.total_price || (unitPrice * qty) || 0);
+              const deducted = lineDeductions(it);
+              const lineTotal = deducted ? deducted.gross : Number(it.total_price || (unitPrice * qty) || 0);
 
               return (
                 <div key={it.id || idx} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: 10 }}>
@@ -295,10 +295,16 @@ export default function PublicReceiptView() {
                       {formatMoney(lineTotal, cur)}
                     </strong>
                   </div>
-                  {discount && discount.line > 0 && (
+                  {deducted?.promotion && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: '#047857', marginTop: 2 }}>
+                      <span>{deducted.promotion.text}</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(deducted.promotion.amount, cur)}</span>
+                    </div>
+                  )}
+                  {deducted?.discount && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#047857', marginTop: 2 }}>
-                      <span>{discount.lineLabel}</span>
-                      <span>−{formatMoney(discount.line, cur)}</span>
+                      <span>{deducted.discount.label}</span>
+                      <span>−{formatMoney(deducted.discount.amount, cur)}</span>
                     </div>
                   )}
                   <ReceiptItemCodes item={it} />
@@ -308,21 +314,32 @@ export default function PublicReceiptView() {
             })}
           </div>
 
-          {saleDiscountView(receipt) && (() => {
-            const saleDiscount = saleDiscountView(receipt);
+          {receiptDeductions(receipt) && (() => {
+            const deductions = receiptDeductions(receipt);
+            const saleDiscount = deductions.discount;
+            const saved = (deductions.promotion?.amount || 0) + (saleDiscount?.amount || 0);
             return (
               <div data-testid="public-receipt-discount" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: '#475569' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Chegirmasiz</span>
-                  <span>{formatMoney(saleDiscount.totalBefore, cur)}</span>
+                  <span>{deductions.label}</span>
+                  <span>{formatMoney(deductions.before, cur)}</span>
                 </div>
-                {saleDiscount.lines > 0 && (
+                {deductions.promotion && (
+                  <div data-testid="public-receipt-promotion" style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
+                    <span>Aksiyalar</span>
+                    <span>−{formatMoney(deductions.promotion.amount, cur)}</span>
+                  </div>
+                )}
+                {deductions.promotion?.items.map((row) => (
+                  <div key={row.id} style={{ fontSize: 12, color: '#047857', paddingLeft: 8 }}>• {row.label}</div>
+                ))}
+                {saleDiscount?.lines > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
                     <span>Tovar chegirmalari</span>
                     <span>−{formatMoney(saleDiscount.lines, cur)}</span>
                   </div>
                 )}
-                {saleDiscount.receipt > 0 && (
+                {saleDiscount?.receipt > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
                     <span>{saleDiscount.receiptLabel}</span>
                     <span>−{formatMoney(saleDiscount.receipt, cur)}</span>
@@ -330,7 +347,7 @@ export default function PublicReceiptView() {
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#047857' }}>
                   <span>Siz tejadingiz</span>
-                  <span>{formatMoney(saleDiscount.amount, cur)}</span>
+                  <span>{formatMoney(Math.round(saved * 100) / 100, cur)}</span>
                 </div>
               </div>
             );

@@ -32,6 +32,7 @@ import { useTenant } from '../context/TenantContext';
 import { paymentParts, paymentTypeLabel, saleHasDebt } from '../utils/paymentLabels';
 import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
 import { itemDiscountView, voidRefund } from '../utils/discounts.js';
+import { itemPromotionView } from '../utils/promotions.js';
 import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 
 const DEFAULT_SALES_FILTERS = {
@@ -1166,6 +1167,11 @@ export default function Sales() {
               {itemDiscountView(selectedItemToVoid) && (
                 <div style={{ fontSize: 12, color: 'var(--accent-emerald)', marginTop: 4 }}>
                   Bu qatorga chegirma berilgan: pul chegirmadan keyingi narxda qaytadi.
+                </div>
+              )}
+              {itemPromotionView(selectedItemToVoid) && (
+                <div data-testid="void-item-promotion" style={{ fontSize: 12, color: 'var(--accent-emerald)', marginTop: 4 }}>
+                  Bu qatorga aksiya qo‘llangan: pul qator uchun to‘langan summadan, har bir donaga teng bo‘lib qaytadi.
                 </div>
               )}
               {voidRefund(selectedItemToVoid, voidItemQuantity) !== null && (

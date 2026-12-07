@@ -8,7 +8,7 @@ import ReceiptTaxSummary from './ReceiptTaxSummary';
 import ReceiptItemCodes from './ReceiptItemCodes';
 import { receiptShareURL } from '../../utils/documentShare';
 import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
-import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
+import { lineDeductions, receiptDeductions } from '../../utils/promotions.js';
 import { paymentParts } from '../../utils/paymentLabels.js';
 
 /**
@@ -446,7 +446,8 @@ export default function ReceiptSlip({
         const receiptNo = sale?.receipt_number || sale?.id || `POS-${printedAt.getTime()}`;
         const items = sale?.items || [];
         const totalAmount = Number(sale?.total_amount || 0);
-        const saleDiscount = saleDiscountView(sale);
+        const deductions = receiptDeductions(sale);
+        const saleDiscount = deductions?.discount || null;
         const identity = savedReceiptIdentity(sale, { store, cashier });
         const counterparty = identity.customer;
 
@@ -580,9 +581,10 @@ export default function ReceiptSlip({
                     : '';
                 const qty = Number(it.quantity || 1);
                 const unitPrice = Number(it.unit_price || 0);
-                // A discounted line shows quantity × price; its discounts are listed below it and at the total.
-                const discount = itemDiscountView(it);
-                const lineTotal = discount ? discount.gross : Number(it.total_price || (unitPrice * qty) || 0);
+                // A line with a promotion or a discount shows quantity × price; what came off is listed
+                // below it and at the total.
+                const deducted = lineDeductions(it);
+                const lineTotal = deducted ? deducted.gross : Number(it.total_price || (unitPrice * qty) || 0);
                 const unit = it.unit || it.unit_type || 'ta';
 
                 return (
@@ -599,10 +601,16 @@ export default function ReceiptSlip({
                         {formatMoney(lineTotal, cur)}
                       </span>
                     </div>
-                    {discount && discount.line > 0 && (
+                    {deducted?.promotion && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, fontSize: is58mm ? 9 : 10, paddingLeft: 6 }}>
+                        <span style={{ wordBreak: 'break-word' }}>{deducted.promotion.text}:</span>
+                        <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(deducted.promotion.amount, cur)}</span>
+                      </div>
+                    )}
+                    {deducted?.discount && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: is58mm ? 9 : 10, paddingLeft: 6 }}>
-                        <span>{discount.lineLabel}:</span>
-                        <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(discount.line, cur)}</span>
+                        <span>{deducted.discount.label}:</span>
+                        <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(deducted.discount.amount, cur)}</span>
                       </div>
                     )}
                     <ReceiptItemCodes item={it} />
@@ -632,19 +640,25 @@ export default function ReceiptSlip({
                 pageBreakInside: 'avoid',
               }}
             >
-              {saleDiscount && (
+              {deductions && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 1, fontSize: is58mm ? 9.5 : 10.5, marginBottom: 3 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Chegirmasiz:</span>
-                    <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(saleDiscount.totalBefore, cur)}</span>
+                    <span>{deductions.label}:</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(deductions.before, cur)}</span>
                   </div>
-                  {saleDiscount.lines > 0 && (
+                  {deductions.promotion && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Aksiyalar:</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(deductions.promotion.amount, cur)}</span>
+                    </div>
+                  )}
+                  {saleDiscount?.lines > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>Tovar chegirmalari:</span>
                       <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(saleDiscount.lines, cur)}</span>
                     </div>
                   )}
-                  {saleDiscount.receipt > 0 && (
+                  {saleDiscount?.receipt > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>{saleDiscount.receiptLabel}:</span>
                       <span style={{ whiteSpace: 'nowrap' }}>−{formatMoney(saleDiscount.receipt, cur)}</span>

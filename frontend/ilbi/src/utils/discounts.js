@@ -1,10 +1,11 @@
 // Till discounts (F-03), counted exactly as the server counts them (apps/sales/discounts.py),
 // in whole tiyin with BigInt, so the till shows the total the receipt will carry.
 //
-// A line discount comes off quantity × price (a percent of it, or an amount for the whole
-// line). A receipt discount comes off what is left and is shared among the lines in
-// proportion, tiyin by tiyin: the largest remainders get the extra tiyin, ties go to the
-// line with the smaller variant id. VAT is worked out after the discount.
+// A line discount comes off quantity × price, less what promotions took off it (F-11, see
+// promotions.js), as a percent of it or an amount for the whole line. A receipt discount comes
+// off what is left and is shared among the lines in proportion, tiyin by tiyin: the largest
+// remainders get the extra tiyin, ties go to the line with the smaller variant id. A line a
+// promotion made free takes no share. VAT is worked out after the discount.
 
 export const DISCOUNT_KINDS = [
   { id: 'percent', label: '%', name: 'foiz' },
@@ -81,16 +82,23 @@ const isGiven = (discount) => Boolean(discount && discount.value !== '' && disco
 /**
  * Work out a cart's discounts.
  *
- * @param lines   [{ key: variant id, label, quantity, price, discount: { kind, value } | null }]
+ * @param lines   [{ key: variant id, label, quantity, price, discount: { kind, value } | null,
+ *                  promoOff: what promotions took off quantity × price (so‘m), optional }]
  * @param receipt { kind, value } | null
  * @param tax     { is_vat_payer, vat_rate, price_includes_vat }
  * @param limit   most percent any one line may lose (null: no limit, the owner)
  * @returns { lines: Map(key → line money), total, totalBefore, saved: { lines, receipt, amount },
- *            problem: { message, key } | null }   key is a variant id, 'receipt' or null
+ *            problem: { message, key } | null }   key is a variant id, 'receipt' or null.
+ *          totalBefore is before discounts but after promotions; a line's `full` is before both.
  */
 export function planCart(lines, receipt = null, tax = {}, limit = null) {
   const sorted = [...lines]
-    .map((line) => ({ ...line, base: roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n) }))
+    .map((line) => {
+      const full = roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n);
+      const promo = scaled(line.promoOff || '0', 2) ?? 0n;
+      const promoOff = promo > full ? full : promo;
+      return { ...line, full, promoOff, base: full - promoOff };
+    })
     .sort((a, b) => Number(a.key) - Number(b.key));
   const result = { lines: new Map(), total: 0, totalBefore: 0, saved: { lines: 0, receipt: 0, amount: 0 }, problem: null };
   const plain = () => {
@@ -98,8 +106,9 @@ export function planCart(lines, receipt = null, tax = {}, limit = null) {
     for (const line of sorted) {
       const money = taxed(line.base, tax);
       total += money.total;
-      result.lines.set(line.key, { gross: tiyin(money.total), total: tiyin(money.total), net: tiyin(money.net),
-        tax: tiyin(money.tax), saved: { line: 0, receipt: 0, amount: 0 }, lineOff: 0 });
+      result.lines.set(line.key, { full: tiyin(taxed(line.full, tax).total), gross: tiyin(money.total), total: tiyin(money.total),
+        net: tiyin(money.net), tax: tiyin(money.tax), saved: { line: 0, receipt: 0, amount: 0 }, lineOff: 0,
+        promoOff: tiyin(line.promoOff) });
     }
     result.total = tiyin(total);
     result.totalBefore = tiyin(total);
@@ -134,7 +143,8 @@ export function planCart(lines, receipt = null, tax = {}, limit = null) {
       }
       sorted.forEach((line, index) => {
         line.receiptOff = shares[index];
-        if (remaining[index] - shares[index] < 1n) {
+        // A line a promotion made free has nothing to share and takes nothing.
+        if (remaining[index] && remaining[index] - shares[index] < 1n) {
           throw new DiscountProblem(`Chek chegirmasidan keyin «${line.label}» qatorida pul qolmaydi: chegirmani kamaytiring.`, 'receipt');
         }
       });
@@ -175,9 +185,9 @@ export function planCart(lines, receipt = null, tax = {}, limit = null) {
     savedLines += full - afterLine;
     savedReceipt += afterLine - money.total;
     result.lines.set(line.key, {
-      gross: tiyin(full), total: tiyin(money.total), net: tiyin(money.net), tax: tiyin(money.tax),
+      full: tiyin(taxed(line.full, tax).total), gross: tiyin(full), total: tiyin(money.total), net: tiyin(money.net), tax: tiyin(money.tax),
       saved: { line: tiyin(full - afterLine), receipt: tiyin(afterLine - money.total), amount: tiyin(full - money.total) },
-      lineOff: tiyin(line.lineOff),
+      lineOff: tiyin(line.lineOff), promoOff: tiyin(line.promoOff),
     });
   }
   result.total = tiyin(total);

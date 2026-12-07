@@ -28,6 +28,7 @@ import {
   UserCheck,
   UserX,
   Split,
+  Gift,
 } from 'lucide-react';
 import { catalogApi, salesApi, tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
@@ -57,6 +58,8 @@ import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
 import { isDebtLimitError } from '../utils/debtLimit';
 import { cartAlertItems, queueCartAlert, readCartWatch, sendCartAlerts, watchCart, writeCartWatch } from '../utils/cartAlert';
 import { discountPayload, formatPercent, planCart } from '../utils/discounts.js';
+import { cartQuery, isPromotionsChanged, lineLabels, quoteHints, quoteLines, quoteOffs } from '../utils/promotions.js';
+import { usePromotionQuote } from '../hooks/usePromotionQuote';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
@@ -380,6 +383,36 @@ export default function POS() {
     setCart((prev) => prev.map((item) => (item.variant.id === variantId ? { ...item, discount } : item)));
   };
 
+  // A promotion's suggestion (F-11): add the units that make the gift, or the gift itself. A gift
+  // that is not in the cart yet is looked up in the catalog first.
+  const addHintedUnits = async (hint) => {
+    let variant = cart.find((item) => item.variant.id === hint.variant)?.variant;
+    if (!variant) {
+      try {
+        const data = await catalogApi.getVariants({ ids: String(hint.variant) });
+        variant = (Array.isArray(data) ? data : data.results || []).find((row) => row.id === hint.variant);
+      } catch (error) {
+        toast.error(error.message || 'Sovg‘a tovarni topib bo‘lmadi.');
+        return;
+      }
+      if (!variant) {
+        toast.warning('Sovg‘a tovar katalogda topilmadi yoki arxivda.');
+        return;
+      }
+    }
+    const available = Number(variant.stock_quantity ?? 0);
+    const inCart = Number(cart.find((item) => item.variant.id === variant.id)?.quantity) || 0;
+    const next = Math.min(inCart + hint.quantity, available);
+    if (next <= inCart) {
+      toast.warning(`"${variant.product_name || variant.name || 'Tovar'}" omborda yetarli emas.`);
+      return;
+    }
+    changeCart((prev) => (prev.some((item) => item.variant.id === variant.id)
+      ? prev.map((item) => (item.variant.id === variant.id ? { ...item, quantity: next } : item))
+      : [...prev, { variant, quantity: next, customPrice: getDefaultPrice(variant, isPartnerSale) }]));
+    toast.success(`"${variant.product_name || variant.name}" savatga qo‘shildi`);
+  };
+
   const togglePartnerSale = () => {
     const nextPartner = !isPartnerSale;
     setIsPartnerSale(nextPartner);
@@ -436,23 +469,44 @@ export default function POS() {
   const hasUSD = cartUSD.length > 0;
   const isSplitCheckout = hasUZS && hasUSD;
 
-  // The cart as the server will count it, discounts and VAT included (F-03).
-  const discountLines = useMemo(
-    () => cartUZS.map((item) => ({
-      key: item.variant.id,
-      label: cartLineLabel(item.variant),
-      quantity: item.quantity === '' ? '0' : item.quantity,
-      price: getItemEffectivePrice(item),
-      discount: item.discount || null,
-    })),
+  // Promotions (F-11): the server says what the cart gets. The till asks only while some
+  // promotion runs (or after the server said they changed), never for a partner or B2B sale.
+  const [promotionsSeen, setPromotionsSeen] = useState(false);
+  const isB2BCustomer = Boolean(selectedCounterpartyRow?.target_tenant || selectedCounterpartyRow?.target_tenant_name);
+  const promotionsOn = (Number(policy?.promotions_running) > 0 || promotionsSeen) && !isPartnerSale && !isB2BCustomer;
+  const promotionCart = useMemo(
+    () => cartQuery(cartUZS.map((item) => ({
+      key: item.variant.id, quantity: item.quantity === '' ? '0' : item.quantity, price: getItemEffectivePrice(item),
+    }))),
     [cartUZS, getItemEffectivePrice]
   );
+  const promotion = usePromotionQuote(promotionCart, promotionsOn, activeTenant?.id);
+  const shownPromotions = promotionsOn ? promotion.shown : null;
+  const promoOffs = useMemo(() => quoteOffs(shownPromotions), [shownPromotions]);
+  const promoLines = useMemo(() => quoteLines(shownPromotions), [shownPromotions]);
+  const promoHints = useMemo(() => quoteHints(shownPromotions), [shownPromotions]);
+  const linesWithOffs = useCallback((offs) => cartUZS.map((item) => ({
+    key: item.variant.id,
+    label: cartLineLabel(item.variant),
+    quantity: item.quantity === '' ? '0' : item.quantity,
+    price: getItemEffectivePrice(item),
+    discount: item.discount || null,
+    promoOff: offs.get(item.variant.id) || 0,
+  })), [cartUZS, getItemEffectivePrice]);
+
+  // The cart as the server will count it: promotions, then discounts, VAT included (F-03).
+  const discountLines = useMemo(() => linesWithOffs(promoOffs), [linesWithOffs, promoOffs]);
   const activeReceiptDiscount = cartUZS.length > 0 ? receiptDiscount : null;
   const discountPlan = useMemo(
     () => planCart(discountLines, activeReceiptDiscount, receiptSettings || {}, discountLimit),
     [discountLines, activeReceiptDiscount, receiptSettings, discountLimit]
   );
   const cartTotalUZS = discountPlan.total;
+  // What the promotions saved the customer (VAT included), as the till shows it now.
+  const promotionAmount = cartUZS.length > 0 ? Number(shownPromotions?.amount) || 0 : 0;
+  const beforeDeductions = Math.round((discountPlan.totalBefore + promotionAmount) * 100) / 100;
+  const deductionsLabel = promotionAmount > 0 && discountPlan.saved.amount > 0
+    ? 'Aksiya va chegirmasiz' : promotionAmount > 0 ? 'Aksiyasiz' : 'Chegirmasiz';
   const isMixed = paymentMethod === 'MIXED';
   const mixedPlan = useMemo(() => mixedPaymentPlan(mixedParts, cartTotalUZS), [mixedParts, cartTotalUZS]);
   // Credit needs a customer, whether the whole receipt or a part of it is on credit.
@@ -544,7 +598,13 @@ export default function POS() {
       }
     }
 
-    const refreshedPlan = planCart(discountLines, activeReceiptDiscount, checkoutSettings, discountLimit);
+    let checkoutLines = discountLines;
+    if (promotionsOn) {
+      const fresh = await promotion.refresh();
+      if (String(checkingTenantId) !== String(previousTenantId.current)) return;
+      if (fresh) checkoutLines = linesWithOffs(quoteOffs(fresh));
+    }
+    const refreshedPlan = planCart(checkoutLines, activeReceiptDiscount, checkoutSettings, discountLimit);
     if (refreshedPlan.problem) {
       toast.error(refreshedPlan.problem.message);
       return;
@@ -660,6 +720,16 @@ export default function POS() {
     setSubmittingSale(true);
     try {
       if (!receiptSettings) throw new Error('Soliq sozlamalarini yuklash uchun to‘lov oynasini qayta oching.');
+      // The promotions the cashier saw, for this very cart: asked again if the cart changed since.
+      let promotionClaim = [];
+      if (promotionsOn) {
+        const current = promotion.ready ? promotion.quote : await promotion.refresh();
+        promotionClaim = current?.claim || [];
+        if (current && (current.off || '0.00') !== (shownPromotions?.off || '0.00')) {
+          toast.warning('Aksiyalar yangilandi: yangi summani tekshirib, qayta tasdiqlang.');
+          return;
+        }
+      }
       const salePayload = {
         expected_tax_settings: taxExpectation(receiptSettings),
         payment_type: paymentMethod.toLowerCase(), // 'cash' | 'card' | 'debt' | 'mixed'
@@ -679,12 +749,22 @@ export default function POS() {
       };
       const receiptDiscountBody = discountPayload(activeReceiptDiscount);
       if (receiptDiscountBody) salePayload.discount = receiptDiscountBody;
+      // F-11: what the till showed ([] when none). The server checks it against its own count.
+      salePayload.promotions = promotionClaim;
 
       salePayload.idempotency_key = getOrCreateRequestKey(checkoutStorageKey, salePayload);
       let res;
       try {
         res = await salesApi.createSale(salePayload);
       } catch (err) {
+        if (isPromotionsChanged(err)) {
+          // A promotion started, ended or changed meanwhile: show the new figures and let the
+          // cashier confirm them. Nothing was saved.
+          setPromotionsSeen(true);
+          promotion.accept(err.data.promotions);
+          toast.warning(err.data.detail || 'Aksiyalar o‘zgardi: yangi summani tekshirib, qayta tasdiqlang.');
+          return;
+        }
         if (!isDebtLimitError(err)) throw err;
         // Past the customer's credit limit. The confirmation goes with the same key: the
         // refused attempt saved nothing, and the server leaves the flag out of the cart.
@@ -1660,10 +1740,10 @@ export default function POS() {
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
                       {isUSD
                         ? formatUSD(numPrice * qty)
-                        : lineMoney && lineMoney.saved.line > 0 ? (
+                        : lineMoney && (lineMoney.saved.line > 0 || lineMoney.promoOff > 0) ? (
                           <>
                             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'line-through' }}>
-                              {formatNumber(lineMoney.gross)} UZS
+                              {formatNumber(lineMoney.full)} UZS
                             </div>
                             <div data-testid={`line-total-${item.variant.id}`}>{formatNumber(lineMoney.gross - lineMoney.saved.line)} UZS</div>
                           </>
@@ -1674,6 +1754,17 @@ export default function POS() {
                         )}
                     </div>
                   </div>
+
+                  {!isUSD && promoLines.get(item.variant.id) && (
+                    <div data-testid={`line-promotion-${item.variant.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 6 }}>
+                      {lineLabels(promoLines.get(item.variant.id)).map((label) => (
+                        <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                          <Gift size={12} style={{ flexShrink: 0 }} />
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {!isUSD && item.discount && (
                     <DiscountEditor
@@ -1717,6 +1808,36 @@ export default function POS() {
               </span>
             </div>
           )}
+          {cartUZS.length > 0 && promoHints.length > 0 && (
+            <div data-testid="promotion-hints" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+              {promoHints.map((hint) => (
+                <div
+                  key={hint.key}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 'var(--radius-sm)',
+                    background: 'rgba(var(--success-rgb), 0.08)', border: '1px dashed var(--accent-emerald)', fontSize: 12,
+                  }}
+                >
+                  <Gift size={14} style={{ flexShrink: 0, color: 'var(--accent-emerald)' }} />
+                  <span style={{ flex: 1, color: 'var(--text-secondary)', lineHeight: 1.35 }}>{hint.text}</span>
+                  {hint.add && (
+                    <button
+                      type="button"
+                      onClick={() => addHintedUnits(hint)}
+                      aria-label={`Aksiya: ${hint.quantity} dona qo‘shish`}
+                      style={{
+                        padding: '4px 10px', borderRadius: 'var(--radius-xs)', border: '1px solid var(--accent-emerald)',
+                        background: 'transparent', color: 'var(--accent-emerald)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Qo‘shish
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           {cartUZS.length > 0 && (receiptDiscount || canDiscount) && (
             <div style={{ marginBottom: 10 }}>
               {receiptDiscount ? (
@@ -1741,16 +1862,29 @@ export default function POS() {
               )}
             </div>
           )}
-          {discountPlan.saved.amount > 0 && (
+          {(discountPlan.saved.amount > 0 || promotionAmount > 0) && (
             <div data-testid="cart-discount-summary" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6, fontSize: 13 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Chegirmasiz:</span>
-                <span style={{ color: 'var(--text-secondary)' }}>{formatNumber(discountPlan.totalBefore)} UZS</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{deductionsLabel}:</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{formatNumber(beforeDeductions)} UZS</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                <span>Chegirma:</span>
-                <span>−{formatNumber(discountPlan.saved.amount)} UZS</span>
-              </div>
+              {promotionAmount > 0 && (
+                <div data-testid="cart-promotion-total" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                  <span>Aksiyalar:</span>
+                  <span>−{formatNumber(promotionAmount)} UZS</span>
+                </div>
+              )}
+              {discountPlan.saved.amount > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                  <span>Chegirma:</span>
+                  <span>−{formatNumber(discountPlan.saved.amount)} UZS</span>
+                </div>
+              )}
+            </div>
+          )}
+          {promotion.failed && (
+            <div role="status" style={{ fontSize: 11, color: 'var(--accent-amber)', marginBottom: 6 }}>
+              Aksiyalarni tekshirib bo‘lmadi: chek aksiyasiz hisoblanadi, server sotuvda yana tekshiradi.
             </div>
           )}
           {discountPlan.problem && discountPlan.problem.key !== 'receipt' && (
@@ -2417,12 +2551,18 @@ export default function POS() {
                 </div>
               ) : (
                 <div>
-                  {discountPlan.saved.amount > 0 && (
+                  {(discountPlan.saved.amount > 0 || promotionAmount > 0) && (
                     <div data-testid="checkout-discount" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 13 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-                        <span>Chegirmasiz:</span>
-                        <span>{formatNumber(discountPlan.totalBefore)} UZS</span>
+                        <span>{deductionsLabel}:</span>
+                        <span>{formatNumber(beforeDeductions)} UZS</span>
                       </div>
+                      {promotionAmount > 0 && (
+                        <div data-testid="checkout-promotion" style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
+                          <span>Aksiyalar:</span>
+                          <span>−{formatNumber(promotionAmount)} UZS</span>
+                        </div>
+                      )}
                       {discountPlan.saved.lines > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
                           <span>Tovar chegirmalari:</span>

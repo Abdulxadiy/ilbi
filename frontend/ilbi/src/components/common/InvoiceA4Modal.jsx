@@ -17,7 +17,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../context/TenantContext';
 import { numberToWordsUzbek } from '../../utils/numberToWordsUzbek';
 import { formatNumber, formatDateTime } from '../../utils/displayFormat';
-import { itemDiscountView, saleDiscountView } from '../../utils/discounts.js';
+import { lineDeductions, receiptDeductions } from '../../utils/promotions.js';
 import { paymentParts, saleHasDebt } from '../../utils/paymentLabels.js';
 
 /**
@@ -495,7 +495,8 @@ export default function InvoiceA4Modal({
   const items = Array.isArray(sale.items) ? sale.items : [];
   const currency = String(sale.currency || 'UZS').toUpperCase();
   const totalAmount = Number(sale.net_amount ?? sale.total_amount ?? 0);
-  const saleDiscount = saleDiscountView(sale);
+  const deductions = receiptDeductions(sale);
+  const saleDiscount = deductions?.discount || null;
 
   const totalQuantity = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const wordsAmount = numberToWordsUzbek(totalAmount, currency);
@@ -851,9 +852,10 @@ export default function InvoiceA4Modal({
                     const unit = it.unit || 'dona';
                     const qty = Number(it.quantity || 0);
                     const unitPrice = Number(it.unit_price || 0);
-                    // A discounted line shows quantity × price; the discounts follow the lines.
-                    const discount = itemDiscountView(it);
-                    const lineTotal = discount ? discount.gross : Number(it.total_price || 0);
+                    // A line with a promotion or a discount shows quantity × price; what came off
+                    // is named under it and summed after the lines.
+                    const deducted = lineDeductions(it);
+                    const lineTotal = deducted ? deducted.gross : Number(it.total_price || 0);
 
                     return (
                       <tr key={it.id || idx} style={{ borderBottom: '1px solid #d1d5db', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -862,9 +864,14 @@ export default function InvoiceA4Modal({
                         </td>
                         <td style={{ padding: '7px 10px', border: '1px solid #374151', fontWeight: 600 }}>
                           {displayName}{variantSuffix}
-                          {discount && discount.line > 0 && (
+                          {deducted?.promotion && (
                             <div style={{ fontSize: 10, fontWeight: 500, color: '#047857' }}>
-                              {discount.lineLabel}: −{formatNumber(discount.line)} {currency}
+                              {deducted.promotion.text}: −{formatNumber(deducted.promotion.amount)} {currency}
+                            </div>
+                          )}
+                          {deducted?.discount && (
+                            <div style={{ fontSize: 10, fontWeight: 500, color: '#047857' }}>
+                              {deducted.discount.label}: −{formatNumber(deducted.discount.amount)} {currency}
                             </div>
                           )}
                         </td>
@@ -892,10 +899,11 @@ export default function InvoiceA4Modal({
                     );
                   })}
 
-                  {saleDiscount && [
-                    ['Chegirmasiz qiymati:', formatNumber(saleDiscount.totalBefore)],
-                    ...(saleDiscount.lines > 0 ? [['Tovar chegirmalari:', `−${formatNumber(saleDiscount.lines)}`]] : []),
-                    ...(saleDiscount.receipt > 0 ? [[`${saleDiscount.receiptLabel}:`, `−${formatNumber(saleDiscount.receipt)}`]] : []),
+                  {deductions && [
+                    [`${deductions.label} qiymati:`, formatNumber(deductions.before)],
+                    ...(deductions.promotion ? [['Aksiyalar:', `−${formatNumber(deductions.promotion.amount)}`]] : []),
+                    ...(saleDiscount?.lines > 0 ? [['Tovar chegirmalari:', `−${formatNumber(saleDiscount.lines)}`]] : []),
+                    ...(saleDiscount?.receipt > 0 ? [[`${saleDiscount.receiptLabel}:`, `−${formatNumber(saleDiscount.receipt)}`]] : []),
                   ].map(([label, amount]) => (
                     <tr key={label} style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                       <td colSpan={6} style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', fontSize: 11 }}>{label}</td>

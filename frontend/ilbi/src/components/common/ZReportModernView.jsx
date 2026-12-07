@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   FileText,
   BadgePercent,
+  Gift,
 } from 'lucide-react';
 import IlbiLogo from './IlbiLogo';
 import { useAuth } from '../../hooks/useAuth';
@@ -64,6 +65,9 @@ export default function ZReportModernView({
   // F-03: what discounts took off this shift's sales (already left out of the sums above).
   const discountUzs = Number(report.discount_uzs || 0);
   const discountUsd = Number(report.discount_usd || 0);
+  // F-11: what promotions took off them, the same way.
+  const promotionUzs = Number(report.promotion_uzs || 0);
+  const promotionUsd = Number(report.promotion_usd || 0);
 
   // Voids recorded in this shift: card money paid back, and debt sales cancelled.
   const voidRows = [
@@ -426,6 +430,15 @@ export default function ZReportModernView({
                 <span>Chegirma (savdodan ayrilgan):</span>
               </span>
               <strong style={{ color: 'var(--accent-amber)' }}>{formatDualLine(discountUzs, discountUsd)}</strong>
+            </div>
+          )}
+          {(promotionUzs > 0 || promotionUsd > 0) && (
+            <div data-testid="z-report-promotion" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Gift size={13} />
+                <span>Aksiyalar (savdodan ayrilgan):</span>
+              </span>
+              <strong style={{ color: 'var(--accent-emerald)' }}>{formatDualLine(promotionUzs, promotionUsd)}</strong>
             </div>
           )}
           {voidRows.map(([label, Icon, uzs, usd]) => (

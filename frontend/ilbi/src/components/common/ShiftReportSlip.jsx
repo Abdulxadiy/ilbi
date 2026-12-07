@@ -221,6 +221,12 @@ export default function ShiftReportSlip({
             <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(report.discount_uzs, report.discount_usd)}</strong>
           </div>
         )}
+        {(Number(report.promotion_uzs || 0) > 0 || Number(report.promotion_usd || 0) > 0) && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ color: '#444444' }}>Aksiyalar (savdodan ayrilgan):</span>
+            <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(report.promotion_uzs, report.promotion_usd)}</strong>
+          </div>
+        )}
       </div>
 
       {/* Section 2: Qo'shimcha Kirimlar (agar mavjud bo'lsa) */}
