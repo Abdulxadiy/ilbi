@@ -394,8 +394,9 @@ try {
   await fill(change, '#username', 'session_test');
   await clickText(change, 'Unutdingizmi?');
   // The form answers every login alike: no word on whether the account or a mailbox exists.
-  await wait(change, 'document.querySelector("[data-reset-answer]")?.innerText.includes("Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa")');
-  assert.equal(await change.evaluate('document.querySelector("dialog[open]").innerText.includes("@")'), false, 'No part of a mailbox address is shown');
+  // The answer is rendered a moment before its dialog is opened, so wait for the open dialog itself.
+  await wait(change, 'document.querySelector("dialog[open] [data-reset-answer]")?.innerText.includes("Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa")');
+  assert.equal(await change.evaluate('document.querySelector("[data-reset-answer]").closest("dialog").innerText.includes("@")'), false, 'No part of a mailbox address is shown');
   await clickText(change, 'Eski parol bilan yangilash →');
   await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
   assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');
