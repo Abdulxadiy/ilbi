@@ -23,6 +23,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const POS = lazy(() => import('./pages/POS'));
 const Catalog = lazy(() => import('./pages/Catalog'));
 const Prices = lazy(() => import('./pages/Prices'));
+const Bundles = lazy(() => import('./pages/Bundles'));
 const Promotions = lazy(() => import('./pages/Promotions'));
 const Bonus = lazy(() => import('./pages/Bonus'));
 const Inventory = lazy(() => import('./pages/Inventory'));
@@ -155,6 +156,7 @@ export default function App() {
                   <Route path="pos" element={<ShopRoute><POS /></ShopRoute>} />
                   <Route path="catalog" element={<ShopRoute><Catalog /></ShopRoute>} />
                   <Route path="catalog/prices" element={<ShopRoute><Prices /></ShopRoute>} />
+                  <Route path="catalog/bundles" element={<ShopRoute><Bundles /></ShopRoute>} />
                   <Route path="sales/promotions" element={<ShopRoute><Promotions /></ShopRoute>} />
                   <Route path="sales/bonus" element={<ShopRoute><Bonus /></ShopRoute>} />
                   <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />

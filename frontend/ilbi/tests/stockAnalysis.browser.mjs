@@ -221,7 +221,7 @@ try {
   assert.deepEqual(headers.slice(0, 5), ['Tovar', 'Davr boshida', 'Kirim', 'Sotildi', 'Hisobdan chiq.']);
   assert.ok(headers.includes('Davr oxirida') && headers.includes('Sotuv narxida'));
   assert.ok(quiet.every(label => !headers.includes(label)));
-  assert.match(await text('[data-testid="balance-quiet-columns"]'), /ko‘rsatilmadi: Mijoz qaytardi, Ta’minotchiga, Tuzatish, Do‘konlararo\. Excel faylida hammasi bor/);
+  assert.match(await text('[data-testid="balance-quiet-columns"]'), /ko‘rsatilmadi: Mijoz qaytardi, Ta’minotchiga, Tuzatish, Do‘konlararo, To‘plam\. Excel faylida hammasi bor/);
   await fitsScreen('balance-table');
   // No kilograms came in this month, so the card names only what moved.
   assert.match(await text('[data-testid="balance-report"]'), /Kirim: 782 dona · sotildi: 474 dona, 46,5 kg/);

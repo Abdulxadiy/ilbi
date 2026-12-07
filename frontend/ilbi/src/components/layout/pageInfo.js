@@ -45,6 +45,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Narxlar',
         subtitle: 'Qayta baholash: ko‘p tovar narxini birdan o‘zgartirish, va har bir narx o‘zgarishi tarixi',
       };
+    case '/catalog/bundles':
+      return {
+        title: 'To‘plamlar',
+        subtitle: 'Do‘kon o‘zi yasaydigan tovarlar: tarkibi, nechta yasash mumkin, yig‘ish va ajratish',
+      };
     case '/sales/promotions':
       return {
         title: 'Aksiyalar',

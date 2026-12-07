@@ -600,6 +600,15 @@ export const pricesApi = {
   history: (params = {}, options = {}) => request(`/catalog/prices/history/?${queryString(params)}`, options),
 };
 
+// Bundles (F-12): a bundle's recipe. Assembling and taking apart go through the warehouse
+// documents (inventoryApi), since that is what moves the stock.
+export const bundlesApi = {
+  list: (params = {}, options = {}) => request(`/catalog/bundles/?${queryString(params)}`, options),
+  create: data => request('/catalog/bundles/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/catalog/bundles/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: id => request(`/catalog/bundles/${id}/`, { method: 'DELETE' }),
+};
+
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),

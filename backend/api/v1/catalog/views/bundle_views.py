@@ -100,6 +100,7 @@ class _BundleView(CatalogAPIView):
             "sku": variant.sku,
             "unit": variant.unit,
             "currency": variant.currency,
+            "stock": str((stock or {}).get(variant.pk) or Decimal("0")),
             "is_active": recipe.is_active,
             "note": recipe.note,
             "revision": recipe.revision,

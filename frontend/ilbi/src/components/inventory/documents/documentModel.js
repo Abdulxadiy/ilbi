@@ -22,6 +22,22 @@ export const KINDS = {
     newLabel: 'Yangi hisobdan chiqarish',
     permission: 'inventory.adjust_stock',
   },
+  // A bundle (F-12): the shop makes a product out of others. One line — the bundle and how
+  // many; what moves with it comes from its recipe, so nothing is lost either way.
+  assemble: {
+    label: 'To‘plam yig‘ish',
+    title: 'To‘plam yig‘ish hujjati',
+    newLabel: 'To‘plam yig‘ish',
+    permission: 'inventory.adjust_stock',
+    bundle: true,
+  },
+  disassemble: {
+    label: 'To‘plamni ajratish',
+    title: 'To‘plamni ajratish hujjati',
+    newLabel: 'To‘plamni ajratish',
+    permission: 'inventory.adjust_stock',
+    bundle: true,
+  },
   // Counted on its own page (several people at once), not in the line editor.
   stocktake: {
     label: 'Inventarizatsiya',
@@ -54,6 +70,11 @@ export const REASONS = [
 ];
 
 export const MAX_LINES = 500;
+
+/** Whether this document names a bundle instead of a list of goods. */
+export function isBundleKind(kind) {
+  return Boolean(KINDS[kind]?.bundle);
+}
 
 // Intake lines may carry new sale prices (F-13): set on the product when the document is completed.
 export const NEW_PRICE_FIELDS = ['price_recommended', 'price_min', 'price_partner'];
@@ -211,6 +232,9 @@ export function linePayload(line, kind, { prices = false } = {}) {
         payload[`new_${field}`] = value === '' ? null : value;
       }
     }
+  } else if (kind === 'assemble') {
+    // Assembling takes the components by their own order, so no batch is chosen here.
+    payload.batch_id = null;
   } else {
     payload.batch_id = line.batchId ? Number(line.batchId) : null;
     if (kind === 'write_off') payload.reason = line.reason || 'other';
@@ -221,8 +245,17 @@ export function linePayload(line, kind, { prices = false } = {}) {
 /** Problems the server would refuse anyway, found before a round trip. */
 export function lineProblems(lines, kind, { completing = false } = {}) {
   const problems = [];
+  if (isBundleKind(kind)) {
+    if (lines.length > 1) problems.push({ key: null, message: 'To‘plam hujjatida bitta qator bo‘ladi: to‘plam va soni.' });
+    if (completing && !lines.length) problems.push({ key: null, message: 'To‘plamni tanlang.' });
+    lines.forEach(line => {
+      if (thousandths(line.quantity) % 1000 !== 0) {
+        problems.push({ key: line.key, field: 'quantity', message: 'To‘plam soni butun son bo‘lsin.' });
+      }
+    });
+  }
   if (lines.length > MAX_LINES) problems.push({ key: null, message: `Bitta hujjatda ko‘pi bilan ${MAX_LINES} ta qator bo‘lishi mumkin.` });
-  if (completing && !lines.length) problems.push({ key: null, message: 'Hujjatga kamida bitta tovar qo‘shing.' });
+  if (completing && !lines.length && !isBundleKind(kind)) problems.push({ key: null, message: 'Hujjatga kamida bitta tovar qo‘shing.' });
   lines.forEach((line, index) => {
     const variant = line.variantName && line.variantName !== 'Standart' ? ` / ${line.variantName}` : '';
     const label = `${index + 1}-qator (${line.productName}${variant})`;

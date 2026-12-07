@@ -73,8 +73,6 @@ export function installBonusFixture() {
     get entries() { return stored('bonusQA.entries', SEED_ENTRIES); },
     get sales() { return stored('bonusQA.sales', []); },
     get cap() { return stored('bonusQA.cap', '30.00'); },
-    // A balance changed behind the till's back, so the next sale meets the server's refusal.
-    spendElsewhere(id, amount) { entry(id, { kind: 'spend', amount: `-${amount}`, note: 'Boshqa kassada' }); },
   };
 
   const money = cents => (cents / 100).toFixed(2);
@@ -105,6 +103,9 @@ export function installBonusFixture() {
     keep('bonusQA.entries', [...rows, row]);
     return row;
   }
+
+  // A balance changed behind the till's back, so the next sale meets the server's refusal.
+  qa.spendElsewhere = (id, amount) => entry(id, { kind: 'spend', amount: `-${amount}`, note: 'Boshqa kassada' });
 
   const running = () => qa.rules.filter(row => row.is_active);
   // The tier a receipt falls into: the best percent, then the higher floor (the server's order).
