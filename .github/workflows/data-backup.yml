@@ -1,0 +1,242 @@
+name: Production data backup
+# Every night at 03:37 Tashkent time (22:37 UTC) the production server makes an
+# encrypted backup with ops/nightly_backup.sh: the writer services pause for a
+# minute or two, old archives are thinned out (ops/backup_retention.py), the new
+# archive is copied to off-server storage when the BACKUP_S3_* secrets are set,
+# and the result goes to the platform administrators ("Zaxira nusxalar" in
+# Platforma xabarlari). Once a month (the night after the 1st, 04:17 Tashkent)
+# ops/restore_drill.py restores the newest archive into a throw-away container
+# to prove it can be restored. A failed run also fails here, so GitHub's own
+# failure notice arrives even when the server cannot send anything.
+on:
+  schedule:
+    - cron: "37 22 * * *"
+    - cron: "17 23 1 * *"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "backup: zaxira nusxa olish; drill: tiklash sinovi"
+        type: choice
+        options: [backup, drill]
+        default: backup
+concurrency:
+  group: ilbi-production-backup
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  # S3-compatible stores (Cloudflare R2, Backblaze B2, Lightsail buckets) reject
+  # the newer default checksum headers; the archive is checked by SHA-256 and size instead.
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+jobs:
+  backup:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event.schedule == '37 22 * * *' ||
+       (github.event_name == 'workflow_dispatch' && inputs.task == 'backup'))
+    runs-on: ubuntu-latest
+    # Same secrets as the deployment, but a backup is not a deployment: no deployment record.
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure SSH
+        id: ssh
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          test -n "$DEPLOY_KEY" && test -n "$KNOWN_HOSTS"
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_ed25519\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Make the encrypted backup on the server
+        id: backup
+        run: |
+          set -uo pipefail
+          code=75
+          for attempt in 1 2 3; do
+            code=0
+            ssh production 'bash /srv/ilbi/ops/nightly_backup.sh' > backup.json 2> backup.err || code=$?
+            [ "$code" -eq 75 ] || break
+            echo "Server band (deploy yoki boshqa zaxira); 10 daqiqadan keyin qayta urinish ($attempt/3)."
+            [ "$attempt" -eq 3 ] || sleep 600
+          done
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then
+            tail -n 20 backup.err >&2 || true
+            exit 1
+          fi
+          python3 ops/backup_report.py outputs backup.json >> "$GITHUB_OUTPUT"
+      - name: Copy the backup off the server
+        id: offsite
+        if: steps.backup.outcome == 'success'
+        env:
+          BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX }}
+          ARCHIVE: ${{ steps.backup.outputs.archive }}
+          NAME: ${{ steps.backup.outputs.name }}
+          SHA256: ${{ steps.backup.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BUCKET" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "status=missing" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Tashqi nusxa sozlanmagan::BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID va BACKUP_S3_SECRET_ACCESS_KEY secretlari qo'shilmagan: zaxira faqat serverda qoldi."
+            exit 0
+          fi
+          copy_off() (
+            set -euo pipefail
+            export AWS_DEFAULT_REGION="${S3_REGION:-auto}"
+            prefix="${S3_PREFIX:-ilbi-backups}"
+            prefix="${prefix%/}"
+            [[ "$prefix" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "BACKUP_S3_PREFIX faqat harf, raqam, . _ / - bo'lishi mumkin." >&2; exit 1; }
+            s3=(aws)
+            if [ -n "$S3_ENDPOINT" ]; then s3+=(--endpoint-url "$S3_ENDPOINT"); fi
+            install -d -m 700 copy
+            rsync -a --partial -e ssh "production:$ARCHIVE" "copy/$NAME"
+            (cd copy && printf '%s  %s\n' "$SHA256" "$NAME" | sha256sum --check --quiet -)
+            "${s3[@]}" s3 cp "copy/$NAME" "s3://$BUCKET/$prefix/$NAME" --only-show-errors
+            size=$(stat -c %s "copy/$NAME")
+            remote=$("${s3[@]}" s3api head-object --bucket "$BUCKET" --key "$prefix/$NAME" --query ContentLength --output text)
+            [ "$remote" = "$size" ] || { echo "Tashqi nusxa hajmi mos emas ($remote / $size)." >&2; exit 1; }
+            "${s3[@]}" s3api list-objects-v2 --bucket "$BUCKET" --prefix "$prefix/" --query 'Contents[].Key' --output text \
+              | tr '\t' '\n' | sed -n "s#^$prefix/##p" > listed.txt
+            python3 ops/backup_retention.py names < listed.txt > remove.txt
+            while IFS= read -r old; do
+              [ -z "$old" ] || "${s3[@]}" s3 rm "s3://$BUCKET/$prefix/$old" --only-show-errors
+            done < remove.txt
+            rm -rf copy
+          )
+          # A plain command, not an if-condition: bash ignores set -e inside a condition.
+          set +e
+          copy_off 2> offsite.err
+          copied=$?
+          set -e
+          if [ "$copied" -ne 0 ]; then
+            cat offsite.err >&2
+            exit 1
+          fi
+          echo "status=ok" >> "$GITHUB_OUTPUT"
+      - name: Report the result to the administrators
+        if: always()
+        env:
+          SSH_OUTCOME: ${{ steps.ssh.outcome }}
+          BACKUP_OUTCOME: ${{ steps.backup.outcome }}
+          BACKUP_CODE: ${{ steps.backup.outputs.code }}
+          OFFSITE_OUTCOME: ${{ steps.offsite.outcome }}
+          OFFSITE_STATUS: ${{ steps.offsite.outputs.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_BOT_TOKEN: ${{ secrets.ALERT_TELEGRAM_BOT_TOKEN }}
+          ALERT_CHAT_ID: ${{ secrets.ALERT_TELEGRAM_CHAT_ID }}
+        run: |
+          set -uo pipefail
+          status=failed
+          [ "$BACKUP_OUTCOME" != success ] || status=ok
+          [ "${BACKUP_CODE:-}" != 75 ] || status=busy
+          offsite=skipped
+          if [ "$status" = ok ]; then
+            offsite=failed
+            if [ "$OFFSITE_OUTCOME" = success ]; then offsite=${OFFSITE_STATUS:-failed}; fi
+          fi
+          [ "$SSH_OUTCOME" = success ] || echo "SSH sozlanmagan yoki serverga ulanib bo'lmadi." > backup.err
+          payload=$(python3 ops/backup_report.py payload --status "$status" --offsite "$offsite" \
+            --result backup.json --error-file backup.err --offsite-error-file offsite.err --run-url "$RUN_URL")
+          if [ "$SSH_OUTCOME" = success ] && ssh production \
+            "cd /srv/ilbi && ./ops/compose.sh exec -T --interactive=false ilbi python manage.py record_backup_result $payload"; then
+            exit 0
+          fi
+          echo "::warning title=Natija platformaga yozilmadi::Server javob bermadi; zaxira natijasi platformada ko'rinmaydi."
+          if [ -n "$ALERT_BOT_TOKEN" ] && [ -n "$ALERT_CHAT_ID" ]; then
+            text="ILBI zaxira nusxasi: holat ${status}, tashqi nusxa ${offsite}. Natijani serverga yozib bo'lmadi: ${RUN_URL}"
+            curl -sS --fail -m 20 -o /dev/null "https://api.telegram.org/bot${ALERT_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${ALERT_CHAT_ID}" --data-urlencode "text=${text}" || true
+          fi
+          exit 1
+      - name: Summary
+        if: always()
+        env:
+          BACKUP_OUTCOME: ${{ steps.backup.outcome }}
+          NAME: ${{ steps.backup.outputs.name }}
+          BYTES: ${{ steps.backup.outputs.bytes }}
+          OFFSITE_OUTCOME: ${{ steps.offsite.outcome }}
+          OFFSITE_STATUS: ${{ steps.offsite.outputs.status }}
+        run: |
+          {
+            echo "### ILBI zaxira nusxasi"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Zaxira | ${BACKUP_OUTCOME} |"
+            echo "| Arxiv | ${NAME:-yo‘q} |"
+            echo "| Hajmi (bayt) | ${BYTES:-0} |"
+            echo "| Serverdan tashqari nusxa | ${OFFSITE_STATUS:-${OFFSITE_OUTCOME}} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+  drill:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event.schedule == '17 23 1 * *' ||
+       (github.event_name == 'workflow_dispatch' && inputs.task == 'drill'))
+    runs-on: ubuntu-latest
+    # Same secrets as the deployment, but a backup is not a deployment: no deployment record.
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure SSH
+        id: ssh
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          test -n "$DEPLOY_KEY" && test -n "$KNOWN_HOSTS"
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_ed25519\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Restore the newest backup into a throw-away container
+        id: drill
+        run: |
+          set -uo pipefail
+          code=0
+          ssh production 'cd /srv/ilbi && flock -w 1800 .operations.lock python3 ops/restore_drill.py' > drill.json 2> drill.err || code=$?
+          if [ "$code" -ne 0 ]; then
+            tail -n 20 drill.err >&2 || true
+            exit 1
+          fi
+          cat drill.json
+      - name: Report the result to the administrators
+        if: always() && steps.ssh.outcome == 'success'
+        env:
+          DRILL_OUTCOME: ${{ steps.drill.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          status=failed
+          [ "$DRILL_OUTCOME" != success ] || status=ok
+          payload=$(python3 ops/backup_report.py drill-payload --status "$status" --result drill.json \
+            --error-file drill.err --run-url "$RUN_URL")
+          ssh production "cd /srv/ilbi && ./ops/compose.sh exec -T --interactive=false ilbi python manage.py record_backup_result $payload"
