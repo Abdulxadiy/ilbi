@@ -30,6 +30,7 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
+from apps.catalog.services.bundle_service import BundleConflict
 from apps.catalog.services.price_service import LINE_PRICE_FIELDS
 from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
@@ -456,6 +457,18 @@ class WarehouseDocumentCompleteView(_DocumentView):
             raise PermissionDenied("Ta’minotchili hujjatni yakunlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
         try:
             document = WarehouseDocumentService.complete(document, user=request.user)
+        except BundleConflict as exc:
+            # The recipe changed after the draft was written (F-12): nothing moved. The
+            # client reloads the document and shows what the new recipe would move.
+            return Response(
+                {
+                    "detail": str(exc),
+                    "code": "bundle_recipe_changed",
+                    "revision": exc.revision,
+                    "document": render_document(document, request, self.tenant),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         except WarehouseDocumentError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(render_document(document, request, self.tenant))
@@ -496,6 +509,9 @@ class WarehouseDocumentExportView(_DocumentView):
             return stocktake_export(self, request, document)
         payload = render_document(document, request, self.tenant)
         cost_allowed = "cost_totals" in payload
+        bundle = payload.get("bundle") or {}
+        bundle_parts = bundle.get("components") or []
+        part_costs = {row["variant"]: row.get("cost") for row in (payload.get("bundle_cost") or [])}
         supplier_allowed = "supplier_name" in payload
         out = document.kind != WarehouseDocument.KIND_INTAKE
         headers = ["Mahsulot", "№", "Variant", "SKU", "Shtrix-kod", "MXIK", "Birlik", "Miqdor", "Valyuta"]
@@ -531,6 +547,20 @@ class WarehouseDocumentExportView(_DocumentView):
                 if document.kind == WarehouseDocument.KIND_WRITE_OFF:
                     row.append(line["reason_label"])
                 row.append(line["note"])
+                yield row
+            # A bundle document has one line (the bundle); what moved with it is listed under
+            # it, so the file says what the shop actually assembled or took apart (F-12).
+            for part in bundle_parts:
+                row = [f"↳ {part['name']}", "", "", "", "", "", part.get("unit", ""),
+                       Decimal(part["quantity"]), ""]
+                if cost_allowed:
+                    cost = part_costs.get(part["variant"])
+                    row += [None, Decimal(cost) if cost is not None else None]
+                row += [None, None]
+                row += ["", ""] if not out else [""]
+                if document.kind == WarehouseDocument.KIND_WRITE_OFF:
+                    row.append("")
+                row.append("")
                 yield row
 
         currency_column = headers.index("Valyuta")

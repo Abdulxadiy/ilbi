@@ -51,6 +51,7 @@ class AuditAction(models.TextChoices):
     PROMOTION_CHANGE = "promotion_change", "Aksiya o‘zgartirildi"
     BONUS_RULE_CHANGE = "bonus_rule_change", "Bonus qoidasi o‘zgartirildi"
     BONUS_CORRECTION = "bonus_correction", "Mijoz bonusi qo‘lda tuzatildi"
+    BUNDLE_RECIPE_CHANGE = "bundle_recipe_change", "To‘plam tarkibi o‘zgartirildi"
     CATALOG_IMPORT = "catalog_import", "Catalog import"
     COUNTERPARTY_IMPORT = "counterparty_import", "Mijozlar fayldan yuklandi"
     BARCODE_GENERATE = "barcode_generate", "Barcode generated"

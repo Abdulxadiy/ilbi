@@ -1,5 +1,6 @@
 from django.urls import path
 from .views.import_views import CatalogImportTemplateView, CatalogImportPreviewView, CatalogImportCommitView
+from .views.bundle_views import BundleDetailView, BundleListCreateView
 from .views.label_views import GenerateVariantBarcodeView
 from .views.price_views import PriceHistoryExportView, PriceHistoryView, PriceRevalueView, PriceTableView
 
@@ -25,6 +26,8 @@ urlpatterns = [
     path("import/preview/", CatalogImportPreviewView.as_view(), name="catalog-import-preview"),
     path("import/<int:job_id>/commit/", CatalogImportCommitView.as_view(), name="catalog-import-commit"),
     path("variants/<int:pk>/barcode/", GenerateVariantBarcodeView.as_view(), name="variant-generate-barcode"),
+    path("bundles/", BundleListCreateView.as_view(), name="catalog-bundle-list-create"),
+    path("bundles/<int:pk>/", BundleDetailView.as_view(), name="catalog-bundle-detail"),
     path("prices/", PriceTableView.as_view(), name="catalog-price-table"),
     path("prices/revalue/", PriceRevalueView.as_view(), name="catalog-price-revalue"),
     path("prices/history/", PriceHistoryView.as_view(), name="catalog-price-history"),

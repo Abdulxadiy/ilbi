@@ -36,6 +36,8 @@ _FIXED_DIRECTION_BY_TYPE = {
     StockMovement.TYPE_YETKAZIB_BERUVCHIGA_QAYTARISH: StockMovement.DIRECTION_OUT,
     StockMovement.TYPE_ISROFGARCHILIK: StockMovement.DIRECTION_OUT,
     StockMovement.TYPE_SALE_RESTORE: StockMovement.DIRECTION_IN,
+    StockMovement.TYPE_BUNDLE_OUT: StockMovement.DIRECTION_OUT,
+    StockMovement.TYPE_BUNDLE_IN: StockMovement.DIRECTION_IN,
 }
 
 
@@ -285,6 +287,36 @@ class StockService:
             description=f"Stock write-off (spoilage): {quantity} for variant {product_variant.id}",
         )
         return movement
+
+    @classmethod
+    def bundle_out(cls, *, tenant, product_variant, quantity, created_by, note="", batch_id=None) -> StockMovement:
+        """What an assembly or a disassembly consumed (F-12): the components of a bundle being
+        made, or the bundle being taken apart. The goods stay in the shop, so this is not a
+        write-off; the value follows into whatever the document produced."""
+        return cls.apply_movement(
+            tenant=tenant, product_variant=product_variant, type=StockMovement.TYPE_BUNDLE_OUT,
+            quantity=quantity, direction=_FIXED_DIRECTION_BY_TYPE[StockMovement.TYPE_BUNDLE_OUT],
+            created_by=created_by, note=note, batch_id=batch_id,
+        )
+
+    @classmethod
+    def bundle_in(cls, *, tenant, product_variant, quantity, created_by, cost_price=None, note="",
+                  batch_code="", expires_on=None) -> StockMovement:
+        """What an assembly or a disassembly produced (F-12): the bundle itself, or the components
+        it was taken apart into. ``cost_price`` is the value that came with it from the goods the
+        document consumed, so the shop's inventory is worth the same before and after."""
+        manifest = [{
+            "batch_code": batch_code,
+            "expires_on": expires_on,
+            "quantity": str(quantity),
+            "cost_price": cost_price,
+            "supplier": "",
+        }]
+        return cls.apply_movement(
+            tenant=tenant, product_variant=product_variant, type=StockMovement.TYPE_BUNDLE_IN,
+            quantity=quantity, direction=_FIXED_DIRECTION_BY_TYPE[StockMovement.TYPE_BUNDLE_IN],
+            created_by=created_by, cost_price=cost_price, note=note, batch_manifest=manifest,
+        )
 
     @classmethod
     def adjust(cls, *, tenant, product_variant, quantity, direction, created_by, note="", batch_id=None) -> StockMovement:

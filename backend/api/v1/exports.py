@@ -87,6 +87,8 @@ MOVEMENT_LABELS = {
     StockMovement.TYPE_TENANT_TRANSFER_IN: "Boshqa do‘kondan keldi",
     StockMovement.TYPE_TENANT_TRANSFER_RETURN_OUT: "O‘tkazma qaytarildi (chiqim)",
     StockMovement.TYPE_TENANT_TRANSFER_RETURN_IN: "O‘tkazma qaytdi (kirim)",
+    StockMovement.TYPE_BUNDLE_OUT: "To‘plamga ishlatildi",
+    StockMovement.TYPE_BUNDLE_IN: "To‘plamdan olindi",
 }
 MOVEMENT_PRESETS = {"today": "Bugun", "yesterday": "Kecha", "week": "Oxirgi 7 kun", "month": "Shu oy"}
 

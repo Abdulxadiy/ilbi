@@ -404,8 +404,10 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
     so its lines are read page by page from the counts endpoint; here it carries
     ``stocktake`` (counts and sale-price values) and ``stocktake_cost`` (cost values)."""
 
-    cost_fields = ("cost_totals", "paid_totals", "expected_profit", "stocktake_cost")
+    cost_fields = ("cost_totals", "paid_totals", "expected_profit", "stocktake_cost", "bundle_cost")
     lines = serializers.SerializerMethodField()
+    bundle = serializers.SerializerMethodField()
+    bundle_cost = serializers.SerializerMethodField()
     sale_totals = serializers.SerializerMethodField()
     expected_profit = serializers.SerializerMethodField()
     cancelled_by_name = serializers.SerializerMethodField()
@@ -422,6 +424,8 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
             "supplier_tax_id",
             "stocktake",
             "stocktake_cost",
+            "bundle",
+            "bundle_cost",
         ]
         read_only_fields = fields
 
@@ -498,6 +502,59 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
 
     def get_supplier_tax_id(self, obj) -> str:
         return obj.supplier.tax_id if obj.supplier_id else ""
+
+    def _bundle(self, obj):
+        """What this bundle document moves (F-12): a completed one keeps what actually
+        moved, a draft is shown from the recipe as it stands right now."""
+        if obj.kind not in WarehouseDocument.BUNDLE_KINDS:
+            return None
+        cached = getattr(obj, "_bundle_view", None)
+        if cached is not None:
+            return cached
+        if obj.status == WarehouseDocument.STATUS_COMPLETED:
+            line = next(iter(self._lines(obj)), None)
+            view = {
+                "revision": line.bundle_revision if line else None,
+                "components": list(obj.bundle_parts or []),
+                "changed": False,
+            }
+        else:
+            from apps.inventory.services.bundle_assembly import BundleDocumentError, plan
+
+            line = next(iter(self._lines(obj)), None)
+            if line is None:
+                return None
+            try:
+                planned = plan(obj.tenant, line.product_variant, line.quantity)
+            except BundleDocumentError as exc:
+                view = {"revision": line.bundle_revision, "components": [], "error": str(exc), "changed": False}
+            else:
+                view = {
+                    **planned,
+                    # The person wrote the draft against an older recipe: completing it is
+                    # refused until they have looked at what moves now.
+                    "changed": line.bundle_revision is not None and line.bundle_revision != planned["revision"],
+                }
+        obj._bundle_view = view
+        return view
+
+    def get_bundle(self, obj) -> dict | None:
+        view = self._bundle(obj)
+        if view is None:
+            return None
+        return {**view, "components": [
+            {key: value for key, value in row.items() if key != "cost"} for row in view["components"]
+        ]}
+
+    def get_bundle_cost(self, obj) -> list | None:
+        view = self._bundle(obj)
+        if view is None:
+            return None
+        return [
+            {"variant": row["variant"], "cost": row.get("cost")}
+            for row in view["components"]
+            if "cost" in row
+        ]
 
 
 class StocktakeLineSerializer(SensitiveCostSerializerMixin, serializers.ModelSerializer):

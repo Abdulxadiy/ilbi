@@ -11,8 +11,8 @@ STALE_COMPLETION = timedelta(minutes=35)
 
 
 class WarehouseDocument(BaseModel):
-    """A numbered, multi-line warehouse document: intake, supplier return, write-off
-    or stocktake.
+    """A numbered, multi-line warehouse document: intake, supplier return, write-off,
+    stocktake, or a bundle assembled or taken apart.
 
     A draft changes no stock. Completing it writes one ordinary stock movement per
     line through ``StockService`` in a single transaction, so batches, costs, the
@@ -20,6 +20,14 @@ class WarehouseDocument(BaseModel):
     operations. A completed document is never edited or reversed; a mistake is
     corrected with a new document. Documents are cloud records: the desktop app
     opens them online, and only the stock movements they create are replicated.
+
+    A bundle document (F-12) has one line: the bundle and how many are made or taken
+    apart. What moves with it comes from the bundle's recipe, whose revision the line
+    stores so a changed recipe cannot be completed unseen, and ``bundle_parts`` keeps
+    what actually moved. The bundle's stock carries the value of the components that
+    went into it, so assembling and taking apart leave the shop's inventory worth the
+    same; only the line (the bundle itself) carries that value, so a document's total
+    is the value that moved and not twice it.
 
     A stocktake ("inventarizatsiya") is counted line by line, possibly by several
     people at once. Each line keeps what was counted and what the system held at
@@ -31,13 +39,22 @@ class WarehouseDocument(BaseModel):
     KIND_SUPPLIER_RETURN = "supplier_return"
     KIND_WRITE_OFF = "write_off"
     KIND_STOCKTAKE = "stocktake"
+    KIND_ASSEMBLE = "assemble"
+    KIND_DISASSEMBLE = "disassemble"
     KIND_CHOICES = [
         (KIND_INTAKE, "Kirim"),
         (KIND_SUPPLIER_RETURN, "Ta’minotchiga qaytarish"),
         (KIND_WRITE_OFF, "Hisobdan chiqarish"),
         (KIND_STOCKTAKE, "Inventarizatsiya"),
+        (KIND_ASSEMBLE, "To‘plam yig‘ish"),
+        (KIND_DISASSEMBLE, "To‘plamni ajratish"),
     ]
-    NUMBER_PREFIX = {KIND_INTAKE: "KR", KIND_SUPPLIER_RETURN: "QT", KIND_WRITE_OFF: "HC", KIND_STOCKTAKE: "IN"}
+    # F-12: a bundle document's lines name the bundle, and its recipe says what moves with it.
+    BUNDLE_KINDS = (KIND_ASSEMBLE, KIND_DISASSEMBLE)
+    NUMBER_PREFIX = {
+        KIND_INTAKE: "KR", KIND_SUPPLIER_RETURN: "QT", KIND_WRITE_OFF: "HC", KIND_STOCKTAKE: "IN",
+        KIND_ASSEMBLE: "TY", KIND_DISASSEMBLE: "TA",
+    }
 
     STATUS_DRAFT = "draft"
     STATUS_COMPLETED = "completed"
@@ -86,6 +103,10 @@ class WarehouseDocument(BaseModel):
     # why the last one failed.
     completion_started_at = models.DateTimeField(null=True, blank=True)
     completion_error = models.TextField(blank=True)
+    # Bundle documents only (F-12): what the assembly consumed, or what the disassembly
+    # produced, as it stood when the document was completed — name, quantity and value per
+    # component. A later change to the recipe never rewrites a completed document.
+    bundle_parts = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -146,6 +167,10 @@ class WarehouseDocumentLine(models.Model):
     batch = models.ForeignKey("inventory.StockBatch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     reason = models.CharField(max_length=20, choices=REASON_CHOICES, blank=True)
     note = models.CharField(max_length=255, blank=True)
+    # Bundle documents only (F-12): the recipe revision this line was written against.
+    # Completing is refused when the recipe has changed since, so a document never moves
+    # something the person who wrote it did not see.
+    bundle_revision = models.PositiveIntegerField(null=True, blank=True)
     # Intake only: the sale prices the product gets when the document is completed (F-13).
     # Empty keeps that price as it is.
     new_price_partner = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

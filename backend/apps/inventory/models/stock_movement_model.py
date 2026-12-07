@@ -14,6 +14,11 @@ class StockMovement(BaseModel):
     TYPE_TENANT_TRANSFER_IN = "tenant_transfer_in"
     TYPE_TENANT_TRANSFER_RETURN_OUT = "transfer_return_out"
     TYPE_TENANT_TRANSFER_RETURN_IN = "transfer_return_in"
+    # F-12: what an assembly or a disassembly consumed and what it produced. Nothing is lost or
+    # gained, so these are not write-offs: the value moves from the components to the bundle, or
+    # back again. One pair covers both documents, since each names what went out and what came in.
+    TYPE_BUNDLE_OUT = "toplam_chiqim"
+    TYPE_BUNDLE_IN = "toplam_kirim"
 
     TYPE_CHOICES = [
         (TYPE_KIRIM, "Kirim"),
@@ -27,6 +32,8 @@ class StockMovement(BaseModel):
         (TYPE_TENANT_TRANSFER_IN, "Tenantlararo transfer kirimi"),
         (TYPE_TENANT_TRANSFER_RETURN_OUT, "Qaytish transferi chiqimi"),
         (TYPE_TENANT_TRANSFER_RETURN_IN, "Qaytish transferi kirimi"),
+        (TYPE_BUNDLE_OUT, "To‘plamga ishlatildi"),
+        (TYPE_BUNDLE_IN, "To‘plamdan olindi"),
     ]
 
     DIRECTION_IN = "in"
