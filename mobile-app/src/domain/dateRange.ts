@@ -124,10 +124,13 @@ export function rangeParams(range: DayRange): Record<string, string> {
 /**
  * The dashboard's own period for a range: its four built-in periods where the days match (they
  * compare with the right previous period), and `custom` with both dates for anything else.
+ * `chosen` is the chip the person pressed: on the 7th the last seven days are also this month
+ * so far, and the pressed one decides which previous period the dashboard compares with.
  */
-export function dashboardQuery(range: DayRange, today: string): string {
+export function dashboardQuery(range: DayRange, today: string, chosen?: RangeChoice): string {
   const builtIn: Partial<Record<RangePreset, string>> = { today: 'today', week: 'this_week', month: 'this_month', year: 'this_year' };
-  const preset = presetOf(range, today, RANGE_PRESETS.filter(({ value }) => builtIn[value]));
+  const pressed = chosen && builtIn[chosen as RangePreset] ? presetOf(range, today, RANGE_PRESETS.filter(({ value }) => value === chosen)) : '';
+  const preset = pressed || presetOf(range, today, RANGE_PRESETS.filter(({ value }) => builtIn[value]));
   if (preset) return 'period=' + builtIn[preset];
   return 'period=custom&start_date=' + range.dateFrom + '&end_date=' + range.dateTo;
 }

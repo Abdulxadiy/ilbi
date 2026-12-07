@@ -31,7 +31,7 @@ export const ReportsScreen: React.FC = () => {
   const [choice, setChoice] = useState<RangeChoice>('month'), [range, setRange] = useState<DayRange>(() => presetRange('month', today));
   const [currency, setCurrency] = useState<DailyCurrency>('UZS');
   const canDashboard = can('analytics.view_dashboard'), canProfit = canDashboard && can('catalog.view_cost_price'), canCash = can('cashbox.view_cashbox');
-  const analytics = useScopedQuery(canDashboard ? '/analytics/dashboard/?' + dashboardQuery(range, today) : null, parseDashboard);
+  const analytics = useScopedQuery(canDashboard ? '/analytics/dashboard/?' + dashboardQuery(range, today, choice) : null, parseDashboard);
   const reports = usePagedResource(canCash ? '/cashbox/reports/' + queryOf(rangeParams(range)) : null, parseCashReport);
   const [selectedId, setSelectedId] = useState<number | null>(null), [sharing, setSharing] = useState(false), [shareError, setShareError] = useState('');
   const exportLock = useRef(false);

@@ -41,6 +41,13 @@ describe('date ranges on the phone (the web’s rules)', () => {
     expect(dashboardQuery(presetRange('week', TODAY), TODAY)).toBe('period=this_week');
     expect(dashboardQuery(presetRange('year', TODAY), TODAY)).toBe('period=this_year');
     expect(dashboardQuery(presetRange('last_month', TODAY), TODAY)).toBe('period=custom&start_date=2026-11-01&end_date=2026-11-30');
+    // On the 7th the last seven days are this month so far: the pressed chip decides.
+    const seventh = '2026-12-07';
+    expect(presetRange('week', seventh)).toEqual(presetRange('month', seventh));
+    expect(dashboardQuery(presetRange('month', seventh), seventh, 'month')).toBe('period=this_month');
+    expect(dashboardQuery(presetRange('week', seventh), seventh, 'week')).toBe('period=this_week');
+    expect(dashboardQuery(presetRange('month', seventh), seventh)).toBe('period=this_week');
+    expect(dashboardQuery(presetRange('month', seventh), seventh, 'last_month')).toBe('period=this_week');
     expect(rangeOfChoice('month', { dateFrom: '', dateTo: '' }, '2027-01-02')).toEqual({ dateFrom: '2027-01-01', dateTo: '2027-01-02' });
     expect(rangeOfChoice('custom', { dateFrom: '2026-12-06', dateTo: '2026-12-01' }, TODAY)).toEqual({ dateFrom: '', dateTo: '' });
     expect(choiceOf({ dateFrom: '2026-11-01', dateTo: '2026-11-30' }, TODAY)).toBe('last_month');
