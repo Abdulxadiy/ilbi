@@ -115,7 +115,11 @@ try {
   console.log('PASS calendar days, entry kind and search are asked as chosen and the Excel file follows them');
 
   // 4. The days and the kind are remembered for this shop after a reload.
+  // Page.reload returns before the old page is gone: wait for the new one, so nothing below
+  // is read from (or clicked on) the page that is being replaced.
+  await browser.evaluate('window.qaBeforeReload = true');
   await browser.call('Page.reload', {});
+  await wait(`!window.qaBeforeReload && document.readyState === 'complete'`);
   await wait(`Boolean(document.querySelector('[data-testid="debt-journal"] ${filter}'))`);
   await waitJournal({ date_from: from, date_to: to, kind: 'payments' });
   assert.deepEqual(await pressed(), ['Sana tanlash']);

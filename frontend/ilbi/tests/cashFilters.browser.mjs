@@ -70,7 +70,11 @@ try {
   await clickButton('Chiqimlar Tarixi');
   await waitList('expenses', { date_from: week.dateFrom, date_to: week.dateTo });
   assert.deepEqual(await shown('/Chiqim 5\\d\\d/g'), ['Chiqim 501', 'Chiqim 502', 'Chiqim 503']);
+  // Page.reload returns before the old page is gone: wait for the new one, so nothing below
+  // is read from (or clicked on) the page that is being replaced.
+  await browser.evaluate('window.qaBeforeReload = true');
   await browser.call('Page.reload', {});
+  await wait(`!window.qaBeforeReload && document.readyState === 'complete'`);
   await wait(`Boolean(document.querySelector(${js(filter)}))`);
   await waitList('reports', { date_from: week.dateFrom, date_to: week.dateTo });
   assert.deepEqual(await pressed(), ['7 kun']);
