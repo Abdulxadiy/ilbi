@@ -24,6 +24,7 @@ import Modal from '../components/common/Modal';
 import PhoneInput from '../components/common/PhoneInput';
 import { formatPhoneUz } from '../utils/phoneFormat';
 import { showFormErrors } from '../utils/formValidation.js';
+import MySessions from '../components/account/MySessions';
 
 export default function Profile() {
   const { user, refreshProfile } = useAuth();
@@ -777,6 +778,9 @@ export default function Profile() {
           </div>
         </div>
       </div>
+
+      {/* The desktop app locks itself and keeps its own list of registers. */}
+      {!window.ilbiDesktop && <MySessions />}
 
       {/* Change Password Modal */}
       <Modal

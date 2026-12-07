@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import AuthSession
 from apps.accounts.services import auth_sessions
+from apps.accounts.services.platform_accounts import log_platform_action
+from apps.core.models import AuditAction
 from apps.accounts.services.session_revocation import session_id
 
 HISTORY_ROWS = 20
@@ -56,6 +58,19 @@ def sessions_payload(user, current_id=None):
     }
 
 
+def _log(request, changes):
+    """Signing another device out is a security act: the account's history keeps it."""
+    log_platform_action(
+        actor=request.user,
+        action=AuditAction.SESSION_END,
+        target_model="User",
+        target_id=str(request.user.pk),
+        changes=changes,
+        request=request,
+        description="Hisob egasi boshqa qurilmadagi kirishni yopdi",
+    )
+
+
 class MySessionsView(APIView):
     """GET /api/v1/auth/sessions/ — where this account is signed in."""
 
@@ -77,9 +92,10 @@ class MySessionEndView(APIView):
         # Another account's row answers exactly like a missing one.
         row = get_object_or_404(auth_sessions.live(request.user), pk=pk)
         current = current_session_id(request)
-        auth_sessions.end(
-            row, AuthSession.END_SIGNED_OUT if row.session_id == current else AuthSession.END_BY_USER
-        )
+        own = row.session_id == current
+        auth_sessions.end(row, AuthSession.END_SIGNED_OUT if own else AuthSession.END_BY_USER)
+        if not own:
+            _log(request, {"operation": "session_end", "device": auth_sessions.describe(row.user_agent, row.client)})
         return Response(sessions_payload(request.user, current))
 
 
@@ -93,4 +109,6 @@ class MySessionsEndOthersView(APIView):
     def post(self, request):
         current = current_session_id(request)
         ended = auth_sessions.end_others(request.user, current)
+        if ended:
+            _log(request, {"operation": "sessions_end_others", "ended": ended})
         return Response({**sessions_payload(request.user, current), "ended": ended})

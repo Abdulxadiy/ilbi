@@ -1,11 +1,13 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Users, KeyRound, Ban, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Users, KeyRound, Ban, ShieldCheck, RefreshCw, MonitorSmartphone } from 'lucide-react';
 import { platformApi } from '../api/platform';
 import Modal from '../components/common/Modal';
 import CustomSelect from '../components/common/CustomSelect';
 import IdentityRecoveryModal from '../components/common/IdentityRecoveryModal';
+import AccountSessionsModal from '../components/platform/AccountSessionsModal';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import '../components/platform/platform-admin.css';
 
@@ -25,6 +27,8 @@ export default function PlatformAccounts() {
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [sessionsOf, setSessionsOf] = useState(null);
+  const { user } = useAuth();
   const [target, setTarget] = useState(null);
   const [reason, setReason] = useState('');
   const [password, setPassword] = useState('');
@@ -57,12 +61,13 @@ export default function PlatformAccounts() {
       </div>
       {!loading && error && <div className="admin-error" role="alert">{error}</div>}
       <div className="admin-table-wrap"><table className="admin-table table-actions"><thead><tr><th>Hisob</th><th>Roli</th><th>Telegram / holat</th><th>Do‘konlar</th><th>Amallar</th></tr></thead><tbody>
-        {(loading ? [] : result.results).map(account => <tr key={account.id}><td><strong>{account.name}</strong><div className="admin-muted">{account.phone_number}</div><div className="admin-muted">{account.email || account.username || '—'}</div></td><td>{roles[account.role]}</td><td><span className="admin-pill" style={{ color: account.is_active ? 'var(--accent-emerald)' : 'var(--accent-rose)' }}>{account.is_active ? 'Faol' : 'Bloklangan'}</span><div className="admin-muted">Telegram: {account.telegram_linked ? 'ulangan' : 'ulanmagan'}</div></td><td><button className="btn btn-secondary" onClick={() => setDetail(account)}>{account.memberships.length} ta do‘kon</button></td><td><div className="admin-toolbar"><button className="btn btn-secondary" title="Login va Telegramni boshqarish" aria-label={`${account.name}: login va Telegram`} onClick={() => setIdentity(account.id)}><KeyRound size={16} /></button>{account.role !== 'platform_admin' && <button className="btn btn-secondary" aria-label={`${account.name}: hisob holati`} title={account.is_active ? 'Hisobni bloklash' : 'Blokdan chiqarish'} onClick={() => { setTarget(account); setPassword(''); setReason(''); setActionError(''); }}>{account.is_active ? <Ban size={16} /> : <ShieldCheck size={16} />}</button>}</div></td></tr>)}
+        {(loading ? [] : result.results).map(account => <tr key={account.id}><td><strong>{account.name}</strong><div className="admin-muted">{account.phone_number}</div><div className="admin-muted">{account.email || account.username || '—'}</div></td><td>{roles[account.role]}</td><td><span className="admin-pill" style={{ color: account.is_active ? 'var(--accent-emerald)' : 'var(--accent-rose)' }}>{account.is_active ? 'Faol' : 'Bloklangan'}</span><div className="admin-muted">Telegram: {account.telegram_linked ? 'ulangan' : 'ulanmagan'}</div></td><td><button className="btn btn-secondary" onClick={() => setDetail(account)}>{account.memberships.length} ta do‘kon</button></td><td><div className="admin-toolbar"><button className="btn btn-secondary" title="Login va Telegramni boshqarish" aria-label={`${account.name}: login va Telegram`} onClick={() => setIdentity(account.id)}><KeyRound size={16} /></button><button className="btn btn-secondary" title="Kirishlar: qaysi qurilmalarda ochiq" aria-label={`${account.name}: kirishlar`} onClick={() => setSessionsOf({ ...account, self: account.id === user?.id })}><MonitorSmartphone size={16} /></button>{account.role !== 'platform_admin' && <button className="btn btn-secondary" aria-label={`${account.name}: hisob holati`} title={account.is_active ? 'Hisobni bloklash' : 'Blokdan chiqarish'} onClick={() => { setTarget(account); setPassword(''); setReason(''); setActionError(''); }}>{account.is_active ? <Ban size={16} /> : <ShieldCheck size={16} />}</button>}</div></td></tr>)}
         {(loading || !result.results.length) && <tr><td colSpan={5} className="admin-empty">{loading ? <IlbiLoader label="Hisoblar yuklanmoqda..." /> : error ? 'Ro‘yxatni yuklab bo‘lmadi.' : 'Hisob topilmadi.'}</td></tr>}
       </tbody></table></div>
       <div className="admin-toolbar" style={{ justifyContent: 'space-between' }}><span className="admin-muted">Jami {result.count} ta hisob · {page}-sahifa</span><div className="admin-toolbar"><button className="btn btn-secondary" disabled={loading || page === 1} onClick={() => setPage(value => value - 1)}>Oldingi</button><button className="btn btn-secondary" disabled={loading || page * 20 >= result.count} onClick={() => setPage(value => value + 1)}>Keyingi</button></div></div>
     </section>
     <IdentityRecoveryModal key={identity || 'closed'} userId={identity} onClose={() => setIdentity(null)} onSaved={() => { refresh(); toast.success('Login va Telegram yangilandi.'); }} />
+    <AccountSessionsModal key={sessionsOf?.id || 'closed'} account={sessionsOf} onClose={() => setSessionsOf(null)} onEnded={value => { refresh(); toast.success(value.detail); }} />
     <Modal isOpen={Boolean(detail)} title="Hisobning do‘konlari" onClose={() => setDetail(null)}><div className="admin-form">{detail?.memberships.map(row => <div className="admin-note" key={row.id} style={{ justifyContent: 'space-between' }}><div><strong>{row.name}</strong><div className="admin-muted">{row.is_owner ? 'Do‘kon egasi' : 'Xodim'} · {row.is_active ? 'Faol' : 'Faol emas'}</div></div><Link className="admin-link" to={`/employees?tenant_id=${row.id}`}>Jamoani boshqarish →</Link></div>)}{detail && !detail.memberships.length && <div className="admin-muted">Hisob hali do‘konga biriktirilmagan.</div>}</div></Modal>
     <Modal isOpen={Boolean(target)} title={target?.is_active ? 'Hisobni bloklash' : 'Blokdan chiqarish'} onClose={() => { if (!saving) setTarget(null); }}><form className="admin-form" onSubmit={changeStatus}><div className="admin-note">{target?.name} · {target?.phone_number}<br />Hisobning barcha do‘konlaridagi kirishga ta’sir qiladi. Tarix va a’zoliklar saqlanadi.</div><label className="admin-field">Sababi<textarea className="input-field" required minLength={5} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label><label className="admin-field">Administrator parolingiz<input className="input-field" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>{actionError && <div role="alert" className="admin-error">{actionError}</div>}<div className="admin-actions"><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setTarget(null)}>Bekor qilish</button><button className="btn btn-primary" disabled={saving}>{saving ? 'Saqlanmoqda...' : 'Tasdiqlash'}</button></div></form></Modal>
   </div>;

@@ -16,6 +16,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from api.v1.accounts.views.misc import issue_tokens
 from apps.accounts.models import AuthSession, RevokedSession
 from apps.accounts.services import auth_sessions, login_throttle
+from apps.core.models import AuditAction, AuditLog
 from apps.tg_bot.identity import current_bot_id
 from apps.tg_bot.models import TelegramContact
 from tests.factories import OwnerFactory, PlatformAdminFactory, StaffFactory
@@ -318,6 +319,113 @@ class TestMySessions:
         data = bearer(tokens["access"]).get(SESSIONS).data
         assert len(data["sessions"]) == 1
         assert data["history"][0]["end_reason"] == "Parol yoki kirish ma’lumoti o‘zgardi"
+
+
+class TestSessionsInTheAuditLog:
+    def test_ending_another_device_is_written_to_the_accounts_history(self):
+        user = StaffFactory(password=PASSWORD)
+        _, phone = sign_in(user, web=False, agent="okhttp/4.12.0")
+        _, here = sign_in(user)
+        other = AuthSession.objects.get(user=user, client=AuthSession.CLIENT_APP)
+        assert bearer(here.data["access"]).post(f"{SESSIONS}{other.pk}/end/").status_code == 200
+        row = AuditLog.objects.get(action=AuditAction.SESSION_END)
+        assert row.actor == user and row.tenant is None and row.target_id == str(user.pk)
+        assert row.changes == {"operation": "session_end", "device": "ILBI mobil ilova (Android)"}
+        assert phone.data["refresh"] not in str(row.changes)
+
+    def test_signing_this_device_out_is_not_an_event(self):
+        user = StaffFactory(password=PASSWORD)
+        _, here = sign_in(user)
+        mine = AuthSession.objects.get(user=user)
+        assert bearer(here.data["access"]).post(f"{SESSIONS}{mine.pk}/end/").status_code == 200
+        assert bearer(here.data["access"]).post(f"{SESSIONS}end-others/").status_code == 401
+        assert not AuditLog.objects.filter(action=AuditAction.SESSION_END).exists()
+
+
+class TestAdministratorAndAccountSessions:
+    """The platform administrator sees where an account is signed in and can sign it out everywhere."""
+
+    REASON = "Telefoni yo‘qolgan, egasi so‘radi"
+
+    def url(self, user, end=False):
+        return f"/api/v1/platform/accounts/{user.pk}/sessions/" + ("end/" if end else "")
+
+    def admin(self):
+        admin = PlatformAdminFactory(password=PASSWORD)
+        _, answer = sign_in(admin)
+        return admin, bearer(answer.data["access"])
+
+    def test_the_administrator_sees_an_accounts_devices(self):
+        owner = OwnerFactory(password=PASSWORD)
+        sign_in(owner)
+        sign_in(owner, web=False, agent="okhttp/4.12.0")
+        _, client = self.admin()
+        answer = client.get(self.url(owner))
+        assert answer.status_code == 200
+        assert sorted(row["client"] for row in answer.data["sessions"]) == ["app", "web"]
+        assert not any(row["current"] for row in answer.data["sessions"])
+        assert answer.data["idle_minutes"] == 120
+
+    def test_signing_an_account_out_everywhere_stops_every_token_and_keeps_the_account(self):
+        owner = OwnerFactory(password=PASSWORD)
+        browser, web = sign_in(owner)
+        _, phone = sign_in(owner, web=False, agent="okhttp/4.12.0")
+        _, client = self.admin()
+        answer = client.post(self.url(owner, end=True), {"admin_password": PASSWORD, "reason": self.REASON})
+        assert answer.status_code == 200, answer.data
+        assert answer.data["ended"] == 2 and answer.data["sessions"] == []
+        assert {row["end_reason"] for row in answer.data["history"]} == {"Administrator yopdi"}
+        assert bearer(web.data["access"]).get(PROFILE).status_code == 401
+        assert bearer(phone.data["access"]).get(PROFILE).status_code == 401
+        assert browser.post(REFRESH, {}, **WEB).status_code == 401
+        assert APIClient().post(REFRESH, {"refresh": phone.data["refresh"]}).status_code == 401
+        owner.refresh_from_db()
+        assert owner.is_active
+        # The person signs in again with the password and the Telegram code.
+        _, again = sign_in(owner)
+        assert bearer(again.data["access"]).get(PROFILE).status_code == 200
+        log = AuditLog.objects.get(action=AuditAction.SESSION_END)
+        assert log.target_id == str(owner.pk) and log.changes["reason"] == self.REASON and log.changes["ended"] == 2
+
+    def test_it_needs_the_administrators_password_and_a_reason(self):
+        owner = OwnerFactory(password=PASSWORD)
+        _, web = sign_in(owner)
+        _, client = self.admin()
+        wrong = client.post(self.url(owner, end=True), {"admin_password": "not-the-password", "reason": self.REASON})
+        assert wrong.status_code == 400 and "admin_password" in wrong.data
+        short = client.post(self.url(owner, end=True), {"admin_password": PASSWORD, "reason": "x"})
+        assert short.status_code == 400 and "reason" in short.data
+        assert bearer(web.data["access"]).get(PROFILE).status_code == 200
+        assert not AuditLog.objects.filter(action=AuditAction.SESSION_END).exists()
+
+    def test_the_administrators_own_sign_ins_are_ended_from_the_profile(self):
+        admin, client = self.admin()
+        answer = client.post(self.url(admin, end=True), {"admin_password": PASSWORD, "reason": self.REASON})
+        assert answer.status_code == 400 and "Profil" in answer.data["detail"]
+        assert client.get(self.url(admin)).data["sessions"][0]["current"] is True
+
+    def test_an_unknown_account_is_not_found(self):
+        _, client = self.admin()
+        assert client.get("/api/v1/platform/accounts/987654/sessions/").status_code == 404
+        answer = client.post(
+            "/api/v1/platform/accounts/987654/sessions/end/", {"admin_password": PASSWORD, "reason": self.REASON}
+        )
+        assert answer.status_code == 404
+
+    @pytest.mark.parametrize("factory", [OwnerFactory, StaffFactory])
+    def test_a_shop_account_cannot_look_at_or_end_anyones_sign_ins(self, factory):
+        victim = OwnerFactory(password=PASSWORD)
+        _, victim_answer = sign_in(victim)
+        user = factory(password=PASSWORD)
+        _, answer = sign_in(user)
+        client = bearer(answer.data["access"])
+        assert client.get(self.url(victim)).status_code == 403
+        assert (
+            client.post(self.url(victim, end=True), {"admin_password": PASSWORD, "reason": self.REASON}).status_code
+            == 403
+        )
+        assert APIClient().get(self.url(victim)).status_code == 401
+        assert bearer(victim_answer.data["access"]).get(PROFILE).status_code == 200
 
 
 class TestRegisterHousekeeping:

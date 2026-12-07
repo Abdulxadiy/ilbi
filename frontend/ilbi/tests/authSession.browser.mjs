@@ -40,6 +40,12 @@ try {
     if (!button) throw Error('Missing button: ' + ${JSON.stringify(text)});
     button.click();
   })()`);
+  // The confirmation on top: other dialogs of the page may hold a button with the same words.
+  const clickInDialog = (browser, text) => browser.evaluate(`(() => {
+    const button = [...document.querySelectorAll('dialog.confirm-dialog-native[open] button')].find(node => node.textContent.trim() === ${JSON.stringify(text)});
+    if (!button) throw Error('Missing dialog button: ' + ${JSON.stringify(text)});
+    button.click();
+  })()`);
   async function openWidget(browser) {
     await wait(browser, 'Boolean(document.querySelector(".support-launcher"))');
     await browser.evaluate('window.dispatchEvent(new Event("open-support-widget"))');
@@ -344,6 +350,42 @@ try {
   assert.equal(await idle.evaluate('authQA.endedSessions.length'), 1, 'Idling ends the sign-in on the server');
   console.log('PASS an idle tab warns with a countdown, stays signed in on "continue" or a key press, then signs out and says why');
   await release(idle);
+
+  // "Faol kirishlar" on the profile page: every device of the account, and a way to sign another one out.
+  const devices = await open('/profile');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] .session-row").length === 3');
+  assert.equal(await devices.evaluate('document.querySelector("[data-my-sessions] .session-row.is-current").innerText.includes("Shu qurilma")'), true);
+  assert.equal(await devices.evaluate('Boolean(document.querySelector("[data-my-sessions] .session-row.is-current button"))'), false, 'This device is signed out with the ordinary sign-out button');
+  assert.equal(await devices.evaluate('document.querySelector("[data-my-sessions]").innerText.includes("120 daqiqa")'), true);
+  await devices.evaluate('document.querySelector("[data-my-sessions] [data-session=\\"2\\"] button").click()');
+  await wait(devices, 'document.querySelector("dialog[open]")?.innerText.includes("ILBI mobil ilova (Android)")');
+  await clickInDialog(devices, 'Bekor qilish');
+  await wait(devices, '!document.querySelector("dialog.confirm-dialog-native[open]")');
+  assert.equal(await devices.evaluate('authQA.requests.some(item => item.method === "POST" && item.path.includes("/auth/sessions/"))'), false, 'Nothing is ended without the confirmation');
+  await devices.evaluate('document.querySelector("[data-my-sessions] [data-session=\\"2\\"] button").click()');
+  await wait(devices, 'Boolean(document.querySelector("dialog.confirm-dialog-native[open]"))');
+  await clickInDialog(devices, 'Chiqarish');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] ul[aria-label=\\"Faol kirishlar\\"] .session-row").length === 2 && document.querySelector("[data-my-sessions] .session-history")?.innerText.includes("1 ta")');
+  assert.equal(await devices.evaluate('authQA.requests.filter(item => item.path === "/api/v1/auth/sessions/2/end/").every(item => item.method === "POST" && item.authorized && item.web)'), true);
+  await devices.evaluate('document.querySelector("[data-end-others]").click()');
+  await wait(devices, 'Boolean(document.querySelector("dialog.confirm-dialog-native[open]"))');
+  await clickInDialog(devices, 'Hammasidan chiqish');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] ul[aria-label=\\"Faol kirishlar\\"] .session-row").length === 1 && !document.querySelector("[data-end-others]")');
+  assert.equal(await devices.evaluate('location.pathname === "/profile" && Boolean(document.querySelector(".sidebar"))'), true, 'This device stays signed in');
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    await devices.evaluate('document.querySelector("[data-my-sessions]").scrollIntoView({ block: "center" })');
+    await delay(300);
+    const { data } = await devices.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/my-sessions.png', Buffer.from(data, 'base64'));
+  }
+  console.log('PASS the profile lists the account\'s devices; one other device or all others are signed out after a confirmation, this one stays');
+  await release(devices);
+
+  const desktopProfile = await open('/profile', { desktop: true });
+  await wait(desktopProfile, 'Boolean(document.querySelector(".sidebar")) && document.body.innerText.includes("Xavfsizlik va parol boshqaruvi")');
+  assert.equal(await desktopProfile.evaluate('Boolean(document.querySelector("[data-my-sessions]")) || authQA.requests.some(item => item.path.startsWith("/api/v1/auth/sessions/"))'), false, 'The desktop app keeps its own lock and register list');
+  console.log('PASS the desktop app shows no browser sign-in list');
+  await release(desktopProfile);
 
   // Changing the password with the old one needs the Telegram code as well (audit SEC-09).
   const change = await open('/login', { saved: false });

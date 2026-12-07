@@ -26,6 +26,8 @@ from .views.docs_views import documentation_image
 from .views.session_views import MySessionEndView, MySessionsEndOthersView, MySessionsView
 from .views.platform_alerts import PlatformAlertSettingsView, PlatformAlertTestView
 from .views.platform_views import (
+    PlatformAccountSessionsEndView,
+    PlatformAccountSessionsView,
     PlatformAccountStatusView,
     PlatformAccountsView,
     PlatformIdentityView,
@@ -43,6 +45,8 @@ urlpatterns = [
     path('platform/accounts/', PlatformAccountsView.as_view()),
     path('platform/accounts/<int:pk>/identity/', PlatformIdentityView.as_view()),
     path('platform/accounts/<int:pk>/status/', PlatformAccountStatusView.as_view()),
+    path('platform/accounts/<int:pk>/sessions/', PlatformAccountSessionsView.as_view()),
+    path('platform/accounts/<int:pk>/sessions/end/', PlatformAccountSessionsEndView.as_view()),
     path('docs/images/<str:filename>', documentation_image, name='documentation-image'),
     path('auth/token/refresh/', RevocableTokenRefreshView.as_view(), name='token-refresh'),
     path('auth/logout/', LogoutView.as_view(), name='logout'),

@@ -450,6 +450,11 @@ export async function request(endpoint, options = {}) {
 // -------------------------------------------------------------
 
 export const authApi = {
+  // Where the account is signed in: `{ sessions, history, idle_minutes }`.
+  sessions: () => request('/auth/sessions/', { skipTenant: true }),
+  endSession: (id) => request(`/auth/sessions/${id}/end/`, { method: 'POST', skipTenant: true }),
+  endOtherSessions: () => request('/auth/sessions/end-others/', { method: 'POST', skipTenant: true }),
+
   adminLogin: (username, password) =>
     request('/auth/admin-login/', {
       method: 'POST',

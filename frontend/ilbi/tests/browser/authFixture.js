@@ -61,6 +61,20 @@ export function installAuthFixture({ saved = true, legacy = false, profileFailur
       authQA.renewals += 1;
       return json({ access: authQA.tokens.access, session: webSession() });
     }
+    // "Faol kirishlar": this browser and a phone; ended rows move to the history.
+    if (path.startsWith('/api/v1/auth/sessions/')) {
+      const row = (id, client, device, current) => ({ id, client, client_label: client === 'web' ? 'Brauzer' : 'Mobil ilova', device, ip_address: '203.0.113.7', created_at: '2026-12-07T04:00:00Z', last_seen_at: '2026-12-07T04:30:00Z', expires_at: '2026-12-08T04:00:00Z', current, ended_at: null, end_reason: '' });
+      authQA.devices ||= { sessions: [row(1, 'web', 'Chrome · Windows', true), row(2, 'app', 'ILBI mobil ilova (Android)', false), row(3, 'web', 'Firefox · Linux', false)], history: [], idle_minutes: Math.round(authQA.idleSeconds / 60) };
+      const end = keep => {
+        const gone = authQA.devices.sessions.filter(item => !keep(item)).map(item => ({ ...item, ended_at: '2026-12-07T04:40:00Z', end_reason: 'Boshqa qurilmadan yopildi' }));
+        authQA.devices = { ...authQA.devices, sessions: authQA.devices.sessions.filter(keep), history: [...gone, ...authQA.devices.history] };
+      };
+      const one = path.match(/sessions\/(\d+)\/end\/$/);
+      if (one && options.method === 'POST') end(item => item.id !== Number(one[1]));
+      else if (path.endsWith('/end-others/') && options.method === 'POST') end(item => item.current);
+      else if (path !== '/api/v1/auth/sessions/') return json({ detail: 'Not found' }, 404);
+      return json(authQA.devices);
+    }
     if (path === '/api/v1/auth/password-reset/request/') return json({ detail: 'Synthetic: no e-mail on this account', has_email: false, email_hint: null });
     if (path === '/api/v1/auth/password-reset/change-with-old/') {
       // Mirrors the server: the old password alone only sends the Telegram code.
