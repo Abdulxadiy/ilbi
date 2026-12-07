@@ -1,0 +1,105 @@
+/* Warehouse analysis page (/inventory/analysis). */
+.stock-analysis-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stock-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+.stock-state[data-tone="danger"] {
+  background: rgba(var(--danger-rgb), 0.12);
+  color: var(--accent-rose);
+}
+
+.stock-state[data-tone="warning"] {
+  background: rgba(var(--warning-rgb), 0.14);
+  color: var(--accent-amber);
+}
+
+.stock-state[data-tone="ok"] {
+  background: rgba(var(--success-rgb), 0.12);
+  color: var(--accent-emerald);
+}
+
+.stock-class {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 13px;
+  background: var(--bg-chip);
+}
+
+.stock-class[data-class="A"] {
+  background: rgba(var(--success-rgb), 0.16);
+  color: var(--accent-emerald);
+}
+
+.stock-class[data-class="B"] {
+  background: rgba(var(--warning-rgb), 0.16);
+  color: var(--accent-amber);
+}
+
+.stock-class[data-class="C"] {
+  background: rgba(var(--danger-rgb), 0.12);
+  color: var(--accent-rose);
+}
+
+.stock-group-row td {
+  background: var(--bg-surface);
+  border-top: 2px solid var(--border-subtle);
+}
+
+.stock-product-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: normal;
+  min-width: 160px;
+}
+
+.stock-product-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.stock-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.stock-icon-button:hover {
+  background: var(--bg-chip-hover);
+  color: var(--text-primary);
+}
+
+.stock-group-head {
+  position: sticky;
+  left: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: min(100%, calc(100vw - 72px));
+}

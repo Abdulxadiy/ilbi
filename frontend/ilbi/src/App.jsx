@@ -25,6 +25,7 @@ const Inventory = lazy(() => import('./pages/Inventory'));
 const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const Stocktakes = lazy(() => import('./pages/Stocktakes'));
+const InventoryAnalysis = lazy(() => import('./pages/InventoryAnalysis'));
 const Sales = lazy(() => import('./pages/Sales'));
 const Debts = lazy(() => import('./pages/Debts'));
 const B2BTransactions = lazy(() => import('./pages/B2BTransactions'));
@@ -147,6 +148,7 @@ export default function App() {
                   <Route path="inventory/stocktakes" element={<Stocktakes />} />
                   <Route path="inventory/stocktakes/new" element={<Stocktakes mode="new" />} />
                   <Route path="inventory/stocktakes/:documentId" element={<Stocktakes />} />
+                  <Route path="inventory/analysis" element={<InventoryAnalysis />} />
                   <Route path="suppliers" element={<Suppliers />} />
                   <Route path="sales" element={<Sales />} />
                   <Route path="debts" element={<Debts />} />

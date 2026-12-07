@@ -3,6 +3,7 @@ import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteVariantSelect from '../components/common/RemoteVariantSelect';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   PackagePlus,
   RefreshCw,
@@ -800,7 +801,7 @@ export default function Inventory() {
           >
             <AlertTriangle size={18} style={{ color: 'var(--accent-rose)', flexShrink: 0 }} />
             <div>
-              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> So‘nggi 30 kun ichida kamida <strong style={{ color: 'var(--primary)' }}>10 ta sotilgan</strong> va ayni paytda ombordagi qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 yoki undan kam qolgan (≤5)</strong> tovarlar. Yangi tovar kirimi qilinib, qoldiq 5 tadan oshsa, tovar ushbu ro‘yxatdan avtomatik ravishda chiqib ketadi.
+              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> <strong style={{ color: 'var(--accent-rose)' }}>minimal qoldiq</strong> qo‘yilgan tovar qoldig‘i shu chegaraga tushganda; qolgan tovarlar so‘nggi 30 kunda kamida <strong style={{ color: 'var(--primary)' }}>10 ta sotilib</strong>, qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 yoki undan kam (≤5)</strong> qolganda. Kirimdan keyin qoldiq chegaradan oshsa, tovar ro‘yxatdan o‘zi chiqadi. Qancha buyurtma qilishni <Link to="/inventory/analysis" style={{ color: 'var(--primary)', fontWeight: 700 }}>Ombor tahlili → Buyurtma tavsiyasi</Link>da ko‘ring.
             </div>
           </div>
 
@@ -1190,7 +1191,7 @@ export default function Inventory() {
                           }}
                         >
                           <AlertTriangle size={12} />
-                          {isZero ? 'Tugagan (0 dona)' : `Kam qolgan (${formatQuantity(currentStock, item.unit)} dona)`}
+                          {item.status_label || (isZero ? `Tugagan (0 ${item.unit || 'dona'})` : `Kam qolgan (${formatQuantity(currentStock, item.unit)} ${item.unit || 'dona'})`)}
                         </span>
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'center' }}>
@@ -1230,7 +1231,7 @@ export default function Inventory() {
                       <span style={{ fontSize: 13, maxWidth: 460 }}>
                         {deficitSearch
                           ? 'Boshqa so‘z yoki kod bilan qidirib ko‘ring'
-                          : 'Barcha talabgir tovarlar omborda 5 tadan ortiq yetarli miqdorda mavjud.'}
+                          : 'Talabgir tovarlar va minimal qoldiq qo‘yilgan tovarlar omborda yetarli.'}
                       </span>
                     </div>
                   </td>

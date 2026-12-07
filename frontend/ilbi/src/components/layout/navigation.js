@@ -20,6 +20,7 @@ import {
   Truck,
   ClipboardCheck,
   FileChartColumn,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 
 
@@ -94,6 +95,12 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             label: 'Inventarizatsiya',
             keywords: 'sanash qoldiq kamomad ortiqcha revizia dalolatnoma',
             icon: ClipboardCheck,
+          },
+          {
+            to: '/inventory/analysis',
+            label: 'Ombor tahlili',
+            keywords: 'buyurtma tavsiya minimal qoldiq abc oos tugagan muzlagan sotilmayotgan sanadagi qoldiq harakat',
+            icon: ChartNoAxesCombined,
           },
           {
             to: '/suppliers',
