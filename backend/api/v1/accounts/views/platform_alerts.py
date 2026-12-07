@@ -10,7 +10,8 @@ from rest_framework.views import APIView
 from api.permissions import IsPlatformAdmin
 from apps.accounts.services.platform_accounts import log_platform_action
 from apps.core.models import AuditAction
-from apps.platform_alerts.kinds import KINDS
+from apps.platform_alerts import backups
+from apps.platform_alerts.kinds import BACKUPS, KINDS
 from apps.platform_alerts.models import PlatformAlertSettings
 from apps.platform_alerts.recipients import chats_for, settings_for
 from apps.platform_alerts.tasks import send_platform_alert_test_task
@@ -18,6 +19,8 @@ from apps.tg_bot.identity import current_bot_id, is_group_chat_id, is_private_ch
 from apps.tg_bot.models import TelegramContact
 
 FIELDS = ["target", "group_chat_id", *KINDS.keys(), "daily_summary_time"]
+# Added in v1.16.0: a page opened before the update does not send it, and the saved value stays.
+OPTIONAL = {BACKUPS}
 
 
 class PlatformAlertSettingsInput(serializers.ModelSerializer):
@@ -26,7 +29,7 @@ class PlatformAlertSettingsInput(serializers.ModelSerializer):
     class Meta:
         model = PlatformAlertSettings
         fields = FIELDS
-        extra_kwargs = {name: {"required": True} for name in FIELDS}
+        extra_kwargs = {name: {"required": name not in OPTIONAL} for name in FIELDS}
 
     def validate_group_chat_id(self, value):
         value = (value or "").strip()
@@ -60,6 +63,7 @@ class PlatformAlertSettingsView(APIView):
                 "kinds": [{"key": key, "label": label} for key, label in KINDS.items()],
                 "personal_linked": personal_linked(request.user),
                 "bot_configured": bool(current_bot_id()),
+                "backup": backups.status_for_api(),
             }
         )
 

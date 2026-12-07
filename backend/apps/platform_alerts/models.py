@@ -27,6 +27,7 @@ class PlatformAlertSettings(models.Model):
     group_chat_id = models.CharField(max_length=100, blank=True)
     errors = models.BooleanField(default=True)
     health = models.BooleanField(default=True)
+    backups = models.BooleanField(default=True)
     releases = models.BooleanField(default=True)
     security = models.BooleanField(default=True)
     reviews = models.BooleanField(default=True)
