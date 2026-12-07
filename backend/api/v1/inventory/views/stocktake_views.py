@@ -180,7 +180,13 @@ class StocktakeCountListView(_StocktakeView):
         data = serializer.validated_data
         variants = ProductVariant.objects.filter(tenant=self.tenant).select_related("product")
         if data.get("barcode"):
-            variant = variants.filter(barcode=data["barcode"].strip()).first()
+            code = data["barcode"].strip()
+            variant = variants.filter(barcode=code).first()
+            if variant is None:
+                from apps.catalog.services import card_service
+
+                extra = card_service.variant_ids_for(self.tenant, [code])
+                variant = variants.filter(pk__in=extra.values()).first() if extra else None
             if variant is None:
                 return Response(
                     {"detail": "Bu shtrix-kod bo‘yicha tovar topilmadi.", "code": "barcode_not_found"},

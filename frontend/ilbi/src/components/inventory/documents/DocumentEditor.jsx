@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, Wallet, XCircle } from 'lucide-react';
+import { ArrowLeft, Barcode, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, Wallet, XCircle } from 'lucide-react';
+import ProductLabelsModal from '../../common/ProductLabelsModal';
 import { documentsApi, inventoryApi, suppliersApi } from '../../../api/client';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useTenant } from '../../../context/TenantContext';
 import { useToast } from '../../../context/ToastContext';
 import { downloadFile } from '../../../utils/downloadFile';
 import { formatDate, formatDateTime, formatNumber } from '../../../utils/displayFormat';
+import { packQuantity } from '../../../utils/variantCard';
 import { printInvoiceA4 } from '../../common/InvoiceA4Modal';
 import CustomSelect from '../../common/CustomSelect';
 import IlbiLoader from '../../common/IlbiLoader';
@@ -20,6 +22,7 @@ import {
   KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, hasNewPrices, isBundleKind,
   isPlainLineOf, lineCostTotal, lineFromServer, lineFromVariant, linePayload, lineProblems, lineSalePrice, moneyText, totalsText,
   withLastCost,
+  labelLinesOf,
 } from './documentModel';
 import { usePermission } from './usePermission';
 import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
@@ -242,6 +245,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
   const canPrice = can('catalog.change_product');
   const [allPrices, setAllPrices] = useState(false);
+  const [labelLines, setLabelLines] = useState(null);
   const [markupRule, setMarkupRule] = useState({ percent: '', step: '0' });
 
   const applyDocument = useCallback(data => {
@@ -524,6 +528,11 @@ export default function DocumentEditor({ documentId, newKind }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {document && <button type="button" className="btn btn-secondary" onClick={onPrint}><Printer size={16} /> Chop etish (A4)</button>}
+          {kind === 'intake' && lines.length > 0 && (
+            <button type="button" className="btn btn-secondary" data-testid="document-labels" onClick={() => setLabelLines(labelLinesOf(lines))}>
+              <Barcode size={16} /> Yorliqlar
+            </button>
+          )}
           {document && (
             <button type="button" className="btn btn-secondary" onClick={onExcel} disabled={busy === 'excel'}>
               <FileSpreadsheet size={16} /> Excel
@@ -697,6 +706,23 @@ export default function DocumentEditor({ documentId, newKind }) {
                         />
                       ) : formatNumber(line.quantity, 3)}
                       {' '}<small>{line.unit}</small>
+                      {editable && kind === 'intake' && line.pack && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }} data-testid={`line-pack-${line.key}`}>
+                          <input
+                            className="input-field" inputMode="decimal" style={{ width: 56, padding: '4px 6px', fontSize: 12 }}
+                            value={line.packs}
+                            placeholder="0"
+                            aria-label={`${line.productName}: ${line.pack.name} soni`}
+                            onChange={event => {
+                              const packs = decimalInput(event.target.value);
+                              updateLine(line.key, 'packs', packs);
+                              const units = packQuantity(packs, { pack_size: line.pack.size });
+                              if (units) updateLine(line.key, 'quantity', String(units));
+                            }}
+                          />
+                          <small style={{ color: 'var(--text-muted)' }}>{line.pack.name} × {formatNumber(line.pack.size, 3)}</small>
+                        </div>
+                      )}
                     </td>
                     {kind === 'intake' && showCost && (
                       <td>
@@ -801,6 +827,7 @@ export default function DocumentEditor({ documentId, newKind }) {
         />
       )}
 
+      {labelLines && <ProductLabelsModal lines={labelLines} canGenerate={canPrice} onClose={() => setLabelLines(null)} />}
       {document && (
         <DocumentPrintSheet
           id={PRINT_ID}

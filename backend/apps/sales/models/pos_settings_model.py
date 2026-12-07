@@ -39,6 +39,12 @@ class PosSettings(models.Model):
         max_digits=5, decimal_places=2, default=Decimal("100.00"),
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
     )
+    # F-07: label scales. A weighed item's EAN-13 is <prefix 2><PLU N><grams 10-N><check>. Blank
+    # prefixes: the till does not read scale barcodes. The desktop gets both in pos_policy.
+    scale_prefixes = models.CharField(max_length=40, blank=True, default="")
+    scale_code_length = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(4), MaxValueValidator(6)]
+    )
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -29,6 +29,7 @@ import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
 import CartAlertSettings from '../components/sales/CartAlertSettings';
 import DiscountLimitSettings from '../components/sales/DiscountLimitSettings';
+import ScaleSettings from '../components/sales/ScaleSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
@@ -1073,6 +1074,8 @@ function TenantServices() {
             onSave={handleSave} saving={saving} previewDate={previewDate} />
           {/* Card: the most staff may discount at the till (F-03); the shop's own staff only */}
           {!isAdmin && <DiscountLimitSettings key={activeTenantId} />}
+          {/* Card: label scales (F-07) */}
+          {!isAdmin && <ScaleSettings key={`scale-${activeTenantId}`} />}
         </div>
       )}
 

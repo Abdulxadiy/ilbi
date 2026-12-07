@@ -1,4 +1,4 @@
-import { parseVariant, variantToCart } from '../src/features/catalog/model';
+import { parseVariant, scaleQuantityOf as scaleQuantityOfTyped, variantToCart } from '../src/features/catalog/model';
 const serialized = { id: 9, product: 41, product_name: 'Rice', name: '1kg', unit: 'kg', price_recommended: '11.50', price_min: '10.00', price_partner: '11.00', stock_quantity: '2.750', barcode: '478001', currency: 'UZS', image: 'https://example.test/rice.jpg' };
 describe('Real ProductVariantOutputSerializer contract', () => {
   test('maps product (not a fabricated product_id) into the durable cart', () => {
@@ -20,4 +20,11 @@ test('a partner-only price can be added in wholesale mode and remains rejected i
   const value = { ...serialized, currency: 'UZS' as const, price_recommended: '0.00', price_min: '0.00', price_partner: '8.50' };
   expect(variantToCart(value, true).partnerPrice).toBe(8.5);
   expect(() => variantToCart(value)).toThrow();
+});
+
+test('a scale code carries the weight into the cart; anything odd counts as one piece', () => {
+  // Odd values on purpose: the server's answer is not trusted.
+  const scaleQuantityOf = scaleQuantityOfTyped as (value: unknown) => number | null;
+  expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: '1.250' })).toBe(1.25);
+  for (const odd of [undefined, null, '', '0.000', '-1', '1.2345', 'abc', 2]) expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: odd })).toBeNull();
 });

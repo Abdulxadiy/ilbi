@@ -18,7 +18,7 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 
 
-import { parseVariant, variantToCart, type CatalogVariant } from './model';
+import { parseVariant, scaleQuantityOf, variantToCart, type CatalogVariant } from './model';
 import { failureDetails } from '../../api/errors';
 
 export const CatalogScreen: React.FC = () => {
@@ -43,9 +43,11 @@ export const CatalogScreen: React.FC = () => {
     if (!can('sales.add_sale')) { setToastMessage('Savdo uchun vakolat berilmagan.'); return; }
     if (product.currency !== 'UZS') { setToastMessage('USD tovar POS savdosiga qo‘shilmaydi.'); return; }
     if (!ready) { setToastMessage('Savat yuklanishini kuting yoki qoralamani qayta tiklang.'); return; }
-    try { addItem(variantToCart(product, partner)); }
+    // A scale's code carries the weight (F-07): it goes into the cart as the quantity.
+    const weight = scaleQuantityOf(product);
+    try { addItem({ ...variantToCart(product, partner), quantity: weight ?? 1 }); }
     catch (error) { setToastMessage(failureDetails(error).message, 'error'); return; }
-    setToastMessage(`"${product.product_name}" savatga qo'shildi`, 'success');
+    setToastMessage(weight ? `"${product.product_name}" ${weight} kg savatga qo'shildi` : `"${product.product_name}" savatga qo'shildi`, 'success');
   };
 
   return (

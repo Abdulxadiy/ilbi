@@ -49,7 +49,7 @@ Klassik va Tezkor ish stoli shu ilovaning ichida ham bor. Tashqi ko‘rinishni a
 
 Internet yo‘q paytda bajarilgan ishlar avval shu do‘kon kompyuterida saqlanadi. Webdagi boshqa qurilmalar ularni **serverga yuborilgandan keyin** ko‘radi. Faqat yuklangan ma’lumotlar va rasmlar ochiladi; Telegram, to‘lov xizmatlari va do‘konlararo tasdiqlar uchun internet kerak.
 
-Ba’zi bo‘limlar faqat internet orqali ishlaydi: Ombor hujjatlari, Ombor tahlili, Narxlar, To‘plamlar, Aksiyalar, Bonuslar, Kunlik va davriy hisobotlar, do‘konlararo ko‘chirish, hamkor (B2B) savdosi va Yordam markazi. Kundalik savdo, qaytarish, kirim, inventarizatsiya, smena va chek — aralash to‘lov ham — internetsiz ishlaydi; bonus ball bilan to‘lash esa internet bo‘lganda ishlaydi.
+Ba’zi bo‘limlar faqat internet orqali ishlaydi: Ombor hujjatlari, Ombor tahlili, Narxlar, To‘plamlar, Aksiyalar, Bonuslar, Kunlik va davriy hisobotlar, mahsulot kartasi va tarozi sozlamalarini o‘zgartirish, do‘konlararo ko‘chirish, hamkor (B2B) savdosi va Yordam markazi. Kundalik savdo, qaytarish, kirim, inventarizatsiya, smena va chek — aralash to‘lov ham — internetsiz ishlaydi; bonus ball bilan to‘lash esa internet bo‘lganda ishlaydi. Qo‘shimcha shtrix-kodlar va tarozi kodlari (og‘irlik bilan) kassada internetsiz ham taniladi: ular oxirgi sinxronlashda kassaga tushadi.
 
 **24 soatlik 2FA tasdig‘i tugagach internet va yangi Telegram kodi kerak.** Shu vaqtda internetsiz qayta kirib bo‘lmaydi. Mahalliy baza, yuborilmagan ishlar va qoralamalar o‘chmaydi.
 

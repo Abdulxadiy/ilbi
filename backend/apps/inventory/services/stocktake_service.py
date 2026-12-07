@@ -322,6 +322,13 @@ class StocktakeService:
             variant.barcode: variant
             for variant in ProductVariant.objects.filter(tenant=tenant, barcode__in=barcodes).select_related("product")
         }
+        # A product's extra barcodes count too (F-28).
+        from apps.catalog.services import card_service
+
+        extra = card_service.variant_ids_for(tenant, barcodes - set(by_barcode))
+        if extra:
+            found = ProductVariant.objects.filter(tenant=tenant, pk__in=extra.values()).select_related("product").in_bulk()
+            by_barcode.update({code: found[variant_id] for code, variant_id in extra.items() if variant_id in found})
         by_sku = {
             variant.sku: variant
             for variant in ProductVariant.objects.filter(tenant=tenant, sku__in=skus).select_related("product")

@@ -1,9 +1,10 @@
 from apps.core.media_urls import public_media_url
 from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.catalog.models import Category, Product, ProductImage, ProductVariant
+from apps.catalog.models import Category, Product, ProductImage, ProductVariant, VariantCard
 from apps.catalog.fiscal_metadata import validate_mxik, validate_package_code
 
 
@@ -85,6 +86,26 @@ class ProductImageSerializer(serializers.ModelSerializer):
         return _clean_media_url(obj.image.url, self.context.get("request"))
 
 
+class VariantCardSerializer(serializers.Serializer):
+    """The extended product card (F-28, F-14) and its scale number (F-07)."""
+
+    article = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    season = serializers.ChoiceField(choices=[("", "Butun yil"), *VariantCard.SEASON_CHOICES], required=False, allow_blank=True)
+    is_marked = serializers.BooleanField(required=False)
+    is_weighted = serializers.BooleanField(required=False)
+    plu = serializers.IntegerField(min_value=1, max_value=999999, required=False, allow_null=True)
+    pack_name = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    pack_size = serializers.DecimalField(
+        max_digits=12, decimal_places=3, min_value=Decimal("0.001"), required=False, allow_null=True
+    )
+    price_transfer = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
+    extra_barcodes = serializers.ListField(
+        child=serializers.CharField(max_length=64, allow_blank=True), max_length=50, required=False
+    )
+
+
 class ProductVariantOutputSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
@@ -95,6 +116,10 @@ class ProductVariantOutputSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="product.category.name", read_only=True)
     stock_quantity = serializers.SerializerMethodField()
     expired_batches = serializers.SerializerMethodField()
+    # F-28: the extended card; null when the variant has none (and on an offline desktop).
+    card = serializers.SerializerMethodField()
+    # F-07: kilograms read from a label scale's barcode by ``?lookup=``; null otherwise.
+    scale_quantity = serializers.SerializerMethodField()
 
     class Meta:
         model = ProductVariant
@@ -103,9 +128,20 @@ class ProductVariantOutputSerializer(serializers.ModelSerializer):
             "name", "sku", "code", "barcode", "image", "images", "gallery_images", "unit",
             "mxik", "package_code",
             "currency", "price_partner", "price_min", "price_recommended",
-            "stock_quantity", "expired_batches", "is_active",
+            "stock_quantity", "expired_batches", "is_active", "card", "scale_quantity",
         ]
         read_only_fields = ["id", "product", "sku", "is_active", "currency", "stock_quantity", "images", "gallery_images"]
+
+    @extend_schema_field(VariantCardSerializer(allow_null=True))
+    def get_card(self, obj):
+        from apps.catalog.services.card_service import card_of
+
+        data = card_of(obj)
+        return VariantCardSerializer(data).data if any(data.values()) else None
+
+    def get_scale_quantity(self, obj) -> str | None:
+        value = (self.context.get("scale_quantity") or {}).get(obj.pk)
+        return None if value is None else str(value)
 
     def get_expired_batches(self, obj) -> list[dict]:
         from apps.inventory.services.batch_service import BatchService

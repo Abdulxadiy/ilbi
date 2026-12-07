@@ -7,7 +7,8 @@ from rest_framework.response import Response
 
 from api.permissions import HasEmployeePermission
 from api.v1.catalog.serializers import ProductVariantOutputSerializer
-from apps.catalog.models import ProductVariant
+from apps.catalog.models import ProductVariant, VariantBarcode
+from apps.catalog.services.card_service import barcode_owner
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.tenants.models import Tenant
@@ -43,7 +44,7 @@ class GenerateVariantBarcodeView(CatalogAPIView):
                 base = f"20{secrets.randbelow(10**10):010d}"
                 check = (-sum(int(digit) * (1 if i % 2 == 0 else 3) for i, digit in enumerate(base))) % 10
                 barcode = f"{base}{check}"
-                if not ProductVariant.objects.filter(tenant=self.tenant, barcode=barcode).exclude(pk=variant.pk).exists():
+                if barcode_owner(self.tenant, barcode, exclude_variant_id=variant.pk) is None and not VariantBarcode.objects.filter(tenant=self.tenant, barcode=barcode).exists():
                     break
             variant.barcode = barcode
             variant.save(update_fields=["barcode", "updated_at"])

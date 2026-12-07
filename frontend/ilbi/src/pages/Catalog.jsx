@@ -12,6 +12,7 @@ import {
   Tag,
   DollarSign,
   Barcode,
+  IdCard,
   Sparkles,
   Info,
   Trash2,
@@ -37,6 +38,7 @@ import Pagination from '../components/common/Pagination';
 import ProductToolsModal from '../components/common/ProductToolsModal';
 import CatalogImportModal from '../components/common/CatalogImportModal';
 import ProductLabelsModal from '../components/common/ProductLabelsModal';
+import VariantCardModal from '../components/common/VariantCardModal';
 import PriceInput from '../components/common/PriceInput';
 import FiscalMetadataFields from '../components/common/FiscalMetadataFields';
 import CameraBarcodeScanner from '../components/common/CameraBarcodeScanner';
@@ -369,6 +371,7 @@ export default function Catalog() {
   const [toolsProductId, setToolsProductId] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [labelVariant, setLabelVariant] = useState(null);
+  const [cardVariant, setCardVariant] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [categories, setCategories] = useState([]);
@@ -1063,6 +1066,11 @@ export default function Catalog() {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {canImport && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>Fayldan yuklash</button>}
+          <button className="btn btn-secondary" data-testid="catalog-labels" onClick={() => setLabelVariant({ several: true })}
+            title="Bir nechta mahsulotga yorliq chop etish">
+            <Barcode size={16} />
+            <span>Yorliqlar</span>
+          </button>
           <button
             onClick={() => setManageCategoriesModalOpen(true)}
             className="btn btn-secondary"
@@ -1374,7 +1382,7 @@ export default function Catalog() {
                 {/* Action Buttons - Compact 2-Row Layout */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 'auto', paddingTop: 2 }}>
                   {/* Row 1: Quick Tools (Yorliq, Narxlar, Variantlar) */}
-                  <div style={{ display: 'grid', gridTemplateColumns: canChangeProduct ? '1fr 1fr 1fr' : '1fr', gap: 6 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                     <button
                       className="btn btn-secondary"
                       onClick={() => setLabelVariant(v)}
@@ -1383,6 +1391,16 @@ export default function Catalog() {
                     >
                       <Barcode size={13} />
                       <span>Yorliq</span>
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => setCardVariant(v)}
+                      data-testid={`variant-card-${v.id}`}
+                      style={{ padding: '6px 4px', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                      title="Qo‘shimcha shtrix-kodlar, artikul, qadoq, tarozi PLU va o‘tkazma narxi"
+                    >
+                      <IdCard size={13} />
+                      <span>Karta</span>
                     </button>
                     {canChangeProduct && (
                       <>
@@ -1494,7 +1512,8 @@ export default function Catalog() {
       </div>
 
       {importOpen && <CatalogImportModal onClose={() => setImportOpen(false)} onSuccess={() => { loadCategories(); loadVariants(); }} />}
-      {labelVariant && <ProductLabelsModal key={labelVariant.id} variant={labelVariant} canGenerate={canChangeProduct} onClose={() => setLabelVariant(null)} onChanged={() => loadVariants()} />}
+      {cardVariant && <VariantCardModal key={cardVariant.id} variant={cardVariant} canEdit={canChangeProduct} onClose={() => setCardVariant(null)} onSaved={() => loadVariants()} />}
+      {labelVariant && <ProductLabelsModal key={labelVariant.id ?? 'several'} variant={labelVariant.several ? undefined : labelVariant} canGenerate={canChangeProduct} onClose={() => setLabelVariant(null)} onChanged={() => loadVariants()} />}
       <ProductToolsModal productId={toolsProductId} onClose={() => setToolsProductId(null)} onChanged={() => loadVariants()} />
 
       {/* Create Product Modal */}

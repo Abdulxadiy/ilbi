@@ -29,6 +29,7 @@ import {
   UserX,
   Split,
   Gift,
+  Landmark,
 } from 'lucide-react';
 import { catalogApi, salesApi, tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
@@ -46,6 +47,7 @@ import MixedPaymentFields from '../components/pos/MixedPaymentFields';
 import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
 import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
 import { useBonusCustomer } from '../hooks/useBonusCustomer';
+import { addQuantity, scaleQuantityOf, transferPriceOf } from '../utils/variantCard';
 import { saleHasDebt } from '../utils/paymentLabels';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { useToast } from '../context/ToastContext';
@@ -112,6 +114,8 @@ export default function POS() {
     'pos_partner_sale',
     false,
   );
+  // F-28: the price a product card names for customers who pay by bank transfer. Off with 1-Narx.
+  const [isTransferPrice, setIsTransferPrice] = useAccountDraft('pos_transfer_price', false);
 
   // Cart State - Persisted across routes and refreshes
   const [cart, setCart, resetCart] = useAccountDraft(
@@ -191,19 +195,21 @@ export default function POS() {
     return `${formatNumber(num)} UZS`;
   };
 
-  const getDefaultPrice = useCallback((variant, partner = isPartnerSale) => {
+  const getDefaultPrice = useCallback((variant, partner = isPartnerSale, transfer = isTransferPrice) => {
     if (partner) {
       return Number(variant.price_partner || variant.price_recommended || variant.price_min || 0);
     }
+    const transferPrice = transfer ? transferPriceOf(variant) : null;
+    if (transferPrice !== null) return transferPrice;
     return Number(variant.price_recommended || variant.price_min || 0);
-  }, [isPartnerSale]);
+  }, [isPartnerSale, isTransferPrice]);
 
   const getItemEffectivePrice = useCallback((item) => {
     if (item.customPrice !== undefined && item.customPrice !== '') {
       return Number(item.customPrice);
     }
-    return getDefaultPrice(item.variant, isPartnerSale);
-  }, [getDefaultPrice, isPartnerSale]);
+    return getDefaultPrice(item.variant, isPartnerSale, isTransferPrice);
+  }, [getDefaultPrice, isPartnerSale, isTransferPrice]);
 
   // A cart emptied without a sale (F-16) is queued here and sent when the server can be reached;
   // the shop's settings decide whether it also goes to Telegram.
@@ -298,7 +304,7 @@ export default function POS() {
     setSearchQuery(e.target.value);
   };
 
-  const addToCart = useCallback((variant) => {
+  const addToCart = useCallback((variant, amount = 1) => {
     if (variant.currency && variant.currency !== 'UZS') {
       toast.warning('POS faqat UZS’da ishlaydi. USD kalkulyator alohida va savdoga yozilmaydi.');
       return false;
@@ -308,27 +314,32 @@ export default function POS() {
       toast.warning(`"${variant.product_name || variant.name || 'Ushbu tovar'}" bazada tugagan! (Ombordagi qoldiq: 0)`);
       return false;
     }
-    const initialPrice = getDefaultPrice(variant, isPartnerSale);
+    const initialPrice = getDefaultPrice(variant, isPartnerSale, isTransferPrice);
     let success = true;
     changeCart((prev) => {
       const existing = prev.find((item) => item.variant.id === variant.id);
+      if (!existing && amount > available) {
+        toast.warning(`"${variant.product_name || variant.name || 'Tovar'}" omborda faqat ${available} ${variant.unit || ''} mavjud!`);
+        success = false;
+        return prev;
+      }
       if (existing) {
         const currentQty = Number(existing.quantity) || 0;
-        if (currentQty + 1 > available) {
+        if (currentQty + amount > available) {
           toast.warning(`"${variant.product_name || variant.name || 'Tovar'}" omborda faqat ${available} ta mavjud!`);
           success = false;
           return prev;
         }
         return prev.map((item) =>
           item.variant.id === variant.id
-            ? { ...item, quantity: currentQty + 1 }
+            ? { ...item, quantity: addQuantity(currentQty, amount) }
             : item
         );
       }
-      return [...prev, { variant, quantity: 1, customPrice: initialPrice }];
+      return [...prev, { variant, quantity: amount, customPrice: initialPrice }];
     });
     return success;
-  }, [changeCart, getDefaultPrice, isPartnerSale, toast]);
+  }, [changeCart, getDefaultPrice, isPartnerSale, isTransferPrice, toast]);
 
   const updateQuantity = (variantId, delta) => {
     changeCart((prev) =>
@@ -411,23 +422,26 @@ export default function POS() {
     }
     changeCart((prev) => (prev.some((item) => item.variant.id === variant.id)
       ? prev.map((item) => (item.variant.id === variant.id ? { ...item, quantity: next } : item))
-      : [...prev, { variant, quantity: next, customPrice: getDefaultPrice(variant, isPartnerSale) }]));
+      : [...prev, { variant, quantity: next, customPrice: getDefaultPrice(variant, isPartnerSale, isTransferPrice) }]));
     toast.success(`"${variant.product_name || variant.name}" savatga qo‘shildi`);
   };
 
-  const togglePartnerSale = () => {
-    const nextPartner = !isPartnerSale;
+  // Lines still at the old mode's price follow the new mode; a price typed by hand stays.
+  const switchPriceMode = (nextPartner, nextTransfer) => {
     setIsPartnerSale(nextPartner);
+    setIsTransferPrice(nextTransfer);
     changeCart((prev) =>
       prev.map((item) => {
-        const oldDefault = getDefaultPrice(item.variant, isPartnerSale);
+        const oldDefault = getDefaultPrice(item.variant, isPartnerSale, isTransferPrice);
         if (Number(item.customPrice) === oldDefault || item.customPrice === undefined) {
-          return { ...item, customPrice: getDefaultPrice(item.variant, nextPartner) };
+          return { ...item, customPrice: getDefaultPrice(item.variant, nextPartner, nextTransfer) };
         }
         return item;
       })
     );
   };
+  const togglePartnerSale = () => switchPriceMode(!isPartnerSale, false);
+  const toggleTransferPrice = () => switchPriceMode(false, !isTransferPrice);
 
   const removeFromCart = (variantId) => {
     changeCart((prev) => prev.filter((item) => item.variant.id !== variantId));
@@ -643,9 +657,13 @@ export default function POS() {
         if (found.count === 1) match = found.results[0];
       }
       if (String(tenantId) !== String(previousTenantId.current)) return;
-      if (match && addToCart(match)) {
+      // F-07: a label scale's barcode brings the weight with it.
+      const weighed = match ? scaleQuantityOf(match) : null;
+      if (match && addToCart(match, weighed ?? 1)) {
         setSearchQuery('');
-        toast.success(`"${match.product_name}" savatga qo‘shildi`);
+        toast.success(weighed
+          ? `"${match.product_name}" ${formatNumber(weighed, 3)} kg savatga qo‘shildi`
+          : `"${match.product_name}" savatga qo‘shildi`);
       } else if (!match) {
         setSearchQuery(code);
         toast.info(`"${code}" kodi bo‘yicha tovar topilmadi`);
@@ -998,6 +1016,30 @@ export default function POS() {
                     background: isPartnerSale ? 'var(--accent-emerald)' : 'var(--text-muted)',
                   }}
                 />
+              </button>
+
+              {/* F-28: the product cards' bank-transfer price */}
+              <button
+                type="button"
+                onClick={toggleTransferPrice}
+                data-testid="pos-transfer-price"
+                aria-pressed={isTransferPrice}
+                title="Bank orqali to‘laydigan mijoz uchun: tovar kartasidagi o‘tkazma narxi. Kartada narx bo‘lmasa, oddiy narx qoladi."
+                className="btn btn-secondary"
+                style={{
+                  borderColor: isTransferPrice ? 'var(--primary)' : undefined,
+                  color: isTransferPrice ? 'var(--primary)' : undefined,
+                  fontWeight: 700,
+                  flex: isMobile ? 1 : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Landmark size={16} />
+                <span>O‘tkazma narxi</span>
               </button>
 
               {/* USD Calculator Button */}

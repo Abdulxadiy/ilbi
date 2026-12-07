@@ -6,10 +6,10 @@
     "previous": null,
     "results": [
       {
-        "id": 39126,
-        "product": 22248,
+        "id": 54240,
+        "product": 29724,
         "product_name": "Mobile contract rice",
-        "category_id": 16944,
+        "category_id": 22593,
         "category_name": "Category 0",
         "name": "Standart",
         "sku": "000000",
@@ -27,16 +27,18 @@
         "price_recommended": "11.50",
         "stock_quantity": "50.125",
         "expired_batches": [],
-        "is_active": true
+        "is_active": true,
+        "card": null,
+        "scale_quantity": null
       }
     ]
   },
   "tenant": {
-    "id": 32234,
+    "id": 40889,
     "name": "Tenant 0",
-    "owner": 79522,
+    "owner": 99062,
     "owner_details": {
-      "id": 79522,
+      "id": 99062,
       "phone_number": "+998900000000",
       "contact_phone": null,
       "email": null,
@@ -64,15 +66,15 @@
     "receipt_header": "",
     "receipt_footer": "Xaridingiz uchun rahmat!",
     "receipt_phone": "",
-    "created_at": "2026-12-07T13:40:00.031353+05:00",
+    "created_at": "2026-12-07T17:01:44.153223+05:00",
     "address": "",
     "receipt_settings": {
       "version": 1,
       "store_name": "Tenant 0",
       "store_address": "",
-      "store_code": "37CA985F",
-      "seller_name": "Test seller 79522",
-      "seller_tax_identifier": "TEST-79522",
+      "store_code": "7CAF152E",
+      "seller_name": "Test seller 99062",
+      "seller_tax_identifier": "TEST-99062",
       "receipt_header": "",
       "receipt_footer": "Xaridingiz uchun rahmat!",
       "receipt_phone": "",
@@ -105,10 +107,10 @@
     "manual_usd_rate": "12800.00",
     "usd_rate_source": "manual",
     "cbu_rates": {},
-    "settings_revision": "186a70009f6287f66fe86b947a3f34f52df4cac6bddf361cfc71a03f52c0d449"
+    "settings_revision": "4c60435c92cd4c00c1a8288763f0fb7a8ba8e1f60373b854be074af3a2745652"
   },
   "profile": {
-    "id": 79522,
+    "id": 99062,
     "phone_number": "+998900000000",
     "contact_phone": null,
     "username": "owner0",
@@ -120,7 +122,7 @@
     "role_display": "Do'kon egasi",
     "tenants": [
       {
-        "id": 32234,
+        "id": 40889,
         "name": "Tenant 0",
         "is_owner": true,
         "permissions": [
@@ -137,7 +139,7 @@
     "terms_accepted": false,
     "terms_accepted_at": null,
     "terms_accepted_ip": null,
-    "created_at": "2026-12-07T13:40:00.021875+05:00"
+    "created_at": "2026-12-07T17:01:44.136615+05:00"
   },
   "customers": {
     "count": 1,
@@ -145,7 +147,7 @@
     "previous": null,
     "results": [
       {
-        "id": 15580,
+        "id": 18286,
         "name": "Contract customer",
         "phone_number": "+998930000000",
         "target_tenant": null,
@@ -154,7 +156,7 @@
         "debt_due_date": null,
         "note": "",
         "is_active": true,
-        "created_at": "2026-12-07T13:40:00.045304+05:00",
+        "created_at": "2026-12-07T17:01:44.172939+05:00",
         "last_payment": null,
         "debt_limit_uzs": null
       }
@@ -176,13 +178,13 @@
   },
   "created_sales": [
     {
-      "id": 21440,
+      "id": 24735,
       "receipt_number": "POS-20261207-0001",
-      "public_token": "v3-QPPc-DtJisIbCLxch_dv-Gvvwi76_fiDu9OyThMA",
+      "public_token": "ObgYNQ0CwL3jVNeylHwGXG8H7O5jz5ZeXepy4uVwE-o",
       "tenant_name": "Tenant 0",
       "tenant_address": "",
       "tenant_phone": "",
-      "sold_by": 79522,
+      "sold_by": 99062,
       "sold_by_name": "owner0",
       "counterparty": null,
       "counterparty_name": null,
@@ -195,10 +197,10 @@
       "receipt_snapshot": {
         "version": 1,
         "vat_rate": "12.00",
-        "store_code": "37CA985F",
+        "store_code": "7CAF152E",
         "store_name": "Tenant 0",
         "tax_regime": "unspecified",
-        "seller_name": "Test seller 79522",
+        "seller_name": "Test seller 99062",
         "is_vat_payer": false,
         "receipt_phone": "",
         "store_address": "",
@@ -220,7 +222,7 @@
         "receipt_show_cashier": true,
         "receipt_show_customer": true,
         "receipt_show_item_tax": true,
-        "seller_tax_identifier": "TEST-79522"
+        "seller_tax_identifier": "TEST-99062"
       },
       "discount": null,
       "promotion": null,
@@ -242,8 +244,8 @@
       "void_reason": "",
       "items": [
         {
-          "id": 20651,
-          "product_variant": 39126,
+          "id": 23814,
+          "product_variant": 54240,
           "product_name": "Mobile contract rice",
           "product_variant_name": "Standart",
           "product_code": "",
@@ -271,17 +273,17 @@
           "b2b_discrepancy_closed_quantity": "0.000"
         }
       ],
-      "created_at": "2026-12-07T13:40:00.324508+05:00"
+      "created_at": "2026-12-07T17:01:44.504436+05:00"
     }
   ],
   "sale_detail": {
-    "id": 21440,
+    "id": 24735,
     "receipt_number": "POS-20261207-0001",
-    "public_token": "v3-QPPc-DtJisIbCLxch_dv-Gvvwi76_fiDu9OyThMA",
+    "public_token": "ObgYNQ0CwL3jVNeylHwGXG8H7O5jz5ZeXepy4uVwE-o",
     "tenant_name": "Tenant 0",
     "tenant_address": "",
     "tenant_phone": "",
-    "sold_by": 79522,
+    "sold_by": 99062,
     "sold_by_name": "owner0",
     "counterparty": null,
     "counterparty_name": null,
@@ -294,10 +296,10 @@
     "receipt_snapshot": {
       "version": 1,
       "vat_rate": "12.00",
-      "store_code": "37CA985F",
+      "store_code": "7CAF152E",
       "store_name": "Tenant 0",
       "tax_regime": "unspecified",
-      "seller_name": "Test seller 79522",
+      "seller_name": "Test seller 99062",
       "is_vat_payer": false,
       "receipt_phone": "",
       "store_address": "",
@@ -319,7 +321,7 @@
       "receipt_show_cashier": true,
       "receipt_show_customer": true,
       "receipt_show_item_tax": true,
-      "seller_tax_identifier": "TEST-79522"
+      "seller_tax_identifier": "TEST-99062"
     },
     "discount": null,
     "promotion": null,
@@ -341,8 +343,8 @@
     "void_reason": "",
     "items": [
       {
-        "id": 20651,
-        "product_variant": 39126,
+        "id": 23814,
+        "product_variant": 54240,
         "product_name": "Mobile contract rice",
         "product_variant_name": "Standart",
         "product_code": "",
@@ -370,6 +372,6 @@
         "b2b_discrepancy_closed_quantity": "0.000"
       }
     ],
-    "created_at": "2026-12-07T13:40:00.324508+05:00"
+    "created_at": "2026-12-07T17:01:44.504436+05:00"
   }
 }
