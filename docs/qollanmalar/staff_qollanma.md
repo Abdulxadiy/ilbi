@@ -24,6 +24,9 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | To‘plam tarkibini ko‘rish / o‘zgartirish | Mahsulotlarni ko‘rish / Mahsulotni tahrirlash ruxsati |
 | To‘plamni yig‘ish yoki ajratish | Zaxirani tuzatish ruxsati |
 | Aksiya yaratish va to‘xtatish | Aksiyalarni boshqarish ruxsati (kassada aksiya hammaga o‘zi qo‘llanadi) |
+| Mahsulot kartasi: qo‘shimcha shtrix-kod, artikul, qadoq, PLU, o‘tkazma narxi | Mahsulotni tahrirlash ruxsati (ko‘rish — Mahsulotlarni ko‘rish) |
+| Tarozi sozlamalari (prefiks, PLU uzunligi) | Do‘kon sozlamalarini boshqarish ruxsati (tarozi ro‘yxati fayli do‘kon egasiga) |
+| Yorliq chop etish, ko‘p mahsulotga ham | Mahsulotlarni ko‘rish; yangi shtrix-kod yaratish uchun Mahsulotni tahrirlash |
 | Kassada bonus ball bilan to‘lash | Bonus ball bilan to‘lash ruxsati |
 | Bonus qoidalari va mijozlar hisoboti | Bonus qoidalarini boshqarish ruxsati |
 | POS’da savdo | Savdo ruxsati, ochiq smena va do‘konning sotuvchi profili |
@@ -43,6 +46,7 @@ Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga t
 6. Aksiyani kassa o‘zi qo‘llaydi. «Yana 1 dona qo‘shilsa, sovg‘a bo‘ladi» degan maslahat chiqsa, mijozga aytib, tugma bilan qo‘shing. Aksiya o‘zgargani uchun savdo yuborilmasa, kassa ko‘rsatgan yangi summani o‘qib, qaytadan tasdiqlaysiz — bu xato emas.
 7. Bonus ball — pul emas, to‘lov qismi. Ball bilan to‘lash uchun mijozni tanlash kerak; kassa qancha ball ishlatilishi mumkinligini o‘zi aytadi, undan ko‘pini yozib bo‘lmaydi. Ball bilan to‘langan qism yangi ball keltirmaydi.
 8. To‘plamni yig‘ish yoki ajratish ombor hujjati bilan bo‘ladi, kassada emas. Hujjatda bitta qator: to‘plam va soni; qolganini tarkib aytadi. Tarkib o‘zgargan qoralamani yakunlash uchun avval uni ochib, yangi tarkibni ko‘rib, qaytadan saqlaysiz.
+9. Tarozi kodini kassada oddiy shtrix-kod kabi skanerlang: tovar va og‘irlik savatga o‘zi tushadi, miqdorni qo‘lda o‘zgartirmang. Tovar topilmasa, kartasida PLU yozilganini va tarozi sozlamasini tekshiring. O‘tkazma narxini faqat bank o‘tkazmasi bilan sotishda yoqing.
 
 Chakana POS hozir UZS bilan ishlaydi; USD kalkulyatori to‘lov emas. Production POS fiskal integratsiya tayyor bo‘lguncha yopilgan. Qo‘llanmadagi POS misollari demo muhitidan olingan.
 

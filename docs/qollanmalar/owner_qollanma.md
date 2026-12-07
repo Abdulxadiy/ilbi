@@ -17,7 +17,17 @@ Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx om
 
 **Fayldan yuklash:** Excel/CSV, 1 000 qatorgacha, 8 MB gacha. Majburiy ustunlar: `mahsulot`, `kategoriya`, `sotuv_narxi`. Shtrix-kodni matn, sanani `YYYY-MM-DD` sifatida kiriting. Avval tekshiring, keyin tasdiqlang. Xato qator bo‘lsa import saqlanmaydi. Tekshiruv natijasi bir soat amal qiladi; mavjud variantlar ustiga yozilmaydi.
 
-**Yorliq chop etish:** A4 yoki yorliq printeri; mahsulot nomi va narxini mustaqil yashirish mumkin. Printer masshtabi 100% bo‘lsin.
+**Yorliq chop etish:** A4 yoki yorliq printeri; tayyor o‘lchamlar 60×40, 60×30, 58×40, 50×30, 40×30, 30×20 mm yoki o‘zingiz kiritasiz. Oyna A4 varaqqa nechta yorliq sig‘ishini va necha varaq chiqishini ko‘rsatadi. Mahsulot nomi va narxini mustaqil yashirish mumkin; 30×20 kabi past yorliqda nom sig‘maydi, shuning uchun u o‘zi o‘chadi. **Eski narx:** narx tushgan bo‘lsa, eski narx ustidan chizilib yangi narx yonida chiqadi — eski narx oxirgi narx o‘zgarishidan o‘zi olinadi, qo‘lda ham yozish mumkin. **Ko‘p mahsulot:** Katalog sarlavhasidagi **Yorliqlar** tugmasi — mahsulotlarni qidirib yoki skanerlab qo‘shasiz, har biriga nusxa soni; kirim hujjatidagi **Yorliqlar** tugmasi hujjatning hamma qatorini oladi (har dona uchun bitta yorliq, kirimda yozilgan yangi narx bilan). Bir martada 1 000 tagacha yorliq. Printer masshtabi 100% bo‘lsin.
+
+**Mahsulot kartasi** (Katalogdagi har tovarda **Karta** tugmasi, «Mahsulotni tahrirlash» ruxsati bilan):
+
+- **Qo‘shimcha shtrix-kodlar** — bitta tovarga 20 tagacha boshqa kod (masalan, ta’minotchi o‘zgarganda yangi qadoq kodi). Kassa, qidiruv, inventarizatsiya va telefon skaneri ularni asosiy kod kabi taniydi. Bitta kod do‘konda faqat bitta tovarda bo‘ladi: boshqa tovarning asosiy yoki qo‘shimcha kodini yozib bo‘lmaydi.
+- **Artikul**, **mavsum** (bahor, yoz, kuz, qish yoki butun yil) va **markirovkali tovar** belgisi — qidiruv va ombor Excel faylida ko‘rinadi.
+- **Qadoq** — nomi va ichidagi miqdor (masalan, «quti» = 12 dona). Kirim hujjatida shu tovar qatoriga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona). «Dona»li tovarda qadoq butun son bo‘ladi.
+- **O‘tkazma narxi** — bank o‘tkazmasi bilan sotishdagi narx. Kassada **O‘tkazma narxi** tugmasi savatdagi narxlarni shu narxga o‘tkazadi; narx yozilmagan tovar oddiy narxda qoladi.
+- **Tarozi tovari** va **PLU** — quyida.
+
+**Tarozi.** Vaznli tovar kilogramm bilan o‘lchanadi; kartada «Tarozi tovari» belgilanadi va unga do‘konda takrorlanmaydigan PLU raqami (1–999 999) beriladi. **Xizmatlar va sozlamalar → Chek va soliqlar → Tarozi** bo‘limida tarozi chiqaradigan shtrix-kodning boshidagi prefikslar (odatda 20–29, bir nechtasini vergul bilan) va PLU uzunligi (4, 5 yoki 6 raqam) yoziladi; namunaviy kod shu yerning o‘zida ko‘rinadi. Kod tuzilishi: 2 raqam prefiks + PLU + gramm + nazorat raqami (jami 13). Kassa, telefon va ish stoli dasturi bunday kodni skanerlaganda tovarni PLU bo‘yicha topadi va og‘irlikni savatga o‘zi yozadi; ish stoli dasturi internetsiz ham taniydi. Tarozi tovarlari ro‘yxatini tarozi dasturiga yuklash uchun Excel yoki CSV (do‘kon egasi uchun) shu bo‘limdan olinadi. Sozlamani «Do‘kon sozlamalarini boshqarish» ruxsati bor xodim o‘zgartiradi.
 
 **Partiyalar:** kirimda partiya va yaroqlilik sanasi ixtiyoriy. Sarflashda muddati oldin tugaydigan partiyalar ustun; sanasizlari keyin keladi. Muddati o‘tgan partiya bo‘yicha ogohlantirishga e’tibor bering — u sotuvni avtomatik taqiqlamaydi. Chek bo‘yicha qaytarish asl partiyani tiklaydi.
 
