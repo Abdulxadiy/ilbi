@@ -11,7 +11,7 @@ try{
  const check=async expr=>{for(let i=0;i<150;i++){if(await browser.evaluate(expr))return;await pause(40);}throw Error('Timeout '+expr);};
  await check('Boolean(window.labelQA && document.querySelector("iframe")?.srcdoc.includes("2083638774589"))');
  assert.equal(await browser.evaluate('labelQA.generations'),0);assert.equal(await browser.evaluate('labelQA.changed'),0);
- assert.equal(await browser.evaluate('document.querySelectorAll("input[type=checkbox]").length'),2);
+ assert.equal(await browser.evaluate('document.querySelectorAll("input[type=checkbox]").length'),3);
  assert.equal(await browser.evaluate('document.body.innerText.includes("INV-")'),false);
  async function preview(){
    // Remove sandbox only inside the test so layout can be inspected from CDP.
@@ -55,5 +55,24 @@ try{
  await check('Boolean(document.querySelector("iframe")?.srcdoc.includes("2000000000022"))');
  assert.equal(await browser.evaluate('labelQA.generations'),1);
  console.log('PASS explicit generation applies only to a product without a barcode.');
+ // F-18: several products from the catalog's "Yorliqlar" button or an intake document.
+ await browser.call('Page.navigate',{url:origin+'/tests/browser/productLabels.html?several'});
+ await check('Boolean(window.labelQA && document.querySelector("[data-testid=labels-lines]"))');
+ await check('document.querySelector("[data-testid=labels-summary]").textContent.includes("Jami 2 ta")');
+ const search=await browser.evaluate('Boolean(document.querySelector("[data-testid=labels-lines] input"))');assert.ok(search);
+ await browser.evaluate(`(()=>{const input=document.querySelector('[data-testid=labels-lines] input');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(input,'Choy');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await check('[...document.querySelectorAll("[data-testid=labels-lines] *")].some(e=>e.children.length===0&&e.textContent.includes("Choy namuna")&&!e.closest("table"))');
+ await browser.evaluate(`(()=>{const el=[...document.querySelectorAll('[data-testid=labels-lines] *')].find(e=>e.children.length===0&&e.textContent.includes('Choy namuna')&&!e.closest('table'));const target=el.closest('button,[role=option],li')||el;target.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));target.click();})()`);
+ await check('Boolean(document.querySelector("[data-testid=labels-line-30003]"))');
+ await check('document.querySelector("[data-testid=labels-summary]").textContent.includes("Jami 3 ta")');
+ assert.equal(await browser.evaluate('labelQA.history'),0);
+ await browser.evaluate('document.querySelector("[data-testid=labels-old-price]").click()');
+ await check('document.querySelector("[data-testid=labels-line-30003] input[aria-label=\'Eski narx\']")?.value==="12000"');
+ assert.equal(await browser.evaluate('labelQA.history'),2);
+ assert.equal(await browser.evaluate('document.querySelector("[data-testid=labels-line-20002] input[aria-label=\'Eski narx\']").value'),'');
+ const doc=await browser.evaluate(`labelQA.labelDocument([{variant:labelQA.variant,copies:2},{variant:{id:30003,barcode:'4780065642112',product_name:'Choy namuna',price_recommended:'9000',currency:'UZS'},copies:1,oldPrice:'12000'}],{format:'a4',width:60,height:40,showName:true,showPrice:true,showOldPrice:true})`);
+ assert.equal((doc.match(/<article class="label">/g)||[]).length,3);assert.equal((doc.match(/class="old"/g)||[]).length,1);
+ assert.equal(await browser.evaluate('document.querySelector("[data-testid=labels-print]").disabled'),false);
+ console.log('PASS several products: search adds a line, copies add up, the old price comes from the last price drop.');
  assert.deepEqual(browser.errors,[]);
 }finally{if(browser)await browser.close();if(server)await server.close();}

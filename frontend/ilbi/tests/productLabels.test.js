@@ -62,3 +62,45 @@ test('A4 sheets and sticker printer paginate by actual millimeter dimensions', (
   assert.throws(() => labelDocument(variant, { ...options, height: 20 }), /sig‘ishi/);
   assert.throws(() => labelDocument({ ...variant, barcode: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890' }, options), /siqilib/);
 });
+
+test('F-18: several products, ready sizes, A4 count and the crossed-out old price', async () => {
+  const { labelsPerSheet, sizeKeyOf, shownOldPrice, oldPriceFromHistory, MAX_LABELS } = await import('../src/utils/productLabels.js');
+  assert.equal(labelsPerSheet(50, 30), 27);
+  assert.equal(labelsPerSheet(30, 20), 78);
+  assert.equal(sizeKeyOf(60, '40'), '60x40');
+  assert.equal(sizeKeyOf(61, 40), 'custom');
+  assert.equal(shownOldPrice(variant, '18000'), 18000);
+  assert.equal(shownOldPrice(variant, '15000'), null);
+  assert.equal(shownOldPrice(variant, 'abc'), null);
+  assert.equal(oldPriceFromHistory([{ old_recommended: '20000.00', new_recommended: '15000.00' }]), '20000');
+  assert.equal(oldPriceFromHistory([{ old_recommended: '10000.00', new_recommended: '15000.00' }]), '');
+  assert.equal(oldPriceFromHistory([]), '');
+
+  const tea = { barcode: '4780065642112', product_name: 'Choy', name: 'Standart', price_recommended: '9000', currency: 'UZS' };
+  const html = labelDocument([{ variant, copies: 2 }, { variant: tea, copies: 3, oldPrice: '12000' }], { ...options, showPrice: true, showOldPrice: true });
+  assert.equal((html.match(/<article class="label">/g) || []).length, 5);
+  assert.equal((html.match(/<s class="old">/g) || []).length, 3);
+  assert.match(html, /12\s?000/);
+  const noOld = labelDocument([{ variant: tea, copies: 1, oldPrice: '12000' }], { ...options, showPrice: true, showOldPrice: false });
+  assert.ok(!noOld.includes('class="old"'));
+
+  assert.throws(() => labelDocument([{ variant: { ...tea, barcode: '' }, copies: 1 }], options), /«Choy» mahsulotiga/);
+  assert.throws(() => labelDocument([], options), /kamida bitta/);
+  const many = Array.from({ length: 6 }, (_, i) => ({ variant: { ...tea, product_name: `T${i}` }, copies: 200 }));
+  assert.throws(() => labelDocument(many, options), new RegExp(String(MAX_LABELS)));
+  assert.throws(() => labelDocument([{ variant: tea, copies: 1 }], { ...options, height: 20 }), /23 mm/);
+  assert.doesNotThrow(() => labelDocument([{ variant: tea, copies: 1 }], { ...options, width: 30, height: 20, showName: false }));
+});
+
+test('F-18: an intake becomes label lines, one per piece', async () => {
+  const { labelLinesOf } = await import('../src/components/inventory/documents/documentModel.js');
+  const rows = labelLinesOf([
+    { variantId: 1, productName: 'Choy', variantName: 'Standart', barcode: '4780065642112', unit: 'dona', currency: 'UZS', quantity: '12', currentPrices: { price_recommended: '9000' }, newPrices: { price_recommended: '9500' } },
+    { variantId: 2, productName: 'Pishloq', unit: 'kg', quantity: '2.5', currentPrices: { price_recommended: '80000' }, newPrices: { price_recommended: '' } },
+    { variantId: 3, productName: 'Ko‘p', unit: 'dona', quantity: '500', currentPrices: {} },
+    { productName: 'Bo‘sh' },
+  ]);
+  assert.deepEqual(rows.map(row => row.copies), [12, 1, 200]);
+  assert.equal(rows[0].variant.price_recommended, '9500');
+  assert.equal(rows[1].variant.price_recommended, '80000');
+});

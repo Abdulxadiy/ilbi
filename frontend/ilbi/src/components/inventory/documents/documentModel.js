@@ -348,3 +348,22 @@ export function totalsText(totals) {
 export function editorSnapshot(header, lines, kind) {
   return JSON.stringify({ header, lines: lines.map(line => linePayload(line, kind, { prices: true })) });
 }
+
+/**
+ * An intake's lines as label lines (F-18): one label per piece (a weighed line gets one),
+ * capped at 200 a line; the price is the line's new price when it sets one.
+ */
+export function labelLinesOf(lines) {
+  return (lines || []).filter(line => line.variantId).map(line => {
+    const quantity = Number(line.quantity);
+    const pieces = line.unit === 'dona' && Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
+    const fresh = line.newPrices?.price_recommended;
+    return {
+      variant: {
+        id: line.variantId, product_name: line.productName, name: line.variantName, barcode: line.barcode,
+        currency: line.currency, price_recommended: fresh !== '' && fresh != null ? fresh : line.currentPrices?.price_recommended ?? line.salePrice,
+      },
+      copies: Math.min(pieces, 200),
+    };
+  });
+}

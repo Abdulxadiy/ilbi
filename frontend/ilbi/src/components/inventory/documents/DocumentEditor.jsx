@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, Wallet, XCircle } from 'lucide-react';
+import { ArrowLeft, Barcode, CheckCircle2, FileSpreadsheet, Plus, Printer, Save, Trash2, Wallet, XCircle } from 'lucide-react';
+import ProductLabelsModal from '../../common/ProductLabelsModal';
 import { documentsApi, inventoryApi, suppliersApi } from '../../../api/client';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useTenant } from '../../../context/TenantContext';
@@ -21,6 +22,7 @@ import {
   KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, hasNewPrices, isBundleKind,
   isPlainLineOf, lineCostTotal, lineFromServer, lineFromVariant, linePayload, lineProblems, lineSalePrice, moneyText, totalsText,
   withLastCost,
+  labelLinesOf,
 } from './documentModel';
 import { usePermission } from './usePermission';
 import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
@@ -243,6 +245,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
   const canPrice = can('catalog.change_product');
   const [allPrices, setAllPrices] = useState(false);
+  const [labelLines, setLabelLines] = useState(null);
   const [markupRule, setMarkupRule] = useState({ percent: '', step: '0' });
 
   const applyDocument = useCallback(data => {
@@ -525,6 +528,11 @@ export default function DocumentEditor({ documentId, newKind }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {document && <button type="button" className="btn btn-secondary" onClick={onPrint}><Printer size={16} /> Chop etish (A4)</button>}
+          {kind === 'intake' && lines.length > 0 && (
+            <button type="button" className="btn btn-secondary" data-testid="document-labels" onClick={() => setLabelLines(labelLinesOf(lines))}>
+              <Barcode size={16} /> Yorliqlar
+            </button>
+          )}
           {document && (
             <button type="button" className="btn btn-secondary" onClick={onExcel} disabled={busy === 'excel'}>
               <FileSpreadsheet size={16} /> Excel
@@ -819,6 +827,7 @@ export default function DocumentEditor({ documentId, newKind }) {
         />
       )}
 
+      {labelLines && <ProductLabelsModal lines={labelLines} canGenerate={canPrice} onClose={() => setLabelLines(null)} />}
       {document && (
         <DocumentPrintSheet
           id={PRINT_ID}

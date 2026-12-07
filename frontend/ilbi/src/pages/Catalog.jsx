@@ -1066,6 +1066,11 @@ export default function Catalog() {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {canImport && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>Fayldan yuklash</button>}
+          <button className="btn btn-secondary" data-testid="catalog-labels" onClick={() => setLabelVariant({ several: true })}
+            title="Bir nechta mahsulotga yorliq chop etish">
+            <Barcode size={16} />
+            <span>Yorliqlar</span>
+          </button>
           <button
             onClick={() => setManageCategoriesModalOpen(true)}
             className="btn btn-secondary"
@@ -1508,7 +1513,7 @@ export default function Catalog() {
 
       {importOpen && <CatalogImportModal onClose={() => setImportOpen(false)} onSuccess={() => { loadCategories(); loadVariants(); }} />}
       {cardVariant && <VariantCardModal key={cardVariant.id} variant={cardVariant} canEdit={canChangeProduct} onClose={() => setCardVariant(null)} onSaved={() => loadVariants()} />}
-      {labelVariant && <ProductLabelsModal key={labelVariant.id} variant={labelVariant} canGenerate={canChangeProduct} onClose={() => setLabelVariant(null)} onChanged={() => loadVariants()} />}
+      {labelVariant && <ProductLabelsModal key={labelVariant.id ?? 'several'} variant={labelVariant.several ? undefined : labelVariant} canGenerate={canChangeProduct} onClose={() => setLabelVariant(null)} onChanged={() => loadVariants()} />}
       <ProductToolsModal productId={toolsProductId} onClose={() => setToolsProductId(null)} onChanged={() => loadVariants()} />
 
       {/* Create Product Modal */}
