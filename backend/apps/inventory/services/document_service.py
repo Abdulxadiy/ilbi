@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.catalog.services.price_service import LINE_PRICE_FIELDS, PriceService
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, StockBatch, WarehouseDocument, WarehouseDocumentLine
@@ -54,6 +55,7 @@ class WarehouseDocumentService:
     def _check_lines(cls, kind, lines):
         if len(lines) > MAX_LINES:
             raise WarehouseDocumentError(f"Bitta hujjatda ko‘pi bilan {MAX_LINES} ta qator bo‘lishi mumkin.")
+        new_prices = {}
         for position, line in enumerate(lines, start=1):
             variant = line["product_variant"]
             label = f"{position}-qator ({variant})"
@@ -64,6 +66,15 @@ class WarehouseDocumentService:
             if message:
                 raise WarehouseDocumentError(f"{label}: “dona” tovar miqdori butun son bo‘lishi kerak.")
             batch = line.get("batch")
+            prices = {field: line.get(field) for field in LINE_PRICE_FIELDS if line.get(field) is not None}
+            if prices and kind != WarehouseDocument.KIND_INTAKE:
+                raise WarehouseDocumentError(f"{label}: yangi sotuv narxi faqat kirim hujjatida yoziladi.")
+            if prices:
+                earlier = new_prices.setdefault(variant.pk, prices)
+                if earlier != prices:
+                    raise WarehouseDocumentError(
+                        f"{label}: shu tovarning boshqa qatorida yangi narx boshqacha. Narxni bitta qilib yozing."
+                    )
             if kind == WarehouseDocument.KIND_INTAKE:
                 if batch is not None:
                     raise WarehouseDocumentError(f"{label}: kirimda mavjud partiya tanlanmaydi.")
@@ -88,13 +99,16 @@ class WarehouseDocumentService:
         previous = {line.pk: line for line in document.lines.all()}
         document.lines.all().delete()
 
-        def cost_of(line):
-            if "cost_price" in line:
-                return line["cost_price"]
+        def kept_value(line, field):
+            if field in line:
+                return line[field]
             kept = previous.get(line.get("id"))
             if kept is not None and kept.product_variant_id == line["product_variant"].pk:
-                return kept.cost_price
+                return getattr(kept, field)
             return None
+
+        def cost_of(line):
+            return kept_value(line, "cost_price")
 
         WarehouseDocumentLine.objects.bulk_create(
             [
@@ -109,6 +123,8 @@ class WarehouseDocumentService:
                     batch=line.get("batch"),
                     reason=line.get("reason") or "",
                     note=(line.get("note") or "").strip(),
+                    # A client that may not change prices sends lines without them; they keep theirs.
+                    **{field: kept_value(line, field) for field in LINE_PRICE_FIELDS},
                 )
                 for position, line in enumerate(lines, start=1)
             ]
@@ -344,6 +360,9 @@ class WarehouseDocumentService:
                 line.cost_price = cls._consumed_cost(movement)
                 update.append("cost_price")
             line.save(update_fields=update)
+        if kind == WarehouseDocument.KIND_INTAKE:
+            # The new sale prices the lines carry (F-13), recorded with the document's number.
+            PriceService.apply_intake(document, lines, actor=user)
         document.status = WarehouseDocument.STATUS_COMPLETED
         document.completed_by = user
         document.completed_at = timezone.now()

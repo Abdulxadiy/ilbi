@@ -28,7 +28,8 @@ from api.v1.catalog.serializers import (
 )
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import Product, ProductVariant
-from apps.catalog.services import ProductService, ProductServiceError
+from apps.catalog.services import PriceService, ProductService, ProductServiceError
+from apps.catalog.services.price_service import prices_of
 from apps.inventory.services import StockServiceError
 
 from ._base import CatalogAPIView
@@ -131,7 +132,7 @@ class ProductListCreateView(CatalogAPIView):
             raise PermissionDenied("Boshlang‘ich qoldiq kiritish uchun ombor kirimi ruxsati kerak.")
         try:
             with transaction.atomic():
-                product = ProductService.create(tenant=self.tenant, **val_data)
+                product = ProductService.create(tenant=self.tenant, actor=request.user, **val_data)
                 if initial_quantity is not None and initial_quantity > 0:
                     from apps.inventory.services import StockService
 
@@ -221,17 +222,14 @@ class ProductDetailView(CatalogAPIView):
                     setattr(product, key, value)
                 product.save()
                 if fields and variant is not None:
-                    old = {key: getattr(variant, key) for key in fields}
+                    before = prices_of(variant)
                     for key, value in fields.items():
                         setattr(variant, key, (value or None) if key == "barcode" else value)
                     variant.save()
-                    changes = {key: {"old": str(old[key]), "new": str(getattr(variant, key))}
-                               for key in fields if key.startswith("price_") and old[key] != getattr(variant, key)}
-                    if changes:
-                        from apps.core.models import AuditAction
-                        from apps.core.services.audit_service import AuditService
-                        AuditService.log(action=AuditAction.PRICE_CHANGE, actor=request.user, tenant=self.tenant,
-                                         target_model="ProductVariant", target_id=str(variant.pk), changes=changes, request=request)
+                    PriceService.record_edit(
+                        variant, before, actor=request.user, request=request,
+                        description=f"{product.name} ({variant.name}) narxi o‘zgardi",
+                    )
         except IntegrityError:
             return Response({"detail": "Variant nomi yoki shtrix-kod allaqachon mavjud."}, status=400)
         return Response(ProductOutputSerializer(product, context={"request": request}).data)
@@ -294,7 +292,7 @@ class ProductVariantCreateView(CatalogAPIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            variant = ProductService.add_variant(product=product, **serializer.validated_data)
+            variant = ProductService.add_variant(product=product, actor=request.user, **serializer.validated_data)
         except ProductServiceError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -331,31 +329,11 @@ class ProductVariantDetailView(CatalogAPIView):
             # Never persist "" for "no barcode" -- see ProductVariant.barcode.
             data["barcode"] = data["barcode"] or None
 
-        price_fields = ("price_partner", "price_min", "price_recommended")
-        old_prices = {f: getattr(variant, f) for f in price_fields}
-
+        before = prices_of(variant)
         for field, value in data.items():
             setattr(variant, field, value)
         variant.save()
-
-        price_changes = {}
-        for f in price_fields:
-            if f in data and old_prices[f] != getattr(variant, f):
-                price_changes[f] = {"old": str(old_prices[f]), "new": str(getattr(variant, f))}
-
-        if price_changes:
-            from apps.core.models import AuditAction
-            from apps.core.services.audit_service import AuditService
-            AuditService.log(
-                action=AuditAction.PRICE_CHANGE,
-                actor=request.user,
-                tenant=self.tenant,
-                target_model="ProductVariant",
-                target_id=str(variant.id),
-                changes=price_changes,
-                description=f"Prices changed for variant '{variant.name}'",
-                request=request,
-            )
+        PriceService.record_edit(variant, before, actor=request.user, request=request)
 
         return Response(ProductVariantOutputSerializer(variant, context={"request": request}).data)
 

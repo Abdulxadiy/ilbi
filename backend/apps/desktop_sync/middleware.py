@@ -37,6 +37,8 @@ LIVE_ONLY_PREFIXES = (
     "analytics/stock/",
     "inventory/stock-norms/",
     "inventory/deficits/",
+    # Price history and revaluation (F-13): the history lives on the server only.
+    "catalog/prices/",
     "internal/",
 )
 

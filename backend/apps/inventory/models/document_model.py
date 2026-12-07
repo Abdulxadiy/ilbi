@@ -146,6 +146,11 @@ class WarehouseDocumentLine(models.Model):
     batch = models.ForeignKey("inventory.StockBatch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     reason = models.CharField(max_length=20, choices=REASON_CHOICES, blank=True)
     note = models.CharField(max_length=255, blank=True)
+    # Intake only: the sale prices the product gets when the document is completed (F-13).
+    # Empty keeps that price as it is.
+    new_price_partner = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    new_price_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    new_price_recommended = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     movement = models.OneToOneField(
         "inventory.StockMovement", null=True, blank=True, on_delete=models.PROTECT, related_name="document_line"
     )

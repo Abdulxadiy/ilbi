@@ -13,6 +13,13 @@ from apps.inventory.services.supplier_ledger_service import balances as supplier
 from .serializers import InventoryIdempotencyInputSerializer
 
 
+def line_sale_price(line):
+    """What a line's goods sell for: an intake's new recommended price, otherwise the current one."""
+    if line.new_price_recommended is not None:
+        return line.new_price_recommended
+    return line.product_variant.price_recommended
+
+
 def _user_name(user):
     if user is None:
         return ""
@@ -96,6 +103,17 @@ class WarehouseDocumentLineInputSerializer(serializers.Serializer):
         choices=WarehouseDocumentLine.REASON_CHOICES, required=False, allow_blank=True, default=""
     )
     note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    # Intake only: the sale prices the product gets when the document is completed. Setting them
+    # needs "Mahsulotni tahrirlash" (catalog.change_product); a line sent without them keeps its own.
+    new_price_partner = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
+    new_price_min = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
+    new_price_recommended = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
 
     def validate_product_variant_id(self, value):
         if value.tenant_id != self.context["tenant"].pk:
@@ -163,7 +181,15 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
     mxik = serializers.CharField(source="product_variant.mxik", read_only=True, allow_null=True)
     unit = serializers.CharField(source="product_variant.unit", read_only=True)
     currency = serializers.CharField(source="product_variant.currency", read_only=True)
-    sale_price = serializers.DecimalField(
+    # The intake's new recommended price when it sets one, otherwise the product's current price.
+    sale_price = serializers.SerializerMethodField()
+    current_price_partner = serializers.DecimalField(
+        source="product_variant.price_partner", max_digits=12, decimal_places=2, read_only=True
+    )
+    current_price_min = serializers.DecimalField(
+        source="product_variant.price_min", max_digits=12, decimal_places=2, read_only=True
+    )
+    current_price_recommended = serializers.DecimalField(
         source="product_variant.price_recommended", max_digits=12, decimal_places=2, read_only=True
     )
     reason_label = serializers.CharField(source="get_reason_display", read_only=True)
@@ -190,6 +216,12 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
             "cost_price",
             "cost_total",
             "sale_price",
+            "current_price_partner",
+            "current_price_min",
+            "current_price_recommended",
+            "new_price_partner",
+            "new_price_min",
+            "new_price_recommended",
             "batch",
             "batch_label",
             "batch_code",
@@ -208,6 +240,9 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
     def get_cost_price(self, obj) -> str | None:
         cost = self._cost(obj)
         return None if cost is None else str(cost)
+
+    def get_sale_price(self, obj) -> str:
+        return str(line_sale_price(obj))
 
     def get_cost_total(self, obj) -> str | None:
         cost = self._cost(obj)
@@ -443,9 +478,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
         totals = {}
         for line in self._lines(obj):
             currency = line.product_variant.currency
-            totals[currency] = (
-                totals.get(currency, Decimal("0")) + line.quantity * line.product_variant.price_recommended
-            )
+            totals[currency] = totals.get(currency, Decimal("0")) + line.quantity * line_sale_price(line)
         return money_map(totals)
 
     def get_expected_profit(self, obj) -> dict | None:
@@ -456,7 +489,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
             if line.cost_price is None:
                 return None
             currency = line.product_variant.currency
-            sale[currency] = sale.get(currency, Decimal("0")) + line.quantity * line.product_variant.price_recommended
+            sale[currency] = sale.get(currency, Decimal("0")) + line.quantity * line_sale_price(line)
             cost[currency] = cost.get(currency, Decimal("0")) + line.quantity * line.cost_price
         return money_map({currency: sale[currency] - cost[currency] for currency in sale})
 

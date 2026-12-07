@@ -226,6 +226,7 @@ class B2BTransferService:
                         price_partner=Decimal("0.00"),
                         price_min=Decimal("0.00"),
                         price_recommended=Decimal("0.00"),
+                        price_reference="B2B qabul",
                     )
                 elif target_variant is None:
                     raise B2BTransferServiceError(

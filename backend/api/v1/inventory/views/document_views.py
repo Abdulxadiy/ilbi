@@ -30,6 +30,7 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
+from apps.catalog.services.price_service import LINE_PRICE_FIELDS
 from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
 from apps.inventory.services.supplier_ledger_service import document_payments
@@ -37,6 +38,7 @@ from apps.inventory.services.supplier_ledger_service import document_payments
 from ._base import InventoryAPIView
 
 ANY_DOCUMENT_WRITE = ["inventory.add_stock_intake", "inventory.adjust_stock"]
+PRICE_PERMISSION = "catalog.change_product"
 LINE_QUERYSET = WarehouseDocumentLine.objects.select_related("product_variant__product__category", "batch")
 
 
@@ -78,6 +80,18 @@ class _DocumentView(InventoryAPIView):
         chosen = data.get("supplier") is not None or data.get("scope_supplier") is not None
         if chosen and not _allowed(self.request, self, "inventory.view_supplier"):
             raise PermissionDenied("Ta’minotchini tanlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
+
+    def require_price_access(self, data):
+        """New sale prices on intake lines need "Mahsulotni tahrirlash". Without it, lines sent
+        without prices keep the ones already entered, and a price sent anyway is refused."""
+        lines = data.get("lines")
+        if not lines or _allowed(self.request, self, PRICE_PERMISSION):
+            return
+        if any(line.get(field) is not None for line in lines for field in LINE_PRICE_FIELDS):
+            raise PermissionDenied("Yangi sotuv narxini yozish uchun “Mahsulotni tahrirlash” ruxsati kerak.")
+        for line in lines:
+            for field in LINE_PRICE_FIELDS:
+                line.pop(field, None)
 
     def get_document(self, document_id):
         return get_object_or_404(WarehouseDocument, pk=document_id, tenant=self.tenant)
@@ -208,6 +222,7 @@ class WarehouseDocumentListCreateView(_DocumentView):
             raise ValidationError({"kind": "Hujjat turini tanlang."})
         self.require_kind(kind)
         self.require_supplier_access(data)
+        self.require_price_access(data)
         try:
             document = WarehouseDocumentService.create_draft(
                 tenant=self.tenant,
@@ -395,6 +410,7 @@ class WarehouseDocumentDetailView(_DocumentView):
         if data.get("kind") and data["kind"] != document.kind:
             raise ValidationError({"kind": "Hujjat turini o‘zgartirib bo‘lmaydi."})
         self.require_supplier_access(data)
+        self.require_price_access(data)
         fields = {
             name: data[name]
             for name in (

@@ -11,6 +11,7 @@ from django.db import transaction
 
 from apps.catalog.fiscal_metadata import clean_fiscal_metadata
 from apps.catalog.models import Product, ProductVariant, ProductImage
+from apps.catalog.services.price_service import PriceService
 from apps.core.utils.image_optimizer import optimize_image
 
 
@@ -75,6 +76,9 @@ class ProductService:
         barcode: str = None,
         mxik: str = None,
         package_code: str = None,
+        actor=None,
+        price_source: str = "create",
+        price_reference: str = "",
     ) -> Product:
         """
         Create a Product together with its mandatory first
@@ -94,7 +98,7 @@ class ProductService:
             tenant=tenant, name=name, category=category, image=image
         )
         variant_code = code.strip() if code and code.strip() else cls._build_code(category, price_min)
-        ProductVariant.objects.create(
+        variant = ProductVariant.objects.create(
             tenant=tenant,
             product=product,
             name=variant_name,
@@ -107,6 +111,7 @@ class ProductService:
             price_recommended=price_recommended,
             **fiscal_metadata,
         )
+        PriceService.record(variant, None, actor=actor, source=price_source, reference=price_reference)
         return product
 
     @classmethod
@@ -125,6 +130,9 @@ class ProductService:
         code: str = None,
         mxik: str = None,
         package_code: str = None,
+        actor=None,
+        price_source: str = "create",
+        price_reference: str = "",
     ) -> ProductVariant:
         """Add an additional variant to an existing Product (e.g. a new
         size/colour of an already-created item)."""
@@ -140,7 +148,7 @@ class ProductService:
             raise ProductServiceError(" ".join(exc.messages)) from exc
 
         variant_code = code.strip() if code and code.strip() else cls._build_code(product.category, price_min)
-        return ProductVariant.objects.create(
+        variant = ProductVariant.objects.create(
             tenant=product.tenant,
             product=product,
             name=name,
@@ -156,6 +164,8 @@ class ProductService:
             price_recommended=price_recommended,
             **fiscal_metadata,
         )
+        PriceService.record(variant, None, actor=actor, source=price_source, reference=price_reference)
+        return variant
 
     @staticmethod
     @transaction.atomic
