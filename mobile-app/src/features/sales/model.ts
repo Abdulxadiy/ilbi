@@ -5,9 +5,9 @@ import { formError } from '../../api/validation';
 import { failureDetails } from '../../api/errors';
 export const saleStatuses = { completed: 'Yakunlangan', partially_voided: 'Qisman qaytarilgan', voided: 'Bekor qilingan', b2b_pending: 'B2B: kutilmoqda', b2b_partially_accepted: 'B2B: qisman qabul', b2b_accepted: 'B2B: qabul qilingan', b2b_rejected: 'B2B: rad etilgan', b2b_return_pending: 'B2B: qaytarish kutilmoqda' };
 export type SaleLine = { id: number; product_name: string; product_variant_name?: string; quantity: string; voided_quantity: string; unit_price: string; total_price: string; unit: string; status: string; [key: string]: any };
-export type SavedSale = { id: number; receipt_number: string; currency: 'UZS' | 'USD'; status: keyof typeof saleStatuses; total_amount: string; refunded_amount: string; net_amount: string; items: SaleLine[]; b2b_target_tenant: number | null; created_at: string; payment_type: 'cash' | 'card' | 'debt'; [key: string]: any };
+export type SavedSale = { id: number; receipt_number: string; currency: 'UZS' | 'USD'; status: keyof typeof saleStatuses; total_amount: string; refunded_amount: string; net_amount: string; items: SaleLine[]; b2b_target_tenant: number | null; created_at: string; payment_type: 'cash' | 'card' | 'debt' | 'mixed'; payment_parts?: Record<string, string>; [key: string]: any };
 export function parseSavedSale(value: any): SavedSale {
-  if (!value || !Array.isArray(value.items) || !['UZS', 'USD'].includes(value.currency) || !['cash', 'card', 'debt'].includes(value.payment_type) || !Object.prototype.hasOwnProperty.call(saleStatuses, value.status)) throw Error('Server savdo ma’lumotini tasdiqlamadi.');
+  if (!value || !Array.isArray(value.items) || !['UZS', 'USD'].includes(value.currency) || !['cash', 'card', 'debt', 'mixed'].includes(value.payment_type) || !Object.prototype.hasOwnProperty.call(saleStatuses, value.status)) throw Error('Server savdo ma’lumotini tasdiqlamadi.');
   const items = value.items.map((raw: any) => {
     const quantity = requiredDecimal(raw.quantity), voided_quantity = requiredDecimal(raw.voided_quantity);
     if (quantityMilli(voided_quantity, true) > quantityMilli(quantity)) throw Error('Qaytarilgan miqdor sotilgan miqdordan katta.');

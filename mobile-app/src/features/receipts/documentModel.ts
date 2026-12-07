@@ -1,4 +1,5 @@
 import { parseSavedSale, SavedSale, saleStatuses } from '../sales/model';
+import { receiptParts } from '../checkout/mixedPayment';
 import { escapeReceiptHtml as esc, receiptMoney, receiptView } from './receiptModel';
 import { documentLogo } from '../../components/brand/documentLogo';
 
@@ -28,7 +29,7 @@ export function parseDocumentSale(value: unknown, expectedId: number): SavedSale
   if (sale.items.reduce((sum, item) => sum + cents(item.total_price), 0n) !== cents(sale.total_amount)) throw Error('Hujjat qatorlari asl savdo summasiga mos kelmadi.');
   // Deliberately exclude costs, raw fiscal/provider fields, journals and unrelated DTO fields.
   const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_code', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount'].map(key => [key, item[key]])));
-  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', '_preview'];
+  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', '_preview'];
   return { ...Object.fromEntries(keys.map(key => [key, sale[key]])), items } as SavedSale;
 }
 export function documentDate(value: unknown) {
@@ -36,7 +37,7 @@ export function documentDate(value: unknown) {
   return Number.isFinite(date.getTime()) ? date.toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', hour12: false }) + ' (Toshkent)' : '—';
 }
 export function invoiceTitle(sale: SavedSale) {
-  return sale.b2b_target_tenant ? 'B2B yuk xati' : sale.is_partner_sale ? 'Ulgurji savdo fakturasi' : sale.payment_type === 'debt' ? 'Nasiya savdo fakturasi' : 'Savdo fakturasi';
+  return sale.b2b_target_tenant ? 'B2B yuk xati' : sale.is_partner_sale ? 'Ulgurji savdo fakturasi' : receiptParts(sale).some(part => part.kind === 'debt') ? 'Nasiya savdo fakturasi' : 'Savdo fakturasi';
 }
 /** A bearer public token belongs to this API origin; never send a custom server's token to production. */
 export function publicReceiptUrl(sale: SavedSale, apiBase: string): string | null {
@@ -54,7 +55,10 @@ export function documentPrintOptions(sale: SavedSale, format: DocumentFormat) {
 }
 export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
   const view = receiptView(sale), a4 = format === 'a4', currency = sale.currency === 'UZS' ? 'so‘m' : 'USD';
-  const pay = ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' })[sale.payment_type];
+  // F-04: a mixed receipt names each part.
+  const pay = sale.payment_type === 'mixed'
+    ? 'Aralash: ' + receiptParts(sale).map(part => `${part.label.toLowerCase()} ${part.amount.toLocaleString('ru-RU')}`).join(', ')
+    : ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' } as Record<string, string>)[sale.payment_type];
   const details = (parts: string[]) => parts.filter(Boolean).map(part => `<div>${esc(part)}</div>`).join('');
   const identifiers = (item: typeof view.items[number]) => [
     item.hasProductSnapshot ? '' : 'Eski qator: nom va kodlar joriy katalogdan bo‘lishi mumkin.',

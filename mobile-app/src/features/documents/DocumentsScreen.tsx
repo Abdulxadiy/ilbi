@@ -36,7 +36,7 @@ export const DocumentsScreen: React.FC = () => {
         <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700' }}>Chek #{item.receipt_number}</Text>
         <Notice>{item.counterparty_name || 'Umumiy mijoz'} · {item.created_at ? documentDate(item.created_at) : '—'}</Notice>
         <Text style={{ color: colors.text, fontWeight: '600' }}>{formatAmount(item.total_amount)} {item.currency}</Text>
-        <Notice>{({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' } as Record<string, string>)[item.payment_type] || item.payment_type} · {saleStatuses[item.status as keyof typeof saleStatuses] || item.status || '—'}</Notice>
+        <Notice>{({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya', mixed: 'Aralash' } as Record<string, string>)[item.payment_type] || item.payment_type} · {saleStatuses[item.status as keyof typeof saleStatuses] || item.status || '—'}</Notice>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Chekni ochish" size="sm" variant="secondary" onPress={() => open(item, 'ReceiptView')} /><Button title="Ulashish" size="sm" variant="secondary" onPress={() => open(item, 'ShareSheet')} /><Button title="A4 faktura" size="sm" variant="secondary" onPress={() => open(item, 'InvoiceA4')} /><Button title="PDF" size="sm" variant="secondary" onPress={() => open(item, 'PdfExport')} /></View>
       </View>} />
   </Page>;

@@ -24,6 +24,7 @@ import type { SavedSale } from '../sales/model';
 import { saleStatuses } from '../sales/model';
 import { observeResource } from '../../api/invalidation';
 import { failureDetails } from '../../api/errors';
+import { receiptParts } from '../checkout/mixedPayment';
 
 export const ReceiptScreen: React.FC = () => {
   const params = useLocalSearchParams<{ saleId?: string; mode?: string }>();
@@ -71,7 +72,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
   const savedReceipt = receiptView(sale), receiptItems = savedReceipt.items;
   const currencyLabel = sale.currency === 'USD' ? 'USD' : sale.currency === 'UZS' || !sale.currency ? 'so‘m' : String(sale.currency);
   const statusLabel = saleRecord ? saleStatuses[saleRecord.status] : '';
-  const paymentLabel = ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya' } as Record<string, string>)[sale.payment_type || ''] || 'To‘lov';
+  const paymentLabel = ({ cash: 'Naqd', card: 'Karta', debt: 'Nasiya', mixed: 'Aralash' } as Record<string, string>)[sale.payment_type || ''] || 'To‘lov';
   const paymentAmount = sale.payment_type === 'cash' ? sale.cash_received : sale.total_amount;
 
   const [showShareModal, setShowShareModal] = useState(params.mode === 'ShareSheet' || params.mode === 'PdfExport');
@@ -281,12 +282,17 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
               {Number(sale.tax_amount) > 0 ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>QQS:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.tax_amount)} {currencyLabel}</Text></View> : null}
               {Number(sale.refunded_amount) > 0 ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Qaytarilgan:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.refunded_amount)} {currencyLabel}</Text></View> : null}
               {Number(sale.refunded_amount) > 0 && sale.net_amount != null ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Qolgan summa:</Text><Text style={styles.receiptSubValue}>{receiptMoney(sale.net_amount)} {currencyLabel}</Text></View> : null}
-              <View style={styles.receiptSubRow}>
+              {sale.payment_type === 'mixed' ? receiptParts(sale).map(part => (
+                <View key={part.kind} testID={`receipt-part-${part.kind}`} style={styles.receiptSubRow}>
+                  <Text style={styles.receiptSubLabel}>{part.label}:</Text>
+                  <Text style={styles.receiptSubValue}>{receiptMoney(String(part.amount))} {currencyLabel}</Text>
+                </View>
+              )) : <View style={styles.receiptSubRow}>
                 <Text style={styles.receiptSubLabel}>{paymentLabel}:</Text>
                 <Text style={styles.receiptSubValue}>
                   {paymentAmount == null ? '—' : receiptMoney(paymentAmount)} {currencyLabel}
                 </Text>
-              </View>
+              </View>}
 
               {sale.payment_type === 'cash' && <View style={styles.receiptSubRow}>
                 <Text style={styles.receiptSubLabel}>Qaytim:</Text>

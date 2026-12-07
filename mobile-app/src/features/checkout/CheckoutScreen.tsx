@@ -24,8 +24,9 @@ import { failureDetails } from '../../api/errors';
 import { debtLimitRefusal, type DebtLimitRefusal } from './debtLimit';
 import { DebtLimitLine, OverLimitPanel } from './DebtLimitPanel';
 import { cartPlanLines, discountPayload, planCart, saleDiscountView } from '../cart/discounts';
+import { EMPTY_PARTS, PART_LABELS, PAYMENT_KINDS, fillRemainder, mixedPaymentPlan, receiptParts, type PaymentParts } from './mixedPayment';
 
-export type PaymentMethod = 'cash' | 'card' | 'debt';
+export type PaymentMethod = 'cash' | 'card' | 'debt' | 'mixed';
 
 export const CheckoutScreen: React.FC = () => <SafeAreaView edges={['bottom']} style={{ flex: 1 }}><CheckoutBody /></SafeAreaView>;
 const CheckoutBody: React.FC = () => {
@@ -58,6 +59,13 @@ const CheckoutBody: React.FC = () => {
   const [overLimit, setOverLimit] = useState<DebtLimitRefusal | null>(null);
   const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); setOverLimit(null); };
   const setCashReceivedStr = (value: string) => { setPayment({ cashReceived: value }); validation.clear('cash_received'); };
+  // F-04: one receipt paid partly in cash, by card and on credit.
+  const mixed = paymentMethod === 'mixed';
+  const parts = payment.parts ?? EMPTY_PARTS;
+  const mixedPlan = mixedPaymentPlan(parts, payableTotal);
+  const creditAmount = paymentMethod === 'debt' ? payableTotal : mixed ? mixedPlan.debt : 0;
+  const needsCustomer = paymentMethod === 'debt' || creditAmount > 0;
+  const setParts = (next: PaymentParts) => { setPayment({ parts: next }); validation.clear('payments'); setOverLimit(null); };
   const [loading, setLoading] = useState(false);
   const [confirmedSale, setConfirmedSale] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +91,10 @@ const CheckoutBody: React.FC = () => {
     validation.clear(); setOverLimit(null);
     if (!ready || !cartId) { setError('Savat qoralamasi tayyor emas.'); return; }
     if (!items.length) { setError('Savat bo‘sh'); return; }
-    if (paymentMethod === 'debt' && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
-    if (paymentMethod === 'debt' && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
+    if (mixed && mixedPlan.problem) { validation.setErrors({ payments: mixedPlan.problem }); return; }
+    if (needsCustomer && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
+    if (mixed && customer?.targetTenantId) { setError('B2B savdo bitta to‘lov turida rasmiylashtiriladi.'); return; }
+    if (needsCustomer && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
     if (paymentMethod === 'cash' && parsedCash === null) { validation.setErrors({ cash_received: 'Berilgan summani to‘g‘ri kiriting' }); return; }
     if (discounted && customer?.targetTenantId) { setError('B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.'); return; }
     submitting.current = true; setError(null); setLoading(true);
@@ -93,7 +103,8 @@ const CheckoutBody: React.FC = () => {
     let identity: string | null = null;
     const payload = {
       is_partner_sale: partner, payment_type: paymentMethod, counterparty_id: customer?.id || null,
-      ...(paymentMethod === 'debt' ? { debt_due_date: payment.dueDate || null } : {}),
+      ...(mixed ? { payments: mixedPlan.payload } : {}),
+      ...(needsCustomer ? { debt_due_date: payment.dueDate || null } : {}),
       ...(allowOverLimit ? { allow_over_limit: true } : {}),
       items: items.map(i => {
         const discount = discountPayload(i.discount);
@@ -109,6 +120,7 @@ const CheckoutBody: React.FC = () => {
       const replay = saved && (saved.status === 'pending' || saved.status === 'confirmed');
       const fresh = replay ? null : await quoteState.reload();
       if (fresh && paymentMethod === 'cash' && cashReceived < fresh.totalAmount) throw formError({ cash_received: 'To‘lov summasi yetarli emas. Yangilangan yakuniy summani tekshiring.' });
+      if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} so‘m bo‘ldi: qismlarni qayta taqsimlang.` });
       if (fresh?.warnings.length && expiryConsent !== fresh.warningKey) throw Error('Muddati o‘tgan partiyalar ogohlantirishini o‘qib, tasdiqlang.');
       const tax = (replay ? (saved.payload as any)?.expected_tax_settings : fresh?.settings) || quoteState.quote?.settings;
       if (!tax) throw Error('Soliq sozlamalari tasdiqlanmadi. Qayta tekshiring.');
@@ -208,9 +220,17 @@ const CheckoutBody: React.FC = () => {
                   ? 'Naqd'
                   : confirmedSale.payment_type === 'card'
                   ? 'Karta'
+                  : confirmedSale.payment_type === 'mixed'
+                  ? 'Aralash'
                   : 'Nasiya'}
               </Text>
             </View>
+            {confirmedSale.payment_type === 'mixed' ? receiptParts(confirmedSale).map(part => (
+              <View key={part.kind} testID={`confirmed-part-${part.kind}`} style={styles.detailRow}>
+                <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{part.label}</Text>
+                <Text style={[styles.detailValue, { color: colors.text }]}>{part.amount.toLocaleString('ru-RU')} so&#39;m</Text>
+              </View>
+            )) : null}
 
             {confirmedSale.payment_type === 'cash' ? (
               <>
@@ -394,8 +414,8 @@ const CheckoutBody: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {paymentMethod === 'debt' ? <DebtLimitLine customer={customer} total={payableTotal} /> : null}
-        {paymentMethod === 'debt' && <Input label="Qarzni qaytarish sanasi (ixtiyoriy)" accessibilityLabel="Qarzni qaytarish sanasi" placeholder="YYYY-MM-DD" value={payment.dueDate} error={validation.errors.debt_due_date} onChangeText={dueDate => { setPayment({ dueDate }); validation.clear('debt_due_date'); }} maxLength={10} />}
+        {needsCustomer ? <DebtLimitLine customer={customer} total={creditAmount} /> : null}
+        {needsCustomer && <Input label="Qarzni qaytarish sanasi (ixtiyoriy)" accessibilityLabel="Qarzni qaytarish sanasi" placeholder="YYYY-MM-DD" value={payment.dueDate} error={validation.errors.debt_due_date} onChangeText={dueDate => { setPayment({ dueDate }); validation.clear('debt_due_date'); }} maxLength={10} />}
         {/* Cash Received Input & Change (For Cash) */}
         {paymentMethod === 'cash' ? (
           <View style={styles.cashSection}>
@@ -435,21 +455,55 @@ const CheckoutBody: React.FC = () => {
           </View>
         ) : null}
 
-        {/* Aralash to'lov toggle */}
+        {/* Aralash to'lov (F-04): naqd, karta va nasiya bitta chekda */}
         <View style={[styles.mixedPaymentRow, { borderTopColor: colors.borderSubtle, borderBottomColor: colors.borderSubtle }]}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.mixedTitle, { color: colors.text }]}>Aralash to&#39;lov (hali tayyor emas)</Text>
+            <Text style={[styles.mixedTitle, { color: colors.text }]}>Aralash to&#39;lov</Text>
             <Text style={[styles.mixedSubtitle, { color: colors.textSecondary }]}>
-              Ikki yoki undan ortiq usulda
+              Naqd, karta va nasiya bitta chekda
             </Text>
           </View>
           <Switch
-            disabled
-            value={false}
-            onValueChange={() => {}}
+            accessibilityLabel="Aralash to‘lov"
+            testID="mixed-switch"
+            value={mixed}
+            onValueChange={on => setPaymentMethod(on ? 'mixed' : 'cash')}
             trackColor={{ false: colors.border, true: colors.primaryAction }}
           />
         </View>
+        {mixed ? (
+          <View testID="mixed-payment" style={{ gap: 10, marginBottom: 16 }}>
+            {PAYMENT_KINDS.map(kind => (
+              <View key={kind} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    label={`${PART_LABELS[kind]} (so‘m)`}
+                    accessibilityLabel={`${PART_LABELS[kind]} qismi`}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    value={parts[kind]}
+                    onChangeText={value => setParts({ ...parts, [kind]: value })}
+                  />
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Qolganini ${PART_LABELS[kind].toLowerCase()}ga`}
+                  onPress={() => setParts(fillRemainder(parts, payableTotal, kind))}
+                  style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border, marginBottom: 4 }}
+                >
+                  <Text style={{ color: colors.text, fontSize: 12 }}>Qolgani</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+            <Text
+              accessibilityRole={validation.errors.payments ? 'alert' : undefined}
+              testID="mixed-payment-left"
+              style={{ color: validation.errors.payments || mixedPlan.problem ? colors.warning : colors.success }}
+            >
+              Taqsimlandi: {mixedPlan.paid.toLocaleString('ru-RU')} / {payableTotal.toLocaleString('ru-RU')} so‘m · {validation.errors.payments || mixedPlan.problem || 'Tayyor'}
+            </Text>
+          </View>
+        ) : null}
 
         {overLimit ? <OverLimitPanel refusal={overLimit} customerName={customer?.name} loading={loading} onConfirm={() => { void handleCompleteSale(true); }} onDismiss={() => setOverLimit(null)} /> : null}
         {error && error !== quoteState.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text> : null}
