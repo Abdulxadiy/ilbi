@@ -75,7 +75,8 @@ try {
     await wait(browser, 'Boolean(document.querySelector(".sidebar"))');
   }
 
-  const logout = await open('/profile', { guestHistory: true });
+  // A shop account: the help button is not shown to the administrator, who answers from the queue.
+  const logout = await open('/profile', { guestHistory: true, role: 'owner' });
   await wait(logout, 'Boolean(document.querySelector(".sidebar"))');
   // A new tab of a signed-in browser: one renewal through the cookie, then the private requests.
   assert.equal(await logout.evaluate('authQA.renewals'), 1);

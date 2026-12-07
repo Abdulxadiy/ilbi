@@ -14,7 +14,10 @@ export function WorkspaceProvider({ children }) {
   const [savedMode, setSavedMode] = usePersistedState(`ilbi_workspace_mode:${user?.id || 'guest'}`, 'classic');
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const transition = useRef(null);
-  const mode = desktop && savedMode === 'fast' ? 'fast' : 'classic';
+  // The quick workspace is a till layout (quick sale tools, calculator, shift control). The
+  // platform administrator has one control centre, so the switch is not offered to them.
+  const admin = user?.role === 'platform_admin';
+  const mode = !admin && desktop && savedMode === 'fast' ? 'fast' : 'classic';
   const [reminderState, setReminderState] = useState(null);
   const reminderPoller = useRef(null);
   const reminderCache = useRef(null);
@@ -59,7 +62,7 @@ export function WorkspaceProvider({ children }) {
     transition.current.finished.catch(() => {});
   }, [setSavedMode]);
   const reminders = reminderState?.tenantId === activeTenant?.id ? reminderState : null;
-  return <WorkspaceContext.Provider value={{ mode, toggleMode, reminders,
+  return <WorkspaceContext.Provider value={{ mode, toggleMode: admin ? null : toggleMode, reminders,
     refreshReminders: () => { reminderCache.current = null; return reminderPoller.current?.refresh(); } }}>{children}</WorkspaceContext.Provider>;
 }
 

@@ -75,6 +75,13 @@ function RoleProtectedRoute({ children, allowedRoles, allowedPermission }) {
   return children;
 }
 
+// The till, the catalogue and the other shop sections belong to a shop. The platform
+// administrator has no shop of their own, so these addresses lead back to the control centre.
+function ShopRoute({ children }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <Navigate to="/dashboard" replace /> : children;
+}
+
 function SupportRoute() {
   const { isAuthenticated, loading, sessionError } = useAuth();
   if (loading) return <AppLoadingScreen message="Xavfsiz sessiya tekshirilmoqda..." />;
@@ -99,7 +106,8 @@ function RoutePresentation() {
     document.title = documentTitle(pathname, isAdmin);
     document.querySelector('meta[name="robots"]')?.setAttribute('content', isLanding || pathname === '/download' ? 'index, follow' : 'noindex, nofollow');
   }, [pathname, isAdmin]);
-  if (pathname === '/' || pathname === '/desktop-guide') return null;
+  // The help button is for people who ask. The administrator answers, from "Yordam: murojaatlar".
+  if (pathname === '/' || pathname === '/desktop-guide' || isAdmin) return null;
   return <Suspense fallback={null}><HelpLauncher /></Suspense>;
 }
 
@@ -141,22 +149,22 @@ export default function App() {
                 >
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="accounts" element={<RoleProtectedRoute allowedRoles={['platform_admin']}><PlatformAccounts /></RoleProtectedRoute>} />
-                  <Route path="pos" element={<POS />} />
-                  <Route path="catalog" element={<Catalog />} />
-                  <Route path="inventory" element={<Inventory />} />
-                  <Route path="inventory/documents" element={<WarehouseDocuments />} />
-                  <Route path="inventory/documents/new/:kind" element={<WarehouseDocuments />} />
-                  <Route path="inventory/documents/:documentId" element={<WarehouseDocuments />} />
-                  <Route path="inventory/stocktakes" element={<Stocktakes />} />
-                  <Route path="inventory/stocktakes/new" element={<Stocktakes mode="new" />} />
-                  <Route path="inventory/stocktakes/:documentId" element={<Stocktakes />} />
-                  <Route path="inventory/analysis" element={<InventoryAnalysis />} />
-                  <Route path="suppliers" element={<Suppliers />} />
-                  <Route path="sales" element={<Sales />} />
-                  <Route path="debts" element={<Debts />} />
-                  <Route path="b2b" element={<B2BTransactions />} />
-                  <Route path="shifts" element={<Shifts />} />
-                  <Route path="reports" element={<Reports />} />
+                  <Route path="pos" element={<ShopRoute><POS /></ShopRoute>} />
+                  <Route path="catalog" element={<ShopRoute><Catalog /></ShopRoute>} />
+                  <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />
+                  <Route path="inventory/documents" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
+                  <Route path="inventory/documents/new/:kind" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
+                  <Route path="inventory/documents/:documentId" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
+                  <Route path="inventory/stocktakes" element={<ShopRoute><Stocktakes /></ShopRoute>} />
+                  <Route path="inventory/stocktakes/new" element={<ShopRoute><Stocktakes mode="new" /></ShopRoute>} />
+                  <Route path="inventory/stocktakes/:documentId" element={<ShopRoute><Stocktakes /></ShopRoute>} />
+                  <Route path="inventory/analysis" element={<ShopRoute><InventoryAnalysis /></ShopRoute>} />
+                  <Route path="suppliers" element={<ShopRoute><Suppliers /></ShopRoute>} />
+                  <Route path="sales" element={<ShopRoute><Sales /></ShopRoute>} />
+                  <Route path="debts" element={<ShopRoute><Debts /></ShopRoute>} />
+                  <Route path="b2b" element={<ShopRoute><B2BTransactions /></ShopRoute>} />
+                  <Route path="shifts" element={<ShopRoute><Shifts /></ShopRoute>} />
+                  <Route path="reports" element={<ShopRoute><Reports /></ShopRoute>} />
                   <Route path="history" element={<RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}><History /></RoleProtectedRoute>} />
                   <Route
                     path="tenants"

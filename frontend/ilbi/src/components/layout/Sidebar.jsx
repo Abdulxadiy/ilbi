@@ -340,8 +340,8 @@ export default function Sidebar({
               if (mobileOpen && onCloseMobile) onCloseMobile();
               onOpenNotifications();
             }}
-            title="Xabarnomalar va B2B"
-            aria-label="Xabarnomalar"
+            title={isAdmin ? 'Javob kutayotgan murojaatlar' : 'Xabarnomalar va B2B'}
+            aria-label={isAdmin ? 'Murojaatlar' : 'Xabarnomalar'}
           >
             <Bell size={18} />
             {unreadCount > 0 && (
@@ -391,7 +391,8 @@ export default function Sidebar({
           </button>
         )}
 
-        <NavLink
+        {/* The desktop app is a shop's till; the administrator works in the browser only. */}
+        {!isAdmin && <NavLink
           to="/download"
           className="action-btn"
           onClick={handleNavClick}
@@ -399,7 +400,7 @@ export default function Sidebar({
           aria-label="Yuklab olish"
         >
           <Download size={18} />
-        </NavLink>
+        </NavLink>}
 
         <button
           type="button"

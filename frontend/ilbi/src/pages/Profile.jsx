@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../context/TenantContext';
@@ -27,7 +28,7 @@ import { showFormErrors } from '../utils/formValidation.js';
 import MySessions from '../components/account/MySessions';
 
 export default function Profile() {
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, isAdmin } = useAuth();
   const { activeTenant } = useTenant();
   // The profile lists every shop the person works in; there is no single "tenant_name" to show.
   const shops = Array.isArray(user?.tenants) ? user.tenants : [];
@@ -576,6 +577,31 @@ export default function Profile() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+          {/* The administrator works in no shop: "not attached to any shop" would read as a fault. */}
+          {isAdmin ? (
+            <div data-profile-scope>
+              <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+                Vakolat doirasi
+              </span>
+              <div
+                style={{
+                  padding: '10px 14px',
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-chip)',
+                  color: 'var(--text-muted)',
+                  fontSize: 14,
+                }}
+              >
+                <ShieldCheck size={15} aria-hidden="true" />
+                <span>Butun platforma: barcha hisoblar va do‘konlar</span>
+              </div>
+            </div>
+          ) : (
           <div>
             <span id="profile-shops-label" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
               {shops.length === 1 ? 'Do‘koningiz' : 'Do‘konlaringiz'}
@@ -621,6 +647,7 @@ export default function Profile() {
               )) : <li style={{ padding: '3px 6px' }}>Hech qaysi do‘konga biriktirilmagan</li>}
             </ul>
           </div>
+          )}
 
           <div>
             <label htmlFor="profile-login" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>

@@ -97,7 +97,7 @@ function SupportCenter({ user, authenticated, operator }) {
   const newFileRef = useRef(null);
   const [newForm, setNewForm] = useState(false);
   const [form, setForm] = useState({ name: [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || '', subject: '', text: '', consent: false });
-  const [tab, setTab] = useState(params.has('doc') ? 'guide' : 'chat');
+  const [tab, setTab] = useState(!operator && params.has('doc') ? 'guide' : 'chat');
   const [documents, setDocuments] = useState([]);
   const [docKey, setDocKey] = useState(params.get('doc') || 'yordam_uz');
   const [document, setDocument] = useState(null);
@@ -181,7 +181,11 @@ function SupportCenter({ user, authenticated, operator }) {
     setNextPage(Boolean(result.next));
   }, [api, listQuery]);
 
-  useEffect(() => { publicSupportRequest('/support/metadata/').then(setMetadata).catch(() => setError(t.unavailable)); }, [t.unavailable]);
+  useEffect(() => {
+    // The contact chips and the guides are the customer's side; the operator's queue asks for neither.
+    if (operator) return;
+    publicSupportRequest('/support/metadata/').then(setMetadata).catch(() => setError(t.unavailable));
+  }, [operator, t.unavailable]);
   useEffect(() => {
     let active = true;
     const poller = startSupportPolling(async () => {
@@ -201,10 +205,11 @@ function SupportCenter({ user, authenticated, operator }) {
 
   const docRequest = useCallback((path) => authenticated ? request(path) : publicSupportRequest(path), [authenticated]);
   useEffect(() => {
+    if (operator) return undefined;
     let active = true;
     docRequest('/docs/').then((data) => { if (active) setDocuments(data.documents); }).catch(() => {});
     return () => { active = false; };
-  }, [docRequest]);
+  }, [docRequest, operator]);
   useEffect(() => {
     if (tab !== 'guide') return;
     let active = true;
@@ -338,7 +343,7 @@ function SupportCenter({ user, authenticated, operator }) {
   const canSend = conversation && conversation.status !== 'closed' && (!operator || (conversation.operator_id === user?.id && conversation.status === 'active'));
   return (
     <main className={`support-shell ${authenticated ? 'in-layout' : ''}`} lang={language}>
-      <div className="support-top-bar">
+      {!operator && <div className="support-top-bar">
         <div className="support-top-bar-left">
           {!authenticated && (
             <Link to="/login" className="support-back">
@@ -359,7 +364,7 @@ function SupportCenter({ user, authenticated, operator }) {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {!authenticated && (
         <div className="support-heading">
@@ -371,21 +376,29 @@ function SupportCenter({ user, authenticated, operator }) {
         </div>
       )}
 
-      <div className="support-nav-row">
-        <div className="support-tabs" style={{ margin: 0 }}>
-          <button className={`btn ${tab === 'chat' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('chat')}>
-            <Headphones size={16} />
-            <span>{operator ? t.inbox : t.chat}</span>
-          </button>
-          <button className={`btn ${tab === 'guide' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('guide')}>
-            <BookOpen size={16} />
-            <span>{t.guide}</span>
-          </button>
+      {operator ? (
+        // The administrator's side is the queue alone: the phone, the Telegram name, the
+        // customer guides and "write to us" are what a customer needs, not the one who answers.
+        <div className="support-nav-row" data-support-operator>
+          <p className="support-note" style={{ margin: 0 }}>{t.operatorNote}</p>
         </div>
-        <p className="support-note" style={{ margin: 0 }}>
-          {t.noHours}
-        </p>
-      </div>
+      ) : (
+        <div className="support-nav-row">
+          <div className="support-tabs" style={{ margin: 0 }}>
+            <button className={`btn ${tab === 'chat' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('chat')}>
+              <Headphones size={16} />
+              <span>{t.chat}</span>
+            </button>
+            <button className={`btn ${tab === 'guide' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('guide')}>
+              <BookOpen size={16} />
+              <span>{t.guide}</span>
+            </button>
+          </div>
+          <p className="support-note" style={{ margin: 0 }}>
+            {t.noHours}
+          </p>
+        </div>
+      )}
 
       {!authenticated && <p className="support-note" style={{ marginBottom: 14 }}>{t.guest}</p>}
 
@@ -531,7 +544,7 @@ function SupportCenter({ user, authenticated, operator }) {
                 <span>{t.new}</span>
               </button>
             )}
-            {!conversations.length && <p className="support-note">{t.empty}</p>}
+            {!conversations.length && <p className="support-note">{operator ? t.emptyInbox : t.empty}</p>}
             {conversations.map((item) => (
               <button
                 key={item.id}
@@ -868,7 +881,7 @@ function SupportCenter({ user, authenticated, operator }) {
                   )}
                 </div>
               </form> : <p className="support-note support-compose">{otherOperator ? t.busy : t[conversation.status]}</p>}
-            </> : <div className="support-empty">{selected ? <IlbiLoader label={t.loading} /> : <><Headphones size={44} /><p>{t.select}</p></>}</div>}
+            </> : <div className="support-empty">{selected ? <IlbiLoader label={t.loading} /> : <><Headphones size={44} /><p>{operator ? t.selectInbox : t.select}</p></>}</div>}
           </section>
         </div>
       </>}
