@@ -2,7 +2,8 @@
 const cash = ['cashbox.manage_shift', 'cashbox.view_cashbox', 'cashbox.record_income', 'cashbox.record_expense'];
 const catalog = ['catalog.view_product', 'catalog.view_category'];
 const sales = ['sales.add_sale', 'sales.view_sale', 'sales.record_debt_payment'];
-const stock = ['inventory.view_stock', 'inventory.add_stock_intake', 'inventory.adjust_stock', 'inventory.transfer_stock'];
+// Warehouse staff and the manager also set minimum stock and the reorder rule (stage 3, F-09).
+const stock = ['inventory.view_stock', 'inventory.add_stock_intake', 'inventory.adjust_stock', 'inventory.transfer_stock', 'inventory.manage_stock_norms'];
 export const teamPresets = [
   { name: 'Kassir', codes: [...cash, ...catalog, ...sales, 'inventory.count_stock'] },
   { name: 'Katta kassir', codes: [...cash, ...catalog, ...sales, 'sales.void_sale', 'sales.give_discount', 'sales.manage_counterparty', 'inventory.count_stock'] },
