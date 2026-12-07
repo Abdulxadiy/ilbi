@@ -186,14 +186,23 @@ try {
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   console.log('PASS on a phone the table scrolls under a date column that stays');
 
-  // 8. A failed answer is shown, and the next answer replaces it.
+  // 8. A failed answer is shown with "Qayta urinish", which asks for the same days again; another
+  // period's answer replaces a failure too. (On the 7th "7 kun" is this month's days: only the
+  // retry asks again for those, so the test does not depend on the day it runs.)
+  const rowCount = `document.querySelectorAll('[data-testid="daily-summary-table"] tbody tr').length`;
   await setRole('owner', 1);
   await openReport();
   await wait(`document.body.textContent.includes('Serverda xatolik yuz berdi')`);
-  await click('button', '7 kun');
-  await wait(`document.querySelectorAll('[data-testid="daily-summary-table"] tbody tr').length === 7`);
+  await click('button', 'Qayta urinish');
+  await wait(`${rowCount} === ${Number(today.slice(8))}`);
   assert.ok(!(await browser.evaluate(`document.body.textContent.includes('Serverda xatolik yuz berdi')`)));
-  console.log('PASS a failed answer is shown and the next one replaces it');
+  await browser.evaluate(`sessionStorage.setItem('dailySummaryQA.fail', '1')`);
+  await click('button', 'Kecha');
+  await wait(`document.body.textContent.includes('Serverda xatolik yuz berdi')`);
+  await click('button', '7 kun');
+  await wait(`${rowCount} === 7`);
+  assert.ok(!(await browser.evaluate(`document.body.textContent.includes('Serverda xatolik yuz berdi')`)));
+  console.log('PASS a failed answer is shown, "Qayta urinish" and the next period replace it');
 
   // 9. Without the cost permission: no menu entry, a clear message, no request.
   await setRole('manager');

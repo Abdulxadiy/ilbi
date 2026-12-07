@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { analyticsApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
@@ -120,7 +120,9 @@ export default function Reports() {
   const problem = periodProblem(dateFrom, dateTo);
   const params = { date_from: dateFrom, date_to: dateTo, currency };
   const tenantId = activeTenant?.id ?? null;
-  const requestKey = JSON.stringify([view, tenantId, dateFrom, dateTo, currency]);
+  // "Qayta urinish" after a failed answer asks again for the same days.
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([view, tenantId, dateFrom, dateTo, currency, attempt]);
 
   useEffect(() => {
     if (!allowed || problem) return undefined;
@@ -208,7 +210,14 @@ export default function Reports() {
         {problem && <div role="alert" style={{ color: 'var(--danger, #b91c1c)', fontSize: 13 }}>{problem}</div>}
       </div>
 
-      {fresh && result.error && <div className="glass-card" role="alert" style={{ padding: 16 }}>{result.error.message}</div>}
+      {fresh && result.error && (
+        <div className="glass-card" role="alert" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>{result.error.message}</span>
+          <button type="button" className="btn btn-secondary" onClick={() => setAttempt(value => value + 1)}>
+            <RefreshCw size={16} /> Qayta urinish
+          </button>
+        </div>
+      )}
       {loading && !report && <div className="glass-card" style={{ padding: 28, textAlign: 'center' }}><IlbiLoader size={40} inline /></div>}
 
       {report && view === 'period' && <PeriodReport report={report} loading={loading} />}
