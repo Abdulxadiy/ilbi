@@ -53,8 +53,9 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
             type=Notification.TYPE_LOW_STOCK_ALERT,
             title=f"⚠️ Kamayib qolgan tovarlar ({count} ta)",
             message=(
-                f"So'nggi 30 kunda 10+ sotilgan va ayni paytda omborda ≤5 dona qolgan {count} ta tovar mavjud: "
-                f"{first_names}. Ombor bo'limida kamchiliklarni ko'rishingiz va tezkor kirim qilishingiz mumkin."
+                f"{count} ta tovar kamayib qolgan (minimal qoldiqqa tushgan yoki so‘nggi 30 kunda 10+ sotilib, "
+                f"≤5 qolgan): {first_names}. Ombor bo‘limida kamchiliklarni, “Ombor tahlili”da buyurtma "
+                f"tavsiyasini ko‘rishingiz mumkin."
             ),
             link="/inventory",
         )

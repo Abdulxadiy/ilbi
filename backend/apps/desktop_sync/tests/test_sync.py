@@ -603,3 +603,26 @@ def test_desktop_public_release_feed_uses_official_cloud_origin():
     fetch.assert_called_once_with(
         "https://ilbi.uz/downloads/releases.json", timeout=(5, 15), allow_redirects=False
     )
+
+
+def test_stock_norms_and_stock_analysis_are_live_only():
+    # Stock norms are not in the desktop replica (its schema signature is fixed), so the norms,
+    # the shortage list that reads them and the warehouse analysis are always read live.
+    from apps.desktop_sync.middleware import LIVE_ONLY_PREFIXES
+
+    for path in [
+        "inventory/deficits/",
+        "inventory/stock-norms/settings/",
+        "inventory/stock-norms/bulk/",
+        "inventory/stock-norms/5/",
+        "analytics/stock/reorder/",
+        "analytics/stock/reorder/export/",
+        "analytics/stock/balance/",
+        "analytics/stock/abc/",
+        "analytics/stock/oos/",
+        "analytics/stock/frozen/",
+        "analytics/stock/unsold/export/",
+    ]:
+        assert path.startswith(LIVE_ONLY_PREFIXES)
+    # The stock list itself stays in the replica, for the register offline.
+    assert not "inventory/stock/".startswith(LIVE_ONLY_PREFIXES)

@@ -109,6 +109,7 @@ def django_db_setup(django_db_setup, django_db_blocker):
             ("apps.inventory.migrations.0016_seed_manage_suppliers_permission", "add_permission"),
             ("apps.inventory.migrations.0019_seed_pay_supplier_permission", "add_permission"),
             ("apps.inventory.migrations.0021_seed_count_stock_permission", "add_permission"),
+            ("apps.inventory.migrations.0023_seed_manage_stock_norms_permission", "add_permission"),
             ("apps.sales.migrations.0002_seed_permissions", "seed_permissions"),
             ("apps.sales.migrations.0024_seed_manage_debt_limit_permission", "add_permission"),
             ("apps.sales.migrations.0027_seed_give_discount_permission", "add_permission"),
