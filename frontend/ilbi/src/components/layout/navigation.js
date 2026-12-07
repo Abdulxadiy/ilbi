@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   FileChartColumn,
   ChartNoAxesCombined,
+  Tags,
 } from 'lucide-react';
 
 
@@ -37,6 +38,12 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     isOwner ||
     userPerms.includes('*') ||
     (userPerms.includes('analytics.view_dashboard') && userPerms.includes('catalog.view_cost_price'));
+  // Prices: the history needs "Mahsulotlarni ko‘rish", revaluation "Mahsulotni tahrirlash".
+  const canSeePrices =
+    isOwner ||
+    userPerms.includes('*') ||
+    userPerms.includes('catalog.view_product') ||
+    userPerms.includes('catalog.change_product');
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -78,6 +85,9 @@ export function getNavigation({ user, isOwner, isAdmin }) {
             keywords: 'tovar mahsulot narx',
             icon: Package,
           },
+          ...(canSeePrices
+            ? [{ to: '/catalog/prices', label: 'Narxlar', keywords: 'qayta baholash narx tarixi ustama foiz yangi narx', icon: Tags }]
+            : []),
           {
             to: '/inventory',
             label: 'Ombor',

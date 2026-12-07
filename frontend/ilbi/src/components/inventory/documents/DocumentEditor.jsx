@@ -16,10 +16,12 @@ import { amountsText, paymentBadge, remainingTotals } from '../suppliers/supplie
 import DocumentPrintSheet from './DocumentPrintSheet';
 import VariantSearchBox from './VariantSearchBox';
 import {
-  KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, isPlainLineOf, lineCostTotal,
-  lineFromServer, lineFromVariant, linePayload, lineProblems, moneyText, totalsText, withLastCost,
+  KINDS, REASONS, STATUSES, addVariant, decimalInput, documentPath, editorSnapshot, editorTotals, hasNewPrices, isPlainLineOf,
+  lineCostTotal, lineFromServer, lineFromVariant, linePayload, lineProblems, lineSalePrice, moneyText, totalsText, withLastCost,
 } from './documentModel';
 import { usePermission } from './usePermission';
+import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
+import '../../prices/Prices.css';
 
 const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '' };
 const PRINT_ID = 'printable-warehouse-document';
@@ -36,6 +38,37 @@ function headerFromServer(document) {
 
 function newKey() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+const NEW_PRICE_LABELS = { price_recommended: 'sotuv narxi', price_min: 'minimal narx', price_partner: 'hamkor narxi' };
+
+/**
+ * An intake line's new sale price (F-13): typed here, set on the product when the document is
+ * completed. Empty keeps the product's price; the current one is shown under the box.
+ */
+function NewPriceCell({ line, field, editable, showCost, onChange }) {
+  const current = field === 'price_recommended' ? line.salePrice : line.currentPrices?.[field];
+  const typed = line.newPrices?.[field] ?? '';
+  const markup = showCost && field === 'price_recommended' ? markupPercent(lineSalePrice(line), line.costPrice) : null;
+  return (
+    <td style={{ whiteSpace: 'nowrap' }}>
+      {editable ? (
+        <input className="input-field price-input" inputMode="decimal" value={typed} data-edited={typed !== '' || undefined}
+          placeholder={current != null ? formatNumber(current) : '0'}
+          aria-label={`${line.productName}: yangi ${NEW_PRICE_LABELS[field]}`}
+          onChange={event => onChange(decimalInput(event.target.value))} />
+      ) : (
+        <span>{typed !== '' ? changeText(current, typed, line.currency) : priceText(current, line.currency)}</span>
+      )}
+      {editable && <div className="price-was">{typed !== '' ? 'hozir ' : ''}{priceText(current, line.currency)}</div>}
+      {!editable && typed !== '' && <div className="price-was">yangi narx</div>}
+      {markup !== null && (
+        <div className="price-markup" data-tone={markup < 0 ? 'danger' : 'ok'} title="Kirim narxiga nisbatan ustama">
+          ustama {markupText(lineSalePrice(line), line.costPrice)}
+        </div>
+      )}
+    </td>
+  );
 }
 
 function StatusBadge({ status }) {
@@ -202,6 +235,10 @@ export default function DocumentEditor({ documentId, newKind }) {
   const showSupplier = can('inventory.view_supplier') && kind !== 'write_off';
   const canManageSuppliers = can('inventory.manage_suppliers');
   const canPay = showCost && showSupplier && can('inventory.pay_supplier');
+  // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
+  const canPrice = can('catalog.change_product');
+  const [allPrices, setAllPrices] = useState(false);
+  const [markupRule, setMarkupRule] = useState({ percent: '', step: '0' });
 
   const applyDocument = useCallback(data => {
     const nextHeader = headerFromServer(data);
@@ -258,10 +295,35 @@ export default function DocumentEditor({ documentId, newKind }) {
   }, [dirty, editable]);
 
   const totals = useMemo(() => editorTotals(lines, kind), [lines, kind]);
+  const priceColumns = kind === 'intake' && (canPrice || lines.some(hasNewPrices));
+  const morePrices = priceColumns && (allPrices || lines.some(line => line.newPrices?.price_min || line.newPrices?.price_partner));
+  const pricesEditable = editable && canPrice;
+  const roundingCurrency = lines[0]?.currency || 'UZS';
 
   const updateLine = (key, field, value) => {
     setLines(current => current.map(line => (line.key === key ? { ...line, [field]: value } : line)));
     setProblemKeys(current => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); return next; });
+  };
+  const updatePrice = (key, field, value) => {
+    setLines(current => current.map(line => (line.key === key ? { ...line, newPrices: { ...line.newPrices, [field]: value } } : line)));
+    setProblemKeys(current => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); return next; });
+  };
+  // The markup tool: every line with a purchase price gets cost + percent as its new sale price.
+  const applyMarkup = () => {
+    const percent = numberInput(markupRule.percent, { signed: true });
+    if (percent === '' || percent === '-' || !Number.isFinite(Number(percent))) { toast.error('Ustama foizini kiriting.'); return; }
+    let priced = 0;
+    // The rounding steps are in the first line's currency; a line in the other currency is not rounded.
+    const next = lines.map(line => {
+      const step = line.currency === roundingCurrency ? markupRule.step : '0';
+      const price = line.costPrice !== '' ? priceFromMarkup(line.costPrice, percent, step) : '';
+      if (price === '') return line;
+      priced += 1;
+      return { ...line, newPrices: { ...line.newPrices, price_recommended: price } };
+    });
+    setLines(next);
+    if (priced) toast.success(`${priced} ta qatorga sotuv narxi hisoblandi. Hujjat yakunlanganda tovar narxi o‘zgaradi.`);
+    if (priced < lines.length) toast.error(`${lines.length - priced} ta qatorda kirim narxi yo‘q: sotuv narxi hisoblanmadi.`);
   };
   const removeLine = key => setLines(current => current.filter(line => line.key !== key));
   const pickVariant = (variant, { scanned = false } = {}) => {
@@ -285,11 +347,13 @@ export default function DocumentEditor({ documentId, newKind }) {
     invoice_date: header.invoiceDate || null,
     payment_due_on: kind === 'intake' && showSupplier ? (header.paymentDueOn || null) : undefined,
     note: header.note.trim(),
-    lines: lines.map(line => linePayload(line, kind)),
+    lines: lines.map(line => linePayload(line, kind, { prices: canPrice })),
   });
 
   const report = problems => {
     setProblemKeys(new Set(problems.map(problem => problem.key).filter(Boolean)));
+    // A minimum above the new sale price is fixed in the minimum column: show it.
+    if (problems.some(problem => problem.field === 'priceMin')) setAllPrices(true);
     toast.error(problems[0].message);
   };
 
@@ -523,6 +587,28 @@ export default function DocumentEditor({ documentId, newKind }) {
         {editable && (
           <div style={{ padding: 14, borderBottom: '1px solid var(--border-color, rgba(148,163,184,0.25))' }}>
             <VariantSearchBox onPick={pickVariant} autoFocus={!documentId} />
+            {kind === 'intake' && pricesEditable && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }} data-testid="intake-price-tools">
+                {showCost && (
+                  <>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Sotuv narxi = kirim narxi +</span>
+                    <input className="input-field" inputMode="decimal" style={{ width: 80, padding: '6px 8px' }} value={markupRule.percent}
+                      aria-label="Ustama foizi" placeholder="25" onChange={event => setMarkupRule({ ...markupRule, percent: event.target.value })} />
+                    <span style={{ fontSize: 13 }}>%</span>
+                    <div style={{ minWidth: 170 }}>
+                      <CustomSelect value={markupRule.step} onChange={value => setMarkupRule({ ...markupRule, step: String(value) })} fullWidth
+                        aria-label="Yaxlitlash" options={(ROUNDING[roundingCurrency] || ROUNDING.UZS).map(option => ({ ...option, label: option.value === '0' ? option.label : `${option.label}, yuqoriga` }))} />
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={applyMarkup} disabled={!lines.length}>Hisoblash</button>
+                  </>
+                )}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginLeft: 'auto' }}>
+                  <input type="checkbox" checked={morePrices} onChange={event => setAllPrices(event.target.checked)}
+                    disabled={lines.some(line => line.newPrices?.price_min || line.newPrices?.price_partner)} />
+                  Minimal va hamkor narxini ham yozish
+                </label>
+              </div>
+            )}
           </div>
         )}
         <div className="table-responsive">
@@ -534,6 +620,9 @@ export default function DocumentEditor({ documentId, newKind }) {
                 {editable && <th>Omborda</th>}
                 <th>Miqdor</th>
                 {kind === 'intake' && showCost && <th>Kirim narxi</th>}
+                {priceColumns && <th>Sotuv narxi</th>}
+                {morePrices && <th>Minimal narx</th>}
+                {morePrices && <th>Hamkor narxi</th>}
                 {kind === 'intake' && <th>Partiya kodi</th>}
                 {kind === 'intake' && <th>Yaroqlilik</th>}
                 {out && <th>Partiya</th>}
@@ -545,7 +634,7 @@ export default function DocumentEditor({ documentId, newKind }) {
             </thead>
             <tbody>
               {!lines.length && (
-                <tr><td colSpan={12} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                <tr><td colSpan={15} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
                   {editable ? 'Tovarni qidiring yoki shtrix-kodini skanerlang.' : 'Qatorlar yo‘q.'}
                 </td></tr>
               )}
@@ -582,6 +671,18 @@ export default function DocumentEditor({ documentId, newKind }) {
                             onChange={event => updateLine(line.key, 'costPrice', decimalInput(event.target.value))} />
                         ) : (line.costPrice ? moneyText(Math.round(Number(line.costPrice) * 100), line.currency) : '—')}
                       </td>
+                    )}
+                    {priceColumns && (
+                      <NewPriceCell line={line} field="price_recommended" editable={pricesEditable} showCost={showCost}
+                        onChange={value => updatePrice(line.key, 'price_recommended', value)} />
+                    )}
+                    {morePrices && (
+                      <NewPriceCell line={line} field="price_min" editable={pricesEditable} showCost={false}
+                        onChange={value => updatePrice(line.key, 'price_min', value)} />
+                    )}
+                    {morePrices && (
+                      <NewPriceCell line={line} field="price_partner" editable={pricesEditable} showCost={false}
+                        onChange={value => updatePrice(line.key, 'price_partner', value)} />
                     )}
                     {kind === 'intake' && (
                       <td>

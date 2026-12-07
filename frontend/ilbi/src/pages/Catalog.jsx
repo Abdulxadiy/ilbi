@@ -23,7 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { catalogApi, inventoryApi, resolveMediaUrl } from '../api/client';
 import { localStore } from '../utils/brandStorage.js';
 import { useToast } from '../context/ToastContext';
@@ -2214,11 +2214,18 @@ export default function Catalog() {
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            {selectedVariant?.id && (
+              <Link to={`/catalog/prices?bolim=tarix&variant=${selectedVariant.id}`} style={{ marginRight: 'auto', fontSize: 13.5 }}
+                onClick={() => setEditPriceModalOpen(false)}>
+                Narx tarixi
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setEditPriceModalOpen(false)}
               className="btn btn-secondary"
+              style={{ marginLeft: 'auto' }}
             >
               Bekor Qilish
             </button>

@@ -593,6 +593,13 @@ export const stockAnalysisApi = {
   saveSettings: data => request('/inventory/stock-norms/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
+// Sale prices (F-13): the revaluation table, saving it, and the history of every change.
+export const pricesApi = {
+  table: (params = {}, options = {}) => request(`/catalog/prices/?${queryString(params)}`, options),
+  revalue: data => request('/catalog/prices/revalue/', { method: 'POST', body: JSON.stringify(data) }),
+  history: (params = {}, options = {}) => request(`/catalog/prices/history/?${queryString(params)}`, options),
+};
+
 export const tenantApi = {
   getEmployeePermissions: (tenantId) => request(`/tenants/${tenantId}/employees/permissions/`),
   getMyTenants: () => request('/tenants/my/'),

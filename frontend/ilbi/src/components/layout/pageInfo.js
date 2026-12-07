@@ -40,6 +40,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Mahsulotlar katalogi',
         subtitle: 'Barcha tovarlar, narxlar va rasmlar',
       };
+    case '/catalog/prices':
+      return {
+        title: 'Narxlar',
+        subtitle: 'Qayta baholash: ko‘p tovar narxini birdan o‘zgartirish, va har bir narx o‘zgarishi tarixi',
+      };
     case '/inventory':
       return {
         title: 'Ombor',

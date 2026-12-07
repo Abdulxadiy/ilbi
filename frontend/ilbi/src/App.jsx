@@ -22,6 +22,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const POS = lazy(() => import('./pages/POS'));
 const Catalog = lazy(() => import('./pages/Catalog'));
+const Prices = lazy(() => import('./pages/Prices'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
@@ -151,6 +152,7 @@ export default function App() {
                   <Route path="accounts" element={<RoleProtectedRoute allowedRoles={['platform_admin']}><PlatformAccounts /></RoleProtectedRoute>} />
                   <Route path="pos" element={<ShopRoute><POS /></ShopRoute>} />
                   <Route path="catalog" element={<ShopRoute><Catalog /></ShopRoute>} />
+                  <Route path="catalog/prices" element={<ShopRoute><Prices /></ShopRoute>} />
                   <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />
                   <Route path="inventory/documents" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/new/:kind" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
