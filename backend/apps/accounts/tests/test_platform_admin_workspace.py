@@ -60,6 +60,7 @@ def recovery(user, **overrides):
     "path",
     [
         "/platform/overview/",
+        "/platform/centre/",
         "/platform/accounts/",
         "/platform/accounts/1/identity/",
         "/support/settings/telegram/",
@@ -327,3 +328,76 @@ def test_concurrent_registration_conflict_is_controlled(settings):
         results = list(pool.map(register, ["+998900001111", "+998900002222"]))
     assert sorted(results) == [200, 400]
     assert TelegramContact.objects.filter(chat_id="777000").count() == 1
+
+
+@pytest.fixture
+def quiet_day(monkeypatch):
+    """The hourly counters and the last health result live in a cache other tests also write."""
+    from apps.accounts.services import platform_centre
+    from apps.platform_alerts.recipients import alert_cache
+    from apps.platform_alerts.summary import LAST_HEALTH_KEY
+
+    alert_cache().delete(LAST_HEALTH_KEY)
+    monkeypatch.setattr(platform_centre, "_day", lambda now: {"errors": 0, "task_failures": 0, "telegram_failures": 0})
+    yield
+    alert_cache().delete(LAST_HEALTH_KEY)
+
+
+def test_control_centre_shows_state_and_what_waits(admin, quiet_day):
+    """Counts and states only; a failing check, a failed backup and waiting work come first."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.accounts.models import AuthSession
+    from apps.platform_alerts import backups
+    from apps.platform_alerts.models import PlatformAlertState
+    from apps.platform_alerts.recipients import alert_cache
+    from apps.platform_alerts.summary import LAST_HEALTH_KEY
+
+    TenantFactory()
+    Conversation.objects.create(guest_hash="a" * 64, name="Private", subject="Secret subject", language="uz")
+    now = timezone.now()
+    owner = StaffFactory(role="owner")
+    for index, (user, client, ended, reason) in enumerate(
+        [
+            (admin, AuthSession.CLIENT_WEB, None, ""),
+            (owner, AuthSession.CLIENT_WEB, None, ""),
+            (owner, AuthSession.CLIENT_APP, None, ""),
+            (owner, AuthSession.CLIENT_WEB, now, AuthSession.END_IDLE),
+        ]
+    ):
+        AuthSession.objects.create(
+            session_id=f"centre-{index}", user=user, client=client, token_version=user.token_version,
+            expires_at=now + timedelta(hours=1), ended_at=ended, end_reason=reason,
+        )
+    alert_cache().set(
+        LAST_HEALTH_KEY,
+        {"at": now.isoformat(), "checks": {"database": {"ok": True, "detail": ""}, "disk": {"ok": False, "detail": "3% bo‘sh"}}},
+    )
+    PlatformAlertState.objects.update_or_create(
+        key=backups.LAST_KEY, defaults={"value": {"status": "failed", "at": now.isoformat(), "detail": "disk to‘ldi"}}
+    )
+
+    response = client_for(admin).get("/api/v1/platform/centre/")
+
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "no-store"
+    data = response.data
+    assert data["counts"]["tenants"] == 1 and data["counts"]["support_waiting"] == 1
+    assert data["sessions"]["web"] == 2 and data["sessions"]["app"] == 1 and data["sessions"]["desktop"] == 0
+    assert data["sessions"]["administrators"] == 1 and data["sessions"]["idle_ended_24h"] == 1
+    assert data["policy"] == {"web_idle_minutes": 120, "admin_idle_minutes": 30, "access_minutes": 10}
+    assert [row["name"] for row in data["health"]["checks"]] == ["database", "disk"]
+    keys = [row["key"] for row in data["attention"]]
+    assert keys == ["health:disk", "backup", "support"]
+    assert data["attention"][0]["level"] == "danger" and data["attention"][0]["detail"] == "3% bo‘sh"
+    assert data["attention"][2]["to"] == "/support"
+    assert "Secret subject" not in str(data)
+
+
+def test_control_centre_is_calm_when_nothing_waits(admin, quiet_day):
+    data = client_for(admin).get("/api/v1/platform/centre/").data
+    assert data["attention"] == []
+    assert data["health"]["checks"] == [] and data["health"]["at"] is None
+    assert data["backup"]["last"] is None

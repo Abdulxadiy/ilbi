@@ -31,6 +31,7 @@ from .views.platform_views import (
     PlatformAccountStatusView,
     PlatformAccountsView,
     PlatformIdentityView,
+    PlatformCentreView,
     PlatformOverviewView,
     PlatformSupportUnreadView,
 )
@@ -40,6 +41,7 @@ urlpatterns = [
     path('auth/push/revoke/', PushRevokeView.as_view(), name='push-installation-revoke'),
     path('platform/support-unread/', PlatformSupportUnreadView.as_view()),
     path('platform/overview/', PlatformOverviewView.as_view()),
+    path('platform/centre/', PlatformCentreView.as_view()),
     path('platform/alerts/settings/', PlatformAlertSettingsView.as_view()),
     path('platform/alerts/test/', PlatformAlertTestView.as_view()),
     path('platform/accounts/', PlatformAccountsView.as_view()),

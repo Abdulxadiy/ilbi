@@ -127,6 +127,23 @@ export function installAuthFixture({ saved = true, legacy = false, profileFailur
     if (path.includes('/counterparties/')) return json({ results: [], count: 0 });
     if (path === '/api/v1/platform/support-unread/') return json({ unread: 0 });
     if (path === '/api/v1/platform/overview/') return json({ counts: {}, activity: [] });
+    if (path === '/api/v1/platform/centre/') return json({
+      version: '1.17.1', attention: [
+        { level: 'danger', key: 'health:disk', title: 'Disk joyi: muammo', detail: '3% bo‘sh', to: '' },
+        { level: 'warning', key: 'support', title: '2 ta murojaat javob kutmoqda', detail: '', to: '/support' },
+      ],
+      counts: { tenants: 12, active_tenants: 10, paused_tenants: 1, new_tenants: 2, accounts: 32, blocked_accounts: 2, receipts: 418, support_waiting: 2, support_active: 4, seller_pending: 1 },
+      health: { enabled: true, at: '2026-12-07T09:55:00Z', checks: [
+        { name: 'database', label: 'Ma’lumotlar bazasi', ok: true, detail: '' },
+        { name: 'site', label: 'Sayt va API', ok: null, detail: '' },
+        { name: 'disk', label: 'Disk joyi', ok: false, detail: '3% bo‘sh' },
+      ] },
+      backup: { last: null, last_ok: null, drill: null, stale_hours: 26 },
+      last_24_hours: { errors: 0, task_failures: 1, telegram_failures: null },
+      sessions: { web: 7, app: 5, desktop: 3, administrators: 1, opened_24h: 19, idle_ended_24h: 4, ended_by_admin_24h: 0 },
+      policy: { web_idle_minutes: 120, admin_idle_minutes: 30, access_minutes: 10 },
+      telegram_configured: true, activity: [],
+    });
     if (path === '/api/v1/docs/') return json({ documents: [] });
     if (path === '/api/v1/support/metadata/') return json({ phone: '', telegram_username: '', languages: ['uz'] });
     if (path === '/api/v1/support/guest/') return json({ results: guestHistory && options.headers?.['X-Support-Token'] === 'a'.repeat(64) ? [{ ...conversation, id: 'guest-chat' }] : [], unread_total: 0 });

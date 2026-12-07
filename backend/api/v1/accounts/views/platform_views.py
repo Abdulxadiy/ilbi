@@ -269,6 +269,33 @@ class PlatformSupportUnreadView(APIView):
         return Response({"unread": unread})
 
 
+class PlatformCentreView(APIView):
+    """The control centre: server state, backup, the last day, sign-ins and what waits."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        from apps.accounts.services import platform_centre
+
+        data = platform_centre.build(request.user)
+        recent = AuditLog.objects.select_related("actor").order_by("-created_at", "-pk")[:8]
+        data["telegram_configured"] = bool(current_bot_id())
+        data["activity"] = [
+            {
+                "id": row.pk,
+                "action": row.get_action_display(),
+                "actor": row.actor.get_full_name() if row.actor else "Tizim",
+                "description": row.description,
+                "created_at": row.created_at,
+            }
+            for row in recent
+        ]
+        response = Response(data)
+        response["Cache-Control"] = "no-store"
+        return response
+
+
 class PlatformOverviewView(APIView):
     permission_classes = [IsPlatformAdmin]
 

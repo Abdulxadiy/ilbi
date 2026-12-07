@@ -99,7 +99,35 @@ try {
   console.log('PASS the profile shows the administrator’s scope, not "attached to no shop"');
   await release(profile);
 
-  // 6. A shop owner keeps every one of these.
+  // 6. The control centre: what waits comes first, then the server, the backup, the sign-ins and every area.
+  const centre = await open('/dashboard');
+  await wait(centre, 'Boolean(document.querySelector("[data-attention-item]"))');
+  assert.deepEqual(await centre.evaluate('[...document.querySelectorAll("[data-attention-item]")].map(node => node.dataset.attentionItem)'), ['health:disk', 'support']);
+  assert.equal(await centre.evaluate('document.querySelector("[data-attention-item=support]").getAttribute("href")'), '/support');
+  assert.equal(await centre.evaluate('document.querySelector("[data-attention-item=\\"health:disk\\"]").tagName'), 'DIV', 'A problem with no page of its own is not a link');
+  assert.equal(await centre.evaluate('document.querySelector("[data-check=disk]").classList.contains("centre-bad")'), true);
+  assert.equal(await centre.evaluate('document.querySelector("[data-check=site]").innerText.includes("bu serverda tekshirilmaydi")'), true);
+  assert.equal(await centre.evaluate('document.querySelector("[data-centre-backup]").innerText.includes("Hali zaxira natijasi kelmagan")'), true);
+  const security = await centre.evaluate('document.querySelector("[data-centre-security]").innerText');
+  for (const part of ['7 brauzer', '5 mobil ilova', '3 kompyuter ilovasi', '120 daqiqa', '30 daqiqa']) assert.ok(security.replace(/\s+/g, ' ').includes(part), part);
+  assert.equal(await centre.evaluate('document.querySelector("[data-centre-health]").innerText.replace(/\\s+/g, " ").includes("— yetkazilmagan Telegram xabari")'), true, 'An unknown counter is a dash, not a zero');
+  assert.deepEqual(await centre.evaluate('[...document.querySelectorAll("[data-centre-areas] a")].map(node => node.getAttribute("href"))'),
+    ['/accounts', '/tenants', '/seller-profiles/review', '/employees', '/support', '/services', '/history', '/audit', '/docs']);
+  assert.equal(await says(centre, 'v1.17.1'), true);
+  assert.equal(await visited(centre, '/platform/overview/'), false);
+  if (process.env.ADMIN_SHOTS) {
+    const { writeFile } = await import('node:fs/promises');
+    await delay(400);
+    const shot = await centre.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    await writeFile(`${process.env.ADMIN_SHOTS}/boshqaruv-markazi.png`, Buffer.from(shot.data, 'base64'));
+  }
+  await centre.resize(390, 850);
+  await delay(250);
+  assert.equal(await centre.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'The control centre fits a phone');
+  console.log('PASS the control centre lists what waits first, then server checks, backup, sign-ins by app and every management area; it fits a phone');
+  await release(centre);
+
+  // 7. A shop owner keeps every one of these.
   const owner = await open('/profile', { role: 'owner' });
   await wait(owner, 'Boolean(document.querySelector(".support-launcher"))');
   assert.equal(await has(owner, '.sidebar a[href="/download"]'), true);
