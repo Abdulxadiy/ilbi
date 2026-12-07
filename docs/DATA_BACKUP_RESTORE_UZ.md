@@ -1,8 +1,8 @@
 # Ma’lumotlarni zaxiralash va qayta tiklash
 
-Yangilangan: **2026-10-19**.
+Yangilangan: **2026-12-07** (v1.16.0: kunlik zaxira).
 
-Vosita sun’iy ma’lumotlarda tekshirilgan. 2026-10-19 kuni Lightsail’dagi yangi production bazasi ham nusxalandi, alohida tarmoqsiz PostgreSQL konteyneriga tiklanib tekshirildi va sinov resurslari tozalandi. Dastlabki shifrlangan arxiv hamda tiklash kalitining alohida nusxalari Arch kompyuterida saqlandi. Kunlik jadval va keyingi arxivlarni avtomatik tashqi uzatish hali yoqilmagan. Amaldagi server buyruqlari va CI/CD holati [ops/README.md](../ops/README.md)da.
+Vosita sun’iy ma’lumotlarda tekshirilgan. 2026-10-19 kuni Lightsail’dagi yangi production bazasi ham nusxalandi, alohida tarmoqsiz PostgreSQL konteyneriga tiklanib tekshirildi va sinov resurslari tozalandi. Dastlabki arxiv va kalitning Arch kompyuteridagi nusxalari o‘sha kompyuter qayta o‘rnatilganda yo‘qolgan. v1.16.0 dan nusxa har kecha avtomatik olinadi, eskilari tartib bilan o‘chiriladi, `BACKUP_S3_*` secretlari bo‘lsa serverdan tashqariga ko‘chiriladi va har oy tiklash sinovi o‘tkaziladi: [ops/README.md](../ops/README.md), "Kunlik zaxira". Amaldagi server buyruqlari va CI/CD holati ham o‘sha yerda.
 
 ## Nima saqlanadi?
 
@@ -78,7 +78,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml start ilbi 
 
 Media to‘xtatilgan konteynerdan olinadi; Docker buni qo‘llaydi. Symlink, hardlink va maxsus faylli arxivlar xavfsizlik sabab rad etiladi. [Docker: container cp](https://docs.docker.com/reference/cli/docker/container/cp/).
 
-Muvaffaqiyatda JSON javob `archive`, `sha256`, `files`, `created_at`ni beradi. Yangi nusxa shifrdan qayta ochilib tekshirilgandan keyingina yakuniy nom bilan chiqariladi. Xatoda qisman fayl tayyor nusxa deb ko‘rsatilmaydi; shu katalogga parallel nusxa olish bloklanadi. Oldingi nusxalar ustidan yozilmaydi va avtomatik o‘chirilmaydi.
+Muvaffaqiyatda JSON javob `archive`, `sha256`, `files`, `created_at`ni beradi. Yangi nusxa shifrdan qayta ochilib tekshirilgandan keyingina yakuniy nom bilan chiqariladi. Xatoda qisman fayl tayyor nusxa deb ko‘rsatilmaydi; shu katalogga parallel nusxa olish bloklanadi. Oldingi nusxalar ustidan yozilmaydi. Bu vositaning o‘zi eski nusxalarni o‘chirmaydi: kechki ish buni [`ops/backup_retention.py`](../ops/backup_retention.py) bilan qiladi (48 soat, 7 kun, 5 hafta, 6 oy).
 
 ## Nusxani tekshirish
 
@@ -123,8 +123,8 @@ Arxivni ochish limiti odatda **100 GiB va 100 000 yozuv**. `verify`/`restore` uc
 
 Quyidagilarni serverni ishga tushirishda alohida hal qilish zarur:
 
-1. **Boshqa serverdagi nusxa.** Shu serverdagi yagona arxiv server diski yo‘qolsa yordam bermaydi. Dastlabki nusxa Arch kompyuteriga ko‘chirilib, yana tekshirildi. Keyingi arxivlarni ham alohida qurilmaga uzatish, saqlash muddati va muntazam tiklash sinovi kerak; bu uzatish hali avtomatik emas.
-2. **Jadval va saqlash muddati.** Qachon nusxa olinishi, qancha kun saqlanishi, disk to‘lishi va xatoni kim kuzatishi belgilanadi. Hozir timer ham, eski nusxalarni o‘chirish ham yoqilmagan. Uzluksiz WAL/PITR tiklash bu vositada yo‘q; oxirgi nusxadan keyingi yozuvlar unda bo‘lmaydi.
+1. **Boshqa joydagi nusxa.** Shu serverdagi arxivlar server diski yo‘qolsa yordam bermaydi. v1.16.0 dan kechki ish har nusxani S3-mos saqlash joyiga (Cloudflare R2, Backblaze B2, Lightsail bucket) ko‘chiradi va o‘sha yerda ham eski nusxalarni shu tartibda o‘chiradi, lekin faqat `BACKUP_S3_*` secretlari qo‘shilgandan keyin. Qo‘shilmaguncha saytdagi zaxira holati va GitHub ogohlantirishi "sozlanmagan" deydi.
+2. **Jadval va saqlash muddati.** Har kecha 03:37 (Toshkent), saqlash 48 soat + 7 kunlik + 5 haftalik + 6 oylik. Xato, 26 soat jimlik, tashqi nusxa xatosi va oylik tiklash sinovi natijasi administrator Telegramiga boradi; disk joyi kunlik hisobotda va 5 daqiqalik holat tekshiruvida. Uzluksiz WAL/PITR tiklash bu vositada yo‘q: eng yomon holatda oxirgi kechki nusxadan keyingi bir kunlik yozuvlar yo‘qoladi.
 3. **Maxfiy server sozlamalari.** Haqiqiy `.env.production`lar, TLS xususiy kaliti, tashqi xizmat kalitlari va parol menejeri arxivga avtomatik qo‘shilmaydi. Ularning alohida himoyalangan tiklash nusxasi kerak. Nusxa vaqtida ishlagan aniq kod commit/release va image versiyalarini ham saqlang; manifestdagi dastur versiyasi buning to‘liq o‘rnini bosmaydi.
 4. **Qo‘shimcha bazalar va storage.** Vosita sozlangan bitta DBni oladi, serverning barcha bazalarini yoki global rollarini emas. Real ishlatiladigan qo‘shimcha baza bo‘lsa alohida nusxalanadi. `init-db.sql`dagi legacy `shop_db` o‘chirilmaydi. MinIO/S3 ishlatilsa bucket zaxirasi qo‘shilmaguncha bu usul yetarli emas.
 5. **Qayta ishga tushirish.** Redis/OTP/cache va Celery navbati nusxalanmaydi; statik fayllar builddan qayta olinadi. Avariyadan keyin tugallanmagan vazifalar va tashqi to‘lov/fiskal operatsiyalar holati solishtiriladi. Aniq ilova versiyasi bilan migratsiya, kirish, savdo/qarz va rasm sinovi o‘tkazilgach trafik qaytariladi.
@@ -138,3 +138,5 @@ python3 -m unittest discover -s tests/deployment -p 'test_data_backup.py' -v
 ```
 
 Sinovlar yangi, tarmoqsiz konteynerlardan foydalanadi; amaldagi ilova bazasini o‘qimaydi va o‘zgartirmaydi. O‘z sinov konteynerlari va volumelarini yakunda tozalaydi. Ushbu lokal dalil haqiqiy serverdagi zaxira jadvali yoki tashqi nusxa ishlayotganini anglatmaydi.
+
+[`tests/deployment/test_backup_schedule.py`](../tests/deployment/test_backup_schedule.py) (CI’da) saqlash tartibini, kechki skriptning xato va band holatlarini (yozuvchi xizmatlar qayta yoqiladi, hech narsa o‘chirilmaydi), natija hisobotini, tiklash sinovining tozalashini va workflow jadvalini soxta `docker`/`python3` bilan tekshiradi. Natija platformaga yozilishi va administrator xabarlari `backend/apps/platform_alerts/tests/test_backups.py`da.
