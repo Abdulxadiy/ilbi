@@ -79,7 +79,7 @@ try {
   await click('dialog[open] [data-testid="payment-mixed"]', 'Aralash');
   await wait(`Boolean(document.querySelector('dialog[open] [data-testid="mixed-payment"]'))`);
   assert.equal(await browser.evaluate(`document.querySelector('dialog[open] [data-testid="payment-mixed"]').getAttribute('aria-pressed')`), 'true');
-  assert.match(await left(), /Taqsimlandi: 0 \/ 80 000 UZS Naqd, karta yoki nasiya summasini kiriting\./);
+  assert.match(await left(), /Taqsimlandi: 0 \/ 80 000 UZS Naqd, karta, nasiya yoki bonus summasini kiriting\./);
   await type('Karta qismi', '30000');
   await wait(`${plain(`document.querySelector('dialog[open] [data-testid="mixed-payment-left"]')?.innerText`)}.includes('Yana 50000')`);
   await click('dialog[open] button', 'Qolganini naqdga');

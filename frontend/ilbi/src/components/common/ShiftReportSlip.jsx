@@ -227,6 +227,12 @@ export default function ShiftReportSlip({
             <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(report.promotion_uzs, report.promotion_usd)}</strong>
           </div>
         )}
+        {(Number(report.bonus_uzs || 0) > 0 || Number(report.bonus_usd || 0) > 0) && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ color: '#444444' }}>Bonus bilan to‘landi:</span>
+            <strong style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatDual(report.bonus_uzs, report.bonus_usd)}</strong>
+          </div>
+        )}
       </div>
 
       {/* Section 2: Qo'shimcha Kirimlar (agar mavjud bo'lsa) */}

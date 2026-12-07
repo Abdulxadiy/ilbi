@@ -16,6 +16,7 @@ import {
   FileText,
   BadgePercent,
   Gift,
+  Sparkles,
 } from 'lucide-react';
 import IlbiLogo from './IlbiLogo';
 import { useAuth } from '../../hooks/useAuth';
@@ -68,6 +69,10 @@ export default function ZReportModernView({
   // F-11: what promotions took off them, the same way.
   const promotionUzs = Number(report.promotion_uzs || 0);
   const promotionUsd = Number(report.promotion_usd || 0);
+  // F-10: what the shift's receipts were paid with in bonus points. Goods were sold, but
+  // this money never reached the drawer, so it is not counted in the cash expected.
+  const bonusUzs = Number(report.bonus_uzs || 0);
+  const bonusUsd = Number(report.bonus_usd || 0);
 
   // Voids recorded in this shift: card money paid back, and debt sales cancelled.
   const voidRows = [
@@ -439,6 +444,15 @@ export default function ZReportModernView({
                 <span>Aksiyalar (savdodan ayrilgan):</span>
               </span>
               <strong style={{ color: 'var(--accent-emerald)' }}>{formatDualLine(promotionUzs, promotionUsd)}</strong>
+            </div>
+          )}
+          {(bonusUzs > 0 || bonusUsd > 0) && (
+            <div data-testid="z-report-bonus" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={13} />
+                <span>Bonus bilan to‘landi:</span>
+              </span>
+              <strong style={{ color: 'var(--accent-emerald)' }}>{formatDualLine(bonusUzs, bonusUsd)}</strong>
             </div>
           )}
           {voidRows.map(([label, Icon, uzs, usd]) => (

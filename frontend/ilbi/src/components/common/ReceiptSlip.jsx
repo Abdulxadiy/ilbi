@@ -10,6 +10,7 @@ import { receiptShareURL } from '../../utils/documentShare';
 import { formatNumber, formatUSD, formatDateTimeSeconds } from '../../utils/displayFormat';
 import { lineDeductions, receiptDeductions } from '../../utils/promotions.js';
 import { paymentParts } from '../../utils/paymentLabels.js';
+import { saleBonus } from '../../utils/bonus.js';
 
 /**
  * High-resolution QR Code generator optimized for thermal printer heads (203 DPI)
@@ -448,6 +449,7 @@ export default function ReceiptSlip({
         const totalAmount = Number(sale?.total_amount || 0);
         const deductions = receiptDeductions(sale);
         const saleDiscount = deductions?.discount || null;
+        const bonus = saleBonus(sale);
         const identity = savedReceiptIdentity(sale, { store, cashier });
         const counterparty = identity.customer;
 
@@ -539,6 +541,19 @@ export default function ReceiptSlip({
                   <span style={{ fontWeight: 600 }}>{formatMoney(part.amount, cur)}</span>
                 </div>
               ))}
+              {/* F-10: what the receipt earned the customer, and what their card holds now. */}
+              {bonus && bonus.earned > 0 && (
+                <div data-testid="receipt-bonus-earned" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <span>Bonus yig‘ildi{bonus.percent ? ` (${bonus.percent}%)` : ''}:</span>
+                  <span style={{ fontWeight: 700 }}>{formatMoney(bonus.earned, cur)}</span>
+                </div>
+              )}
+              {bonus && (
+                <div data-testid="receipt-bonus-balance" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <span>Bonus qoldiq:</span>
+                  <span style={{ fontWeight: 600 }}>{formatMoney(bonus.balanceAfter, cur)}</span>
+                </div>
+              )}
             </div>
 
             {/* Separator */}

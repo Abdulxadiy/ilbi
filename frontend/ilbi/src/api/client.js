@@ -1043,6 +1043,18 @@ export const salesApi = {
   deletePromotion: (id) => request(`/sales/promotions/${id}/`, { method: 'DELETE' }),
   getTillPromotions: (options = {}) => request('/sales/pos-promotions/', options),
   quotePromotions: (items, options = {}) => request(`/sales/pos-promotions/quote/?${queryString({ items })}`, options),
+  // Bonus points (F-10). Balances live in the cloud only, so the desktop forwards the whole
+  // prefix live and a receipt paid with points is rung up live.
+  getBonusRules: (options = {}) => request('/sales/bonus/rules/', options),
+  createBonusRule: (data) => request('/sales/bonus/rules/', { method: 'POST', body: JSON.stringify(data) }),
+  updateBonusRule: (id, data) => request(`/sales/bonus/rules/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteBonusRule: (id) => request(`/sales/bonus/rules/${id}/`, { method: 'DELETE' }),
+  updateBonusSettings: (data) => request('/sales/bonus/settings/', { method: 'PATCH', body: JSON.stringify(data) }),
+  getBonusReport: (params = {}, options = {}) => request(`/sales/bonus/report/?${queryString(params)}`, options),
+  exportBonusReport: (params = {}) => request(`/sales/bonus/report/export/?${queryString(params)}`, { responseType: 'blob' }),
+  getBonusCustomer: (id, params = {}, options = {}) => request(`/sales/bonus/customer/${id}/?${queryString(params)}`, options),
+  correctBonus: (id, data) => request(`/sales/bonus/customer/${id}/`, { method: 'POST', body: JSON.stringify(data) }),
+  getTillBonus: (params = {}, options = {}) => request(`/sales/bonus/pos/?${queryString(params)}`, options),
   quoteDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjustment-quote/`, { method: 'POST', body: data }),
   commitDebtAdjustment: (counterpartyId, data) => request(`/sales/counterparties/${counterpartyId}/payments/adjust/`, { method: 'POST', body: data }),
 

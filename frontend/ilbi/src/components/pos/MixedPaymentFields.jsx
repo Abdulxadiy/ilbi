@@ -1,5 +1,5 @@
 import React from 'react';
-import { Banknote, CreditCard, Receipt } from 'lucide-react';
+import { Banknote, CreditCard, Gift, Receipt } from 'lucide-react';
 import PriceInput from '../common/PriceInput';
 import { formatNumber } from '../../utils/displayFormat';
 import { fillRemainder } from '../../utils/mixedPayment';
@@ -8,6 +8,8 @@ const PARTS = [
   { kind: 'cash', label: 'Naqd', icon: Banknote },
   { kind: 'card', label: 'Karta', icon: CreditCard },
   { kind: 'debt', label: 'Nasiya', icon: Receipt },
+  // F-10: shown only where the customer has points to spend on this receipt.
+  { kind: 'bonus', label: 'Bonus', icon: Gift, needsBonus: true },
 ];
 
 const inputStyle = {
@@ -23,15 +25,17 @@ const inputStyle = {
 };
 
 /**
- * One receipt paid in parts (F-04): cash, card and credit add up to the total. "Qolgani"
- * puts whatever the other two leave into that part.
+ * One receipt paid in parts (F-04, F-10): cash, card, credit and the customer's bonus
+ * points add up to the total. "Qolgani" puts whatever the others leave into that part,
+ * and the bonus part never goes above what the customer may spend here (`maxBonus`).
  */
-export default function MixedPaymentFields({ parts, onChange, total, plan }) {
+export default function MixedPaymentFields({ parts, onChange, total, plan, maxBonus = 0 }) {
   const balanced = !plan.problem;
+  const shown = PARTS.filter((part) => !part.needsBonus || maxBonus > 0 || Number(parts[part.kind]) > 0);
   return (
     <div data-testid="mixed-payment" style={{ display: 'grid', gap: 10 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
-        {PARTS.map(({ kind, label, icon: Icon }) => (
+        {shown.map(({ kind, label, icon: Icon }) => (
           <div key={kind}>
             <label
               htmlFor={`pos-mixed-${kind}`}
@@ -51,7 +55,7 @@ export default function MixedPaymentFields({ parts, onChange, total, plan }) {
             />
             <button
               type="button"
-              onClick={() => onChange(fillRemainder(parts, total, kind))}
+              onClick={() => onChange(fillRemainder(parts, total, kind, maxBonus))}
               style={{
                 marginTop: 6, padding: '4px 8px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer',
                 borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent',

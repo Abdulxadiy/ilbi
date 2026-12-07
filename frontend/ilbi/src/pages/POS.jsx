@@ -44,6 +44,8 @@ import DebtLimitNote, { DebtLimitFigures } from '../components/sales/DebtLimitNo
 import DiscountEditor, { AddDiscountButton } from '../components/sales/DiscountEditor';
 import MixedPaymentFields from '../components/pos/MixedPaymentFields';
 import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
+import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
+import { useBonusCustomer } from '../hooks/useBonusCustomer';
 import { saleHasDebt } from '../utils/paymentLabels';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { useToast } from '../context/ToastContext';
@@ -508,7 +510,20 @@ export default function POS() {
   const deductionsLabel = promotionAmount > 0 && discountPlan.saved.amount > 0
     ? 'Aksiya va chegirmasiz' : promotionAmount > 0 ? 'Aksiyasiz' : 'Chegirmasiz';
   const isMixed = paymentMethod === 'MIXED';
-  const mixedPlan = useMemo(() => mixedPaymentPlan(mixedParts, cartTotalUZS), [mixedParts, cartTotalUZS]);
+  // Bonus points (F-10): the server says what this customer may pay with on this receipt.
+  // Asked only while some tier runs or they already have points, never for a partner or
+  // B2B sale, and never without the "Bonus ball bilan to‘lash" permission.
+  const bonusAllowed = Boolean(policy ? policy.can_use_bonus : can('sales.use_bonus'))
+    && !isPartnerSale && !isB2BCustomer;
+  const bonusCustomerId = selectedCounterparty ? parseInt(selectedCounterparty, 10) : null;
+  const bonusCard = useBonusCustomer(bonusCustomerId, cartTotalUZS, bonusAllowed && checkoutOpen);
+  const maxBonus = bonusAllowed ? bonusCard.card.spendable : 0;
+  // Whether the shop gives points at all comes from the till's own settings, so the window
+  // can say "choose a customer" before there is a card to read it from.
+  const bonusRulesRunning = Number(policy?.bonus_rules_running) || bonusCard.card.rulesRunning;
+  const mixedPlan = useMemo(
+    () => mixedPaymentPlan(mixedParts, cartTotalUZS, maxBonus), [mixedParts, cartTotalUZS, maxBonus]
+  );
   // Credit needs a customer, whether the whole receipt or a part of it is on credit.
   const creditAmount = paymentMethod === 'DEBT' ? cartTotalUZS : isMixed ? mixedPlan.debt : 0;
   const needsCustomer = creditAmount > 0 || paymentMethod === 'DEBT';
@@ -2212,7 +2227,26 @@ export default function POS() {
           )}
 
           {isMixed && (
-            <MixedPaymentFields parts={mixedParts} onChange={setMixedParts} total={cartTotalUZS} plan={mixedPlan} />
+            <MixedPaymentFields
+              parts={mixedParts}
+              onChange={setMixedParts}
+              total={cartTotalUZS}
+              plan={mixedPlan}
+              maxBonus={maxBonus}
+            />
+          )}
+          {bonusAllowed && (
+            <BonusPaymentPanel
+              card={bonusCard.card}
+              rulesRunning={bonusRulesRunning}
+              customerChosen={Boolean(selectedCounterparty)}
+              total={cartTotalUZS}
+              spent={isMixed ? mixedPlan.bonus : 0}
+              onUse={(value) => {
+                setPaymentMethod('MIXED');
+                setMixedParts((parts) => ({ ...EMPTY_PARTS, ...parts, bonus: value }));
+              }}
+            />
           )}
           {needsCustomer && selectedCounterparty && (
             <DebtDueDateField value={debtDueDate} onChange={setDebtDueDate} />

@@ -19,6 +19,7 @@ import { numberToWordsUzbek } from '../../utils/numberToWordsUzbek';
 import { formatNumber, formatDateTime } from '../../utils/displayFormat';
 import { lineDeductions, receiptDeductions } from '../../utils/promotions.js';
 import { paymentParts, saleHasDebt } from '../../utils/paymentLabels.js';
+import { saleBonus } from '../../utils/bonus.js';
 
 /**
  * Print A4 invoice in a clean, fully isolated hidden iframe.
@@ -497,6 +498,8 @@ export default function InvoiceA4Modal({
   const totalAmount = Number(sale.net_amount ?? sale.total_amount ?? 0);
   const deductions = receiptDeductions(sale);
   const saleDiscount = deductions?.discount || null;
+  // F-10: what the customer paid with points, and what the receipt earned them.
+  const bonus = saleBonus(sale);
 
   const totalQuantity = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const wordsAmount = numberToWordsUzbek(totalAmount, currency);
@@ -904,6 +907,16 @@ export default function InvoiceA4Modal({
                     ...(deductions.promotion ? [['Aksiyalar:', `−${formatNumber(deductions.promotion.amount)}`]] : []),
                     ...(saleDiscount?.lines > 0 ? [['Tovar chegirmalari:', `−${formatNumber(saleDiscount.lines)}`]] : []),
                     ...(saleDiscount?.receipt > 0 ? [[`${saleDiscount.receiptLabel}:`, `−${formatNumber(saleDiscount.receipt)}`]] : []),
+                  ].map(([label, amount]) => (
+                    <tr key={label} style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+                      <td colSpan={6} style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', fontSize: 11 }}>{label}</td>
+                      <td style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', whiteSpace: 'nowrap' }}>{amount} {currency}</td>
+                    </tr>
+                  ))}
+                  {bonus && [
+                    ...(bonus.spent > 0 ? [['Bonus ball bilan to‘landi:', `−${formatNumber(bonus.spent)}`]] : []),
+                    ...(bonus.earned > 0 ? [[`Bonus yig‘ildi${bonus.percent ? ` (${bonus.percent}%)` : ''}:`, formatNumber(bonus.earned)]] : []),
+                    ['Bonus qoldiq:', formatNumber(bonus.balanceAfter)],
                   ].map(([label, amount]) => (
                     <tr key={label} style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                       <td colSpan={6} style={{ padding: '6px 10px', border: '1px solid #374151', textAlign: 'right', fontSize: 11 }}>{label}</td>

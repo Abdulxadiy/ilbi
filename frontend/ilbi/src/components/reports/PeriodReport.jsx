@@ -18,6 +18,8 @@ export default function PeriodReport({ report, loading }) {
   const margin = overviewValue(report, 'profit', 'margin');
   // Promotions (F-11) get their own column only when the period had some.
   const hasPromotions = Number(totals.promotion || 0) > 0;
+  // The same for bonus points (F-10): a shop that gives none sees no extra column.
+  const hasBonus = Number(totals.bonus || 0) > 0;
   const shown = report.products.length;
   const productsNote = report.products_count > shown
     ? `Eng ko‘p savdo bo‘lgan ${shown} tasi; jami ${report.products_count} ta. Hammasi Excel faylida.`
@@ -97,6 +99,9 @@ export default function PeriodReport({ report, loading }) {
             { key: 'cash', label: 'Naqd', align: 'right', render: row => money(row.cash), total: money(totals.cash) },
             { key: 'card', label: 'Karta', align: 'right', render: row => money(row.card), total: money(totals.card) },
             { key: 'debt', label: 'Nasiya', align: 'right', render: row => money(row.debt), total: money(totals.debt) },
+            ...(hasBonus ? [{
+              key: 'bonus', label: 'Bonus bilan', align: 'right', render: row => money(row.bonus), total: money(totals.bonus),
+            }] : []),
             { key: 'discount', label: 'Chegirma', align: 'right', render: row => money(row.discount), total: money(totals.discount) },
             ...(hasPromotions ? [{
               key: 'promotion', label: 'Aksiya', align: 'right', render: row => money(row.promotion), total: money(totals.promotion),

@@ -29,6 +29,7 @@ export const COLUMN_GROUPS = [
       { key: 'cash', label: 'Naqd' },
       { key: 'card', label: 'Karta' },
       { key: 'debt', label: 'Nasiya' },
+      { key: 'bonus', label: 'Bonus bilan' },
       { key: 'debt_collected', label: 'Qaytgan qarz' },
       { key: 'discount', label: 'Chegirma' },
       { key: 'promotion', label: 'Aksiya' },

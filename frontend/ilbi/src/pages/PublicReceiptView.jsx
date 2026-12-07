@@ -14,6 +14,7 @@ import { salesApi } from '../api/client';
 import IlbiLogo from '../components/common/IlbiLogo';
 import ReceiptTaxSummary from '../components/common/ReceiptTaxSummary';
 import { lineDeductions, receiptDeductions } from '../utils/promotions.js';
+import { saleBonus } from '../utils/bonus.js';
 import { debtPart, saleHasDebt } from '../utils/paymentLabels.js';
 import ReceiptItemCodes from '../components/common/ReceiptItemCodes';
 import ShareDocumentButton from '../components/common/ShareDocumentButton';
@@ -348,6 +349,30 @@ export default function PublicReceiptView() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#047857' }}>
                   <span>Siz tejadingiz</span>
                   <span>{formatMoney(Math.round(saved * 100) / 100, cur)}</span>
+                </div>
+              </div>
+            );
+          })()}
+          {/* F-10: the customer's own points, as this receipt left them. */}
+          {saleBonus(receipt) && (() => {
+            const bonus = saleBonus(receipt);
+            return (
+              <div data-testid="public-receipt-bonus" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: '#475569' }}>
+                {bonus.spent > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
+                    <span>Bonus ball bilan to‘landi</span>
+                    <span>−{formatMoney(bonus.spent, cur)}</span>
+                  </div>
+                )}
+                {bonus.earned > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Bonus yig‘ildi{bonus.percent ? ` (${bonus.percent}%)` : ''}</span>
+                    <span>{formatMoney(bonus.earned, cur)}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                  <span>Bonus qoldiq</span>
+                  <span>{formatMoney(bonus.balanceAfter, cur)}</span>
                 </div>
               </div>
             );
