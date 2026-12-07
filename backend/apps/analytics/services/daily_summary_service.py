@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.cashbox.models import CashExpense
 from apps.inventory.models import BatchAllocation, StockMovement, SupplierLedgerEntry
+from apps.sales import payments
 from apps.sales.discounts import item_discount_amount
 from apps.sales.models import DebtPayment, Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression
@@ -145,6 +146,12 @@ def line_profit():
     return F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity") - line_cost()
 
 
+def paid_by_kind(sales):
+    """``{"cash": Sum, "card": Sum, "debt": Sum}`` of ``sales`` by how it was paid; a mixed
+    receipt (F-04) is shared by what is left of its parts."""
+    return {kind: Sum(payments.paid_share(kind, sales, prefix="sale__")) for kind in payments.KINDS}
+
+
 def line_discount():
     """What came off at the till (F-03), for the goods that stayed sold."""
     return F("active_quantity") * Coalesce(item_discount_amount(), Value(ZERO)) / F("quantity")
@@ -197,14 +204,15 @@ class DailySummaryService:
         for row in receipts:
             add(row["day"], "receipts", row["count"])
         lines = counted_lines(tenant, currency, since, until)
-        for row in lines.values("sale__payment_type", day=_local_day("sale__created_at")).annotate(
+        for row in lines.values(day=_local_day("sale__created_at")).annotate(
             revenue=Sum(line_sales()), profit=Sum(line_profit()), discount=Sum(line_discount()),
+            **paid_by_kind(line_sales()),
         ):
             add(row["day"], "sales", row["revenue"])
             add(row["day"], "gross_profit", row["profit"])
             add(row["day"], "discount", row["discount"])
-            if row["sale__payment_type"] in (Sale.PAYMENT_CASH, Sale.PAYMENT_CARD, Sale.PAYMENT_DEBT):
-                add(row["day"], row["sale__payment_type"], row["revenue"])
+            for kind in payments.KINDS:
+                add(row["day"], kind, row[kind])
 
         # Goods sold that day and returned later.
         returned = (

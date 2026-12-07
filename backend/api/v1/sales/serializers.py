@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin
+from apps.sales import payments
 from apps.sales.document_identity import document_party, document_store, public_receipt_snapshot
 from apps.sales.models import (
     Counterparty,
@@ -271,6 +272,9 @@ class SaleOutputSerializer(serializers.ModelSerializer):
     counterparty_phone = serializers.SerializerMethodField()
     b2b_target_tenant_name = serializers.SerializerMethodField()
     discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
+    # F-04: {"cash": "...", "card": "...", "debt": "..."} with the kinds the receipt used.
+    payment_parts = serializers.SerializerMethodField()
+    payment_type_display = serializers.SerializerMethodField()
     items = SaleItemOutputSerializer(many=True, read_only=True)
 
     class Meta:
@@ -295,6 +299,8 @@ class SaleOutputSerializer(serializers.ModelSerializer):
             "refunded_amount",
             "net_amount",
             "payment_type",
+            "payment_type_display",
+            "payment_parts",
             "status",
             "b2b_target_tenant",
             "b2b_target_tenant_name",
@@ -307,6 +313,12 @@ class SaleOutputSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_payment_parts(self, obj) -> dict:
+        return payments.parts_text(payments.sale_parts(obj))
+
+    def get_payment_type_display(self, obj) -> str:
+        return payments.label(obj)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -347,11 +359,21 @@ class SaleCreateItemInputSerializer(serializers.Serializer):
     discount = DiscountInputSerializer(required=False, allow_null=True)
 
 
+class SalePaymentPartsSerializer(serializers.Serializer):
+    """F-04: how a mixed receipt is split; the parts add up to the receipt's total."""
+
+    cash = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+    card = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+    debt = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
+
+
 class SaleCreateInputSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     expected_tax_settings = serializers.JSONField(required=False)
     items = SaleCreateItemInputSerializer(many=True)
-    payment_type = serializers.ChoiceField(choices=["cash", "card", "debt"], default="cash")
+    payment_type = serializers.ChoiceField(choices=["cash", "card", "debt", "mixed"], default="cash")
+    # Only with payment_type "mixed".
+    payments = SalePaymentPartsSerializer(required=False, allow_null=True)
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
     is_partner_sale = serializers.BooleanField(default=False)
     idempotency_key = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
@@ -362,7 +384,14 @@ class SaleCreateInputSerializer(serializers.Serializer):
     discount = DiscountInputSerializer(required=False, allow_null=True)
 
     def validate(self, attrs):
-        if 'debt_due_date' in attrs and attrs['payment_type'] != 'debt':
+        mixed = attrs['payment_type'] == 'mixed'
+        parts = attrs.get('payments') or {}
+        if mixed and not any(parts.values()):
+            raise serializers.ValidationError({'payments': 'Aralash to‘lovda naqd, karta yoki nasiya summasi kiritilishi kerak.'})
+        if not mixed and parts:
+            raise serializers.ValidationError({'payments': 'To‘lov qismlari faqat aralash to‘lovda yuboriladi.'})
+        on_credit = attrs['payment_type'] == 'debt' or (mixed and parts.get('debt'))
+        if 'debt_due_date' in attrs and not on_credit:
             raise serializers.ValidationError({'debt_due_date': 'Qaytarish sanasi faqat nasiya savdosida belgilanadi.'})
         return attrs
 
@@ -495,7 +524,8 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
     store_address = serializers.SerializerMethodField()
     store_phone = serializers.SerializerMethodField()
     receipt_snapshot = serializers.SerializerMethodField()
-    payment_type_display = serializers.CharField(source="get_payment_type_display", read_only=True)
+    payment_type_display = serializers.SerializerMethodField()
+    payment_parts = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     discount = SaleDiscountSerializer(source="discount_snapshot", read_only=True, allow_null=True)
     items = serializers.SerializerMethodField()
@@ -515,12 +545,19 @@ class PublicReceiptSerializer(serializers.ModelSerializer):
             "net_amount",
             "payment_type",
             "payment_type_display",
+            "payment_parts",
             "status",
             "status_display",
             "created_at",
             "items",
         ]
         read_only_fields = fields
+
+    def get_payment_type_display(self, obj) -> str:
+        return payments.label(obj)
+
+    def get_payment_parts(self, obj) -> dict:
+        return payments.parts_text(payments.sale_parts(obj))
 
     def get_items(self, obj) -> list[dict]:
         return sorted(PublicReceiptItemSerializer(obj.items.all(), many=True).data, key=lambda item: item["id"])

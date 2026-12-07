@@ -13,7 +13,7 @@ from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
 from apps.inventory.services.batch_service import BatchService
-from apps.sales import discounts
+from apps.sales import discounts, payments
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
@@ -127,6 +127,7 @@ class SaleService:
         debt_due_date=UNSET,
         allow_over_limit: bool = False,
         discount: dict = None,
+        payment_parts: dict = None,
     ) -> list[Sale]:
         """
         Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
@@ -139,6 +140,10 @@ class SaleService:
         ``{"kind": "percent"|"amount", "value": ...}`` (F-03, see apps.sales.discounts).
         They are part of the cart, so they enter the fingerprint, but only when given:
         a sale without a discount hashes as it always did.
+
+        ``payment_type="mixed"`` splits the receipt between cash, card and debt by
+        ``payment_parts`` (F-04, see apps.sales.payments); the parts must add up to the
+        receipt's total, and they enter the fingerprint too.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -157,8 +162,24 @@ class SaleService:
         }
         if discount:
             canonical["discount"] = discounts.canonical(discount)
+        parts = None
+        if payment_type == Sale.PAYMENT_MIXED:
+            try:
+                parts = payments.parse_parts(payment_parts)
+            except payments.PaymentError as exc:
+                raise SaleServiceError(str(exc)) from exc
+            canonical["payments"] = payments.canonical(parts)
+        elif payment_parts:
+            raise SaleServiceError("To‘lov qismlari faqat aralash to‘lovda yuboriladi.")
+        elif payment_type not in payments.KINDS:
+            raise SaleServiceError("To‘lov turi naqd, karta, nasiya yoki aralash bo‘lishi kerak.")
+        # A mix that leaves one kind is saved as that kind.
+        if parts is not None and len(parts) == 1:
+            payment_type = next(iter(parts))
+            parts = None
+        debt_part = payment_type == Sale.PAYMENT_DEBT or bool(parts and payments.DEBT in parts)
         if debt_due_date is not UNSET:
-            if payment_type != Sale.PAYMENT_DEBT:
+            if not debt_part:
                 raise SaleServiceError('Qaytarish sanasi faqat nasiya savdosida belgilanadi.')
             canonical['debt_due_date'] = debt_due_date.isoformat() if debt_due_date else None
         fingerprint = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
@@ -195,6 +216,8 @@ class SaleService:
         has_discount = bool(discount) or any(item.get("discount") for item in items_data)
         if has_discount and is_b2b_sale:
             raise SaleServiceError("B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.")
+        if parts is not None and is_b2b_sale:
+            raise SaleServiceError("B2B savdo bitta to‘lov turida rasmiylashtiriladi.")
         if len({item["product_variant_id"] for item in items_data}) != len(items_data):
             raise SaleServiceError("Bir variant savatda takrorlanmasligi kerak; miqdorlarini birlashtiring.")
 
@@ -203,7 +226,7 @@ class SaleService:
                 "Retail POS production savdosi yopiq: Soliq/OFD tasdig‘i va fiskal provayder integratsiyasi tayyor emas."
             )
 
-        if payment_type == Sale.PAYMENT_DEBT and not counterparty:
+        if debt_part and not counterparty:
             raise SaleServiceError("Qarz (nasiya) savdosi uchun kontragent tanlanishi shart.")
         if counterparty:
             if counterparty.tenant_id != tenant.id or not counterparty.is_active:
@@ -268,6 +291,8 @@ class SaleService:
                 'discount': item.get('discount'),
             })
 
+        if parts is not None and len(items_by_currency) > 1:
+            raise SaleServiceError("Aralash to‘lov bitta valyutadagi chek uchun.")
         plans = cls._plan_discounts(tenant, user, items_by_currency, discount) if has_discount else {}
         tax = {
             "is_vat_payer": tenant.is_vat_payer, "vat_rate": tenant.vat_rate,
@@ -298,6 +323,8 @@ class SaleService:
                     plan, [saved for _, saved in priced.values()],
                     total_before=sum((saved["amount"] + amounts[2] for amounts, saved in priced.values()), Decimal("0.00")),
                 )
+            if parts is not None:
+                snapshot["payment"] = payments.snapshot(parts)
 
             sale = Sale.objects.create(
                 tenant=tenant,
@@ -308,7 +335,7 @@ class SaleService:
                 currency=currency,
                 is_partner_sale=is_partner_sale,
                 total_amount=Decimal('0.00'),
-                payment_type=payment_type,
+                payment_type=Sale.PAYMENT_MIXED if parts is not None else payment_type,
                 status=status,
                 b2b_target_tenant=counterparty.target_tenant if is_b2b else None,
                 b2b_expires_at=b2b_expires_at,
@@ -385,21 +412,29 @@ class SaleService:
             sale.subtotal_amount = subtotal_amount
             sale.tax_amount = tax_amount
             sale.save(update_fields=['total_amount', 'subtotal_amount', 'tax_amount'])
+            if parts is not None:
+                try:
+                    payments.check_total(parts, total_amount)
+                except payments.PaymentError as exc:
+                    raise SaleServiceError(str(exc)) from exc
 
-            # If debt payment, update counterparty balance
-            if payment_type == Sale.PAYMENT_DEBT:
+            # What the customer took on credit goes onto their balance.
+            debt_amount = parts.get(payments.DEBT, Decimal('0.00')) if parts is not None else (
+                total_amount if payment_type == Sale.PAYMENT_DEBT else Decimal('0.00')
+            )
+            if debt_amount:
                 cp = Counterparty.objects.select_for_update().get(pk=counterparty.pk)
                 # A queued desktop sale already happened at the till: the cloud records it
                 # as it was (the desktop replica has no limits to check against).
                 if currency == Sale.CURRENCY_UZS and not replaying.get():
                     DebtLimitService.check_sale(
-                        cp, total_amount, user=user, tenant=tenant, allow_over_limit=allow_over_limit
+                        cp, debt_amount, user=user, tenant=tenant, allow_over_limit=allow_over_limit
                     )
                 set_debt_due_date(cp, debt_due_date)
                 if currency == 'UZS':
-                    cp.debt_balance_uzs += total_amount
+                    cp.debt_balance_uzs += debt_amount
                 else:
-                    cp.debt_balance_usd += total_amount
+                    cp.debt_balance_usd += debt_amount
                 cp.save()
                 DebtService.check_threshold_and_notify(cp)
 

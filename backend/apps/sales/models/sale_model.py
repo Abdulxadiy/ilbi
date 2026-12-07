@@ -17,10 +17,16 @@ class Sale(BaseModel):
     PAYMENT_CASH = 'cash'
     PAYMENT_CARD = 'card'
     PAYMENT_DEBT = 'debt'
-    PAYMENT_CHOICES = [
+    # F-04: split between kinds; the parts are in receipt_snapshot["payment"] (apps.sales.payments).
+    PAYMENT_MIXED = 'mixed'
+    PAYMENT_PART_CHOICES = [
         (PAYMENT_CASH, 'Naqd'),
         (PAYMENT_CARD, 'Karta'),
         (PAYMENT_DEBT, 'Nasiya'),
+    ]
+    PAYMENT_CHOICES = [
+        *PAYMENT_PART_CHOICES,
+        (PAYMENT_MIXED, 'Aralash'),
     ]
 
     STATUS_COMPLETED = 'completed'
@@ -128,6 +134,7 @@ class SaleRefund(BaseModel):
     shift = models.ForeignKey('cashbox.CashShift', null=True, blank=True, on_delete=models.PROTECT, related_name='refunds')
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=3, choices=Sale.CURRENCY_CHOICES)
-    payment_type = models.CharField(max_length=10, choices=Sale.PAYMENT_CHOICES)
+    # Always one kind: a refund from a mixed receipt is a row per kind.
+    payment_type = models.CharField(max_length=10, choices=Sale.PAYMENT_PART_CHOICES)
     recorded_by = models.ForeignKey('accounts.User', on_delete=models.PROTECT)
     reason = models.TextField()

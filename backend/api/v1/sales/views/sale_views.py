@@ -21,6 +21,7 @@ from api.v1.sales.serializers import (
     SaleVoidSerializer,
 )
 from apps.inventory.services import StockServiceError
+from apps.sales import payments
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services import SaleService, SaleServiceError, VoidService, VoidServiceError
 from apps.sales.services.debt_limit_service import DebtLimitError
@@ -61,7 +62,10 @@ class SaleListCreateView(SalesAPIView):
             qs = qs.filter(counterparty_id=cp_param)
 
         payment_type = params.get('payment_type')
-        if payment_type:
+        if payment_type in payments.KINDS:
+            # A mixed receipt shows under each kind it took money in (F-04).
+            qs = qs.filter(payments.has_part(payment_type))
+        elif payment_type:
             qs = qs.filter(payment_type=payment_type)
 
         # QueryDict/HTML BooleanField treats an omitted optional checkbox as false.
@@ -136,6 +140,7 @@ class SaleListCreateView(SalesAPIView):
                 **({'debt_due_date': data['debt_due_date']} if 'debt_due_date' in data else {}),
                 allow_over_limit=data.get('allow_over_limit', False),
                 discount=data.get('discount'),
+                payment_parts=data.get('payments'),
             )
         except DebtLimitError as exc:
             return Response(

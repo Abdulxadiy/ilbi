@@ -3,9 +3,10 @@ from datetime import date, datetime, time, timedelta
 from collections import defaultdict
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from django.db.models import Sum, Q, F, Case, When, Count, Max, Min
+from django.db.models import DecimalField, Sum, Q, F, Case, When, Count, Max, Min
 from django.db.models.functions import Coalesce, TruncDate
 
+from apps.sales import payments
 from apps.sales.models import Sale, SaleItem, Counterparty, DebtPayment
 from apps.sales.quantities import effective_quantity_expression
 from apps.inventory.models import Stock
@@ -245,8 +246,12 @@ class AnalyticsService:
                 created_at__range=(start_dt, end_dt),
             )
             .order_by()
-            .values("currency", "payment_type", "sold_by_id", day=local_day("created_at"))
-            .annotate(sales=Count("pk"), newest_sale=Max("created_at"))
+            .values("currency", "sold_by_id", day=local_day("created_at"))
+            # A mixed receipt (F-04) counts under each kind it took money in.
+            .annotate(
+                sales=Count("pk"), newest_sale=Max("created_at"),
+                **{kind: Count("pk", filter=payments.has_part(kind)) for kind in payments.KINDS},
+            )
         )
         for group in sale_groups:
             count = group["sales"]
@@ -263,13 +268,11 @@ class AnalyticsService:
             if cashier["newest_sale"] is None or group["newest_sale"] > cashier["newest_sale"]:
                 cashier["newest_sale"] = group["newest_sale"]
 
-            if group["payment_type"] == Sale.PAYMENT_DEBT:
-                debt_sales_count += count
-                day["debt_count"] += count
-                cashier["debt_count"] += count
-
-            if group["payment_type"] in payment_methods:
-                payment_methods[group["payment_type"]]["count"] += count
+            debt_sales_count += group[Sale.PAYMENT_DEBT]
+            day["debt_count"] += group[Sale.PAYMENT_DEBT]
+            cashier["debt_count"] += group[Sale.PAYMENT_DEBT]
+            for kind in payments.KINDS:
+                payment_methods[kind]["count"] += group[kind]
 
         # Lines for net profit and top products: only the quantity still in effect counts.
         period_items = (
@@ -289,54 +292,41 @@ class AnalyticsService:
             F("active_quantity") * Coalesce("net_amount", "total_price") / F("quantity")
             - F("active_quantity") * F("cost_price")
         )
+        # A line of a mixed receipt (F-04) is shared among the kinds by what is left of each part.
         item_groups = (
             period_items
-            .values("sale__currency", "sale__payment_type", "sale__sold_by_id", day=local_day("sale__created_at"))
-            .annotate(revenue=Sum(item_revenue), profit=Sum(item_profit))
+            .values("sale__currency", "sale__sold_by_id", day=local_day("sale__created_at"))
+            .annotate(
+                revenue=Sum(item_revenue), profit=Sum(item_profit),
+                **{kind: Sum(payments.paid_share(kind, item_revenue, prefix="sale__")) for kind in payments.KINDS},
+            )
         )
         for group in item_groups:
             item_rev, item_prof = group["revenue"], group["profit"]
-            payment_type = group["sale__payment_type"]
-            is_debt = (payment_type == Sale.PAYMENT_DEBT)
+            cash, card, debt = (group[kind] or Decimal("0.00") for kind in payments.KINDS)
             day = day_bucket(group["day"])
             cashier = cashiers[group["sale__sold_by_id"]]
+            suffix = "uzs" if group["sale__currency"] == Sale.CURRENCY_UZS else "usd"
 
-            if group["sale__currency"] == Sale.CURRENCY_UZS:
+            if suffix == "uzs":
                 net_profit_uzs += item_prof
-                day["total_sales_uzs"] += item_rev
-                day["profit_uzs"] += item_prof
-                payment_methods[payment_type]["amount_uzs"] += item_rev
-                cashier["total_amount_uzs"] += item_rev
-
-                if is_debt:
-                    debt_sales_uzs += item_rev
-                    day["debt_sales_uzs"] += item_rev
-                    cashier["debt_amount_uzs"] += item_rev
-                else:
-                    if payment_type == Sale.PAYMENT_CASH:
-                        cash_revenue_uzs += item_rev
-                    elif payment_type == Sale.PAYMENT_CARD:
-                        card_revenue_uzs += item_rev
-                    day["revenue_uzs"] += item_rev
-                    cashier["revenue_uzs"] += item_rev
+                cash_revenue_uzs += cash
+                card_revenue_uzs += card
+                debt_sales_uzs += debt
             else:
                 net_profit_usd += item_prof
-                day["total_sales_usd"] += item_rev
-                day["profit_usd"] += item_prof
-                payment_methods[payment_type]["amount_usd"] += item_rev
-                cashier["total_amount_usd"] += item_rev
-
-                if is_debt:
-                    debt_sales_usd += item_rev
-                    day["debt_sales_usd"] += item_rev
-                    cashier["debt_amount_usd"] += item_rev
-                else:
-                    if payment_type == Sale.PAYMENT_CASH:
-                        cash_revenue_usd += item_rev
-                    elif payment_type == Sale.PAYMENT_CARD:
-                        card_revenue_usd += item_rev
-                    day["revenue_usd"] += item_rev
-                    cashier["revenue_usd"] += item_rev
+                cash_revenue_usd += cash
+                card_revenue_usd += card
+                debt_sales_usd += debt
+            day[f"total_sales_{suffix}"] += item_rev
+            day[f"profit_{suffix}"] += item_prof
+            cashier[f"total_amount_{suffix}"] += item_rev
+            for kind, amount in zip(payments.KINDS, (cash, card, debt), strict=True):
+                payment_methods[kind][f"amount_{suffix}"] += amount
+            day[f"debt_sales_{suffix}"] += debt
+            cashier[f"debt_amount_{suffix}"] += debt
+            day[f"revenue_{suffix}"] += cash + card
+            cashier[f"revenue_{suffix}"] += cash + card
 
         # Names of the sellers who sold something in the period.
         sellers = {
@@ -352,17 +342,22 @@ class AnalyticsService:
             cashier["name"] = full_name or seller.username or seller.phone_number or f"User #{seller.id}"
 
         # Top 10 products by revenue; equal revenue keeps the most recently sold first.
-        is_debt_sale = Q(sale__payment_type=Sale.PAYMENT_DEBT)
+        # "Debt" is what was taken on credit; a mixed receipt shares its lines by its parts.
+        quantity_field = DecimalField(max_digits=14, decimal_places=3)
+        debt_quantity = Sum(payments.paid_share(
+            Sale.PAYMENT_DEBT, F("active_quantity"), prefix="sale__", output_field=quantity_field,
+        ))
+        debt_revenue = Sum(payments.paid_share(Sale.PAYMENT_DEBT, item_revenue, prefix="sale__"))
         top_rows = list(
             period_items.values("product_variant_id")
             .annotate(
                 quantity_sold=Sum("active_quantity"),
                 revenue=Sum(item_revenue),
                 profit=Sum(item_profit),
-                cash_quantity=Sum("active_quantity", filter=~is_debt_sale),
-                cash_revenue=Sum(item_revenue, filter=~is_debt_sale),
-                debt_quantity=Sum("active_quantity", filter=is_debt_sale),
-                debt_revenue=Sum(item_revenue, filter=is_debt_sale),
+                cash_quantity=Sum("active_quantity") - debt_quantity,
+                cash_revenue=Sum(item_revenue) - debt_revenue,
+                debt_quantity=debt_quantity,
+                debt_revenue=debt_revenue,
                 currency=Min("sale__currency"),
                 currencies=Count("sale__currency", distinct=True),
                 newest_sale=Max("sale__created_at"),

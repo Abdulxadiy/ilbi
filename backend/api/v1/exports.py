@@ -25,6 +25,7 @@ from apps.core.spreadsheets import (
 )
 from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import Stock, StockMovement
+from apps.sales import payments
 from apps.sales.discounts import item_discount_amount, sale_discount_amount
 from apps.sales.models import Counterparty, Sale, SaleItem
 from apps.sales.services.counterparty_queries import (
@@ -401,7 +402,7 @@ class SalesExportView(SaleListCreateView):
                 s.created_at,
                 s.sold_by.get_full_name() or s.sold_by.username,
                 s.counterparty.name if s.counterparty_id else "Oddiy xaridor",
-                s.get_payment_type_display(),
+                payments.label(s),
                 s.get_status_display(),
                 s.currency,
                 s.discount or Decimal("0"),
@@ -430,7 +431,7 @@ class SalesExportView(SaleListCreateView):
             "ilbi-savdolar.xlsx",
             "Savdolar",
             formats={"Chek": "@", **{column: MONEY_FORMAT for column in money}},
-            widths={"Chek": 25, "Vaqt (Toshkent)": 22, "Sotuvchi": 26, "Mijoz / hamkor": 30, "Holat": 26},
+            widths={"Chek": 25, "Vaqt (Toshkent)": 22, "Sotuvchi": 26, "Mijoz / hamkor": 30, "To‘lov": 34, "Holat": 26},
             heading=True,
             report={
                 "tenant": self.tenant.name,
@@ -475,7 +476,7 @@ class SalesExportView(SaleListCreateView):
                 sale.created_at,
                 sale.sold_by.get_full_name() or sale.sold_by.username,
                 sale.counterparty.name if sale.counterparty_id else "Oddiy xaridor",
-                sale.get_payment_type_display(),
+                payments.label(sale),
                 sale.get_status_display(),
                 snapshot.get("product_name") or variant.product.name,
                 snapshot.get("product_variant_name") or variant.name,
@@ -498,7 +499,7 @@ class SalesExportView(SaleListCreateView):
             "ilbi-savdolar-tovarlar.xlsx",
             "Savdolar (tovarlar)",
             formats={"Chek": "@", **dict.fromkeys(quantities, QUANTITY_FORMAT), **dict.fromkeys(money, MONEY_FORMAT)},
-            widths={"Chek": 25, "Vaqt (Toshkent)": 22, "Sotuvchi": 24, "Mijoz / hamkor": 26, "Holat": 24, "Tovar": 30},
+            widths={"Chek": 25, "Vaqt (Toshkent)": 22, "Sotuvchi": 24, "Mijoz / hamkor": 26, "To‘lov": 34, "Holat": 24, "Tovar": 30},
             heading=True,
             report={
                 "tenant": self.tenant.name,

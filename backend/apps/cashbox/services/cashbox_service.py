@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce
 
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
 from apps.core import event_clock as timezone
+from apps.sales import payments
 from apps.sales.discounts import sale_discount_amount
 from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
@@ -145,8 +146,12 @@ class CashboxService:
             sales = Sale.objects.filter(tenant=tenant).filter(
                 Q(shift=shift) | Q(shift__isnull=True, created_at__gte=shift.opened_at)
             )
-            for row in sales.values("payment_type", "currency").annotate(amount=Sum("total_amount")):
-                values[f"total_sale_{row['payment_type']}_{row['currency'].lower()}"] += row["amount"]
+            # A mixed receipt (F-04) adds each part to its own kind.
+            for row in sales.values("currency").annotate(
+                **{kind: Sum(payments.part_amount(kind)) for kind in payments.KINDS}
+            ):
+                for kind in payments.KINDS:
+                    values[f"total_sale_{kind}_{row['currency'].lower()}"] += row[kind] or Decimal("0.00")
             for row in sales.values("currency").annotate(amount=Sum(sale_discount_amount())):
                 values[f"discount_{row['currency'].lower()}"] += row["amount"] or Decimal("0.00")
             incomes = CashIncome.objects.filter(tenant=tenant, shift_report__isnull=True).filter(

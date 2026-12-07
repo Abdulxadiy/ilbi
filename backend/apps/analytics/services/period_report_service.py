@@ -25,10 +25,12 @@ from apps.analytics.services.daily_summary_service import (
     line_discount,
     line_profit,
     line_sales,
+    paid_by_kind,
     period_bounds,
     returned_amount,
     returned_lines,
 )
+from apps.sales import payments as paid
 from apps.sales.models import Sale
 
 MONTHS = (
@@ -142,15 +144,16 @@ class PeriodReportService:
                 "debt": ZERO, "discount": ZERO, "returned": ZERO, "profit": ZERO,
             })
 
-        for row in lines.values("sale__sold_by_id", "sale__payment_type").annotate(
+        for row in lines.values("sale__sold_by_id").annotate(
             sales=Sum(line_sales()), discount=Sum(line_discount()), profit=Sum(line_profit()),
+            **paid_by_kind(line_sales()),
         ):
             entry = seller(row["sale__sold_by_id"])
             entry["sales"] += row["sales"] or ZERO
             entry["discount"] += row["discount"] or ZERO
             entry["profit"] += row["profit"] or ZERO
-            if row["sale__payment_type"] in ("cash", "card", "debt"):
-                entry[row["sale__payment_type"]] += row["sales"] or ZERO
+            for kind in paid.KINDS:
+                entry[kind] += row[kind] or ZERO
         for row in counted_receipts(tenant, currency, since, until).values("sold_by_id").annotate(count=Count("pk")):
             seller(row["sold_by_id"])["receipts"] += row["count"]
         for row in returned_lines(tenant, currency, since, until).values("sale__sold_by_id").annotate(
@@ -165,8 +168,9 @@ class PeriodReportService:
             entry["share"] = _share(entry["sales"], sales_total)
         seller_rows = sorted(sellers.values(), key=lambda row: (-row["sales"], row["name"]))
 
-        receipts_by_payment = dict(
-            counted_receipts(tenant, currency, since, until).values_list("payment_type").annotate(count=Count("pk"))
+        # A mixed receipt (F-04) counts under each kind it took money in.
+        receipts_by_payment = counted_receipts(tenant, currency, since, until).aggregate(
+            **{kind: Count("pk", filter=paid.has_part(kind)) for kind in paid.KINDS}
         )
         payments = [
             {
