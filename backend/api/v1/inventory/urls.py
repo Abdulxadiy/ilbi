@@ -20,6 +20,7 @@ from .views.document_views import (
     WarehouseDocumentListCreateView,
     WarehouseDocumentListExportView,
 )
+from .views.stock_norm_views import PlanningSettingsView, StockNormBulkView, StockNormDetailView
 from .views.stock_views import DeficitStockListView, StockDetailView, StockListView
 from .views.stocktake_views import (
     OpenStocktakeListView,
@@ -89,6 +90,9 @@ urlpatterns = [
     path("stock/", StockListView.as_view(), name="stock-list"),
     path("stock/<int:product_variant_id>/", StockDetailView.as_view(), name="stock-detail"),
     path("deficits/", DeficitStockListView.as_view(), name="deficit-stock-list"),
+    path("stock-norms/settings/", PlanningSettingsView.as_view(), name="stock-planning-settings"),
+    path("stock-norms/bulk/", StockNormBulkView.as_view(), name="stock-norms-bulk"),
+    path("stock-norms/<int:product_variant_id>/", StockNormDetailView.as_view(), name="stock-norm-detail"),
 
     path("movements/", StockMovementListView.as_view(), name="movement-list"),
     path("movements/export/", StockMovementExportView.as_view(), name="movement-export"),

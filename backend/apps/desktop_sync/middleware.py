@@ -33,6 +33,10 @@ LIVE_ONLY_PREFIXES = (
     "sales/cart-alerts/",
     "analytics/daily-summary/",
     "analytics/period-report/",
+    # Stock norms live on the server only; the reports and the shortage list read them.
+    "analytics/stock/",
+    "inventory/stock-norms/",
+    "inventory/deficits/",
     "internal/",
 )
 
