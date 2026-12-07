@@ -33,6 +33,12 @@ class PosSettings(models.Model):
         max_digits=5, decimal_places=2, default=Decimal("10.00"),
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
     )
+    # F-10: the most of a receipt the customer's bonus points may cover. The points
+    # themselves are earned by the shop's tiers (sales.BonusRule); this caps spending.
+    bonus_max_spend_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("100.00"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+    )
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
 

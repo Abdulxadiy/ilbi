@@ -86,6 +86,9 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
     # What promotions took off the shift's sales, read the same way.
     promotion_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     promotion_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    # F-10: what the shift's receipts were paid with in bonus points, read the same way.
+    bonus_uzs = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    bonus_usd = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
 
     class Meta:
         model = DailyCashReport
@@ -117,6 +120,8 @@ class DailyCashReportSerializer(serializers.ModelSerializer):
             'discount_usd',
             'promotion_uzs',
             'promotion_usd',
+            'bonus_uzs',
+            'bonus_usd',
             'total_extra_income_uzs',
             'total_extra_income_usd',
             'total_expenses_uzs',

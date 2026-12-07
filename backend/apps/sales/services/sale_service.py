@@ -13,7 +13,7 @@ from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
 from apps.inventory.services.batch_service import BatchService
-from apps.sales import discounts, payments, promotions as promos
+from apps.sales import bonus, discounts, payments, promotions as promos
 from apps.sales.document_identity import document_snapshot
 from apps.sales.models import Counterparty, Notification, Sale, SaleItem
 from apps.sales.receipt_items import product_snapshot
@@ -198,6 +198,11 @@ class SaleService:
         ``promotions`` is what the till's quote said the cart gets (F-11, see
         apps.sales.promotions): the server checks it and refuses a sale whose promotions
         changed. Left out (an older app), the sale gets no promotions.
+
+        A ``bonus`` part among ``payment_parts`` pays with the customer's points (F-10, see
+        apps.sales.bonus); a receipt with one stays "mixed" even when bonus covers all of
+        it. What the receipt earns is worked out from the shop's tiers once its total is
+        known, and both are kept in ``receipt_snapshot["bonus"]``.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -232,10 +237,12 @@ class SaleService:
             raise SaleServiceError("To‘lov qismlari faqat aralash to‘lovda yuboriladi.")
         elif payment_type not in payments.KINDS:
             raise SaleServiceError("To‘lov turi naqd, karta, nasiya yoki aralash bo‘lishi kerak.")
-        # A mix that leaves one kind is saved as that kind.
-        if parts is not None and len(parts) == 1:
+        # A mix that leaves one kind is saved as that kind. Bonus is not one of
+        # Sale.payment_type's values, so a receipt paid with points alone stays "mixed".
+        if parts is not None and len(parts) == 1 and next(iter(parts)) in payments.KINDS:
             payment_type = next(iter(parts))
             parts = None
+        bonus_part = parts.get(payments.BONUS, Decimal("0.00")) if parts is not None else Decimal("0.00")
         debt_part = payment_type == Sale.PAYMENT_DEBT or bool(parts and payments.DEBT in parts)
         if debt_due_date is not UNSET:
             if not debt_part:
@@ -277,6 +284,10 @@ class SaleService:
             raise SaleServiceError("B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.")
         if parts is not None and is_b2b_sale:
             raise SaleServiceError("B2B savdo bitta to‘lov turida rasmiylashtiriladi.")
+        if bonus_part and is_partner_sale:
+            raise SaleServiceError("Hamkor savdosida bonus ball ishlatilmaydi: u chakana mijozlar uchun.")
+        if bonus_part and not counterparty:
+            raise SaleServiceError("Bonus bilan to‘lash uchun mijozni tanlang: ballar mijoz kartasida turadi.")
         if len({item["product_variant_id"] for item in items_data}) != len(items_data):
             raise SaleServiceError("Bir variant savatda takrorlanmasligi kerak; miqdorlarini birlashtiring.")
 
@@ -499,6 +510,21 @@ class SaleService:
                     payments.check_total(parts, total_amount)
                 except payments.PaymentError as exc:
                     raise SaleServiceError(str(exc)) from exc
+
+            # Bonus points (F-10): the points this receipt takes off the customer's card,
+            # and what it earns from the shop's tiers. A queued desktop sale is recorded as
+            # it was: it was rung up live if it used points, and the cloud works out what it
+            # earned at replay, since the replica carries no tiers and no balances.
+            if counterparty is not None and not is_partner_sale and not is_b2b_sale:
+                if bonus_part and not replaying.get():
+                    try:
+                        bonus.check_spend(counterparty, bonus_part, total_amount, tenant=tenant)
+                    except bonus.BonusError as exc:
+                        raise SaleServiceError(str(exc)) from exc
+                earned = bonus.apply_to_sale(sale, counterparty=counterparty, spent=bonus_part, actor=user)
+                if earned:
+                    sale.receipt_snapshot = {**(sale.receipt_snapshot or {}), "bonus": earned}
+                    sale.save(update_fields=["receipt_snapshot"])
 
             # What the customer took on credit goes onto their balance.
             debt_amount = parts.get(payments.DEBT, Decimal('0.00')) if parts is not None else (

@@ -35,7 +35,7 @@ SALE_STATUSES = (
     Sale.STATUS_B2B_RETURN_PENDING,
 )
 MONEY_COLUMNS = (
-    "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt",
+    "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt", "bonus",
     "debt_collected", "discount", "promotion", "gross_profit", "expenses", "write_offs", "net_profit",
 )
 # Column labels in the order a shop reads a day (also the Excel headers).
@@ -50,6 +50,7 @@ LABELS = {
     "cash": "Naqd",
     "card": "Karta",
     "debt": "Nasiya",
+    "bonus": "Bonus bilan",
     "debt_collected": "Qaytgan qarz",
     "discount": "Chegirma",
     "promotion": "Aksiya",
@@ -61,7 +62,8 @@ LABELS = {
 NOTES = [
     ("Savdo", "Kun ichidagi cheklar summasi, keyin qaytarilgan tovarlarsiz. Bosh sahifadagi savdo bilan bir xil hisoblanadi."),
     ("Qaytarildi", "Shu kuni sotilib, keyin qaytarilgan (bekor qilingan) tovarlar summasi. Savdo + Qaytarildi = kun ichida sotilgan."),
-    ("Naqd, Karta, Nasiya", "Savdoning to‘lov turlari bo‘yicha bo‘linishi."),
+    ("Naqd, Karta, Nasiya, Bonus bilan", "Savdoning to‘lov turlari bo‘yicha bo‘linishi; to‘rtta ustun savdoga teng."),
+    ("Bonus bilan", "Cheklarning mijoz bonus ballari bilan to‘langan qismi. Tovar sotilgan, lekin bu pul kassaga tushmagan."),
     ("Qaytgan qarz", "Mijozlar shu kuni to‘lagan nasiya (tuzatishlarsiz)."),
     ("Chegirma", "Shu kuni sotilgan tovarlarga kassada berilgan chegirma, keyin qaytarilganlari ayirilgan. Savdo va foyda allaqachon chegirmadan keyingi summada: chegirma ulardan yana ayirilmaydi."),
     ("Aksiya", "Shu kuni aksiyalar (sovg‘a tovar, foizli aksiya) tushirgan summa, keyin qaytarilganlari ayirilgan. U ham savdo va foydadan allaqachon ayirilgan."),
@@ -150,9 +152,10 @@ def line_profit():
 
 
 def paid_by_kind(sales):
-    """``{"cash": Sum, "card": Sum, "debt": Sum}`` of ``sales`` by how it was paid; a mixed
-    receipt (F-04) is shared by what is left of its parts."""
-    return {kind: Sum(payments.paid_share(kind, sales, prefix="sale__")) for kind in payments.KINDS}
+    """``{"cash": Sum, "card": Sum, "debt": Sum, "bonus": Sum}`` of ``sales`` by how it was
+    paid; a mixed receipt (F-04) is shared by what is left of its parts, bonus points
+    (F-10) included, so the four add up to the day's sales."""
+    return {kind: Sum(payments.paid_share(kind, sales, prefix="sale__")) for kind in payments.PART_KINDS}
 
 
 def line_discount():
@@ -220,7 +223,7 @@ class DailySummaryService:
             add(row["day"], "gross_profit", row["profit"])
             add(row["day"], "discount", row["discount"])
             add(row["day"], "promotion", row["promotion"])
-            for kind in payments.KINDS:
+            for kind in payments.PART_KINDS:
                 add(row["day"], kind, row[kind])
 
         # Goods sold that day and returned later.

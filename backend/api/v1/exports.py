@@ -408,16 +408,20 @@ class SalesExportView(SaleListCreateView):
                 s.currency,
                 s.discount or Decimal("0"),
                 s.promotion or Decimal("0"),
+                s.bonus or Decimal("0"),
                 s.total_amount,
                 s.refunded_amount,
                 s.net_amount,
             ]
             for s in sales.prefetch_related(None)
-            .annotate(discount=sale_discount_amount(), promotion=sale_promotion_amount())
+            .annotate(
+                discount=sale_discount_amount(), promotion=sale_promotion_amount(),
+                bonus=payments.part_amount(payments.BONUS),
+            )
             .order_by("-created_at", "-pk")
             .iterator(chunk_size=2000)
         )
-        money = ["Chegirma", "Aksiya", "Chek summasi", "Qaytarilgan", "Sof summa"]
+        money = ["Chegirma", "Aksiya", "Bonus bilan", "Chek summasi", "Qaytarilgan", "Sof summa"]
         return excel_response(
             [
                 "Chek",
@@ -444,7 +448,8 @@ class SalesExportView(SaleListCreateView):
                     {
                         "title": "Savdolar · valyutalar bo‘yicha",
                         "key": 6,
-                        "columns": {7: "Chegirma", 8: "Aksiya", 9: "Chek summasi", 10: "Qaytarilgan", 11: "Sof summa"},
+                        "columns": {7: "Chegirma", 8: "Aksiya", 9: "Bonus bilan", 10: "Chek summasi",
+                                    11: "Qaytarilgan", 12: "Sof summa"},
                     }
                 ],
                 "footer": [0],
@@ -457,6 +462,7 @@ class SalesExportView(SaleListCreateView):
                     ("Chek summasi", "Mijoz to‘lagan summa: aksiya va chegirmadan keyin."),
                     ("Chegirma", "Chekdagi tovar va chek chegirmalari jami; chegirmasiz chekda 0."),
                     ("Aksiya", "Aksiyalar tushirgan summa: sovg‘a tovarlar narxi va foizli aksiyalar; aksiyasiz chekda 0."),
+                    ("Bonus bilan", "Chekning mijoz bonus ballari bilan to‘langan qismi; ballarsiz chekda 0."),
                 ],
             },
         )

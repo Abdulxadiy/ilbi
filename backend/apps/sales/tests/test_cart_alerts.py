@@ -113,6 +113,7 @@ def test_the_shop_chooses_where_the_alert_goes(tenant, owner, django_capture_on_
         "cart_alert_target": "none", "max_discount_percent": "10.00", "can_manage": True,
         "owner_telegram_linked": True, "telegram_group_set": True,
         "can_give_discount": True, "discount_limit_percent": None, "promotions_running": 0,
+        "can_use_bonus": True, "bonus_rules_running": 0, "bonus_max_spend_percent": "100.00",
     }
     saved = settings_client.patch(SETTINGS, {"cart_alert_target": "both"}, format="json")
     assert saved.status_code == 200, saved.data

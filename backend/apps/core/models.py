@@ -49,6 +49,8 @@ class AuditAction(models.TextChoices):
     STOCK_NORM_UPDATE = "stock_norm_update", "Minimal qoldiq o‘zgartirildi"
     STOCK_PLANNING_SETTINGS = "stock_planning_settings", "Buyurtma sozlamalari o‘zgartirildi"
     PROMOTION_CHANGE = "promotion_change", "Aksiya o‘zgartirildi"
+    BONUS_RULE_CHANGE = "bonus_rule_change", "Bonus qoidasi o‘zgartirildi"
+    BONUS_CORRECTION = "bonus_correction", "Mijoz bonusi qo‘lda tuzatildi"
     CATALOG_IMPORT = "catalog_import", "Catalog import"
     COUNTERPARTY_IMPORT = "counterparty_import", "Mijozlar fayldan yuklandi"
     BARCODE_GENERATE = "barcode_generate", "Barcode generated"

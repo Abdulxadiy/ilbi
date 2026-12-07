@@ -106,7 +106,7 @@ def test_a_mix_that_leaves_one_kind_is_saved_as_that_kind(tenant, owner, apples)
     [
         ({"cash": "50000", "card": "40000"}, "To‘lov qismlari jami 90 000 so‘m, chek esa 100 000 so‘m"),
         ({"cash": "50000", "card": "50000.50"}, "To‘lov qismlari jami 100 000.50 so‘m"),
-        ({"cash": "0", "card": "0"}, "naqd, karta yoki nasiya summasi kiritilishi kerak"),
+        ({"cash": "0", "card": "0"}, "naqd, karta, nasiya yoki bonus summasi kiritilishi kerak"),
     ],
 )
 def test_the_parts_must_add_up_to_the_receipt(tenant, owner, apples, parts, message):
@@ -123,7 +123,7 @@ def test_the_parts_must_add_up_to_the_receipt(tenant, owner, apples, parts, mess
         ({"payments": {"cash": "-5", "card": "100005"}}, "0"),
         ({"payments": {"cash": "1.234", "card": "1"}}, "2"),
         ({"payment_type": "cash", "payments": {"cash": "100000"}}, "faqat aralash to‘lovda"),
-        ({"payments": None}, "naqd, karta yoki nasiya summasi"),
+        ({"payments": None}, "naqd, karta, nasiya yoki bonus summasi"),
     ],
 )
 def test_malformed_parts_are_refused(tenant, owner, apples, extra, message):

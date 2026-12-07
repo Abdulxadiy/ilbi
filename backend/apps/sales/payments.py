@@ -1,4 +1,4 @@
-"""How a receipt was paid (F-04): one kind, or a mix of cash, card and debt.
+"""How a receipt was paid (F-04): one kind, or a mix of cash, card, debt and bonus.
 
 Where it is kept
 ----------------
@@ -13,12 +13,22 @@ Only parts above zero are kept, and they add up to total_amount exactly. A reque
 whose parts leave a single kind is saved as that kind, so "mixed" always means two
 kinds or more.
 
+Bonus points
+------------
+Bonus (F-10, apps.sales.bonus) is a part like the others, but never a payment_type of
+its own: a receipt with a bonus part always stays "mixed", even when bonus covers all of
+it, so Sale.payment_type keeps the three values every installed desktop knows. KINDS is
+therefore still cash, card and debt — the money a shop counts — and PART_KINDS adds
+bonus for the parts of a receipt.
+
 Returns
 -------
 Money given back for goods returned from a mixed receipt comes off its debt part
-first (the customer owes less), then its cash, then its card. Each kind is a
-SaleRefund row of its own, so every refund still has one kind and the Z-report, the
-customer's debt and the drawer count it as before.
+first (the customer owes less), then its bonus (the points go back on the card), then
+its cash, then its card. Cash, card and debt are each a SaleRefund row of its own, so
+every refund still has one of the three kinds the desktop replica reads, and the
+Z-report, the customer's debt and the drawer count it as before; the bonus part is an
+entry in the bonus ledger instead.
 
 Reports
 -------
@@ -37,10 +47,15 @@ from django.db.models.functions import Cast, Coalesce, NullIf
 from apps.sales.taxes import CENT
 
 CASH, CARD, DEBT, MIXED = "cash", "card", "debt", "mixed"
+BONUS = "bonus"
+# The money a shop counts, and the only values Sale.payment_type takes beside "mixed".
 KINDS = (CASH, CARD, DEBT)
-LABELS = {CASH: "Naqd", CARD: "Karta", DEBT: "Nasiya", MIXED: "Aralash"}
-# A return takes back what the customer still owes before any money is handed out.
-REFUND_ORDER = (DEBT, CASH, CARD)
+# The parts a receipt may be split between: bonus points are paid with, but are not money.
+PART_KINDS = (*KINDS, BONUS)
+LABELS = {CASH: "Naqd", CARD: "Karta", DEBT: "Nasiya", BONUS: "Bonus", MIXED: "Aralash"}
+# A return takes back what the customer still owes, then the points, before any money
+# is handed out.
+REFUND_ORDER = (DEBT, BONUS, CASH, CARD)
 ZERO = Decimal("0.00")
 MONEY = DecimalField(max_digits=14, decimal_places=2)
 
@@ -55,14 +70,14 @@ def _fmt(value: Decimal) -> str:
 
 
 def parse_parts(value) -> dict:
-    """The request's parts as ``{kind: Decimal}``, in KINDS order, without zeros."""
+    """The request's parts as ``{kind: Decimal}``, in PART_KINDS order, without zeros."""
     if not isinstance(value, dict) or not value:
-        raise PaymentError("Aralash to‘lovda naqd, karta yoki nasiya summasi kiritilishi kerak.")
-    unknown = sorted(set(value) - set(KINDS))
+        raise PaymentError("Aralash to‘lovda naqd, karta, nasiya yoki bonus summasi kiritilishi kerak.")
+    unknown = sorted(set(value) - set(PART_KINDS))
     if unknown:
         raise PaymentError(f"Noma’lum to‘lov turi: {', '.join(map(str, unknown))}.")
     parts = {}
-    for kind in KINDS:
+    for kind in PART_KINDS:
         if kind not in value or value[kind] in (None, ""):
             continue
         try:
@@ -94,7 +109,7 @@ def check_total(parts: dict, total: Decimal):
 
 
 def snapshot(parts: dict) -> dict:
-    return {"version": 1, "parts": {kind: str(parts[kind]) for kind in KINDS if parts.get(kind)}}
+    return {"version": 1, "parts": {kind: str(parts[kind]) for kind in PART_KINDS if parts.get(kind)}}
 
 
 def stored_parts(sale) -> dict | None:
@@ -106,7 +121,7 @@ def stored_parts(sale) -> dict | None:
     if not isinstance(payment, dict) or payment.get("version") != 1 or not isinstance(payment.get("parts"), dict):
         return None
     parts = {}
-    for kind in KINDS:
+    for kind in PART_KINDS:
         try:
             amount = Decimal(str(payment["parts"].get(kind) or 0))
         except (InvalidOperation, ValueError, TypeError):
@@ -128,10 +143,20 @@ def sale_parts(sale) -> dict:
 
 
 def refunded_parts(sale) -> dict:
+    """What has already been given back from this receipt, by kind.
+
+    Cash, card and debt are SaleRefund rows; the points given back are in the bonus
+    ledger (apps.sales.bonus), which keeps SaleRefund to the three kinds the desktop
+    replica reads."""
+    from apps.sales import bonus
     from apps.sales.models.sale_model import SaleRefund
 
     rows = SaleRefund.objects.filter(sale_id=sale.pk).order_by().values("payment_type").annotate(total=Sum("amount"))
-    return {row["payment_type"]: row["total"] or ZERO for row in rows}
+    parts = {row["payment_type"]: row["total"] or ZERO for row in rows}
+    given_back = bonus.returned_spend(sale)
+    if given_back:
+        parts[BONUS] = given_back
+    return parts
 
 
 def remaining_parts(sale) -> dict:
@@ -164,15 +189,22 @@ def plan_refund(sale, amount: Decimal) -> list:
 
 
 def label(sale) -> str:
-    """"Naqd", or "Aralash: naqd 50 000, karta 30 000" for a mixed receipt."""
+    """"Naqd", or "Aralash: naqd 50 000, karta 30 000" for a mixed receipt.
+
+    A receipt paid with bonus alone is stored as "mixed" (payment_type keeps the three
+    kinds the desktop knows), so it is named after its one part: "Bonus"."""
     if sale.payment_type != MIXED:
         return LABELS.get(sale.payment_type, sale.payment_type)
     parts = sale_parts(sale)
-    return "Aralash: " + ", ".join(f"{LABELS[kind].lower()} {_fmt(parts[kind])}" for kind in KINDS if kind in parts)
+    if list(parts) == [BONUS]:
+        return LABELS[BONUS]
+    return "Aralash: " + ", ".join(
+        f"{LABELS[kind].lower()} {_fmt(parts[kind])}" for kind in PART_KINDS if kind in parts
+    )
 
 
 def parts_text(parts: dict) -> dict:
-    return {kind: str(parts[kind]) for kind in KINDS if kind in parts}
+    return {kind: str(parts[kind]) for kind in PART_KINDS if kind in parts}
 
 
 def has_debt(sale) -> bool:
@@ -180,6 +212,21 @@ def has_debt(sale) -> bool:
 
 
 # --- Expressions for reports ------------------------------------------------------
+
+def _refunded(kind, prefix):
+    """What has been given back in ``kind``, as a subquery over the sale being annotated."""
+    if kind == BONUS:
+        from apps.sales import bonus
+
+        return bonus.returned_spend_expression(prefix)
+    from apps.sales.models.sale_model import SaleRefund
+
+    return Subquery(
+        SaleRefund.objects.filter(sale_id=OuterRef(f"{prefix}pk"), payment_type=kind)
+        .order_by().values("sale_id").annotate(total=Sum("amount")).values("total")[:1],
+        output_field=MONEY,
+    )
+
 
 def _stored_part(kind, prefix):
     # KT() cannot follow a relation, so the keys are taken one by one.
@@ -211,14 +258,7 @@ def paid_share(kind, value, prefix="", output_field=MONEY):
     of its lines through ``prefix="sale__"``), or a quantity with its ``output_field``.
     A sale paid one way gives all of it or nothing; a mixed one shares it by what is
     left of each part."""
-    from apps.sales.models.sale_model import SaleRefund
-
-    refunded = Subquery(
-        SaleRefund.objects.filter(sale_id=OuterRef(f"{prefix}pk"), payment_type=kind)
-        .order_by().values("sale_id").annotate(total=Sum("amount")).values("total")[:1],
-        output_field=MONEY,
-    )
-    left = _stored_part(kind, prefix) - Coalesce(refunded, Value(ZERO), output_field=MONEY)
+    left = _stored_part(kind, prefix) - Coalesce(_refunded(kind, prefix), Value(ZERO), output_field=MONEY)
     net = NullIf(F(f"{prefix}total_amount") - F(f"{prefix}refunded_amount"), Value(ZERO))
     return Case(
         When(**{f"{prefix}payment_type": kind}, then=value),

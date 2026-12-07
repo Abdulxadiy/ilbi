@@ -23,6 +23,15 @@ from api.v1.sales.views.counterparty_views import (
 from api.v1.sales.views.debt_adjustment_views import DebtAdjustmentCommitView, DebtAdjustmentQuoteView
 from api.v1.sales.views.debt_journal_views import DebtPaymentJournalExportView, DebtPaymentJournalView
 from api.v1.sales.views.debt_limit_views import CounterpartyDebtLimitView
+from api.v1.sales.views.bonus_views import (
+    BonusCustomerView,
+    BonusReportExportView,
+    BonusReportView,
+    BonusRuleDetailView,
+    BonusRuleListCreateView,
+    BonusSettingsView,
+    PosBonusView,
+)
 from api.v1.sales.views.pos_views import CartAlertView, PosSettingsView
 from api.v1.sales.views.promotion_views import (
     PosPromotionListView,
@@ -106,6 +115,15 @@ urlpatterns = [
     path("promotions/<int:pk>/", PromotionDetailView.as_view(), name="promotion-detail"),
     path("pos-promotions/", PosPromotionListView.as_view(), name="pos-promotion-list"),
     path("pos-promotions/quote/", PosPromotionQuoteView.as_view(), name="pos-promotion-quote"),
+    # F-10: bonus tiers, the customers' cards and what the till asks. Balances live in the
+    # cloud only, so the desktop forwards the whole prefix live.
+    path("bonus/rules/", BonusRuleListCreateView.as_view(), name="bonus-rule-list-create"),
+    path("bonus/rules/<int:pk>/", BonusRuleDetailView.as_view(), name="bonus-rule-detail"),
+    path("bonus/settings/", BonusSettingsView.as_view(), name="bonus-settings"),
+    path("bonus/report/", BonusReportView.as_view(), name="bonus-report"),
+    path("bonus/report/export/", BonusReportExportView.as_view(), name="bonus-report-export"),
+    path("bonus/customer/<int:pk>/", BonusCustomerView.as_view(), name="bonus-customer"),
+    path("bonus/pos/", PosBonusView.as_view(), name="bonus-pos"),
     path("cart-alerts/", CartAlertView.as_view(), name="cart-alerts"),
     # B2B
     path("b2b/mapping/<str:kind>/", B2BMappingListView.as_view(), name="b2b-mapping"),

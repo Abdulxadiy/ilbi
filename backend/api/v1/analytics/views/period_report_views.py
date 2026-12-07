@@ -157,13 +157,16 @@ class PeriodReportExportView(PeriodReportBaseView):
             },
         )
 
-        seller_money = ["Savdo", "O‘rtacha chek", "Naqd", "Karta", "Nasiya", "Chegirma", "Aksiya", "Qaytarildi", "Yalpi foyda"]
+        seller_money = [
+            "Savdo", "O‘rtacha chek", "Naqd", "Karta", "Nasiya", "Bonus bilan", "Chegirma", "Aksiya",
+            "Qaytarildi", "Yalpi foyda",
+        ]
         write_table_sheet(
             workbook,
             ["Sotuvchi", "Cheklar", *seller_money, "Savdodagi ulushi"],
             (
                 [row["name"], row["receipts"], row["sales"], row["average"], row["cash"], row["card"], row["debt"],
-                 row["discount"], row["promotion"], row["returned"], row["profit"], row["share"]]
+                 row["bonus"], row["discount"], row["promotion"], row["returned"], row["profit"], row["share"]]
                 for row in report["sellers"]
             ),
             "Sotuvchilar", heading=True, widths={"Sotuvchi": 28},
@@ -171,8 +174,8 @@ class PeriodReportExportView(PeriodReportBaseView):
             report=heading("Sotuvchilar bo‘yicha") | {
                 "groups": [
                     {"title": "Jami", "label": currency,
-                     "columns": {2: "Savdo", 4: "Naqd", 5: "Karta", 6: "Nasiya", 7: "Chegirma", 8: "Aksiya", 9: "Qaytarildi",
-                                 10: "Yalpi foyda"}},
+                     "columns": {2: "Savdo", 4: "Naqd", 5: "Karta", 6: "Nasiya", 7: "Bonus bilan", 8: "Chegirma",
+                                 9: "Aksiya", 10: "Qaytarildi", 11: "Yalpi foyda"}},
                     {"title": "Cheklar", "label": currency, "columns": {1: "Cheklar"}, "format": INTEGER_FORMAT},
                 ],
                 "footer": [0, 1],

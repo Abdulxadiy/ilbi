@@ -142,7 +142,9 @@ class CartAlertService:
 
     @staticmethod
     @transaction.atomic
-    def update_settings(tenant, *, actor, cart_alert_target=None, max_discount_percent=None) -> PosSettings:
+    def update_settings(
+        tenant, *, actor, cart_alert_target=None, max_discount_percent=None, bonus_max_spend_percent=None,
+    ) -> PosSettings:
         """Change the till settings given; each change goes to the audit log."""
         row, _ = PosSettings.objects.select_for_update().get_or_create(tenant=tenant)
         changes, notes = {}, []
@@ -154,6 +156,12 @@ class CartAlertService:
             changes["max_discount_percent"] = {"old": str(row.max_discount_percent), "new": str(max_discount_percent)}
             row.max_discount_percent = max_discount_percent
             notes.append(f"Xodimlar uchun eng katta chegirma: {max_discount_percent.normalize():f}%")
+        if bonus_max_spend_percent is not None and bonus_max_spend_percent != row.bonus_max_spend_percent:
+            changes["bonus_max_spend_percent"] = {
+                "old": str(row.bonus_max_spend_percent), "new": str(bonus_max_spend_percent),
+            }
+            row.bonus_max_spend_percent = bonus_max_spend_percent
+            notes.append(f"Chekning bonus bilan to‘lanadigan ulushi: {bonus_max_spend_percent.normalize():f}%")
         if not changes:
             return row
         row.updated_by = actor

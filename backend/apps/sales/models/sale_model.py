@@ -129,6 +129,13 @@ class Sale(BaseModel):
         return sale_promotion(self)
 
     @property
+    def bonus_snapshot(self):
+        """The receipt's bonus points as sold (F-10): what it spent and earned, or None."""
+        from apps.sales.bonus import sale_snapshot
+
+        return sale_snapshot(self) or None
+
+    @property
     def net_amount(self) -> Decimal:
         return self.total_amount - self.refunded_amount
 

@@ -29,8 +29,18 @@ VOID_TOTALS = ("refund_card_uzs", "refund_card_usd", "voided_debt_uzs", "voided_
 DISCOUNT_TOTALS = ("discount_uzs", "discount_usd")
 # What promotions took off a shift's sales, beside the discounts.
 PROMOTION_TOTALS = ("promotion_uzs", "promotion_usd")
-# What came off a shift's sales: CashboxService.with_discount_totals annotates both.
-DEDUCTION_TOTALS = (*DISCOUNT_TOTALS, *PROMOTION_TOTALS)
+# What a shift's receipts were paid with in bonus points (F-10): sold goods whose money
+# never reached the drawer, read from the receipts like the two above.
+BONUS_TOTALS = ("bonus_uzs", "bonus_usd")
+# What came off a shift's sales: CashboxService.with_discount_totals annotates all three.
+DEDUCTION_TOTALS = (*DISCOUNT_TOTALS, *PROMOTION_TOTALS, *BONUS_TOTALS)
+# How each is named in the shop's reports. Discounts and promotions come off the sale;
+# bonus points pay for part of it, so its money never reaches the drawer.
+DEDUCTION_LABELS = (
+    ("discount", "Chegirma (savdodan ayrilgan)"),
+    ("promotion", "Aksiyalar (savdodan ayrilgan)"),
+    ("bonus", "Bonus bilan to‘landi"),
+)
 _BEFORE_ANY_REPORT = datetime(2000, 1, 1, tzinfo=dt_timezone.utc)
 
 
@@ -159,8 +169,9 @@ class CashboxService:
                     values[f"total_sale_{kind}_{row['currency'].lower()}"] += row[kind] or Decimal("0.00")
             for row in sales.values("currency").annotate(
                 discount=Sum(sale_discount_amount()), promotion=Sum(sale_promotion_amount()),
+                bonus=Sum(payments.part_amount(payments.BONUS)),
             ):
-                for name in ("discount", "promotion"):
+                for name in ("discount", "promotion", "bonus"):
                     values[f"{name}_{row['currency'].lower()}"] += row[name] or Decimal("0.00")
             incomes = CashIncome.objects.filter(tenant=tenant, shift_report__isnull=True).filter(
                 Q(shift=shift) | Q(shift__isnull=True, created_at__gte=shift.opened_at)
@@ -229,10 +240,15 @@ class CashboxService:
     @staticmethod
     def with_discount_totals(reports):
         """Z-reports annotated with DEDUCTION_TOTALS: what discounts and promotions took
-        off their shift's sales."""
+        off their shift's sales, and what its receipts were paid with in points."""
         money = DecimalField(max_digits=14, decimal_places=2)
         annotations = {}
-        for name, amount in (("discount", sale_discount_amount), ("promotion", sale_promotion_amount)):
+        amounts = (
+            ("discount", sale_discount_amount),
+            ("promotion", sale_promotion_amount),
+            ("bonus", lambda: payments.part_amount(payments.BONUS)),
+        )
+        for name, amount in amounts:
             for currency in ("UZS", "USD"):
                 total = Sale.objects.filter(shift_id=OuterRef("shift_id"), currency=currency).values("shift_id").annotate(
                     total=Sum(amount()),
@@ -244,20 +260,21 @@ class CashboxService:
 
     @classmethod
     def discount_totals(cls, report) -> dict:
-        """DEDUCTION_TOTALS of one Z-report: its discounts and its promotions."""
+        """DEDUCTION_TOTALS of one Z-report: its discounts, promotions and points."""
         if all(hasattr(report, key) for key in DEDUCTION_TOTALS):
             return {key: getattr(report, key) for key in DEDUCTION_TOTALS}
         return cls.with_discount_totals(DailyCashReport.objects.filter(pk=report.pk)).values(*DEDUCTION_TOTALS).get()
 
     @staticmethod
     def discount_line(discounts, format_amounts) -> list:
-        """Telegram lines for the discounts and the promotions, only where there are some."""
+        """Telegram lines for the discounts, the promotions and the points, only where there
+        are some."""
         lines = []
-        for name, label in (("discount", "Chegirma"), ("promotion", "Aksiyalar")):
+        for name, label in DEDUCTION_LABELS:
             uzs = Decimal(str(discounts.get(f"{name}_uzs") or 0))
             usd = Decimal(str(discounts.get(f"{name}_usd") or 0))
             if uzs or usd:
-                lines.append(f"• {label} (savdodan ayrilgan): <code>{format_amounts(uzs, usd)}</code>")
+                lines.append(f"• {label}: <code>{format_amounts(uzs, usd)}</code>")
         return lines
 
     @classmethod
@@ -467,10 +484,10 @@ class CashboxService:
             f"• Bekor qilingan nasiya: `{_fmt_uzs(voids['voided_debt_uzs'])}` | `{_fmt_usd(voids['voided_debt_usd'])}`",
         ])
         discounts = cls.discount_totals(report)
-        for name, label in (("discount", "Chegirma"), ("promotion", "Aksiyalar")):
+        for name, label in DEDUCTION_LABELS:
             if discounts[f"{name}_uzs"] or discounts[f"{name}_usd"]:
                 lines.append(
-                    f"• {label} (savdodan ayrilgan): `{_fmt_uzs(discounts[f'{name}_uzs'])}` | `{_fmt_usd(discounts[f'{name}_usd'])}`"
+                    f"• {label}: `{_fmt_uzs(discounts[f'{name}_uzs'])}` | `{_fmt_usd(discounts[f'{name}_usd'])}`"
                 )
         lines.append("")
 
