@@ -1,0 +1,26 @@
+Kunlik zaxira (v1.16.0), 2026-12-07.
+
+01-03: "Zaxira nusxa holati" on the Platforma xabarlari card in Chrome (npm run test:platform-alerts,
+synthetic API): a good backup without an off-server copy (warning), a failed attempt with its reason,
+the last good backup, the drill and the GitHub log link; the same on a 390 px phone.
+
+04-06: the message texts were made by the real backend code on the test database (a scratch pytest:
+backups.parse_report + backups.record for a failed, a busy, an off-server-failed and a recovered
+backup; two health runs 27 hours after the last report; a passed and a failed restore drill; then the
+daily platform summary), drawn in a Telegram-like page. Nothing was sent to Telegram.
+
+07: the dashboard on 7 December, after "Shu oy" was clicked: "Shu oy" stays marked and the server is
+asked for this_month (before the fix this day showed "7 kun" and asked for this_week).
+
+Checks at the release commit:
+- backend: 1967 passed, 5 errors (the Docker-only shared-throttle tests); 43 new in
+  apps/platform_alerts/tests/test_backups.py, including a contract test that feeds the payloads made by
+  ops/backup_report.py to manage.py record_backup_result; ruff; makemigrations --check; spectacular
+  --validate --fail-on-warn.
+- ops: tests/deployment/test_backup_schedule.py 22 tests (retention, nightly script success/failure/busy
+  with fake docker and python3, report payloads, restore drill clean-up and token check, workflow
+  schedule, gate, environment, concurrency, bash -n of every run block); test_operations,
+  test_ci_handoff, test_quality_gates, test_release_version; bash -n ops/*.sh.
+- web: npm test 215 passed (also with the clock set to 1 Dec, 7 Dec, 31 Dec, 1 Jan, 7 Jan, 28 Feb and
+  1 Mar), oxlint 62 warnings (limit 62), no-undef on changed files, vite build; every browser test
+  that does not need a real backend seed passed, the date ones three times in a row.
