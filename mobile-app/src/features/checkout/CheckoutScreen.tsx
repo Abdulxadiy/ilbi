@@ -24,6 +24,9 @@ import { failureDetails } from '../../api/errors';
 import { debtLimitRefusal, type DebtLimitRefusal } from './debtLimit';
 import { DebtLimitLine, OverLimitPanel } from './DebtLimitPanel';
 import { cartPlanLines, discountPayload, planCart, saleDiscountView } from '../cart/discounts';
+import { changedQuote, isPromotionsChanged, quoteOffs } from '../cart/promotions';
+import { usePromotionQuote } from '../cart/usePromotionQuote';
+import { useDiscountPolicy } from '../cart/useDiscountPolicy';
 import { EMPTY_PARTS, PART_LABELS, PAYMENT_KINDS, fillRemainder, mixedPaymentPlan, receiptParts, type PaymentParts } from './mixedPayment';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt' | 'mixed';
@@ -48,9 +51,15 @@ const CheckoutBody: React.FC = () => {
 
   // Discounts (F-03): the quote counts them with the shop's VAT; until it answers, the cart's own sum.
   // The cart already held them to this user's limit, and the server checks it again on the sale.
-  const discounts = { receipt: receiptDiscount ?? null };
+  // Promotions (F-11): the server plans them; the till shows what it was told and sends the same
+  // claim back with the sale. Nothing is asked for a partner or B2B sale.
+  const policy = useDiscountPolicy();
+  const promotionsOn = policy.promotionsRunning > 0 && !partner && !customer?.targetTenantId;
+  const promotion = usePromotionQuote(items, promotionsOn);
+  const promoOffs = Object.fromEntries(quoteOffs(promotion.shown));
+  const discounts = { receipt: receiptDiscount ?? null, promoOffs };
   const quoteState = useRetailQuote(items, partner, discounts);
-  const localPlan = planCart(cartPlanLines(items), discounts.receipt);
+  const localPlan = planCart(cartPlanLines(items, null, quoteOffs(promotion.shown)), discounts.receipt);
   const payableTotal = quoteState.quote?.totalAmount ?? (localPlan.problem ? totalAmount : localPlan.total);
   const discounted = Boolean(discountPayload(discounts.receipt)) || items.some(item => Boolean(discountPayload(item.discount)));
   const [expiryConsent, setExpiryConsent] = useState('');
@@ -111,6 +120,8 @@ const CheckoutBody: React.FC = () => {
         return { product_variant_id: i.variantId, quantity: i.quantity, unit_price: i.unitPrice, ...(discount ? { discount } : {}) };
       }),
       ...(discountPayload(discounts.receipt) ? { discount: discountPayload(discounts.receipt) } : {}),
+      // F-11: the promotions the cashier saw ([] when none). The server counts them again.
+      promotions: promotion.shown.claim,
     };
     try {
       requirePermission('sales.add_sale');
@@ -118,6 +129,12 @@ const CheckoutBody: React.FC = () => {
       assertAuthScope(authScope);
       const saved = user && activeTenant ? await getFinancialIntent(operation, user.id, activeTenant.id) : null;
       const replay = saved && (saved.status === 'pending' || saved.status === 'confirmed');
+      // The promotions are asked again for this very cart: a changed total is shown, not charged.
+      if (!replay && promotionsOn) {
+        const current = await promotion.refresh();
+        if (current.offText !== promotion.shown.offText) throw Error('Aksiyalar yangilandi: yangi summani tekshirib, qayta tasdiqlang.');
+        payload.promotions = current.claim;
+      }
       const fresh = replay ? null : await quoteState.reload();
       if (fresh && paymentMethod === 'cash' && cashReceived < fresh.totalAmount) throw formError({ cash_received: 'To‘lov summasi yetarli emas. Yangilangan yakuniy summani tekshiring.' });
       if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} so‘m bo‘ldi: qismlarni qayta taqsimlang.` });
@@ -142,12 +159,19 @@ const CheckoutBody: React.FC = () => {
       const details = failureDetails(err);
       validation.capture(err);
       let storageFailure = '';
-      if (identity && user && activeTenant && details.status >= 400 && details.status < 500 && ![408, 409, 425, 429].includes(details.status)) {
+      // A 409 "promotions_changed" is raised before anything is written, so this attempt is over
+      // and its key is released; the cashier confirms the new figures with a new one.
+      const promotionsChanged = isPromotionsChanged(err);
+      if (identity && user && activeTenant && details.status >= 400 && details.status < 500
+        && (promotionsChanged || ![408, 409, 425, 429].includes(details.status))) {
         try { await rejectFinancialIdentity(operation, user.id, activeTenant.id, identity, details.message); }
         catch { storageFailure = ' Amalning rad etilgan holati qurilmaga yozilmadi; avvalgi yozuv saqlandi.'; }
       }
       const refusal = debtLimitRefusal(err);
-      if (refusal) { setOverLimit(refusal); setError(storageFailure.trim() || null); }
+      if (promotionsChanged) {
+        promotion.accept(changedQuote(err));
+        setError((details.message || 'Aksiyalar o‘zgardi: yangi summani tekshirib, qayta tasdiqlang.') + storageFailure);
+      } else if (refusal) { setOverLimit(refusal); setError(storageFailure.trim() || null); }
       else setError((details.message || 'Savdoni yakunlashda xatolik yuz berdi') + storageFailure);
     } finally { submitting.current = false; setLoading(false); }
   };
@@ -330,6 +354,14 @@ const CheckoutBody: React.FC = () => {
 
         {quoteState.loading && <Text style={{ color: colors.textSecondary }}>Qoldiq va soliq sozlamalari tekshirilmoqda…</Text>}
         {quoteState.error ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: colors.danger }}>{quoteState.error}</Text><Button title="Qoldiq va soliqlarni qayta tekshirish" variant="secondary" onPress={() => { void quoteState.reload().catch(() => {}); }} /></View> : null}
+        {quoteState.quote?.promotion ? (
+          <View testID="checkout-promotion" style={{ gap: 2, marginBottom: 8 }}>
+            <Text style={{ color: colors.textSecondary }}>
+              {quoteState.quote.discount ? 'Aksiya va chegirmasiz' : 'Aksiyasiz'}: {quoteState.quote.promotion.before.toLocaleString('ru-RU')} so‘m
+            </Text>
+            <Text style={{ color: colors.success }}>Aksiyalar: −{quoteState.quote.promotion.amount.toLocaleString('ru-RU')} so‘m</Text>
+          </View>
+        ) : null}
         {quoteState.quote?.discount ? (
           <View testID="checkout-discount" style={{ gap: 2, marginBottom: 8 }}>
             <Text style={{ color: colors.textSecondary }}>Chegirmasiz: {quoteState.quote.discount.totalBefore.toLocaleString('ru-RU')} so‘m</Text>

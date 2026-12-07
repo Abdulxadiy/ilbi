@@ -6,9 +6,17 @@ import { cartPlanLines, isGiven, planCart, type DiscountRequest } from '../cart/
 import { parseVariant, type CatalogVariant } from '../catalog/model';
 /** What the till's discounts take off (F-03), as the receipt will show it; null when there are none. */
 export interface QuoteDiscount { totalBefore: number; lines: number; receipt: number; amount: number; }
-export interface RetailQuote { totalAmount: number; subtotalAmount: number; taxAmount: number; settings: TaxSettings; warnings: string[]; warningKey: string; discount: QuoteDiscount | null; }
-/** The cart's discounts: the receipt's own and the most percent a line may lose (null: no limit). */
-export interface QuoteDiscounts { receipt?: DiscountRequest | null; limit?: string | null; }
+/** What the shop's promotions took off this cart (F-11), as the receipt will show it. */
+export interface QuotePromotion { amount: number; before: number; }
+export interface RetailQuote {
+  totalAmount: number; subtotalAmount: number; taxAmount: number; settings: TaxSettings; warnings: string[]; warningKey: string;
+  discount: QuoteDiscount | null; promotion: QuotePromotion | null;
+}
+/**
+ * The cart's discounts: the receipt's own and the most percent a line may lose (null: no limit).
+ * `promoOffs` is what the server's promotion quote took off each line (F-11), by variant id.
+ */
+export interface QuoteDiscounts { receipt?: DiscountRequest | null; limit?: string | null; promoOffs?: Record<number, number> | null; }
 export function buildRetailQuote(items: CartItem[], currentVariants: unknown[], receiptSettings: unknown, partner = false, discounts: QuoteDiscounts = {}): RetailQuote {
   if (!items.length || items.length > 100) throw Error('Chekda 1 tadan 100 tagacha tovar bo‘lishi kerak.');
   const settings = parseTaxSettings(receiptSettings);
@@ -31,14 +39,22 @@ export function buildRetailQuote(items: CartItem[], currentVariants: unknown[], 
   if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw Error('Jami summa qurilmadagi aniq hisoblash chegarasidan tashqarida.');
   const base = { settings, warnings, warningKey: JSON.stringify(warnings) };
   const receipt = discounts.receipt ?? null;
-  if (!isGiven(receipt) && !items.some(item => isGiven(item.discount))) {
-    return { ...base, totalAmount: Number(total) / 100, subtotalAmount: Number(net) / 100, taxAmount: Number(tax) / 100, discount: null };
+  // F-11: what the shop's promotions took off each line, as the server quoted it for this cart.
+  const promoOffs = new Map<number, number>(
+    Object.entries(discounts.promoOffs || {})
+      .map(([key, value]) => [Number(key), Number(value) || 0] as [number, number])
+      .filter(([key, value]) => key > 0 && value > 0),
+  );
+  if (!isGiven(receipt) && !items.some(item => isGiven(item.discount)) && !promoOffs.size) {
+    return { ...base, totalAmount: Number(total) / 100, subtotalAmount: Number(net) / 100, taxAmount: Number(tax) / 100, discount: null, promotion: null };
   }
-  // Discounts come off before VAT, line by line, exactly as the server will count them.
-  const plan = planCart(cartPlanLines(items), receipt, settings, discounts.limit ?? null);
+  // Promotions come off first, then the discounts, all before VAT, exactly as the server counts them.
+  const plan = planCart(cartPlanLines(items, null, promoOffs), receipt, settings, discounts.limit ?? null);
   if (plan.problem) throw Error(plan.problem.message);
+  const promotion = [...plan.lines.values()].reduce((sum, line) => sum + (line.full - line.gross), 0);
   return {
     ...base, totalAmount: plan.total, subtotalAmount: plan.net, taxAmount: plan.tax,
     discount: plan.saved.amount > 0 ? { totalBefore: plan.totalBefore, lines: plan.saved.lines, receipt: plan.saved.receipt, amount: plan.saved.amount } : null,
+    promotion: promotion > 0 ? { amount: Math.round(promotion * 100) / 100, before: Math.round((plan.totalBefore + promotion) * 100) / 100 } : null,
   };
 }

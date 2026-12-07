@@ -9,8 +9,9 @@ export function useRetailQuote(items: CartItem[], partner: boolean, discounts: Q
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.id;
   const cart = JSON.stringify(items);
-  // The receipt discount and the limit change the total, so they are part of what was quoted (F-03).
-  const discount = JSON.stringify({ receipt: discounts.receipt ?? null, limit: discounts.limit ?? null });
+  // The receipt discount and the limit change the total, so they are part of what was quoted
+  // (F-03), and so is what the shop's promotions took off the cart (F-11).
+  const discount = JSON.stringify({ receipt: discounts.receipt ?? null, limit: discounts.limit ?? null, promoOffs: discounts.promoOffs ?? null });
   const key = [getServerScope(), user?.id, activeTenant?.id, partner, cart, discount].join('|');
   const [state, setState] = useState<{ key: string; quote: RetailQuote | null; error: string; loading: boolean }>({ key: '', quote: null, error: '', loading: false });
   const latest = useRef(key), sequence = useRef(0), abort = useRef<AbortController | null>(null);

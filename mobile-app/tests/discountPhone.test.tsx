@@ -29,7 +29,7 @@ jest.mock('../src/api/financialIdentity', () => ({
   withFinancialIdentity: jest.fn(async (_operation: string, payload: object) => ({ ...payload, idempotency_key: 'stable-key' })),
   confirmFinancialIdentity: jest.fn(async () => {}), rejectFinancialIdentity: jest.fn(async () => {}), getFinancialIntent: jest.fn(async () => null),
 }));
-let mockPolicy: { canDiscount: boolean; limit: string | null } = { canDiscount: true, limit: null };
+let mockPolicy: { canDiscount: boolean; limit: string | null; promotionsRunning: number } = { canDiscount: true, limit: null, promotionsRunning: 0 };
 jest.mock('../src/features/cart/useDiscountPolicy', () => ({ ...jest.requireActual('../src/features/cart/useDiscountPolicy'), useDiscountPolicy: () => mockPolicy }));
 let mockCart: Record<string, unknown> = {};
 jest.mock('../src/features/cart/CartContext', () => ({ useCart: () => {
@@ -77,7 +77,7 @@ const posts = () => jest.mocked(request).mock.calls.filter(([, options]) => (opt
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockPolicy = { canDiscount: true, limit: null };
+  mockPolicy = { canDiscount: true, limit: null, promotionsRunning: 0 };
   mockCart = shopCart();
   jest.mocked(request).mockImplementation(async (path: string, options?: { method?: string }) => {
     if (options?.method === 'POST' && path === '/sales/') return [savedSale()];
@@ -99,7 +99,7 @@ describe('the cart (F-03)', () => {
   });
 
   test('staff past the shop’s limit see why and cannot go to payment', async () => {
-    mockPolicy = { canDiscount: true, limit: '10.00' };
+    mockPolicy = { canDiscount: true, limit: '10.00', promotionsRunning: 0 };
     const screen = await render(<ThemeProvider><CartScreen /></ThemeProvider>);
     expect(plain(screen.getByRole('alert').props.children.join(''))).toBe('Chegirmani tuzating: Chegirma chegarasi 10%: «Olma» uchun jami chegirma 19% bo‘lib qoladi. Kattaroq chegirmani do‘kon egasi beradi.');
     expect(textOf(screen.getByTestId('cart-total'))).toBe('80 000 so\'m');
@@ -145,7 +145,7 @@ describe('the cart (F-03)', () => {
   });
 
   test('without the permission there is nothing to press', async () => {
-    mockPolicy = { canDiscount: false, limit: null };
+    mockPolicy = { canDiscount: false, limit: null, promotionsRunning: 0 };
     mockCart = shopCart({ items: [olma, asal], receiptDiscount: null });
     const screen = await render(<ThemeProvider><CartScreen /></ThemeProvider>);
     expect(screen.queryByLabelText('Chek chegirmasi')).toBeNull();
@@ -196,7 +196,9 @@ describe('receipts and returns (F-03)', () => {
   test('a receipt shows quantity × price, each line’s own discount and the discounts at the total', () => {
     const view = receiptView(savedSale());
     expect(view.items.map(item => [plain(item.lineTotal), item.discountLabel, plain(item.discountLine)])).toEqual([['30 000', 'Chegirma 10%', '3 000'], ['50 000', '', '']]);
-    expect(view.discount && Object.fromEntries(Object.entries(view.discount).map(([key, value]) => [key, plain(value)]))).toEqual({ totalBefore: '80 000', lines: '3 000', receipt: '7 700', receiptLabel: 'Chek chegirmasi' });
+    expect(view.discount && Object.fromEntries(Object.entries(view.discount).filter(([key]) => key !== 'promotionItems').map(([key, value]) => [key, plain(String(value))]))).toEqual({
+      label: 'Chegirmasiz', totalBefore: '80 000', promotion: '', lines: '3 000', receipt: '7 700', receiptLabel: 'Chek chegirmasi',
+    });
     expect(receiptView({ ...savedSale(), discount: null, items: [] }).discount).toBeNull();
   });
 
@@ -258,8 +260,8 @@ describe('reports, staff and settings (F-03)', () => {
   });
 
   test('the till’s answer says who may give a discount and how much', () => {
-    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '12.50' })).toEqual({ canDiscount: true, limit: '12.50' });
-    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: null })).toEqual({ canDiscount: true, limit: null });
+    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '12.50', promotions_running: 2 })).toEqual({ canDiscount: true, limit: '12.50', promotionsRunning: 2 });
+    expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: null })).toEqual({ canDiscount: true, limit: null, promotionsRunning: 0 });
     expect(parseDiscountPolicy({ cart_alert_target: 'none' })).toBeNull();
     expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '1000' })).toBeNull();
     expect(parseDiscountLimitSettings({ max_discount_percent: '10.00', can_manage: false })).toEqual({ max_discount_percent: '10.00', can_manage: false });

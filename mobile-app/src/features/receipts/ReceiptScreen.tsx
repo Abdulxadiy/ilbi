@@ -251,6 +251,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                       <Text style={styles.receiptItemCalc}>
                         {item.quantity} {item.unit} × {item.unitPrice}
                       </Text>
+                      {item.promotionLine ? <Text testID={'receipt-line-promotion-' + index} style={styles.receiptItemCalc}>{item.promotionLabel}: −{item.promotionLine} {currencyLabel}</Text> : null}
                       {item.discountLine ? <Text testID={'receipt-line-discount-' + index} style={styles.receiptItemCalc}>{item.discountLabel}: −{item.discountLine} {currencyLabel}</Text> : null}
                       {savedReceipt.showItemTax && item.taxAmount !== '—' ? <Text style={styles.receiptItemCalc}>QQS{item.taxRate !== '—' ? ' ' + item.taxRate + '%' : ''}: {item.taxAmount} {currencyLabel}</Text> : null}
                     </View>
@@ -266,7 +267,15 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
               {/* Totals: the discounts first (F-03), then what was paid */}
               {savedReceipt.discount ? (
                 <View testID="receipt-discount">
-                  <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Chegirmasiz:</Text><Text style={styles.receiptSubValue}>{savedReceipt.discount.totalBefore} {currencyLabel}</Text></View>
+                  <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{savedReceipt.discount.label}:</Text><Text style={styles.receiptSubValue}>{savedReceipt.discount.totalBefore} {currencyLabel}</Text></View>
+                  {savedReceipt.discount.promotion ? (
+                    <View testID="receipt-promotion">
+                      <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Aksiyalar:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.promotion} {currencyLabel}</Text></View>
+                      {savedReceipt.discount.promotionItems.map(row => (
+                        <View key={row.label} style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{row.label}</Text><Text style={styles.receiptSubValue}>−{row.off} {currencyLabel}</Text></View>
+                      ))}
+                    </View>
+                  ) : null}
                   {savedReceipt.discount.lines ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>Tovar chegirmalari:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.lines} {currencyLabel}</Text></View> : null}
                   {savedReceipt.discount.receipt ? <View style={styles.receiptSubRow}><Text style={styles.receiptSubLabel}>{savedReceipt.discount.receiptLabel}:</Text><Text style={styles.receiptSubValue}>−{savedReceipt.discount.receipt} {currencyLabel}</Text></View> : null}
                 </View>

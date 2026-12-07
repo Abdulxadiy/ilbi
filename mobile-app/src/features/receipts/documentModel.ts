@@ -28,8 +28,8 @@ export function parseDocumentSale(value: unknown, expectedId: number): SavedSale
   }
   if (sale.items.reduce((sum, item) => sum + cents(item.total_price), 0n) !== cents(sale.total_amount)) throw Error('Hujjat qatorlari asl savdo summasiga mos kelmadi.');
   // Deliberately exclude costs, raw fiscal/provider fields, journals and unrelated DTO fields.
-  const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_code', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount'].map(key => [key, item[key]])));
-  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', '_preview'];
+  const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_code', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount', 'promotion'].map(key => [key, item[key]])));
+  const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', 'promotion', '_preview'];
   return { ...Object.fromEntries(keys.map(key => [key, sale[key]])), items } as SavedSale;
 }
 export function documentDate(value: unknown) {
@@ -65,15 +65,20 @@ export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
     item.variantName, item.code && 'Kod: ' + item.code, item.sku && 'SKU: ' + item.sku,
     item.barcode && 'Shtrix-kod: ' + item.barcode, item.mxik && 'MXIK: ' + item.mxik, item.packageCode && 'Qadoq: ' + item.packageCode,
   ];
-  const lineDiscount = (item: typeof view.items[number]) => item.discountLine ? `<div>${esc(item.discountLabel)}: −${esc(item.discountLine)} ${esc(currency)}</div>` : '';
+  const lineDiscount = (item: typeof view.items[number]) =>
+    (item.promotionLine ? `<div>${esc(item.promotionLabel)}: −${esc(item.promotionLine)} ${esc(currency)}</div>` : '')
+    + (item.discountLine ? `<div>${esc(item.discountLabel)}: −${esc(item.discountLine)} ${esc(currency)}</div>` : '');
   const rows = view.items.map((item, index) => a4
     ? `<tr><td>${index + 1}</td><td><b>${esc(item.productName)}</b><small>${details(identifiers(item))}${lineDiscount(item)}</small></td><td>${esc(item.quantity)} ${esc(item.unit)}</td><td>${esc(item.unitPrice)}</td><td>${view.showItemTax ? esc(item.taxAmount) + (item.taxRate !== '—' ? '<br>' + esc(item.taxRate) + '%' : '') : '—'}</td><td>${esc(item.returnedQuantity)}</td><td>${esc(item.lineTotal)}</td></tr>`
     : `<section class="item"><div class="row"><b>${esc(item.productName)}</b><b>${esc(item.lineTotal)}</b></div><small>${details(identifiers(item))}${esc(item.quantity)} ${esc(item.unit)} × ${esc(item.unitPrice)}${lineDiscount(item)}${Number(item.returnedQuantity) > 0 ? '<div>Qaytarilgan miqdor: ' + esc(item.returnedQuantity) + '</div>' : ''}${view.showItemTax && item.taxAmount !== '—' ? '<div>QQS' + (item.taxRate !== '—' ? ' ' + esc(item.taxRate) + '%' : '') + ': ' + esc(item.taxAmount) + ' ' + esc(currency) + '</div>' : ''}</small></section>`
   ).join('');
   const amount = (label: string, value: unknown) => `<div class="row"><span>${label}</span><b>${receiptMoney(value)} ${esc(currency)}</b></div>`;
-  // The discounts (F-03): before them, the lines' own and the receipt's, then the total paid.
+  // What came off: the sum before the promotions (F-11) and discounts (F-03), each promotion,
+  // the lines' own discounts and the receipt's, then the total paid.
   const shown = (label: string, value: string, minus = false) => `<div class="row"><span>${esc(label)}</span><b>${minus ? '−' : ''}${esc(value)} ${esc(currency)}</b></div>`;
-  const discountRows = view.discount ? shown('Chegirmasiz:', view.discount.totalBefore)
+  const discountRows = view.discount ? shown(view.discount.label + ':', view.discount.totalBefore)
+    + (view.discount.promotion ? shown('Aksiyalar:', view.discount.promotion, true)
+      + view.discount.promotionItems.map(row => shown(row.label, row.off, true)).join('') : '')
     + (view.discount.lines ? shown('Tovar chegirmalari:', view.discount.lines, true) : '')
     + (view.discount.receipt ? shown(view.discount.receiptLabel + ':', view.discount.receipt, true) : '') : '';
   return `<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>
