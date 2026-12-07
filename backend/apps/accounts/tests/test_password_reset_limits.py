@@ -34,7 +34,9 @@ def allow_another_letter(user):
     service.redis_client.delete(service._cooldown_key(user.id))
 
 
-class TestOneAnswerForLoginsThatCannotBeMailed:
+class TestOneAnswerForEveryLogin:
+    """The form tells nobody which logins exist, which have a mailbox, or any part of its address."""
+
     def test_an_unknown_login_and_an_account_without_email_look_the_same(self):
         without_email = staff(email="")
         unknown = ask("nobody-has-this-login")
@@ -42,8 +44,31 @@ class TestOneAnswerForLoginsThatCannotBeMailed:
 
         assert unknown.status_code == known.status_code == 200
         assert unknown.data == known.data
-        assert unknown.data["has_email"] is False and unknown.data["email_hint"] is None
+        assert unknown.data["has_email"] is None and unknown.data["email_hint"] is None
         assert mail.outbox == []
+
+    def test_an_account_with_email_gets_its_letter_and_the_very_same_answer(self):
+        user = staff(email="alice@example.com")
+        sent = ask(user.username)
+        unknown = ask("nobody-has-this-login")
+        assert sent.status_code == unknown.status_code == 200
+        assert sent.data == unknown.data
+        assert "al" not in str(sent.data.get("email_hint")) and "example.com" not in str(sent.data)
+        assert [message.to for message in mail.outbox] == [["alice@example.com"]]
+
+    def test_the_pause_the_daily_limit_and_a_failed_letter_answer_alike_too(self, monkeypatch):
+        expected = ask("nobody-has-this-login").data
+        paused = staff(email="paused@example.com")
+        assert ask(paused.username).data == expected
+        assert ask(paused.username, OTHER).data == expected  # inside the resend pause
+        capped = staff(email="capped@example.com")
+        service.redis_client.set(service._daily_links_key(capped.id), service.DAILY_LINKS_PER_ACCOUNT, ex=600)
+        assert ask(capped.username).data == expected
+        failing = staff(email="failing@example.com")
+        monkeypatch.setattr(service, "send_password_reset_email", lambda *args, **kwargs: False)
+        answer = ask(failing.username)
+        assert answer.status_code == 200 and answer.data == expected
+        assert [message.to for message in mail.outbox] == [["paused@example.com"]]
 
     def test_a_dismissed_employee_looks_the_same_too(self):
         user = StaffFactory(email="former@example.com")
@@ -51,13 +76,6 @@ class TestOneAnswerForLoginsThatCannotBeMailed:
         assert ask(user.username).data == ask("nobody-has-this-login").data
         assert mail.outbox == []
 
-    def test_an_account_with_email_still_gets_its_letter_and_masked_hint(self):
-        user = staff(email="alice@example.com")
-        response = ask(user.username)
-        assert response.status_code == 200
-        assert response.data["has_email"] is True
-        assert response.data["email_hint"] == "al***ce@example.com"
-        assert len(mail.outbox) == 1
 
 
 class TestLettersPerAccount:
@@ -68,16 +86,15 @@ class TestLettersPerAccount:
             allow_another_letter(user)
         assert len(mail.outbox) == service.DAILY_LINKS_PER_ACCOUNT
 
-        refused = ask(user.username, OTHER)
-        assert refused.status_code == 429
-        assert "ertaga" in refused.data["detail"]
+        # The answer stays the same; the letter is simply not sent.
+        assert ask(user.username, OTHER).status_code == 200
         assert len(mail.outbox) == service.DAILY_LINKS_PER_ACCOUNT
         assert 0 < service.redis_client.ttl(service._daily_links_key(user.id)) <= 86400
 
     def test_another_account_is_not_affected(self):
         first, second = staff(email="first@example.com"), staff(email="second@example.com")
         service.redis_client.set(service._daily_links_key(first.id), service.DAILY_LINKS_PER_ACCOUNT, ex=600)
-        assert ask(first.username).status_code == 429
+        assert ask(first.username).status_code == 200
         assert ask(second.username).status_code == 200
         assert [message.to for message in mail.outbox] == [["second@example.com"]]
 
@@ -85,13 +102,14 @@ class TestLettersPerAccount:
         user = staff(email="alice@example.com")
         assert ask(user.username).status_code == 200
         for _ in range(service.DAILY_LINKS_PER_ACCOUNT + 2):
-            assert ask(user.username, OTHER).status_code == 429
+            assert ask(user.username, OTHER).status_code == 200
+        assert len(mail.outbox) == 1
         assert service.redis_client.get(service._daily_links_key(user.id)) == "1"
 
     def test_a_letter_that_could_not_be_sent_is_not_counted(self, monkeypatch):
         user = staff(email="alice@example.com")
         monkeypatch.setattr(service, "send_password_reset_email", lambda *args, **kwargs: False)
-        assert ask(user.username).status_code == 502
+        assert ask(user.username).status_code == 200
         assert service.redis_client.get(service._daily_links_key(user.id)) is None
 
     def test_invitations_sent_by_the_shop_are_not_capped_by_the_public_form(self):

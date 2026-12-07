@@ -4,15 +4,15 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
-from apps.accounts.models import User
-from apps.accounts.services import login_throttle
+from apps.accounts.models import AuthSession, User
+from apps.accounts.services import auth_sessions, login_throttle
 from apps.accounts.services.password_reset_service import invalidate_password_links
 from apps.accounts.services.platform_accounts import log_platform_action, recover_identity, verify_admin
 from apps.core.models import AuditAction, AuditLog
@@ -20,6 +20,8 @@ from apps.support.models import Conversation, Message
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tg_bot.identity import current_bot_id, is_private_chat_id
 from apps.tg_bot.models import TelegramContact
+
+from .session_views import current_session_id, sessions_payload
 
 
 class RecoveryInput(serializers.Serializer):
@@ -180,6 +182,78 @@ class PlatformAccountStatusView(APIView):
         return Response(account_data(user))
 
 
+class AccountSessionsEndInput(serializers.Serializer):
+    admin_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    reason = serializers.CharField(min_length=5, max_length=500)
+
+
+class PlatformAccountSessionsView(APIView):
+    """GET /api/v1/platform/accounts/<id>/sessions/ — where an account is signed in."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request, pk):
+        user = get_object_or_404(User, pk=pk)
+        current = current_session_id(request) if user.pk == request.user.pk else None
+        return Response(sessions_payload(user, current))
+
+
+class PlatformAccountSessionsEndView(APIView):
+    """POST /api/v1/platform/accounts/<id>/sessions/end/ — sign an account out on every device.
+
+    For a lost phone or a suspected stolen password: every token of the account
+    stops working at once, the account itself stays open, and the person signs
+    in again with the password and the Telegram code.
+    """
+
+    permission_classes = [IsPlatformAdmin]
+    throttle_classes = [PlatformWriteThrottle]
+
+    @extend_schema(request=AccountSessionsEndInput, responses=OpenApiTypes.OBJECT)
+    def post(self, request, pk):
+        serializer = AccountSessionsEndInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        with transaction.atomic():
+            rows = {
+                row.pk: row
+                for row in User.objects.select_for_update().filter(pk__in=[pk, request.user.pk]).order_by("pk")
+            }
+            actor = rows[request.user.pk]
+            verify_admin(actor, data["admin_password"])
+            if actor.token_version != request.user.token_version:
+                raise ValidationError({"detail": "Sessiya o‘zgargan. Qayta kiring."})
+            user = rows.get(pk)
+            if user is None:
+                raise NotFound("Hisob topilmadi.")
+            if user.pk == actor.pk:
+                raise ValidationError(
+                    {"detail": "O‘z kirishlaringizni Profil sahifasidagi “Faol kirishlar” bo‘limidan yoping."}
+                )
+            ended = auth_sessions.live(user).count()
+            user.token_version += 1
+            user.save(update_fields=["token_version"])
+            auth_sessions.close_all(user, AuthSession.END_BY_ADMIN)
+            log_platform_action(
+                actor=actor,
+                action=AuditAction.SESSION_END,
+                target_model="User",
+                target_id=str(pk),
+                changes={"operation": "sessions_end", "reason": data["reason"], "ended": ended},
+                request=request,
+                description="Hisobning barcha kirishlari administrator tomonidan yopildi",
+            )
+        return Response(
+            {
+                **sessions_payload(user),
+                "ended": ended,
+                "security_version": user.token_version,
+                "detail": "Hisob barcha qurilmalarda tizimdan chiqarildi.",
+            }
+        )
+
+
 class PlatformSupportUnreadView(APIView):
     permission_classes = [IsPlatformAdmin]
 
@@ -193,6 +267,33 @@ class PlatformSupportUnreadView(APIView):
             .count()
         )
         return Response({"unread": unread})
+
+
+class PlatformCentreView(APIView):
+    """The control centre: server state, backup, the last day, sign-ins and what waits."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        from apps.accounts.services import platform_centre
+
+        data = platform_centre.build(request.user)
+        recent = AuditLog.objects.select_related("actor").order_by("-created_at", "-pk")[:8]
+        data["telegram_configured"] = bool(current_bot_id())
+        data["activity"] = [
+            {
+                "id": row.pk,
+                "action": row.get_action_display(),
+                "actor": row.actor.get_full_name() if row.actor else "Tizim",
+                "description": row.description,
+                "created_at": row.created_at,
+            }
+            for row in recent
+        ]
+        response = Response(data)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class PlatformOverviewView(APIView):

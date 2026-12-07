@@ -12,6 +12,7 @@ import { ToastProvider } from '/src/context/ToastContext.jsx';
 import { ConfirmProvider } from '/src/context/ConfirmContext.jsx';
 import Layout from '/src/components/layout/Layout.jsx';
 import MyTenants from '/src/pages/MyTenants.jsx';
+import { signInFixture } from './webSession.js';
 import '/src/index.css';
 
 const shop = (id, name) => ({ id, name, public_code: `QA00000${id}`, address: 'Toshkent shahri', is_active: true, seller_profile: null });
@@ -25,7 +26,7 @@ window.tenantsQA = {
 };
 // The last shop this browser worked in is the paused one, as it would be for a real owner.
 localStorage.setItem('ilbi_active_tenant:51', '8');
-localStorage.setItem('ilbi_access_token', `fixture.${btoa(JSON.stringify({user_id:51}))}.fixture`);
+signInFixture(51);
 const membership = row => ({ id: row.id, name: row.name, is_owner: true, permissions: ['*'] });
 const profile = () => ({ id: 51, role: 'owner', first_name: 'Aziz', last_name: 'Karimov', username: 'aziz', tenants: tenantsQA.working.map(membership) });
 

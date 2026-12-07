@@ -149,7 +149,8 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   }
   if (method === 'POST' && /^\/sales\/counterparties\/\d+\/payments\/$/.test(path)) return { id: Date.now(), ...body, _preview: true };
   if (method === 'POST' && path === '/auth/password-reset/request/') {
-    return { detail: 'Tiklash havolasi emailingizga yuborildi. Spam papkasini ham tekshiring.', has_email: true, email_hint: 'de***@ilbi.uz' };
+    // Like the server since v1.17.1: one answer for every login, with no hint of the mailbox.
+    return { detail: 'Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa, parolni tiklash havolasi o‘sha pochtaga yuborildi. Xat kelmasa, “Spam” papkasini tekshiring.', has_email: null, email_hint: null };
   }
   if (method === 'POST' && path === '/auth/password-reset/confirm/') {
     return { detail: 'Parol muvaffaqiyatli yangilandi.', username: body.username || 'preview' };

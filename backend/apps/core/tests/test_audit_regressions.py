@@ -137,11 +137,17 @@ def test_regression_profile_accepts_weak_password():
     owner.refresh_from_db()
     assert owner.check_password("InitialStrongPassword42!")
 
-def test_regression_reset_delivery_failure_reported_as_success():
+def test_regression_reset_delivery_failure_reported_as_success(caplog):
+    # A different status for a letter that could not be sent would tell a stranger the login
+    # exists and has an email. The answer stays the one neutral text, which never claims the
+    # letter arrived, and the failure goes to the server log for the administrator.
     with patch("apps.accounts.services.password_reset_service.request_password_reset_with_hint",
-               return_value=(False, "email_send_failed", None)):
+               return_value=(False, "email_send_failed", None)), caplog.at_level("ERROR"):
         response = APIClient().post("/api/v1/auth/password-reset/request/", {"login": "audit"}, format="json")
-    assert response.status_code == 502
+    assert response.status_code == 200
+    assert response.data["has_email"] is None and response.data["email_hint"] is None
+    assert response.data["detail"].startswith("Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa")
+    assert "Password reset letter could not be sent" in caplog.text
 
 def test_regression_stale_profile_save_restores_revoked_account():
     owner, _, _, _, client = context()

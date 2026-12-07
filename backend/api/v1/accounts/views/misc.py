@@ -1,4 +1,5 @@
-from apps.accounts.services import otp_services
+from apps.accounts.models import AuthSession
+from apps.accounts.services import auth_sessions, otp_services
 from apps.accounts.services.demo_access_service import DemoAccessService
 from apps.accounts.services.session_revocation import start_session
 from apps.tg_bot.identity import current_bot_id, is_private_chat_id
@@ -10,15 +11,21 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
-def issue_tokens(user, *, mfa_verified_at=None):
+def issue_tokens(user, *, mfa_verified_at=None, request=None, client=None):
     """
     Generate JWT access and refresh tokens with custom claims for the user.
 
     Tenant access is resolved from active database memberships per request;
     a tenant id in a JWT would go stale and is not authoritative.
+
+    ``request`` names the device in the account's list of sign-ins and tells
+    whether a browser asked (see ``auth_sessions``); ``client`` overrides that
+    for a sign-in the server starts itself, such as a paired desktop app.
     """
     if DemoAccessService.is_blocked(user):
         raise AuthenticationFailed("Hisobga kirish ruxsat etilmagan.")
+    web = client is None and auth_sessions.is_web(request)
+    kind = client or auth_sessions.client_kind(request, web)
     refresh = RefreshToken.for_user(user)
     # The access tokens made from this refresh token inherit the session identifier,
     # so signing out can end exactly this sign-in.
@@ -27,6 +34,8 @@ def issue_tokens(user, *, mfa_verified_at=None):
     # Attach custom claims to refresh token
     refresh["role"] = user.role
     refresh["token_version"] = getattr(user, "token_version", 1)
+    if web:
+        refresh[auth_sessions.CLIENT_CLAIM] = AuthSession.CLIENT_WEB
     if mfa_verified_at is not None:
         from apps.accounts.services.daily_mfa import WINDOW
 
@@ -37,11 +46,33 @@ def issue_tokens(user, *, mfa_verified_at=None):
     access = refresh.access_token
     access["role"] = user.role
     access["token_version"] = getattr(user, "token_version", 1)
+    if web:
+        access.set_exp(lifetime=auth_sessions.access_lifetime())
+    auth_sessions.open_session(refresh, user, request, kind)
 
     return {
         "access": str(access),
         "refresh": str(refresh),
     }
+
+
+def signed_in_response(request, user, *, mfa_verified_at=None, extra=None):
+    """The answer to a completed sign-in.
+
+    An app gets both tokens in the body. A browser gets the access token and
+    the facts of its session; its refresh token goes into an HttpOnly cookie
+    that no script can read.
+    """
+    tokens = issue_tokens(user, mfa_verified_at=mfa_verified_at, request=request)
+    if not auth_sessions.is_web(request):
+        return Response({**tokens, **(extra or {})}, status=status.HTTP_200_OK)
+    refresh = RefreshToken(tokens["refresh"])
+    response = Response(
+        {"access": tokens["access"], "session": auth_sessions.session_facts(user, refresh), **(extra or {})},
+        status=status.HTTP_200_OK,
+    )
+    return auth_sessions.set_cookie(response, request, refresh)
+
 
 def wait_text(seconds: int) -> str:
     """A wait in the largest unit that fits, rounded up: 45 soniya, 12 daqiqa, 24 soat."""

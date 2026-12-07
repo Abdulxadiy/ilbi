@@ -1,0 +1,27 @@
+ILBI v1.17.1: xavfsizlik va administrator sahifasi. Tekshiruvlar, 2026-12-07.
+
+Server (backend/):
+  uv run ruff check . --ignore E501,I001,E702,E402      -> All checks passed
+  uv run python manage.py makemigrations --check        -> No changes detected
+  uv run pytest -q                                      -> 2048 passed, 1 failed, 5 errors
+     1 failed: test_regression_reset_delivery_failure_reported_as_success kutgan 502 javobi
+       endi ataylab berilmaydi (login bor-yo'qligini oshkor qilardi); test yangi qoidaga
+       moslandi va alohida qayta yuritildi: 1 passed.
+     5 errors: apps/core/tests/test_shared_throttles.py, Docker'dagi Redis kerak (oldin ham shunday).
+
+Sayt (frontend/ilbi/):
+  npm run lint      -> 62 ogohlantirish (chegara 62), xato yo'q
+  npm test          -> 230 passed
+  npm run build     -> o'tdi
+  Brauzer testlari (Chrome): auth-session (25 holat), admin-pages (7 holat),
+    platformAdmin, landing va boshqa 38 to'plam brauzer sessiyasi o'zgargach yuritildi.
+  Yuritilmadi: theme, theme-interactions, workspace (alohida to'ldirilgan baza kerak),
+    securityPresentation (eski dalil papkasiga yozadi).
+
+Telefon ilovasi (mobile-app/): npx tsc --noEmit o'tdi; parol tiklash/preview ga tegishli
+  10 to'plam (43 test) o'tdi. To'liq jest bu yerda yuritilmadi (o'zgarish: bitta preview javobi).
+
+Zaiflik tekshiruvi (lokal demo serverda): 238 manzil loginsiz; boshqa do'kon kassiri va
+  boshqa do'kon egasi nomidan; 72 manzil x 1-60 ID. Begona ma'lumot ochilmadi.
+
+Rasmlar: boshqaruv-markazi.png (sinov ma'lumoti), yordam-navbati.png, faol-kirishlar.png.

@@ -52,7 +52,22 @@ Bitta rasm bitta vazifani tushuntirsin. Kichik tugma uchun butun ekran tasvirini
 
 ## 6. Boshqaruv paneli va barcha hisoblar
 
-**Boshqaruv paneli** platformaning umumiy holatini ko‘rsatadi: hisoblar, faol/bloklangan do‘konlar, kutayotgan yordam murojaatlari va sotuvchi tekshiruvlari. Kartaga bosib tegishli bo‘limga o‘ting. So‘nggi ma’muriy amallar auditdan olinadi.
+**Boshqaruv paneli** platformaning umumiy holatini bitta sahifada ko‘rsatadi:
+
+- **E’tibor talab qiladi**: o‘tmagan server tekshiruvi, olinmagan zaxira, so‘nggi 24 soatdagi xatolar, javob kutayotgan murojaatlar va tekshiruvdagi sotuvchi profillari. Hech narsa bo‘lmasa “Hammasi joyida” yoziladi.
+- **Kartalar**: do‘konlar, hisoblar, 24 soatdagi cheklar soni, kutayotgan murojaatlar, sotuvchi tekshiruvi. Kartaga bosib tegishli bo‘limga o‘ting.
+- **Server holati**: baza, Redis, fon vazifalari navbati, sayt, SSL, disk va zaxira tekshiruvlari (har 5 daqiqada yangilanadi).
+- **Zaxira nusxa**: oxirgi zaxira, serverdan tashqari nusxa va tiklash sinovi.
+- **Kirishlar va xavfsizlik**: hozir ochiq kirishlar (brauzer, mobil ilova, kompyuter ilovasi), 24 soatda harakatsizlik sababli yoki administrator tomonidan yopilganlari.
+- **Boshqaruv bo‘limlari**: administrator boshqaradigan barcha joylar ro‘yxati.
+
+Sahifada do‘konlarning puli, tovari yoki mijozlari ko‘rsatilmaydi: faqat sonlar va holatlar. So‘nggi ma’muriy amallar auditdan olinadi.
+
+Administrator sahifasida do‘kon bo‘limlari (kassa, katalog, ombor, hisobotlar) yo‘q; ularning manzili yozilsa, boshqaruv paneli ochiladi. Administrator yordam xizmatiga o‘zi murojaat yubormaydi: “Yordam: murojaatlar” faqat kelgan murojaatlar navbati.
+
+### Kirishlarni ko‘rish va yopish
+
+Brauzerdagi kirish harakatsiz qolsa o‘zi yopiladi: foydalanuvchida 120 daqiqa, administratorda 30 daqiqadan keyin (bir daqiqa oldin ogohlantiradi). Har kim o‘z kirishlarini **Mening profilim → Faol kirishlar**da ko‘radi va boshqa qurilmalarni chiqara oladi. Administrator istalgan hisobni hamma qurilmadan chiqarishi mumkin: **Hisoblar va kirish → Kirishlar** tugmasi, sabab va o‘z parolingiz bilan. Amal audit jurnaliga yoziladi.
 
 **Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
 

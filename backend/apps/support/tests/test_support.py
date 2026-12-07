@@ -553,3 +553,33 @@ def test_mobile_support_wire_contracts(owner, tenant, platform_admin):
             return type(value).__name__
         for key in ('metadata', 'conversation', 'created', 'guest', 'messages', 'after', 'closed', 'reopened'):
             assert shape(saved[key]) == shape(data[key]), f'Support contract changed: {key}'
+
+
+def test_the_administrator_answers_requests_and_never_files_one(platform_admin):
+    """A request written by the administrator would only come back to the administrator."""
+    admin = APIClient()
+    admin.force_authenticate(platform_admin)
+    refused = start(admin, root="conversations")
+    assert refused.status_code == 403
+    assert "Yordam: murojaatlar" in refused.data["detail"]
+    assert not Conversation.objects.exists()
+
+    # One opened before this rule stays readable, but nothing more is written from the customer's side.
+    old = Conversation.objects.create(user=platform_admin, name="Admin", subject="Eski", language="uz")
+    Message.objects.create(conversation=old, sender="visitor", author=platform_admin, text="Eski xabar")
+    own = f"/api/v1/support/conversations/{old.pk}/"
+    assert admin.get(own).status_code == 200
+    assert admin.post(own + "messages/", {"text": "Yana", "client_id": str(uuid.uuid4())}).status_code == 403
+    assert admin.post(own, {"action": "close"}).status_code == 403
+    assert old.messages.count() == 1
+
+    # The operator's side of the same conversation is untouched.
+    desk = f"/api/v1/support/inbox/{old.pk}/"
+    assert admin.post(desk, {"action": "claim"}).status_code == 200
+    assert admin.post(desk + "messages/", {"text": "Javob", "client_id": str(uuid.uuid4())}).status_code == 201
+    assert admin.post(desk, {"action": "close"}).status_code == 200
+
+    # Shop accounts keep writing as before.
+    visitor = APIClient()
+    visitor.force_authenticate(UserFactory())
+    assert start(visitor, root="conversations").status_code == 201

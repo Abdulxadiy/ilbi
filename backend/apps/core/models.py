@@ -44,6 +44,7 @@ class AuditAction(models.TextChoices):
     ACCOUNT_IDENTITY_UPDATE = "account_identity_update", "Login va Telegram yangilandi"
     SUPPORT_TELEGRAM_SETTINGS = "support_telegram_settings", "Yordam bildirishnomalari sozlandi"
     PLATFORM_ALERT_SETTINGS = "platform_alert_settings", "Platforma xabarlari sozlandi"
+    SESSION_END = "session_end", "Kirishlar yopildi"
     DOCUMENT_UPDATE = "document_update", "Hujjat tahrirlandi"
     STOCK_NORM_UPDATE = "stock_norm_update", "Minimal qoldiq o‘zgartirildi"
     STOCK_PLANNING_SETTINGS = "stock_planning_settings", "Buyurtma sozlamalari o‘zgartirildi"

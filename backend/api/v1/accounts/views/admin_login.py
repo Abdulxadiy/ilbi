@@ -29,8 +29,8 @@ from api.v1.accounts.serializers import (
 from api.v1.accounts.views.misc import (
     get_current_telegram_contact,
     get_telegram_contact_or_error,
-    issue_tokens,
     send_otp_or_error,
+    signed_in_response,
     wait_text,
 )
 
@@ -125,7 +125,7 @@ class AdminLoginView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
             login_throttle.register_success(username, address)
-            return Response({**issue_tokens(user), "demo_login": True}, status=status.HTTP_200_OK)
+            return signed_in_response(request, user, extra={"demo_login": True})
 
         from apps.accounts.services.daily_mfa import browser_verified_at
 
@@ -133,7 +133,7 @@ class AdminLoginView(APIView):
         if verified is not None and get_current_telegram_contact(user.phone_number) is not None:
             login_throttle.register_success(username, address)
             platform_alerts.admin_signed_in(user, request)
-            return Response({**issue_tokens(user, mfa_verified_at=verified), "password_login": True}, status=status.HTTP_200_OK)
+            return signed_in_response(request, user, mfa_verified_at=verified, extra={"password_login": True})
 
         return Response(
             {
@@ -239,4 +239,4 @@ class AdminLoginVerifyOTPView(APIView):
         from apps.accounts.services.daily_mfa import remember_browser
 
         verified = int(timezone.now().timestamp())
-        return remember_browser(Response(issue_tokens(user, mfa_verified_at=verified), status=status.HTTP_200_OK), user, verified)
+        return remember_browser(signed_in_response(request, user, mfa_verified_at=verified), user, verified)

@@ -35,7 +35,7 @@ try {
         }
         if(path==='/api/v1/auth/token/refresh/'){
           const t='fixture.'+btoa(JSON.stringify({user_id:1,exp:Math.floor(Date.now()/1000)+7200,token_type:'access'}))+'.fixture';
-          return new Response(JSON.stringify({access:t,refresh:t}),{status:200,headers:{'Content-Type':'application/json'}});
+          return new Response(JSON.stringify({access:t,session:{client:'web',idle_seconds:0,expires_at:Math.floor(Date.now()/1000)+7200}}),{status:200,headers:{'Content-Type':'application/json'}});
         }
         if(path.startsWith('/api/v1/support/'))return new Response(JSON.stringify({results:[],count:0,unread_total:0}),{status:200,headers:{'Content-Type':'application/json'}});
         if(path.includes('/notifications/'))return new Response(JSON.stringify({results:[],unread_count:0}),{status:200,headers:{'Content-Type':'application/json'}});
@@ -207,12 +207,8 @@ try {
 
   // Authenticated in-app scenario: tabs navigation, check for updates, and tab switching
   await browser.evaluate(`
-    const makeJwt = kind => 'fixture.' + btoa(JSON.stringify({ user_id: 1, exp: Math.floor(Date.now() / 1000) + 7200, token_type: kind })) + '.fixture';
-    const access = makeJwt('access');
-    const refresh = makeJwt('refresh');
-    localStorage.setItem('ilbi_access_token', access);
-    localStorage.setItem('ilbi_refresh_token', refresh);
-    localStorage.setItem('ilbi_user', JSON.stringify({ id: 1, username: 'owner_test', role: 'owner', first_name: 'Do‘kon', last_name: 'Egasi', terms_accepted: true, permissions: ['*'] }));
+    // A signed-in browser: storage holds only the mark of the sign-in, and the fetch double answers the renewal.
+    localStorage.setItem('ilbi_session_mark', JSON.stringify({ id: 'downloads-qa', exp: Math.floor(Date.now() / 1000) + 7200, idle: 0 }));
     sessionStorage.setItem('download-auth', 'true');
     sessionStorage.setItem('download-mode', 'published');
     window.downloadBeforeReload = true;

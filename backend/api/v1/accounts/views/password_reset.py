@@ -22,6 +22,8 @@ Flow
    remain single-use.
 """
 
+import logging
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
@@ -59,16 +61,33 @@ __all__ = [
 ]
 
 
+logger = logging.getLogger(__name__)
+
+# ``has_email`` and ``email_hint`` stay in the answer for apps built before v1.17.1; they say nothing.
+RESET_ANSWER = {
+    "detail": (
+        "Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa, parolni tiklash havolasi o‘sha "
+        "pochtaga yuborildi. Xat kelmasa, “Spam” papkasini tekshiring. Hisobga email biriktirilmagan "
+        "bo‘lsa, parolni eski parol orqali yangilang."
+    ),
+    "has_email": None,
+    "email_hint": None,
+}
+
+
 class PasswordResetRequestView(APIView):
     """POST /api/v1/auth/password-reset/request/
 
     Accept a login (username, phone, or email) and dispatch a magic-link
     email to the associated email address if the account exists.
 
-    Returns the masked email (e.g. ab***ov@gmail.com) without exposing
-    the full address. An unknown login and an account without an e-mail
-    address get the same answer. Bounded per account (letters a day) and per
-    client address (requests an hour).
+    Every login gets one and the same answer: a login nobody has, an account
+    without an e-mail address, a letter that was just sent, one refused by the
+    resend pause or by the daily limit, and one the mail server did not take.
+    So the form tells nobody which logins exist, which of them have a mailbox,
+    or any part of that mailbox's address (audit SEC-08). Only limits that do
+    not depend on the account answer differently: requests per client address
+    an hour, and the service being down. Bounded per account (letters a day).
     """
 
     permission_classes = [AllowAny]
@@ -79,7 +98,7 @@ class PasswordResetRequestView(APIView):
         serializer.is_valid(raise_exception=True)
 
         identifier = serializer.validated_data.get("identifier") or serializer.validated_data.get("email") or ""
-        ok, reason, email_hint = password_reset_service.request_password_reset_with_hint(
+        ok, reason, _hint = password_reset_service.request_password_reset_with_hint(
             identifier=identifier,
             purpose="reset_password",
             client=client_bucket(client_ip(request)),
@@ -97,53 +116,12 @@ class PasswordResetRequestView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        if reason == "no_email" or (ok and not email_hint):
-            # A login nobody has and an account without an e-mail address get
-            # one and the same answer, so this form cannot be used to find out
-            # which logins exist. The wording is true of both.
-            return Response(
-                {
-                    "detail": (
-                        "Bu login bo‘yicha emailga havola yuborib bo‘lmadi: hisobga email biriktirilmagan "
-                        "bo‘lishi mumkin. Loginni tekshiring yoki parolni eski parol orqali yangilang."
-                    ),
-                    "has_email": False,
-                    "email_hint": None,
-                },
-                status=status.HTTP_200_OK,
-            )
-
-        if not ok:
-            if reason == "cooldown":
-                return Response({"detail": "Yangi havola so‘rashdan oldin 60 soniya kuting."}, status=429)
-            if reason == "daily_limit":
-                return Response(
-                    {
-                        "detail": (
-                            "Bugun bu hisobga tiklash havolasi bir necha marta yuborildi. Pochtangizni "
-                            "(“Spam” papkasini ham) tekshiring yoki ertaga qayta urinib ko‘ring."
-                        )
-                    },
-                    status=status.HTTP_429_TOO_MANY_REQUESTS,
-                )
-            return Response({"detail": "Email yuborilmadi. Keyinroq qayta urinib ko‘ring."}, status=502)
-
-        return Response(
-            {
-                "detail": (
-                    f"Parolni tiklash havolasi emailingizga ({email_hint}) yuborildi. "
-                    "Agar xat kelmasa, iltimos, 'Spam' papkasini ham tekshiring."
-                    if email_hint
-                    else (
-                        "Tiklash havolasi emailingizga yuborildi. "
-                        "Agar xat kelmasa, iltimos, 'Spam' papkasini ham tekshiring."
-                    )
-                ),
-                "has_email": bool(email_hint),
-                "email_hint": email_hint,
-            },
-            status=status.HTTP_200_OK,
-        )
+        if not ok and reason not in ("no_email", "cooldown", "daily_limit", "email_send_failed"):
+            return Response({"detail": "So‘rovni bajarib bo‘lmadi. Loginni tekshirib, qayta urinib ko‘ring."}, status=400)
+        if reason == "email_send_failed":
+            # The person is told nothing different; the failed letter is the administrator's news.
+            logger.error("Password reset letter could not be sent")
+        return Response(RESET_ANSWER, status=status.HTTP_200_OK)
 
 
 class ChangePasswordWithOldView(APIView):

@@ -23,11 +23,15 @@ from api.v1.accounts.views.token_refresh import RevocableTokenRefreshView
 from apps.notifications.views import PushRegistrationView, PushRevokeView
 
 from .views.docs_views import documentation_image
+from .views.session_views import MySessionEndView, MySessionsEndOthersView, MySessionsView
 from .views.platform_alerts import PlatformAlertSettingsView, PlatformAlertTestView
 from .views.platform_views import (
+    PlatformAccountSessionsEndView,
+    PlatformAccountSessionsView,
     PlatformAccountStatusView,
     PlatformAccountsView,
     PlatformIdentityView,
+    PlatformCentreView,
     PlatformOverviewView,
     PlatformSupportUnreadView,
 )
@@ -37,14 +41,20 @@ urlpatterns = [
     path('auth/push/revoke/', PushRevokeView.as_view(), name='push-installation-revoke'),
     path('platform/support-unread/', PlatformSupportUnreadView.as_view()),
     path('platform/overview/', PlatformOverviewView.as_view()),
+    path('platform/centre/', PlatformCentreView.as_view()),
     path('platform/alerts/settings/', PlatformAlertSettingsView.as_view()),
     path('platform/alerts/test/', PlatformAlertTestView.as_view()),
     path('platform/accounts/', PlatformAccountsView.as_view()),
     path('platform/accounts/<int:pk>/identity/', PlatformIdentityView.as_view()),
     path('platform/accounts/<int:pk>/status/', PlatformAccountStatusView.as_view()),
+    path('platform/accounts/<int:pk>/sessions/', PlatformAccountSessionsView.as_view()),
+    path('platform/accounts/<int:pk>/sessions/end/', PlatformAccountSessionsEndView.as_view()),
     path('docs/images/<str:filename>', documentation_image, name='documentation-image'),
     path('auth/token/refresh/', RevocableTokenRefreshView.as_view(), name='token-refresh'),
     path('auth/logout/', LogoutView.as_view(), name='logout'),
+    path('auth/sessions/', MySessionsView.as_view(), name='my-sessions'),
+    path('auth/sessions/end-others/', MySessionsEndOthersView.as_view(), name='my-sessions-end-others'),
+    path('auth/sessions/<int:pk>/end/', MySessionEndView.as_view(), name='my-session-end'),
     path('auth/profile/', UserProfileView.as_view(), name='user-profile'),
     path('auth/me/', UserProfileView.as_view(), name='current-user-profile'),
     path('auth/profile/avatar/', UserAvatarUploadView.as_view(), name='user-avatar-upload'),

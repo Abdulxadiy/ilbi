@@ -30,16 +30,18 @@ def session_id(token):
     return value if isinstance(value, str) and 0 < len(value) <= MAX_ID_LENGTH else None
 
 
+def revoke_id(identifier, expires_at):
+    """Refuse every token of this sign-in until its refresh token would have expired."""
+    RevokedSession.objects.filter(expires_at__lt=timezone.now()).delete()
+    RevokedSession.objects.update_or_create(session_id=identifier, defaults={"expires_at": expires_at})
+
+
 def revoke(refresh):
     """End the sign-in this refresh token belongs to. Returns False when it names none."""
     identifier = session_id(refresh)
     if identifier is None:
         return False
-    RevokedSession.objects.filter(expires_at__lt=timezone.now()).delete()
-    RevokedSession.objects.update_or_create(
-        session_id=identifier,
-        defaults={"expires_at": datetime.fromtimestamp(refresh["exp"], tz=dt_timezone.utc)},
-    )
+    revoke_id(identifier, datetime.fromtimestamp(refresh["exp"], tz=dt_timezone.utc))
     return True
 
 

@@ -103,6 +103,18 @@ def is_operator(request):
     return request.user.is_authenticated and request.user.role == "platform_admin"
 
 
+OPERATOR_IS_NOT_A_CUSTOMER = (
+    "Administrator yordam xizmatiga murojaat yubormaydi. Kelgan murojaatlar "
+    "“Yordam: murojaatlar” bo‘limida ko‘riladi va o‘sha yerda javob beriladi."
+)
+
+
+def refuse_operator_as_customer(request):
+    """The administrator answers requests and never files one: it would only reach them."""
+    if is_operator(request):
+        raise PermissionDenied(OPERATOR_IS_NOT_A_CUSTOMER)
+
+
 def guest_hash(request):
     token = request.headers.get("X-Support-Token", "")
     if not re.fullmatch(r"[a-f0-9]{64}", token):
@@ -192,6 +204,7 @@ class ConversationsView(SupportView):
 
     @transaction.atomic
     def post(self, request):
+        refuse_operator_as_customer(request)
         data = StartSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         data.is_valid(raise_exception=True)
         values = data.validated_data
@@ -288,6 +301,8 @@ class ConversationView(SupportView):
 
     @transaction.atomic
     def post(self, request, pk):
+        if not self.inbox:
+            refuse_operator_as_customer(request)
         conversation = self.get_conversation(request, pk, lock=True)
         action = request.data.get("action")
         if action == "read":
@@ -370,6 +385,8 @@ class MessagesView(ConversationView):
 
     @transaction.atomic
     def post(self, request, pk):
+        if not self.inbox:
+            refuse_operator_as_customer(request)
         conversation = self.get_conversation(request, pk, lock=True)
         serializer = SendSerializer(data=request.data, context={"guest": not request.user.is_authenticated})
         serializer.is_valid(raise_exception=True)

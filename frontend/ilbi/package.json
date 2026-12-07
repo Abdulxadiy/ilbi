@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.17.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,6 +31,7 @@
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
     "test:cart-alert": "node tests/cartAlert.browser.mjs",
     "test:platform-alerts": "node tests/platformAlerts.browser.mjs",
+    "test:admin-pages": "node tests/adminPages.browser.mjs",
     "test:daily-summary": "node tests/dailySummary.browser.mjs",
     "test:date-filters": "node tests/dateFilters.browser.mjs",
     "test:period-report": "node tests/periodReport.browser.mjs",

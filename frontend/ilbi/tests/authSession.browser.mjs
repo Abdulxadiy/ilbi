@@ -40,6 +40,12 @@ try {
     if (!button) throw Error('Missing button: ' + ${JSON.stringify(text)});
     button.click();
   })()`);
+  // The confirmation on top: other dialogs of the page may hold a button with the same words.
+  const clickInDialog = (browser, text) => browser.evaluate(`(() => {
+    const button = [...document.querySelectorAll('dialog.confirm-dialog-native[open] button')].find(node => node.textContent.trim() === ${JSON.stringify(text)});
+    if (!button) throw Error('Missing dialog button: ' + ${JSON.stringify(text)});
+    button.click();
+  })()`);
   async function openWidget(browser) {
     await wait(browser, 'Boolean(document.querySelector(".support-launcher"))');
     await browser.evaluate('window.dispatchEvent(new Event("open-support-widget"))');
@@ -52,21 +58,32 @@ try {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
   }
+  // Nothing of a sign-in: neither an old build's stored tokens, nor the mark, nor the server's cookie.
+  const signedOutState = '!localStorage.getItem("ilbi_access_token") && !sessionStorage.getItem("ilbi_access_token") && !localStorage.getItem("inventra_access_token") && !localStorage.getItem("ilbi_session_mark") && !authQA.cookie';
+  // No token where a script of the page could read it (the fixture's tokens start with "fixture.").
+  const tokenInReach = 'JSON.stringify({...localStorage,...sessionStorage}).includes("fixture.") || document.cookie.includes("fixture.")';
   async function signIn(browser) {
     await wait(browser, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
     await fill(browser, '#username', 'session_test');
     await fill(browser, '#password', 'synthetic-password');
     await browser.evaluate('document.querySelector("#username").closest("form").requestSubmit()');
     await wait(browser, 'Boolean(document.querySelector("#otp-code"))');
-    assert.equal(await browser.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || sessionStorage.getItem("ilbi_access_token"))'), false, 'Password step alone must not grant access');
+    assert.equal(await browser.evaluate(signedOutState), true, 'Password step alone must not grant access');
     if (await browser.evaluate('Boolean(window.ilbiDesktop)')) assert.equal(await browser.evaluate('authQA.credentialSaves'), 0, 'Do not remember credentials before successful OTP verification');
     await fill(browser, '#otp-code', '123456');
     // The sixth digit now starts verification without another submit click.
     await wait(browser, 'Boolean(document.querySelector(".sidebar"))');
   }
 
-  const logout = await open('/profile', { guestHistory: true });
+  // A shop account: the help button is not shown to the administrator, who answers from the queue.
+  const logout = await open('/profile', { guestHistory: true, role: 'owner' });
   await wait(logout, 'Boolean(document.querySelector(".sidebar"))');
+  // A new tab of a signed-in browser: one renewal through the cookie, then the private requests.
+  assert.equal(await logout.evaluate('authQA.renewals'), 1);
+  assert.equal(await logout.evaluate('authQA.requests.filter(item => item.path === "/api/v1/auth/token/refresh/").every(item => item.web && !item.authorized)'), true);
+  assert.equal(await logout.evaluate('authQA.requests.find(item => item.path === "/api/v1/auth/me/").authorized'), true);
+  assert.equal(await logout.evaluate(tokenInReach), false, 'A signed-in browser keeps no token in storage or in a readable cookie');
+  assert.equal(await logout.evaluate('JSON.parse(localStorage.getItem("ilbi_session_mark")).id'), 'fixture-sign-in');
   await openWidget(logout);
   await wait(logout, 'document.body.innerText.includes("PRIVATE_HISTORY_SENTINEL")');
   await logout.evaluate('document.querySelector("button[aria-label=Chiqish]").click()');
@@ -75,10 +92,10 @@ try {
   await wait(logout, 'location.pathname === "/login"');
   await delay(250);
   assert.equal(await logout.evaluate('document.body.innerText.includes("PRIVATE_HISTORY_SENTINEL")'), false, 'Logout must remove private chat history immediately');
-  assert.equal(await logout.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || localStorage.getItem("inventra_access_token"))'), false);
+  assert.equal(await logout.evaluate(signedOutState), true);
   assert.equal(await logout.evaluate('authQA.endedSessions.length === 1 && authQA.endedSessions[0] === authQA.tokens.refresh'), true, 'Logout must end the sign-in on the server too');
-  assert.equal(await logout.evaluate('authQA.requests.some(item => item.path === "/api/v1/auth/logout/" && item.authorized)'), false);
-  console.log('PASS logout clears private chat and both token namespaces, and ends the server session once');
+  assert.equal(await logout.evaluate('authQA.requests.filter(item => item.path === "/api/v1/auth/logout/").every(item => item.web && !item.authorized)'), true);
+  console.log('PASS a signed-in tab renews through the cookie only; logout clears private chat, the mark and the cookie, and ends the server session once');
   await release(logout);
 
   const offline = await open('/support', { profileFailure: true });
@@ -95,7 +112,8 @@ try {
   const savedLogin = await open('/login', { guestHistory: true });
   await wait(savedLogin, 'Boolean(document.querySelector("#username"))');
   await openWidget(savedLogin);
-  assert.equal(await savedLogin.evaluate('Boolean(localStorage.getItem("ilbi_access_token"))'), false);
+  assert.equal(await savedLogin.evaluate(signedOutState), true);
+  assert.equal(await savedLogin.evaluate('authQA.endedSessions.length'), 1, 'Opening the login page ends the sign-in on the server');
   assert.equal(await savedLogin.evaluate('authQA.requests.some(r => r.authorized)'), false, 'Login must not send the old session to private APIs');
   assert.equal(await savedLogin.evaluate('document.body.innerText.includes("PRIVATE_HISTORY_SENTINEL") || document.body.innerText.includes("GUEST_HISTORY_SENTINEL")'), false);
   await savedLogin.evaluate(`document.querySelector('button[title="To‘liq sahifada ochish"]').click()`);
@@ -117,10 +135,15 @@ try {
   await wait(loginFlow, 'Boolean(document.querySelector("#password"))');
   // An empty password field must not look filled in ("••••••••" read as a saved password).
   assert.equal(await loginFlow.evaluate('document.querySelector("#password").placeholder'), 'Parolingizni kiriting');
+  assert.equal(await loginFlow.evaluate('document.querySelector("[data-session-policy]")?.innerText.includes("brauzer yopilganda")'), true, 'The login page says when a browser is signed out');
   await signIn(loginFlow);
-  console.log('PASS normal login requires the OTP step before authenticated navigation');
+  assert.equal(await loginFlow.evaluate(tokenInReach), false, 'Signing in leaves no token in storage or in a readable cookie');
+  assert.equal(await loginFlow.evaluate('Boolean(authQA.cookie) && Boolean(JSON.parse(localStorage.getItem("ilbi_session_mark")).id)'), true);
+  assert.equal(await loginFlow.evaluate('authQA.requests.filter(item => item.path.startsWith("/api/v1/auth/admin-login")).every(item => item.web)'), true, 'The browser asks for a cookie sign-in');
+  console.log('PASS normal login requires the OTP step before authenticated navigation, and keeps no token within the page\'s reach');
 
   const remembered = await open('/login', { saved:false, desktop:true });
+  assert.equal(await remembered.evaluate('Boolean(document.querySelector("[data-session-policy]"))'), false, 'The desktop app has its own lock and says nothing about browsers');
   await signIn(remembered);
   assert.equal(await remembered.evaluate('authQA.credentialSaves'),1);
   assert.equal(await remembered.evaluate('JSON.stringify({...localStorage,...sessionStorage}).includes("synthetic-password")'),false);
@@ -273,20 +296,108 @@ try {
 
   // Cross-tab storage events must also revoke the already-rendered private UI.
   await loginFlow.evaluate(`(() => {
-    for (const prefix of ['ilbi_', 'inventra_']) for (const suffix of ['access_token','refresh_token','user']) localStorage.removeItem(prefix + suffix);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'ilbi_access_token', newValue: null }));
+    localStorage.removeItem('ilbi_session_mark');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ilbi_session_mark', newValue: null }));
   })()`);
   await wait(loginFlow, 'location.pathname === "/login"');
   assert.equal(await loginFlow.evaluate('Boolean(document.querySelector(".sidebar"))'), false);
   console.log('PASS logout in another tab hides private screens');
+
+  // A browser that still holds an older build's tokens gives them up: they are ended on the server too.
+  const legacy = await open('/dashboard', { saved: false, legacy: true });
+  await wait(legacy, 'location.pathname === "/login" && Boolean(document.querySelector("#username"))');
+  assert.equal(await legacy.evaluate(signedOutState + ' && !localStorage.getItem("ilbi_refresh_token") && !localStorage.getItem("ilbi_user")'), true);
+  assert.equal(await legacy.evaluate('authQA.endedSessions.length === 1 && authQA.endedSessions[0] === authQA.tokens.refresh'), true, 'The stored refresh token is ended on the server');
+  assert.equal(await legacy.evaluate('authQA.requests.some(item => item.authorized)'), false, 'A stored token is never used again');
+  console.log('PASS tokens stored by an older build are ended on the server and removed; the person signs in once more');
+  await release(legacy);
+
+  // The browser was closed and opened again: the mark is still in storage, the cookie is gone.
+  const reopened = await open('/profile', { saved: false });
+  await reopened.evaluate(`localStorage.setItem('ilbi_session_mark', JSON.stringify({ id: 'left-behind', exp: Math.floor(Date.now() / 1000) + 3600, idle: 7200 }))`);
+  await reopened.call('Page.navigate', { url: base + '/profile' });
+  await wait(reopened, 'location.pathname === "/login" && Boolean(document.querySelector("#username"))');
+  assert.equal(await reopened.evaluate(signedOutState), true);
+  assert.equal(await reopened.evaluate('Boolean(document.querySelector(".sidebar")) || authQA.requests.some(item => item.authorized)'), false);
+  assert.equal(await reopened.evaluate('Boolean(document.querySelector("[data-signed-out-notice]"))'), false, 'Closing the browser is not idling');
+  console.log('PASS a reopened browser without the cookie is signed out, mark or no mark');
+  await release(reopened);
+
+  // The server ended the sign-in for idling (a closed laptop lid): the renewal says so, and so does the login page.
+  const idleOut = await open('/profile', { idleOut: true });
+  await wait(idleOut, 'location.pathname === "/login" && document.querySelector("[data-signed-out-notice]")?.innerText.includes("Uzoq vaqt harakat bo‘lmagani uchun")');
+  assert.equal(await idleOut.evaluate(signedOutState), true);
+  assert.equal(await idleOut.evaluate('Boolean(document.querySelector(".sidebar")) || authQA.requests.some(item => item.authorized)'), false);
+  console.log('PASS a sign-in the server ended for idling opens the login page with the reason');
+  await release(idleOut);
+
+  // An open tab left alone: a warning with a countdown, then sign-out. Any work resets the clock.
+  const idle = await open('/profile', { idleSeconds: 6 });
+  const warned = 'document.querySelector("dialog[open]")?.innerText.includes("Sessiya yopilmoqda")';
+  await wait(idle, 'Boolean(document.querySelector(".sidebar"))');
+  await wait(idle, warned);
+  assert.equal(await idle.evaluate('/\\d soniyadan keyin/.test(document.querySelector("dialog[open]").innerText)'), true);
+  await clickText(idle, 'Ishni davom ettirish');
+  await wait(idle, '!document.querySelector("dialog[open]")');
+  await wait(idle, warned);
+  // A real key press (Escape closes the warning) is work as well, and never signs out.
+  await idle.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await idle.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await wait(idle, '!document.querySelector("dialog[open]")');
+  assert.equal(await idle.evaluate('location.pathname === "/profile" && authQA.endedSessions.length === 0 && Boolean(authQA.cookie)'), true);
+  await wait(idle, warned);
+  await wait(idle, 'location.pathname === "/login" && document.querySelector("[data-signed-out-notice]")?.innerText.includes("Uzoq vaqt harakat bo‘lmagani uchun")');
+  assert.equal(await idle.evaluate(signedOutState), true);
+  assert.equal(await idle.evaluate('authQA.endedSessions.length'), 1, 'Idling ends the sign-in on the server');
+  console.log('PASS an idle tab warns with a countdown, stays signed in on "continue" or a key press, then signs out and says why');
+  await release(idle);
+
+  // "Faol kirishlar" on the profile page: every device of the account, and a way to sign another one out.
+  const devices = await open('/profile');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] .session-row").length === 3');
+  assert.equal(await devices.evaluate('document.querySelector("[data-my-sessions] .session-row.is-current").innerText.includes("Shu qurilma")'), true);
+  assert.equal(await devices.evaluate('Boolean(document.querySelector("[data-my-sessions] .session-row.is-current button"))'), false, 'This device is signed out with the ordinary sign-out button');
+  assert.equal(await devices.evaluate('document.querySelector("[data-my-sessions]").innerText.includes("120 daqiqa")'), true);
+  await devices.evaluate('document.querySelector("[data-my-sessions] [data-session=\\"2\\"] button").click()');
+  await wait(devices, 'document.querySelector("dialog[open]")?.innerText.includes("ILBI mobil ilova (Android)")');
+  await clickInDialog(devices, 'Bekor qilish');
+  await wait(devices, '!document.querySelector("dialog.confirm-dialog-native[open]")');
+  assert.equal(await devices.evaluate('authQA.requests.some(item => item.method === "POST" && item.path.includes("/auth/sessions/"))'), false, 'Nothing is ended without the confirmation');
+  await devices.evaluate('document.querySelector("[data-my-sessions] [data-session=\\"2\\"] button").click()');
+  await wait(devices, 'Boolean(document.querySelector("dialog.confirm-dialog-native[open]"))');
+  await clickInDialog(devices, 'Chiqarish');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] ul[aria-label=\\"Faol kirishlar\\"] .session-row").length === 2 && document.querySelector("[data-my-sessions] .session-history")?.innerText.includes("1 ta")');
+  assert.equal(await devices.evaluate('authQA.requests.filter(item => item.path === "/api/v1/auth/sessions/2/end/").every(item => item.method === "POST" && item.authorized && item.web)'), true);
+  await devices.evaluate('document.querySelector("[data-end-others]").click()');
+  await wait(devices, 'Boolean(document.querySelector("dialog.confirm-dialog-native[open]"))');
+  await clickInDialog(devices, 'Hammasidan chiqish');
+  await wait(devices, 'document.querySelectorAll("[data-my-sessions] ul[aria-label=\\"Faol kirishlar\\"] .session-row").length === 1 && !document.querySelector("[data-end-others]")');
+  assert.equal(await devices.evaluate('location.pathname === "/profile" && Boolean(document.querySelector(".sidebar"))'), true, 'This device stays signed in');
+  if (process.env.ILBI_AUTH_QA_DIR) {
+    await devices.evaluate('document.querySelector("[data-my-sessions]").scrollIntoView({ block: "center" })');
+    await delay(300);
+    const { data } = await devices.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await (await import('node:fs/promises')).writeFile(process.env.ILBI_AUTH_QA_DIR + '/my-sessions.png', Buffer.from(data, 'base64'));
+  }
+  console.log('PASS the profile lists the account\'s devices; one other device or all others are signed out after a confirmation, this one stays');
+  await release(devices);
+
+  const desktopProfile = await open('/profile', { desktop: true });
+  await wait(desktopProfile, 'Boolean(document.querySelector(".sidebar")) && document.body.innerText.includes("Xavfsizlik va parol boshqaruvi")');
+  assert.equal(await desktopProfile.evaluate('Boolean(document.querySelector("[data-my-sessions]")) || authQA.requests.some(item => item.path.startsWith("/api/v1/auth/sessions/"))'), false, 'The desktop app keeps its own lock and register list');
+  console.log('PASS the desktop app shows no browser sign-in list');
+  await release(desktopProfile);
 
   // Changing the password with the old one needs the Telegram code as well (audit SEC-09).
   const change = await open('/login', { saved: false });
   await wait(change, 'Boolean(document.querySelector("#username")) && !document.querySelector(".ilbi-intro[open]")');
   await fill(change, '#username', 'session_test');
   await clickText(change, 'Unutdingizmi?');
-  await wait(change, 'document.body.innerText.includes("Emailga yuborib bo‘lmadi")');
-  await clickText(change, 'Eski Parol Bilan Yangilash');
+  // The form answers every login alike: no word on whether the account or a mailbox exists.
+  // The answer is rendered a moment before its dialog is opened, so wait for the open dialog itself.
+  await wait(change, 'document.querySelector("dialog[open] [data-reset-answer]")?.innerText.includes("Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa")');
+  assert.equal(await change.evaluate('document.querySelector("[data-reset-answer]").closest("dialog").innerText.includes("@")'), false, 'No part of a mailbox address is shown');
+  await clickText(change, 'Eski parol bilan yangilash →');
   await wait(change, 'Boolean(document.querySelector("[data-api-field=old_password]"))');
   assert.equal(await change.evaluate('Boolean(document.querySelector("#change-password-code"))'), false, 'The code is asked for only after the password was accepted');
   const submitChange = () => change.evaluate('document.querySelector("[data-api-field=old_password]").closest("form").requestSubmit()');
@@ -311,7 +422,7 @@ try {
   await wait(change, '!document.querySelector("dialog[open] [data-api-field=old_password]")');
   assert.equal(await change.evaluate('authQA.passwordChanges.length === 3 && authQA.passwordChanges[2].verification_code === "123456" && authQA.passwordChanges[2].login === "session_test"'), true);
   assert.equal(await change.evaluate('document.querySelector("#username").value'), 'session_test');
-  assert.equal(await change.evaluate('Boolean(localStorage.getItem("ilbi_access_token") || sessionStorage.getItem("ilbi_access_token"))'), false, 'Changing the password does not sign in');
+  assert.equal(await change.evaluate(signedOutState), true, 'Changing the password does not sign in');
   console.log('PASS changing the password with the old one asks for the Telegram code, rejects a wrong one and completes with the right one');
   await release(change);
 

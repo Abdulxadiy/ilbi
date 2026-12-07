@@ -9,13 +9,14 @@ import { TenantProvider, useTenant } from '/src/context/TenantContext.jsx';
 import { ToastProvider } from '/src/context/ToastContext.jsx';
 import Services from '/src/pages/Services.jsx';
 import { receiptDefaults } from '/src/utils/receiptTax.js';
+import { signInFixture } from './webSession.js';
 import '/src/index.css';
 
 const tenant = { id: 7, name: 'Birinchi do‘kon', is_owner: true, permissions: ['*'] };
 const otherTenant = { id: 8, name: 'Ikkinchi do‘kon', is_owner: true, permissions: ['*'] };
 const user = { id: 51, role: 'owner', tenants: [tenant, otherTenant] };
 localStorage.setItem('ilbi_active_tenant:51', '7');
-localStorage.setItem('ilbi_access_token', `fixture.${btoa(JSON.stringify({ user_id: 51 }))}.fixture`);
+signInFixture(51);
 const checked_at = '2026-10-18T09:00:00+05:00';
 window.currencyQA = { requests: [], empty: false, holdNext: false, pending: [], rates: {
   USD: { rate: '12500.25', date: '2026-10-18', checked_at },

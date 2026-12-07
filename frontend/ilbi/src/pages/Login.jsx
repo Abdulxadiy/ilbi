@@ -14,6 +14,7 @@ import { rememberIntroSeen, shouldShowIntro } from '../utils/introSeen.js';
 import TelegramConnectionGate from '../components/auth/TelegramConnectionGate';
 import DesktopAccess from '../components/sync/DesktopAccess';
 import { readRememberedLogin, rememberLogin, forgetRememberedLogin } from '../utils/rememberedLogin';
+import { takeSignedOutNotice } from '../utils/sessionNotice.js';
 import { showFormErrors } from '../utils/formValidation.js';
 
 const OTP_EXPIRY_SECONDS = 180; // 3 daqiqa
@@ -48,6 +49,8 @@ export default function Login() {
   const lastAutomaticOtp = useRef('');
   const [phoneHint, setPhoneHint] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  // Shown once when the previous sign-in was ended for idling.
+  const [signedOutNotice] = useState(takeSignedOutNotice);
   const [otpTimeLeft, setOtpTimeLeft] = useState(OTP_EXPIRY_SECONDS);
   const [resending, setResending] = useState(false);
   const passwordInputRef = useRef(null);
@@ -116,8 +119,6 @@ export default function Login() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetMode, setResetMode] = useState('sent'); // 'sent' | 'change_with_old' | 'prompt_login'
   const [resetIdentifier, setResetIdentifier] = useState('');
-  const [emailHint, setEmailHint] = useState('');
-  const [hasEmail, setHasEmail] = useState(true);
   const [resetLoading, setResetLoading] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -143,7 +144,8 @@ export default function Login() {
         void forgetRememberedLogin('online').catch(() => {});
       }
       const res = await loginStep1(username.trim(), password, rememberMe);
-      if ((res.local_login === true || res.demo_login === true || res.password_login === true) && res.access && res.refresh) {
+      // In a browser the refresh token is an HttpOnly cookie; the answer carries the session facts instead.
+      if ((res.local_login === true || res.demo_login === true || res.password_login === true) && res.access && (res.refresh || res.session)) {
         await saveRememberedLogin();
         toast.success(res.demo_login ? 'Sinov akkauntiga kirildi' : 'Hisobingizga kirildi');
         navigate('/dashboard');
@@ -282,17 +284,12 @@ export default function Login() {
     }
     setResetLoading(true);
     try {
-      const res = await authApi.passwordResetRequest(trimmed);
+      // The server answers every login alike, so this form cannot tell which accounts exist
+      // or which mailbox belongs to one.
+      await authApi.passwordResetRequest(trimmed);
       setResetIdentifier(trimmed);
-      setEmailHint(res.email_hint || '');
-      setHasEmail(Boolean(res.has_email));
       setResetMode('sent');
       setResetModalOpen(true);
-      if (res.has_email) {
-        toast.success(res.detail || 'Tiklash havolasi emailingizga yuborildi. Agar xat kelmasa, "Spam" papkasini ham tekshiring.');
-      } else {
-        toast.info(res.detail || 'Hisob ma’lumotlari qabul qilindi');
-      }
     } catch (err) {
       toast.error(err.message || 'Parolni tiklash so‘rovida xatolik');
     } finally {
@@ -525,6 +522,26 @@ export default function Login() {
           </div>
         )}
 
+        {signedOutNotice && !errorMsg && step === 1 && (
+          <div
+            role="status"
+            data-signed-out-notice
+            style={{
+              background: 'var(--primary-light)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: '10px 14px',
+              color: 'var(--text-secondary)',
+              fontSize: 13,
+              lineHeight: 1.5,
+              marginBottom: 20,
+              fontWeight: 500,
+            }}
+          >
+            {signedOutNotice}
+          </div>
+        )}
+
         <DesktopAccess />
         {step === 1 ? (
           <form id="login-form" autoComplete={rememberMe ? 'on' : 'off'} onSubmit={handleStep1} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -686,6 +703,7 @@ export default function Login() {
             </button>
             {requiresPassword && <p role="status" style={{fontSize:13,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Hisob xavfsizlik uchun qulflandi. Saqlangan parolingiz o‘chirilmagan; uni qayta kiriting.</p>}
             <p style={{fontSize:12,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Telegram tasdig‘i shu qurilmada 24 soat amal qiladi. Shu vaqt ichida qayta kirish uchun login va parol yetarli.</p>
+            {!window.ilbiDesktop && <p data-session-policy style={{fontSize:12,color:'var(--text-secondary)',lineHeight:1.6,margin:0}}>Xavfsizlik uchun brauzer yopilganda yoki uzoq vaqt harakat bo‘lmaganda tizimdan chiqiladi. “Meni eslab qol” faqat loginni eslab qoladi; parolni brauzeringizning parol saqlagichi eslab qolishi mumkin.</p>}
           </form>
         ) : step === 2 ? (
           <TelegramConnectionGate
@@ -970,7 +988,6 @@ export default function Login() {
 
         {resetMode === 'sent' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {hasEmail ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div
@@ -990,7 +1007,7 @@ export default function Login() {
                   </div>
                   <div>
                     <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Tiklash havolasi yuborildi
+                      So‘rov qabul qilindi
                     </h4>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Elektron pochtangizni tekshiring
@@ -998,12 +1015,9 @@ export default function Login() {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Sizning hisobingizga biriktirilgan{' '}
-                  <strong style={{ color: 'var(--primary)', letterSpacing: '0.04em', fontWeight: 700 }}>
-                    {emailHint}
-                  </strong>{' '}
-                  pochtasiga parolni qayta tiklash uchun bir martalik havola yuborildi.
+                <div data-reset-answer style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                  Agar bu login bo‘yicha hisobga email biriktirilgan bo‘lsa, o‘sha pochtaga parolni qayta
+                  tiklash uchun bir martalik havola yuborildi.
                 </div>
 
                 <div
@@ -1038,7 +1052,7 @@ export default function Login() {
                   }}
                 >
                   <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    Ushbu pochtaga kirish imkoni yo‘qmi yoki undan foydalanmaysizmi?
+                    Xat kelmadimi, pochtaga kira olmaysizmi yoki hisobga email biriktirilmaganmi?
                   </span>
                   <button
                     type="button"
@@ -1055,7 +1069,7 @@ export default function Login() {
                       textDecoration: 'underline',
                     }}
                   >
-                    Men bu emaildan foydalanmayman &rarr;
+                    Eski parol bilan yangilash &rarr;
                   </button>
                 </div>
 
@@ -1070,58 +1084,6 @@ export default function Login() {
                   </button>
                 </div>
               </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 14,
-                      background: 'rgba(var(--danger-rgb), 0.12)',
-                      color: 'var(--accent-rose)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <AlertCircle size={24} />
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      Emailga yuborib bo‘lmadi
-                    </h4>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Email biriktirilmagan yoki login noto‘g‘ri
-                    </span>
-                  </div>
-                </div>
-
-                <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                  Bu login bo‘yicha emailga havola yuborib bo‘lmadi. Loginni tekshiring. Hisobga elektron
-                  pochta biriktirilmagan bo‘lsa, parolni eslab qolgan eski (joriy) parolingiz orqali
-                  yangilashingiz mumkin.
-                </p>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => setResetModalOpen(false)}
-                    className="btn btn-secondary"
-                  >
-                    Yopish
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openChangeWithOld}
-                    className="btn btn-primary"
-                  >
-                    Eski Parol Bilan Yangilash
-                  </button>
-                </div>
-              </>
-            )}
           </div>
         )}
 
@@ -1265,7 +1227,7 @@ export default function Login() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <button
                 type="button"
-                onClick={() => setResetMode(hasEmail ? 'sent' : 'prompt_login')}
+                onClick={() => setResetMode('sent')}
                 className="btn btn-secondary"
               >
                 Orqaga

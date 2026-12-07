@@ -179,15 +179,23 @@ try {
     source: `{
     if (!localStorage.getItem('ilbi_theme')) localStorage.setItem('ilbi_theme','light');
     const account = sessionStorage.getItem('landing_qa_account');
-    for(const prefix of ['ilbi_','inventra_']) for(const name of ['access_token','refresh_token','user']) {localStorage.removeItem(prefix+name);sessionStorage.removeItem(prefix+name);}
+    for(const prefix of ['ilbi_','inventra_']) for(const name of ['access_token','refresh_token','user','session_mark']) {localStorage.removeItem(prefix+name);sessionStorage.removeItem(prefix+name);}
     const profile = {id:900001,username:'synthetic-owner',first_name:'Sinov',role:'owner',terms_accepted:account!=='terms',tenants:[],permissions:[]};
-    if(account){const token=btoa('{}')+'.'+btoa(JSON.stringify({user_id:profile.id,role:profile.role,exp:Math.floor(Date.now()/1000)+3600}))+'.synthetic';localStorage.setItem('ilbi_access_token',token);localStorage.setItem('ilbi_user',JSON.stringify(profile));}
+    // A signed-in browser holds only the mark of its sign-in; the cookie with the refresh token
+    // is the server's, so this double keeps it out of the page's reach.
+    const expires=Math.floor(Date.now()/1000)+3600;
+    let cookie=Boolean(account);
+    if(account)localStorage.setItem('ilbi_session_mark',JSON.stringify({id:'landing-qa',exp:expires,idle:0}));
+    const access=btoa('{}')+'.'+btoa(JSON.stringify({user_id:profile.id,role:profile.role,exp:expires}))+'.synthetic';
     window.__landingQaRequests=[];
     const originalFetch=window.fetch.bind(window);
     window.fetch=async (url,options={})=>{
       const path=new URL(typeof url==='string'?url:url.url,location.origin).pathname;
       if(!path.startsWith('/api/'))return originalFetch(url,options);
-      const method=options.method||'GET';window.__landingQaRequests.push({path,method});
+      const method=options.method||'GET',web=options.headers?.['X-ILBI-Session']==='web';window.__landingQaRequests.push({path,method,web});
+      const answer=(value,status=200)=>new Response(value===null?null:JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
+      if(method==='POST'&&path==='/api/v1/auth/token/refresh/')return web&&cookie?answer({access,session:{client:'web',idle_seconds:0,expires_at:expires}}):answer({detail:'Synthetic: no sign-in',code:'session_missing'},401);
+      if(method==='POST'&&path==='/api/v1/auth/logout/'){if(web)cookie=false;return answer(null,204);}
       if(method!=='GET')throw new Error('Writes are disabled in landing QA: '+path);
       let body;
       if(path==='/api/v1/auth/me/')body=profile;
@@ -1193,14 +1201,16 @@ try {
     },
   );
   await check(
-    "Public CTAs open fresh login and clear old authentication; independently saved sessions still work on dashboard",
+    "A signed-in visitor sees their own entry on the public page and is never signed in by surprise; the login page starts a fresh sign-in",
     async () => {
       await browser.evaluate(
         "sessionStorage.setItem('landing_qa_account','owner')",
       );
       await open();
+      // The owner's report of 2026-12-07: the page said "Tizimga kirish" while its help
+      // links opened the account. A signed-in browser now says so on the public page.
       await wait(
-        "document.querySelector('.lp-header-entry')?.textContent.includes('Tizimga kirish')",
+        "document.querySelector('.lp-header-entry')?.textContent.includes('Ish stoliga o‘tish')",
       );
       assert.equal(await browser.evaluate("location.pathname"), "/");
       assert.deepEqual(
@@ -1208,19 +1218,34 @@ try {
           `[...document.querySelectorAll('.lp-header-entry, .lp-mobile-entry, .lp-final-actions .lp-button-outline')].map(link=>({href:link.getAttribute('href'),text:link.textContent.trim()}))`,
         ),
         Array.from({ length: 3 }, () => ({
-          href: "/login",
-          text: "Tizimga kirish",
+          href: "/dashboard",
+          text: "Ish stoliga o‘tish",
         })),
       );
-      await browser.evaluate(
-        "window.__savedSessionBeforeEntry=localStorage.getItem('ilbi_access_token')",
+      assert.equal(
+        await browser.evaluate(
+          "/synthetic|eyJ/.test(JSON.stringify({...localStorage,...sessionStorage})+document.cookie)",
+        ),
+        false,
+        "No token is kept where a script of the page can read it",
       );
-      await click(".lp-header-entry");
+      assert.equal(
+        await browser.evaluate(
+          "window.__landingQaRequests.filter(request=>request.path==='/api/v1/auth/token/refresh/').every(request=>request.web)",
+        ),
+        true,
+        "A sign-in is renewed only with the browser's own header",
+      );
+      await open("/login");
       await wait(
         "location.pathname==='/login' && document.querySelector('input[type=password]') && !document.querySelector('.ilbi-intro')",
       );
       await delay(400);
-      assert.equal(await browser.evaluate("location.pathname"), "/login");
+      assert.equal(
+        await browser.evaluate("location.pathname"),
+        "/login",
+        "The login URL stays on the login form",
+      );
       assert.equal(
         await browser.evaluate(
           "Boolean(document.querySelector('.app-header'))",
@@ -1229,31 +1254,24 @@ try {
       );
       assert.equal(
         await browser.evaluate(
-          "Boolean(window.__savedSessionBeforeEntry)&&!localStorage.getItem('ilbi_access_token')&&!localStorage.getItem('ilbi_refresh_token')&&!localStorage.getItem('inventra_access_token')&&!sessionStorage.getItem('ilbi_access_token')",
+          "!localStorage.getItem('ilbi_session_mark')&&window.__landingQaRequests.some(request=>request.method==='POST'&&request.path==='/api/v1/auth/logout/'&&request.web)",
         ),
         true,
-        "Explicitly opening login must require fresh authentication",
+        "Explicitly opening login ends the sign-in here and on the server",
       );
       assert.equal(
         await browser.evaluate(
-          "window.__landingQaRequests.some(request=>request.method!=='GET')",
+          "window.__landingQaRequests.some(request=>request.path.startsWith('/api/v1/auth/admin-login'))",
         ),
         false,
         "Opening login must not submit credentials",
       );
-      await open("/login");
+      // Each document of this fixture starts signed in again: the public entry opens the account.
+      await open();
       await wait(
-        "document.querySelector('input[type=password]') && !document.querySelector('.ilbi-intro')",
+        "document.querySelector('.lp-header-entry')?.textContent.includes('Ish stoliga o‘tish')",
       );
-      await delay(400);
-      assert.equal(
-        await browser.evaluate("location.pathname"),
-        "/login",
-        "Direct login URL must also stay on the login form",
-      );
-      // The isolated fixture seeds a separately valid remembered session on
-      // document load; direct protected navigation must still restore that.
-      await open("/dashboard");
+      await click(".lp-header-entry");
       await wait(
         "location.pathname==='/dashboard' && document.querySelector('.app-header')",
       );

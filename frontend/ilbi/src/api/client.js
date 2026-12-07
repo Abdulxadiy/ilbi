@@ -49,20 +49,87 @@ const queryString = (params = {}) => new URLSearchParams(Object.entries(params).
 )).toString();
 
 // Token Management
+//
+// In a browser no token is kept where a script could read it later (audit SEC-05):
+// the refresh token is an HttpOnly cookie that only the sign-in endpoints receive,
+// and the access token lives in this page's memory. A closed tab keeps nothing; the
+// server ends the sign-in when the browser closes or when it sat idle. localStorage
+// holds only a mark that names the sign-in, so open tabs follow each other.
+//
+// The desktop app has its own protected storage and lock, and keeps its tokens as before.
+export const WEB_SESSION_HEADER = { 'X-ILBI-Session': 'web' };
+const SESSION_MARK = 'ilbi_session_mark';
+const WEB_PREFIX = 'web:';
+const TOKEN_KEYS = ['ilbi_access_token', 'ilbi_refresh_token'];
+let memoryAccess = null;
+let memoryAccessSession = null;
+
+export const usesCookieSession = () => typeof window !== 'undefined' && !window.ilbiDesktop;
+
+function readSessionMark() {
+  try {
+    const mark = JSON.parse(localStore.getItem(SESSION_MARK) || 'null');
+    if (!mark || typeof mark.id !== 'string' || !(Number(mark.exp) * 1000 > Date.now())) return null;
+    return mark;
+  } catch { return null; }
+}
+
+function writeSessionMark(mark) {
+  const value = JSON.stringify(mark);
+  // An unchanged mark is not rewritten: other tabs take every write as news.
+  if (localStore.getItem(SESSION_MARK) !== value) localStore.setItem(SESSION_MARK, value);
+}
+
+/** The server's facts about this browser sign-in: `{ idleSeconds, expiresAt }`, or null. */
+export function webSessionFacts() {
+  const mark = usesCookieSession() ? readSessionMark() : null;
+  return mark ? { idleSeconds: Number(mark.idle) || 0, expiresAt: Number(mark.exp) } : null;
+}
+
 export const isRememberMeActive = () => {
   return localStore.getItem('ilbi_remember_me') !== 'false';
 };
 
-export const getAccessToken = () =>
-  localStore.getItem('ilbi_access_token') ||
-  sessionStore.getItem('ilbi_access_token');
+export const getAccessToken = () => {
+  if (usesCookieSession()) {
+    return memoryAccess && readSessionMark()?.id === memoryAccessSession ? memoryAccess : null;
+  }
+  return localStore.getItem('ilbi_access_token') || sessionStore.getItem('ilbi_access_token');
+};
 
-export const getRefreshToken = () =>
-  localStore.getItem('ilbi_refresh_token') ||
-  sessionStore.getItem('ilbi_refresh_token');
+/**
+ * The desktop app's refresh token. In a browser the token itself cannot be read;
+ * the answer is only a name of the current sign-in (`web:<id>`), or null without one.
+ */
+export const getRefreshToken = () => {
+  if (usesCookieSession()) {
+    const mark = readSessionMark();
+    return mark ? WEB_PREFIX + mark.id : null;
+  }
+  return localStore.getItem('ilbi_refresh_token') || sessionStore.getItem('ilbi_refresh_token');
+};
 
-export const setTokens = (access, refresh, remember = null, preserveSession = false) => {
+const newSessionName = () => {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+};
+
+/** `session` is the server's `{ idle_seconds, expires_at }` of a browser sign-in. */
+export const setTokens = (access, refresh, remember = null, preserveSession = false, session = null) => {
   if (!preserveSession) invalidateAuthenticationRequests();
+  if (usesCookieSession()) {
+    const current = readSessionMark();
+    if (preserveSession && !current) return;
+    const mark = {
+      id: preserveSession ? current.id : newSessionName(),
+      exp: Number(session?.expires_at) || current?.exp || Math.floor(Date.now() / 1000) + 86400,
+      idle: Number(session?.idle_seconds) || current?.idle || 0,
+    };
+    writeSessionMark(mark);
+    if (access) { memoryAccess = access; memoryAccessSession = mark.id; }
+    return;
+  }
   const shouldRemember = remember !== null
     ? remember
     : (Boolean(localStore.getItem('ilbi_access_token') || localStore.getItem('ilbi_refresh_token')) || isRememberMeActive());
@@ -82,6 +149,9 @@ export const setTokens = (access, refresh, remember = null, preserveSession = fa
 
 export const clearTokens = () => {
   invalidateAuthenticationRequests();
+  memoryAccess = null;
+  memoryAccessSession = null;
+  localStore.removeItem(SESSION_MARK);
   localStore.removeItem('ilbi_access_token');
   localStore.removeItem('ilbi_refresh_token');
   localStore.removeItem('ilbi_user');
@@ -90,6 +160,18 @@ export const clearTokens = () => {
   sessionStore.removeItem('ilbi_user');
   markAuthenticationCurrent();
 };
+
+/** The profile copy that names the owner of old drafts; a browser keeps none. */
+export function cacheProfile(profile) {
+  if (usesCookieSession()) {
+    localStore.removeItem('ilbi_user');
+    sessionStore.removeItem('ilbi_user');
+    return;
+  }
+  const remember = Boolean(localStore.getItem('ilbi_access_token'));
+  (remember ? localStore : sessionStore).setItem('ilbi_user', JSON.stringify(profile));
+  (remember ? sessionStore : localStore).removeItem('ilbi_user');
+}
 
 export const parseJwt = (token) => {
   try {
@@ -109,6 +191,7 @@ export const parseJwt = (token) => {
 
 export const isTokenExpired = (token) => {
   if (!token) return true;
+  if (typeof token === 'string' && token.startsWith(WEB_PREFIX)) return getRefreshToken() !== token;
   try {
     const payload = parseJwt(token);
     if (!payload || !payload.exp) return true;
@@ -117,6 +200,28 @@ export const isTokenExpired = (token) => {
     return true;
   }
 };
+
+/**
+ * Earlier builds kept both tokens in browser storage. Returns the profile copy
+ * that stood next to them (it names the owner of old drafts), ends those sign-ins
+ * on the server and removes every trace; the person signs in once more.
+ */
+export function retireStoredTokens() {
+  if (!usesCookieSession()) return null;
+  let profile = null;
+  try { profile = JSON.parse(localStore.getItem('ilbi_user') || sessionStore.getItem('ilbi_user') || 'null'); } catch { /* No readable copy. */ }
+  const access = localStore.getItem('ilbi_access_token') || sessionStore.getItem('ilbi_access_token');
+  for (const store of [localStore, sessionStore]) {
+    const refresh = store.getItem('ilbi_refresh_token');
+    if (refresh && parseJwt(refresh)?.exp * 1000 > Date.now()) {
+      void fetch(`${BASE_URL}/auth/logout/`, {
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh }),
+      }).catch(() => {});
+    }
+    for (const key of [...TOKEN_KEYS, 'ilbi_user']) store.removeItem(key);
+  }
+  return access && profile ? { userId: parseJwt(access)?.user_id, profile } : null;
+}
 
 export const resolveAvatarUrl = (raw) => {
   if (!raw || typeof raw !== 'string') return null;
@@ -185,8 +290,22 @@ async function handleResponse(response, responseType, requestBody) {
 // Signing out ends the sign-in on the server too: clearing this browser alone
 // would leave a copied refresh token usable until it expires. Best effort —
 // local sign-out never waits for it. The desktop app locks its own offline
-// session, so a token it issued is not sent anywhere.
-export function endServerSession(refresh = getRefreshToken()) {
+// session, so a token it issued is not sent anywhere. In a browser the server
+// reads the sign-in from its cookie and removes that cookie.
+let sessionEnding = null;
+
+export function endServerSession(refresh = getRefreshToken(), { always = false } = {}) {
+  if (usesCookieSession()) {
+    if (!refresh && !always) return Promise.resolve(false);
+    // A sign-out already on its way names the same cookie.
+    if (!refresh && sessionEnding) return sessionEnding;
+    const ending = fetch(`${BASE_URL}/auth/logout/`, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', ...WEB_SESSION_HEADER }, body: '{}',
+    }).then((response) => response.ok, () => false);
+    sessionEnding = ending;
+    void ending.then(() => { if (sessionEnding === ending) sessionEnding = null; });
+    return ending;
+  }
   const claims = parseJwt(refresh);
   if (!refresh || !claims || claims.desktop_device || isTokenExpired(refresh)) return Promise.resolve(false);
   return fetch(`${BASE_URL}/auth/logout/`, {
@@ -204,6 +323,7 @@ export function refreshAccessToken() {
   const generation = getAuthenticationGeneration();
   if (refreshOperation?.refresh === refresh && refreshOperation.generation === generation) return refreshOperation.promise;
   const operation = { refresh, generation };
+  const web = usesCookieSession();
   operation.promise = (async () => {
     if (!refresh || isTokenExpired(refresh)) {
       const error = new Error('Sessiya muddati tugadi. Qaytadan kiring.');
@@ -213,17 +333,20 @@ export function refreshAccessToken() {
     // A slow network ends this with status 0, which keeps the tokens for a retry.
     const data = await withDeadline(async signal => handleResponse(await fetch(`${BASE_URL}/auth/token/refresh/`, {
       method: 'POST', headers: { 'Content-Type': 'application/json',
+        ...(web ? WEB_SESSION_HEADER : {}),
         ...(typeof window !== 'undefined' && window.ilbiDesktop && !parseJwt(refresh)?.desktop_device ? { 'X-ILBI-Cloud-Session': 'true' } : {}) },
-      body: JSON.stringify({ refresh }), signal,
-    }), undefined, { refresh }));
+      body: JSON.stringify(web ? {} : { refresh }), signal,
+    }), undefined, web ? {} : { refresh }));
     if (getAuthenticationGeneration() !== generation || getRefreshToken() !== refresh) throw new Error('Sessiya o‘zgargan.');
-    setTokens(data.access, data.refresh || refresh, null, true);
+    setTokens(data.access, web ? null : data.refresh || refresh, null, true, data.session);
     window.dispatchEvent(new CustomEvent('auth:token', { detail: data.access }));
     return data.access;
   })().catch((error) => {
-    if (getAuthenticationGeneration() === generation && getRefreshToken() === refresh && (error.status === 401 || !refresh || isTokenExpired(refresh))) {
+    // A browser's renewal carries no body, so 400 can only come from a server that does not
+    // know browser sign-ins (the minutes of an update): the sign-in cannot continue either way.
+    if (getAuthenticationGeneration() === generation && getRefreshToken() === refresh && (error.status === 401 || (web && error.status === 400) || !refresh || isTokenExpired(refresh))) {
       clearTokens();
-      window.dispatchEvent(new Event('auth:logout'));
+      window.dispatchEvent(new CustomEvent('auth:logout', { detail: { reason: error.data?.code === 'session_idle' ? 'idle' : 'expired' } }));
     }
     throw error;
   }).finally(() => { if (refreshOperation === operation) refreshOperation = null; });
@@ -248,6 +371,19 @@ export async function request(endpoint, options = {}) {
     ...(options.headers || {}),
   };
 
+  const isPublicAuth = endpoint.startsWith('/auth/admin-login') || endpoint.startsWith('/auth/password-reset') || endpoint.startsWith('/auth/token');
+  // The answer that ends the previous sign-in removes its cookie. A new sign-in waits for it
+  // (a few seconds at most), or a late answer could remove the new cookie instead.
+  if (sessionEnding && endpoint.startsWith('/auth/admin-login')) {
+    await Promise.race([sessionEnding, new Promise(resolve => setTimeout(resolve, 4000))]);
+  }
+  // A new tab has the sign-in's cookie but no access token yet, and a browser's access token
+  // is short: ask for one first, so the request leaves with its account and shop.
+  if (usesCookieSession() && !isPublicAuth && getRefreshToken() && isTokenExpired(getAccessToken())) {
+    try { await refreshAccessToken(); } catch { /* The request is answered as a guest's, or with 401. */ }
+    assertCurrentSession();
+  }
+
   const userId = parseJwt(getAccessToken())?.user_id;
   const tenantStorageKey = userId ? `ilbi_active_tenant:${userId}` : null;
   const activeTenantId = tenantStorageKey
@@ -261,7 +397,8 @@ export async function request(endpoint, options = {}) {
   if (typeof window !== 'undefined' && window.ilbiDesktop && token && !parseJwt(token)?.desktop_device) {
     headers['X-ILBI-Cloud-Session'] = 'true';
   }
-  const isPublicAuth = endpoint.startsWith('/auth/admin-login') || endpoint.startsWith('/auth/password-reset') || endpoint.startsWith('/auth/token');
+  // Tells the server that a browser signs in: the refresh token then goes to an HttpOnly cookie.
+  if (usesCookieSession() && endpoint.startsWith('/auth/')) Object.assign(headers, WEB_SESSION_HEADER);
   if (token && !isPublicAuth && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -293,7 +430,7 @@ export async function request(endpoint, options = {}) {
         assertCurrentSession();
         if (response.status === 401 && getAccessToken() === refreshed) {
           clearTokens();
-          window.dispatchEvent(new Event('auth:logout'));
+          window.dispatchEvent(new CustomEvent('auth:logout', { detail: { reason: 'expired' } }));
         }
       }
 
@@ -313,6 +450,11 @@ export async function request(endpoint, options = {}) {
 // -------------------------------------------------------------
 
 export const authApi = {
+  // Where the account is signed in: `{ sessions, history, idle_minutes }`.
+  sessions: () => request('/auth/sessions/', { skipTenant: true }),
+  endSession: (id) => request(`/auth/sessions/${id}/end/`, { method: 'POST', skipTenant: true }),
+  endOtherSessions: () => request('/auth/sessions/end-others/', { method: 'POST', skipTenant: true }),
+
   adminLogin: (username, password) =>
     request('/auth/admin-login/', {
       method: 'POST',
