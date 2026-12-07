@@ -5,6 +5,7 @@ import datetime
 from django.conf import settings
 from django.utils import timezone
 
+from . import backups
 from .health import LABELS
 from .recipients import alert_cache
 from .services import last_24_hours, local_time_text
@@ -73,6 +74,10 @@ def daily_summary_text(now=None) -> str:
         lines.append(f"• Disk: {checks['disk']['detail']}")
     if "ssl" in checks and checks["ssl"].get("detail"):
         lines.append(f"• SSL sertifikati: {checks['ssl']['detail']}")
+    try:
+        lines.extend(backups.summary_lines())
+    except Exception:
+        lines.append("• Zaxira: holatini o‘qib bo‘lmadi")
     if not checks:
         lines.append("• Holat tekshiruvi hali natija bermagan")
     elif problems:

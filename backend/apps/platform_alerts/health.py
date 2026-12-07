@@ -29,7 +29,13 @@ LABELS = {
     "site": "Sayt va API",
     "ssl": "SSL sertifikati",
     "disk": "Disk joyi",
+    "backup": "Kechki zaxira nusxa",
 }
+
+
+def state_key(name: str) -> str:
+    """Cache key of one check's state between runs (fails in a row, alerted, since)."""
+    return f"platform-alerts:health:{name}"
 
 
 @dataclass
@@ -37,6 +43,7 @@ class Check:
     name: str
     ok: bool | None
     detail: str = ""
+    kind: str = ""  # the message kind that carries it; empty means "Platforma holati"
 
     @property
     def label(self) -> str:
@@ -145,5 +152,16 @@ def site_checks() -> list[Check]:
     return [site, certificate]
 
 
+def check_backup() -> Check:
+    """Is the nightly backup workflow still reporting? (see ``backups.health_check``)."""
+    from . import backups, kinds
+
+    try:
+        ok, detail = backups.health_check()
+    except Exception:
+        ok, detail = None, ""
+    return Check("backup", ok, detail, kind=kinds.BACKUPS)
+
+
 def run_checks() -> list[Check]:
-    return [check_database(), check_cache(), check_queue(), *site_checks(), check_disk()]
+    return [check_database(), check_cache(), check_queue(), *site_checks(), check_disk(), check_backup()]

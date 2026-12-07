@@ -10,7 +10,7 @@ from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.services import send_telegram_message
 
 from . import kinds
-from .health import run_checks
+from .health import run_checks, state_key
 from .recipients import admin_targets, alert_cache
 from .services import enabled, local_time_text, notify
 from .summary import LAST_HEALTH_KEY, daily_summary_text
@@ -33,10 +33,6 @@ def deliver_admin_alert_task(chat_id: str, text: str) -> bool:
     return True
 
 
-def _health_state_key(name: str) -> str:
-    return f"platform-alerts:health:{name}"
-
-
 def _minutes_since(iso: str | None) -> int | None:
     if not iso:
         return None
@@ -55,13 +51,16 @@ def record_health(checks) -> list[str]:
     for check in checks:
         if check.ok is None:
             continue
-        key = _health_state_key(check.name)
+        key = state_key(check.name)
         state = cache.get(key) or {"fails": 0, "alerted": False, "since": None}
         if check.ok:
             if state.get("alerted"):
                 minutes = _minutes_since(state.get("since"))
                 lasted = f" (muammo taxminan {minutes} daqiqa davom etdi)" if minutes else ""
-                notify(kinds.HEALTH, f"🟢 <b>Tuzaldi: {escape_html(check.label)}</b>{lasted}\nVaqt: {local_time_text(now)}")
+                notify(
+                    check.kind or kinds.HEALTH,
+                    f"🟢 <b>Tuzaldi: {escape_html(check.label)}</b>{lasted}\nVaqt: {local_time_text(now)}",
+                )
                 sent.append(f"ok:{check.name}")
             state = {"fails": 0, "alerted": False, "since": None}
         else:
@@ -70,7 +69,7 @@ def record_health(checks) -> list[str]:
             if state["fails"] >= FAILS_BEFORE_ALERT and not state.get("alerted"):
                 detail = f": {escape_html(check.detail)}" if check.detail else ""
                 notify(
-                    kinds.HEALTH,
+                    check.kind or kinds.HEALTH,
                     f"🔴 <b>Muammo: {escape_html(check.label)}</b>{detail}\n"
                     f"Boshlangan: {local_time_text(datetime.datetime.fromisoformat(state['since']))}\n"
                     "Tuzalganda alohida xabar keladi.",
