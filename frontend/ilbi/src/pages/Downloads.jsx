@@ -457,7 +457,7 @@ export default function Downloads() {
               <div className="downloads-details"><span>Android</span>{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}</div>
               {androidURL ? <a className="btn btn-primary downloads-button" href={androidURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Android uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>Android yuklamasi hali joylanmagan</button>}
-              {androidURL && <small>{androidURL.startsWith('https://play.google.com/') ? 'Google Play’da o‘rnatish yoki yangilashni tugating.' : 'APK’ni yuklab, qurilmada oching.'} Mavjud ILBI’ni o‘chirish shart emas.</small>}
+              {androidURL && <small>{androidURL.startsWith('https://play.google.com/') ? 'Google Play’da o‘rnatish yoki yangilashni tugating.' : 'APK’ni yuklab, qurilmada oching.'} Telefoningizda 2026-yil 8-dekabrdan oldingi ILBI (v1.0.0) bo‘lsa, uni bir marta o‘chirib, keyin yangisini o‘rnating: ilova yangi kalit bilan imzolangan.</small>}
             </article> },
           ]} />
           <section className="downloads-linux-install" id="linux-install" aria-labelledby="linux-install-heading"><h2 id="linux-install-heading">Linux’da o‘rnatish — 4 qadam</h2><ol>

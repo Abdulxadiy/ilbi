@@ -1,13 +1,35 @@
 #!/usr/bin/env python3
 """Activate a verified staged mobile download without replacing desktop releases."""
+import argparse
 import hashlib
 import json
 import re
-import sys
+import shutil
 from pathlib import Path
 
+HEX64 = re.compile(r"[a-f0-9]{64}")
+HEX40 = re.compile(r"[a-f0-9]{40}")
 
-def activate(directory, staged_feed, commit):
+
+def prune(directory, keep_commit):
+    """Remove older APK folders once a new one is live. Only plain commit folders that hold
+    nothing but ILBI APK files are touched; anything else under mobile/ is left alone."""
+    removed = []
+    root = Path(directory) / "mobile"
+    if root.is_symlink() or not root.is_dir():
+        return removed
+    for folder in sorted(root.iterdir()):
+        if folder.name == keep_commit or folder.is_symlink() or not folder.is_dir() or not HEX40.fullmatch(folder.name):
+            continue
+        files = list(folder.iterdir())
+        if not files or not all(f.is_file() and not f.is_symlink() and re.fullmatch(r"ILBI-[0-9.]+-android-\d+\.apk(\.idsig)?", f.name) for f in files):
+            continue
+        shutil.rmtree(folder)
+        removed.append(folder.name)
+    return removed
+
+
+def activate(directory, staged_feed, commit, replace_signer_from=None):
     directory, staged_feed = Path(directory), Path(staged_feed)
     staged = json.loads(staged_feed.read_text())
     release = staged.get("mobile", {}).get("android", {})
@@ -32,8 +54,13 @@ def activate(directory, staged_feed, commit):
         raise ValueError("Existing feed schema is invalid")
     mobile = feed.get("mobile") or {}
     previous = mobile.get("android") or (mobile if mobile.get("url") else {})
+    replacing = False
     if previous.get("signerSha256") and previous["signerSha256"] != release["signerSha256"]:
-        raise ValueError("The established Android signing identity cannot be replaced")
+        # A new key is only accepted when the caller names the exact key it replaces
+        # (the owner's recorded decision in mobile-app/android-signing-public.json).
+        if not replace_signer_from or not HEX64.fullmatch(replace_signer_from) or previous["signerSha256"] != replace_signer_from:
+            raise ValueError("The established Android signing identity cannot be replaced")
+        replacing = True
     if previous.get("buildNumber") and previous != release:
         old_version = tuple(map(int, previous["version"].split('.')))
         if tuple(map(int, version.split('.'))) < old_version or int(build) <= int(previous["buildNumber"]):
@@ -44,8 +71,18 @@ def activate(directory, staged_feed, commit):
     temporary.write_text(json.dumps(feed, indent=2) + "\n")
     temporary.chmod(0o644)
     temporary.replace(published)
-    return release
+    return {**release, "signerReplaced": replacing}
 
 
 if __name__ == "__main__":
-    print(json.dumps(activate(*sys.argv[1:])))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory")
+    parser.add_argument("staged_feed")
+    parser.add_argument("commit")
+    parser.add_argument("--replace-signer-from", help="SHA-256 of the signing certificate the new one replaces")
+    parser.add_argument("--prune", action="store_true", help="Remove older APK folders after activation")
+    args = parser.parse_args()
+    result = activate(args.directory, args.staged_feed, args.commit, args.replace_signer_from)
+    if args.prune:
+        result["removed"] = prune(args.directory, args.commit)
+    print(json.dumps(result))

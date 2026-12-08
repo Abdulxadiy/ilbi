@@ -1,0 +1,162 @@
+name: Android APK
+# Builds the signed Android app after a successful production deploy, but only when the
+# phone version in mobile-app/app.json is not live yet, then publishes it on ilbi.uz.
+# Needs the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD
+# (key alias "ilbi"); without them the run only warns and builds nothing.
+on:
+  workflow_run:
+    workflows: [Deploy production]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  plan:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Compare the app version with the live download
+        id: plan
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN || 'https://ilbi.uz' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          read -r version code < <(python3 -c "import json;e=json.load(open('mobile-app/app.json'))['expo'];print(e['version'],e['android']['versionCode'])")
+          live=$(curl -fsS --max-time 30 "$PUBLIC_ORIGIN/downloads/releases.json" | python3 -c "import json,sys;a=(json.load(sys.stdin).get('mobile') or {}).get('android') or {};print(a.get('version',''),a.get('buildNumber',''))" || echo "unknown")
+          echo "App: $version build $code. Live: $live."
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are missing; the APK was not built."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          elif [ "$live" = "$version $code" ] && [ "$FORCE" != "true" ]; then
+            echo "The live APK already is $version build $code."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: mobile-app } }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: npm ci
+      - name: Restore the signing key from repository secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ilbi-android.p12"
+          python3 -c "import json,os,sys;json.dump({'keystore':sys.argv[1],'alias':'ilbi','storePassword':os.environ['KEYSTORE_PASSWORD']},open(sys.argv[2],'w'))" "$RUNNER_TEMP/ilbi-android.p12" "$RUNNER_TEMP/ilbi-signing.json"
+      - name: Build the signed APK (pinned key only)
+        run: python3 scripts/build_apk.py --android-sdk "$ANDROID_HOME" --jdk "$JAVA_HOME" --signing-record "$RUNNER_TEMP/ilbi-signing.json" --output dist/android
+      - name: Stage the public download
+        env:
+          RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          name=$(python3 -c "import json;print(json.load(open('dist/android/android-build-manifest.json'))['artifact'])")
+          signer=$(python3 -c "import json;print(json.load(open('android-signing-public.json'))['signerSha256'])")
+          python3 scripts/export_downloads.py --apk "dist/android/$name" --output "$RUNNER_TEMP/mobile-release" \
+            --release-id "$RELEASE_SHA" --signer-sha256 "$signer" --aapt "${tools}aapt2" --apksigner "${tools}apksigner" --channel stable
+          cp dist/android/android-build-manifest.json "$RUNNER_TEMP/mobile-release/"
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ilbi-android.p12" "$RUNNER_TEMP/ilbi-signing.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ILBI-Android
+          path: ${{ runner.temp }}/mobile-release
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    # Shares the production lock with deploys, only for the short publishing step.
+    concurrency:
+      group: ilbi-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: { name: ILBI-Android, path: mobile-release }
+      - name: Check the built commit is still main
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+        run: bash ops/check_deploy_target.sh
+      - name: Configure SSH
+        if: steps.target.outputs.current == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          test -n "$DEPLOY_KEY" && test -n "$KNOWN_HOSTS"
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_ed25519\n  BatchMode yes\n  StrictHostKeyChecking yes\n' "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Upload, activate and remove older APKs
+        if: steps.target.outputs.current == 'true'
+        env:
+          RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          [[ "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          replaces=$(python3 -c "import json;print((json.load(open('mobile-app/android-signing-public.json')).get('replaces') or {}).get('signerSha256',''))")
+          [[ -z "$replaces" || "$replaces" =~ ^[a-f0-9]{64}$ ]]
+          ssh production 'mkdir -p /srv/ilbi/desktop/downloads/mobile /srv/ilbi/ops'
+          rsync -a ops/activate_mobile_downloads.py production:/srv/ilbi/ops/
+          rsync -a mobile-release/mobile/ production:/srv/ilbi/desktop/downloads/mobile/
+          rsync -a mobile-release/releases-mobile.json production:/srv/ilbi/desktop/.mobile-pending.json
+          ssh production "python3 /srv/ilbi/ops/activate_mobile_downloads.py /srv/ilbi/desktop/downloads /srv/ilbi/desktop/.mobile-pending.json '$RELEASE_SHA' ${replaces:+--replace-signer-from $replaces} --prune"
+      - name: Check the public download
+        if: steps.target.outputs.current == 'true'
+        env:
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN || 'https://ilbi.uz' }}
+        run: |
+          expected=$(python3 -c "import json;a=json.load(open('mobile-release/releases-mobile.json'))['mobile']['android'];print(a['url'],a['sha256'])")
+          read -r url sha <<< "$expected"
+          for attempt in 1 2 3 4 5 6; do
+            live=$(curl -fsS --max-time 30 "$PUBLIC_ORIGIN/downloads/releases.json" | python3 -c "import json,sys;a=json.load(sys.stdin)['mobile']['android'];print(a['url'],a['sha256'])" || true)
+            [ "$live" = "$expected" ] && break
+            sleep 10
+          done
+          [ "$live" = "$expected" ] || { echo "::error::The public feed does not show the new APK"; exit 1; }
+          curl -fsS --max-time 300 -o /tmp/ilbi.apk "$PUBLIC_ORIGIN$url"
+          echo "$sha  /tmp/ilbi.apk" | sha256sum -c -

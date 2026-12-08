@@ -2,6 +2,13 @@
 
 Web/backend deploy va telefondagi ilova yangilanishi alohida jarayonlar. Server APK faylini va uning versiya ma’lumotini tarqatadi. Telefonda yangi kod APK yangilanishi o‘rnatilganda ishlaydi.
 
+## 2026-12-08 dan: yangi kalit va avtomatik APK
+
+- Birinchi imzo kaliti egasining eski kompyuteri bilan yo‘qoldi. Egasi 2026-12-08 da yangi kalitni tanladi: `mobile-app/android-signing-public.json` endi yangi kalit izini (`signerSha256`) va almashtirilgan eski kalitni (`replaces`) saqlaydi. Eski v1.0.0 ilovasi bor telefonlar uni bir marta o‘chirib, yangisini o‘rnatadi.
+- `.github/workflows/mobile-android.yml` har muvaffaqiyatli production deploydan keyin `mobile-app/app.json` versiyasi saytda hali yo‘q bo‘lsa APK’ni yig‘adi (`scripts/build_apk.py`, faqat pin qilingan kalit), `export_downloads.py` bilan stage qiladi, serverga yuklaydi, `ops/activate_mobile_downloads.py --prune` bilan faollashtiradi (eski APK papkalari o‘chadi) va ommaviy feed hamda APK SHA-256 ni tekshiradi. Qo‘lda ishga tushirish: Actions → Android APK → Run workflow.
+- Kalit faqat GitHub repository secrets’da: `ANDROID_KEYSTORE_BASE64` (PKCS12, alias `ilbi`) va `ANDROID_KEYSTORE_PASSWORD`. Secrets bo‘lmasa workflow ogohlantirib to‘xtaydi. Kalitning zaxira nusxasini egasi xavfsiz joyda saqlaydi; yana yo‘qolsa, hamma foydalanuvchi ilovani qayta o‘rnatishiga to‘g‘ri keladi.
+- Telefon ilovasi versiyasi platforma versiyasi bilan bir xil (`desktop/release_version.py` ikkalasini birga o‘zgartiradi va `versionCode`ni oshiradi). Quyidagi qo‘lda yig‘ish tartibi faqat zaxira yo‘l sifatida qoladi.
+
 ## Branchlar va avtomatik deploy
 
 Hozir mobil ishlar `refactor/ilbi-backend-layout` branchida. Ushbu branchga push ochiq PR orqali CI tekshiruvlarini boshlaydi, lekin production deploy faqat `main`dagi muvaffaqiyatli CI’dan keyin ishlaydi. Deploy oldidan tekshirilgan commit hali ham `main`ning oxirgi commiti ekani qayta tekshiriladi.
