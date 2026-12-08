@@ -453,7 +453,7 @@ export default function Downloads() {
             </article> },
             { id: 'android', name: 'Android', node: <article className="downloads-card" id="download-android" data-platform="android"><div className="downloads-platform-icon is-android"><PlatformIcon platform="android" size={32} /></div>
               <div className="downloads-card-heading"><h2>Android uchun ILBI</h2><span>{androidURL ? `v${android.version}` : 'Hozircha mavjud emas'}</span></div>
-              <p>Telefon va planshetda savdo hamda do‘kon boshqaruvi. Mobil ilova platformadan alohida versiyalanadi.</p>
+              <p>Telefon va planshetda savdo hamda do‘kon boshqaruvi.</p>
               <div className="downloads-details"><span>Android</span>{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}</div>
               {androidURL ? <a className="btn btn-primary downloads-button" href={androidURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Android uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>Android yuklamasi hali joylanmagan</button>}
