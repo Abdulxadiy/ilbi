@@ -1074,12 +1074,6 @@
   padding: 12px;
 }
 
-.sidebar-support-widget:hover {
-  border-color: var(--primary) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.12);
-}
-
 @media (max-width: 760px) {
   .support-shell {
     padding: 16px;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, Search, ChevronDown, Sun, Moon, Bell, BellRing, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../context/TenantContext';
@@ -8,8 +8,15 @@ import { useTheme } from '../../context/ThemeContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { resolveAvatarUrl } from '../../api/client';
 import IlbiLogo from '../common/IlbiLogo';
-import { getNavigation } from './navigation';
+import { getNavigation, NAV_GROUPS } from './navigation';
 import WorkspaceSwitch from './WorkspaceSwitch';
+
+// Inside a section the everyday pages come first.
+const SECTION_ORDER = ['/sales', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
+const sortSection = (items) => [...items].sort((a, b) => {
+  const rank = (item) => (SECTION_ORDER.includes(item.to) ? SECTION_ORDER.indexOf(item.to) : SECTION_ORDER.length);
+  return rank(a) - rank(b);
+});
 
 export default function Sidebar({
   onOpenNotifications,
@@ -55,6 +62,29 @@ export default function Sidebar({
   const filteredItems = navItems.filter((item) =>
     [item.label, item.keywords].join(' ').toLowerCase().includes(filterQuery.toLowerCase())
   );
+
+  // Sections the person folded stay folded on this device. Every link stays in the page,
+  // so a folded section only hides its rows.
+  const [foldedGroups, setFoldedGroups] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ilbi_nav_folded') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const toggleGroup = (id) => {
+    setFoldedGroups((current) => {
+      const next = current.includes(id) ? current.filter((g) => g !== id) : [...current, id];
+      try { localStorage.setItem('ilbi_nav_folded', JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  };
+  const { pathname } = useLocation();
+  const searching = filterQuery.trim() !== '';
+  const sections = searching
+    ? [{ id: 'search', items: filteredItems }]
+    : NAV_GROUPS.map((group) => ({ ...group, items: sortSection(filteredItems.filter((item) => (item.group || 'main') === group.id)) }))
+        .filter((group) => group.items.length);
 
   const roleLabel =
     user?.role === 'owner'
@@ -225,96 +255,69 @@ export default function Sidebar({
 
       {/* Nav List with Capsule Pill Highlighting */}
       <nav>
-        {filteredItems.map((item) => {
-          const Icon = item.icon;
-
-          if (item.isSupportWidget && !isEffectiveCollapsed) {
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={handleNavClick}
-                className={({ isActive }) => `sidebar-support-widget ${isActive ? 'active' : ''}`}
-                style={({ isActive }) => ({
-                  margin: '10px 4px 6px',
-                  padding: '11px 14px',
-                  borderRadius: 14,
-                  background: isActive
-                    ? 'rgba(var(--primary-rgb), 0.08)'
-                    : 'rgba(var(--primary-rgb), 0.04)',
-                  border: isActive
-                    ? '1.5px solid var(--primary)'
-                    : '1px solid rgba(var(--primary-rgb), 0.25)',
-                  cursor: 'pointer',
-                  display: 'block',
-                  textDecoration: 'none',
-                  transition: 'all 0.2s ease',
-                  boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
-                })}
-                title="Yordam markazi — To‘liq sahifani ochish"
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 10,
-                      background: 'rgba(var(--primary-rgb), 0.18)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'var(--primary)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Icon size={17} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {item.label}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 9.5,
-                          fontWeight: 800,
-                          padding: '1px 5px',
-                          borderRadius: 999,
-                          background: 'var(--accent-emerald)',
-                          color: 'var(--on-success)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 3,
-                        }}
-                      >
-                        <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff' }} />
-                        Onlayn
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      Savolingiz bormi? Yozing
-                    </div>
-                  </div>
-                </div>
-              </NavLink>
-            );
-          }
-
+        {sections.map((section) => {
+          // The section of the open page never folds away: the person always sees where they are.
+          const holdsActive = section.items.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
+          const folded = !searching && section.label && !holdsActive && foldedGroups.includes(section.id);
           return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/dashboard' || item.to === '/inventory' || item.to === '/catalog'}
-              onClick={handleNavClick}
-              className={({ isActive }) => `item ${isActive ? 'active' : ''}`}
-              title={isEffectiveCollapsed ? item.label : undefined}
-            >
-              <div className="icon-wrapper">
-                <Icon size={20} />
+            <div key={section.id} className={`nav-section nav-section-${section.id}${folded ? ' is-folded' : ''}`}>
+              {section.label && (isEffectiveCollapsed ? (
+                <span className="nav-section-rule" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  className="nav-section-label"
+                  aria-expanded={!folded}
+                  onClick={() => toggleGroup(section.id)}
+                >
+                  {section.label}
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+              ))}
+              <div className="nav-section-items" hidden={folded || undefined}>
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+
+                  if (item.isSupportWidget && !isEffectiveCollapsed) {
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        onClick={handleNavClick}
+                        className={({ isActive }) => `item sidebar-support-widget ${isActive ? 'active' : ''}`}
+                        title="Yordam markazi — savolingiz bo‘lsa, yozing"
+                      >
+                        <div className="icon-wrapper">
+                          <Icon size={19} />
+                        </div>
+                        <p>{item.label}</p>
+                        <span className="support-online">
+                          <i aria-hidden="true" />
+                          Onlayn
+                        </span>
+                      </NavLink>
+                    );
+                  }
+
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.to === '/dashboard' || item.to === '/inventory' || item.to === '/catalog'}
+                      onClick={handleNavClick}
+                      className={({ isActive }) => `item ${isActive ? 'active' : ''}`}
+                      title={isEffectiveCollapsed ? item.label : undefined}
+                    >
+                      <div className="icon-wrapper">
+                        <Icon size={19} />
+                      </div>
+                      <p>{item.label}</p>
+                      {item.badge && <span className="badge">{item.badge}</span>}
+                    </NavLink>
+                  );
+        })}
               </div>
-              <p>{item.label}</p>
-              {item.badge && <span className="badge">{item.badge}</span>}
-            </NavLink>
+            </div>
           );
         })}
       </nav>

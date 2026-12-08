@@ -37,6 +37,7 @@ import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import Modal from '../components/common/Modal';
 import RevenueCostAnalyticsChart from '../components/dashboard/RevenueCostAnalyticsChart';
 import { InlineCardSparkline } from '../components/dashboard/MiniVisualizers';
+import DashboardHero from '../components/dashboard/DashboardHero';
 import PhoneInput from '../components/common/PhoneInput';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
 import { formatNumber, formatUSD, formatUZS, formatDate, formatDateTime, formatExtraUSD, shopDayKey } from '../utils/displayFormat';
@@ -774,6 +775,7 @@ function TenantDashboard() {
 
   return (
     <div className="dashboard-page" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <DashboardHero kpi={kpi} chart={data?.sales_chart} range={range} loading={loading && !data} />
       {/* ========================================================================= */}
       {/* 1. DO'KONNING UMUMIY HOLATI & BALANSI (TOP SECTION: STORE OVERVIEW)       */}
       {/* Barcha davrlar bo'yicha doimiy moliyaviy aktivlar va balans ko'rsatkichlari */}
@@ -791,7 +793,7 @@ function TenantDashboard() {
         {/* 5 ta Umumiy Holat Kartochkasi */}
         <div className="dashboard-five">
           {/* Top Card 1: Jami Nasiyalar Qarzi (Do'konga qaytishi kerak bo'lgan pul) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid var(--primary)' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
@@ -835,7 +837,7 @@ function TenantDashboard() {
           </div>
 
           {/* Top Card 2: Ombor Qoldig'i (Tannarx bo'yicha jami tovar kapitali) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid var(--accent-emerald)' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
@@ -880,7 +882,7 @@ function TenantDashboard() {
           </div>
 
           {/* Top Card 3: Kutilayotgan Savdo Tushumi (Sotuv bahosida) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid var(--accent-purple)' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
@@ -924,7 +926,7 @@ function TenantDashboard() {
           </div>
 
           {/* Top Card 4: Jami Jamg'arilgan Sof Foyda (All-Time) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid #8538d1' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
@@ -968,7 +970,7 @@ function TenantDashboard() {
           </div>
 
           {/* Top Card 5: Umumiy Savdo Aylanmasi (All-Time) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid #15803d' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>

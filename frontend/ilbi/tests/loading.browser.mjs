@@ -30,7 +30,7 @@ try {
     await wait(browser, 'Boolean(document.querySelector("#ilbi-boot-loader .ilbi-loader__arc"))');
     assert.equal(await browser.evaluate('document.documentElement.dataset.theme'), theme);
     assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#ilbi-boot-loader .ilbi-loader__orbit")).animationDuration'), '2.08s');
-    assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#ilbi-boot-loader")).backgroundColor'), theme === 'dark' ? 'rgb(9, 13, 22)' : 'rgb(255, 255, 255)');
+    assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#ilbi-boot-loader")).backgroundColor'), theme === 'dark' ? 'rgb(16, 13, 23)' : 'rgb(255, 255, 255)');
     await browser.call('Network.setBlockedURLs', { urls: blocked });
     await browser.call('Page.reload', { ignoreCache: true });
     await wait(browser, 'Boolean(window.authQA?.pendingProfiles.length) && !document.querySelector("#ilbi-boot-loader")');

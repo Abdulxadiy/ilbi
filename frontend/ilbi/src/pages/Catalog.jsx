@@ -1055,16 +1055,8 @@ export default function Catalog() {
           gap: 16,
         }}
       >
-        <div>
-          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>
-            Mahsulotlar va tovar nomenklaturasi
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Narxlar, shtrix-kodlar, rasmlar va qoldiqlar nazorati
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {/* The page title is in the app header above, so the actions sit right under it. */}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginLeft: 'auto' }}>
           {canImport && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>Fayldan yuklash</button>}
           <button className="btn btn-secondary" data-testid="catalog-labels" onClick={() => setLabelVariant({ several: true })}
             title="Bir nechta mahsulotga yorliq chop etish">
@@ -1108,7 +1100,7 @@ export default function Catalog() {
             borderRadius: 10,
             border: activeTab === 'active' ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
             background: activeTab === 'active' ? 'rgba(var(--primary-rgb), 0.12)' : 'var(--bg-card)',
-            color: activeTab === 'active' ? 'var(--primary)' : 'var(--text-primary)',
+            color: activeTab === 'active' ? 'var(--primary-hover)' : 'var(--text-primary)',
             fontWeight: activeTab === 'active' ? 700 : 600,
             fontSize: 13.5,
             cursor: 'pointer',
@@ -1131,7 +1123,7 @@ export default function Catalog() {
             borderRadius: 10,
             border: activeTab === 'archived' ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
             background: activeTab === 'archived' ? 'rgba(var(--primary-rgb), 0.12)' : 'var(--bg-card)',
-            color: activeTab === 'archived' ? 'var(--primary)' : 'var(--text-primary)',
+            color: activeTab === 'archived' ? 'var(--primary-hover)' : 'var(--text-primary)',
             fontWeight: activeTab === 'archived' ? 700 : 600,
             fontSize: 13.5,
             cursor: 'pointer',

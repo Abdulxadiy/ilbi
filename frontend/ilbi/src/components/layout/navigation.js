@@ -28,6 +28,18 @@ import {
 } from 'lucide-react';
 
 
+/** Menu sections, in the order the side menu shows them. "main" and "help" have no heading. */
+export const NAV_GROUPS = [
+  { id: 'main' },
+  { id: 'platform', label: 'Platforma' },
+  { id: 'sales', label: 'Savdo' },
+  { id: 'catalog', label: 'Katalog' },
+  { id: 'stock', label: 'Ombor' },
+  { id: 'reports', label: 'Hisobot va nazorat' },
+  { id: 'manage', label: 'Boshqaruv' },
+  { id: 'help' },
+];
+
 export function getNavigation({ user, isOwner, isAdmin }) {
   const userPerms = user?.permissions || [];
   const canAccessDashboard =
@@ -60,7 +72,7 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     ...(canAccessDashboard
       ? [
           {
-            to: '/dashboard',
+            to: '/dashboard', group: 'main',
             label: isAdmin ? 'Boshqaruv paneli' : 'Ish stoli',
             icon: LayoutDashboard,
           },
@@ -68,14 +80,14 @@ export function getNavigation({ user, isOwner, isAdmin }) {
       : []),
     ...(isAdmin
       ? [
-          { to: '/accounts', label: 'Hisoblar va kirish', icon: Users, keywords: 'login telegram' },
+          { to: '/accounts', group: 'platform', label: 'Hisoblar va kirish', icon: Users, keywords: 'login telegram' },
           {
-            to: '/tenants',
+            to: '/tenants', group: 'platform',
             label: 'Do‘konlar',
             icon: Store,
           },
           {
-            to: '/seller-profiles/review',
+            to: '/seller-profiles/review', group: 'platform',
             label: 'Sotuvchi tekshiruvi',
             keywords: 'ytt mchj profil',
             icon: ShieldCheck,
@@ -85,124 +97,124 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     ...(!isAdmin
       ? [
           {
-            to: '/pos',
+            to: '/pos', group: 'main',
             label: 'Kassa (POS)',
             icon: ShoppingCart,
           },
           {
-            to: '/catalog',
+            to: '/catalog', group: 'catalog',
             label: 'Katalog',
             keywords: 'tovar mahsulot narx',
             icon: Package,
           },
           ...(canSeePrices
-            ? [{ to: '/catalog/prices', label: 'Narxlar', keywords: 'qayta baholash narx tarixi ustama foiz yangi narx', icon: Tags }]
+            ? [{ to: '/catalog/prices', group: 'catalog', label: 'Narxlar', keywords: 'qayta baholash narx tarixi ustama foiz yangi narx', icon: Tags }]
             : []),
           ...(canSeeBundles
-            ? [{ to: '/catalog/bundles', label: 'To‘plamlar', keywords: 'toplam komplekt nabor sovga yigish ajratish tarkib', icon: PackageOpen }]
+            ? [{ to: '/catalog/bundles', group: 'catalog', label: 'To‘plamlar', keywords: 'toplam komplekt nabor sovga yigish ajratish tarkib', icon: PackageOpen }]
             : []),
           ...(canManagePromotions
-            ? [{ to: '/sales/promotions', label: 'Aksiyalar', keywords: 'aksiya sovg‘a 2+1 bepul foiz chegirma bayram', icon: Gift }]
+            ? [{ to: '/sales/promotions', group: 'sales', label: 'Aksiyalar', keywords: 'aksiya sovg‘a 2+1 bepul foiz chegirma bayram', icon: Gift }]
             : []),
           ...(canManageBonus
-            ? [{ to: '/sales/bonus', label: 'Bonuslar', keywords: 'bonus ball sodiqlik mijoz karta foiz yig‘ildi', icon: Sparkles }]
+            ? [{ to: '/sales/bonus', group: 'sales', label: 'Bonuslar', keywords: 'bonus ball sodiqlik mijoz karta foiz yig‘ildi', icon: Sparkles }]
             : []),
           {
-            to: '/inventory',
+            to: '/inventory', group: 'stock',
             label: 'Ombor',
             keywords: 'qoldiq kirim harakatlar',
             icon: Boxes,
           },
           {
-            to: '/inventory/documents',
+            to: '/inventory/documents', group: 'stock',
             label: 'Ombor hujjatlari',
             keywords: 'kirim nakladnoy qaytarish hisobdan chiqarish hujjat',
             icon: FileStack,
           },
           {
-            to: '/inventory/stocktakes',
+            to: '/inventory/stocktakes', group: 'stock',
             label: 'Inventarizatsiya',
             keywords: 'sanash qoldiq kamomad ortiqcha revizia dalolatnoma',
             icon: ClipboardCheck,
           },
           {
-            to: '/inventory/analysis',
+            to: '/inventory/analysis', group: 'stock',
             label: 'Ombor tahlili',
             keywords: 'buyurtma tavsiya minimal qoldiq abc oos tugagan muzlagan sotilmayotgan sanadagi qoldiq harakat',
             icon: ChartNoAxesCombined,
           },
           {
-            to: '/suppliers',
+            to: '/suppliers', group: 'stock',
             label: 'Ta’minotchilar',
             keywords: 'yetkazib beruvchi stir',
             icon: Truck,
           },
           {
-            to: '/sales',
+            to: '/sales', group: 'sales',
             label: 'Savdolar tarixi',
             keywords: 'chek sotuv',
             icon: Receipt,
           },
           {
-            to: '/debts',
+            to: '/debts', group: 'sales',
             label: 'Mijoz nasiyalari',
             keywords: 'qarz nasiya kontragent',
             icon: CreditCard,
           },
           {
-            to: '/b2b',
+            to: '/b2b', group: 'sales',
             label: 'B2B tranzaksiyalar',
             keywords: 'hamkor faktura',
             icon: Building2,
           },
           {
-            to: '/shifts',
+            to: '/shifts', group: 'sales',
             label: 'Kassa va smena',
             keywords: 'z-hisobot chiqim kirim',
             icon: Coins,
           },
           ...(canSeeReports
-            ? [{ to: '/reports', label: 'Hisobotlar', keywords: 'kunma-kun kunlik umumiy foyda xarajat excel', icon: FileChartColumn }]
+            ? [{ to: '/reports', group: 'reports', label: 'Hisobotlar', keywords: 'kunma-kun kunlik umumiy foyda xarajat excel', icon: FileChartColumn }]
             : []),
         ]
       : []),
     ...(isAdmin || isOwner
       ? [
-          { to: '/history', label: 'Tarix', icon: History },
-          ...(isOwner ? [{ to: '/my-tenants', label: 'Mening do‘konlarim', icon: Store }] : []),
+          { to: '/history', group: 'reports', label: 'Tarix', icon: History },
+          ...(isOwner ? [{ to: '/my-tenants', group: 'manage', label: 'Mening do‘konlarim', icon: Store }] : []),
           {
-            to: '/employees',
+            to: '/employees', group: 'manage',
             label: 'Xodimlar',
             keywords: 'jamoa',
             icon: Users,
           },
           {
-            to: '/audit',
+            to: '/audit', group: 'reports',
             label: 'Audit jurnali',
             icon: ShieldCheck,
           },
         ]
       : []),
     ...(isAdmin || isOwner || userPerms.includes('tenants.manage_settings')
-      ? [{ to: '/services', label: 'Xizmatlar va sozlamalar', icon: Sliders, keywords: 'valyuta kurs telegram chek' }] : []),
+      ? [{ to: '/services', group: 'manage', label: 'Xizmatlar va sozlamalar', icon: Sliders, keywords: 'valyuta kurs telegram chek' }] : []),
     {
-      to: '/support',
+      to: '/support', group: 'help',
       label: isAdmin ? 'Yordam: murojaatlar' : 'Yordam markazi',
       icon: Headphones,
       isSupportWidget: !isAdmin,
     },
     {
-      to: '/docs',
+      to: '/docs', group: 'help',
       label: 'Qo‘llanma va hujjatlar',
       icon: BookOpen,
     },
     {
-      to: '/download',
+      to: '/download', group: 'help',
       label: 'Yuklab olish',
       icon: Download,
     },
     {
-      to: '/profile',
+      to: '/profile', group: 'help',
       label: 'Mening profilim',
       keywords: 'parol',
       icon: User,
