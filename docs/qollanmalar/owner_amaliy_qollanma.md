@@ -125,3 +125,9 @@ shu jumladan sozlangan hisobotlarni qo‘lda jo‘natishga ham amal qiladi; bosh
 2. Email mavjud bo‘lsa **Emailga yuborish** orqali xavfsiz taklifni yuboring. Ruxsat tahriri, bloklash, arxivlash va ishdan bo‘shatish tugmalarini vazifasiga mos ishlating.
 
 **Yordam markazi** orqali o‘zbekcha, ruscha yoki inglizcha murojaat yozishingiz va zarur skrinshotni yuborishingiz mumkin. Operator: **+998 77 021 21 49**, **@abdulxadiy_0**. AI hozircha ulanmagan.
+
+## 10. Platforma ichidan qidirish
+
+Yon menyudagi qidiruv oynasi (yoki **Ctrl + K**) bo‘limlar bilan birga ularning ichidagi kartalar, tablar, sozlamalar va amallarni topadi. Masalan, **chegirma** deb yozsangiz **Kassadagi chegirma chegarasi** (Xizmatlar va sozlamalar → Chek va soliqlar) chiqadi; **kurs**, **telegram**, **z-hisobot**, **kirim** kabi so‘zlar ham ishlaydi. Natijani bosganda sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi.
+
+Ikki harfdan keyin **Yozuvlar** ostida do‘koningizning tovarlari, mijozlari va cheklari ham chiqadi. Har bir xodim faqat o‘z ruxsatlari ochadigan joylarni ko‘radi. Telefon ilovasida menyudagi qidiruv do‘kon sozlamalarining bo‘limlarini (kurs, chek, Telegram, hisobot jadvali) va ichki ekranlarni ham topadi.

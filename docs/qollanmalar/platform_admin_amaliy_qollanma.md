@@ -97,3 +97,9 @@ Tiklash amali sabab va admin bilan platforma auditida qayd etiladi. O‘zgartiri
 Yangi yordam murojaati yoki mijozning keyingi xabari uchun xabarnoma va murojaat havolasi keladi. Suhbat matni, rasm va maxfiy ma’lumotlar Telegramga ko‘chirilmaydi; javobni yordam markazida yozing. Admin qo‘ng‘iroqchasi o‘qilmagan yordam xabarlarini ko‘rsatadi va murojaatlar oynasini ochadi.
 
 Bildirishnomani o‘chirib saqlasangiz, ushbu tanlov qo‘llanadi. Interfeysda Telegram sozlamasi saqlangach serverdagi eski qabul qiluvchilar ro‘yxati zaxira manzil sifatida ishlatilmaydi. Telegram kelmasa bot ulanishi, guruh huquqi va serverdagi fon vazifalari ishlayotganini tekshiring.
+
+## 9. Platforma ichidan qidirish
+
+Yon menyudagi qidiruv oynasi (yoki **Ctrl + K**) faqat bo‘lim nomini emas, bo‘limlar ichidagi kartalar, sozlamalar va amallarni ham topadi. Masalan, **zaxira** deb yozsangiz **Zaxira nusxa holati** (Xizmatlar va sozlamalar → Platforma bildirishnomalari) va boshqaruv panelidagi **Zaxira nusxa** kartasi chiqadi. Natijani bosganda sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi. **Enter** birinchi natijani ochadi.
+
+Kirill yozuvi, o‘/o, x/h va q/k farqi qidiruvga xalaqit bermaydi: «захира», «zahira» va «zaxira» bir xil topiladi. Ro‘yxatda faqat administrator ocha oladigan joylar chiqadi; do‘kon xodimlarining tovar, mijoz va cheklari administrator qidiruvida ko‘rinmaydi.
