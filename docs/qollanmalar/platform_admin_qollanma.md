@@ -24,6 +24,11 @@ O‘chirishdan oldin barcha yozuvlarning arxiv nusxasi serverda 30 kun saqlanadi
 
 Login, Telegram ulanishi va bir martalik kod talablariga administrator ham bo‘ysunadi. Kirishdagi xato urinishlar bosqichma-bosqich cheklanadi: 5 xatodan so‘ng 60 soniya; keyingi bosqichda 3 xatodan so‘ng 1 soat; keyin 1 xatodan so‘ng 1 kun. Uchta kunlik blok sikli muvaffaqiyatli kirishsiz takrorlansa hisob bloklanadi. Muvaffaqiyatli kirish hisoblagichlarni tozalaydi.
 
+**Hisoblar va kirish** sahifasida har bir hisob qatorida:
+
+- **Foydalanuvchi nomini o‘zgartirish** («@» tugmasi): yangi nom (lotin harflari, raqamlar, nuqta, chiziqcha, pastki chiziq; kamida bitta harf), sabab va administrator parolingiz. Nom boshqa hisobda bo‘lmasligi kerak, katta-kichik harf farq qilmaydi. O‘zgargach, hisob barcha qurilmalarda tizimdan chiqadi va yangi nom bilan qayta kiradi. Eski va yangi nom audit jurnalida saqlanadi. Boshqa platforma administratorining nomini bu yerdan o‘zgartirib bo‘lmaydi.
+- **Hisobni butunlay o‘chirish** (savat tugmasi): avval oyna nima bo‘lishini ko‘rsatadi. Do‘kon egasining hisobini o‘chirib bo‘lmaydi: avval do‘konni boshqa egaga o‘tkazing yoki do‘konni butunlay o‘chiring. Hech bir do‘kon yozuvida qatnashmagan hisob to‘liq o‘chiriladi. Savdo qilgan, ombor sanagan yoki pul yozgan xodimning hisobidan esa faqat ismi bilan bo‘sh, qulflangan yozuv qoladi: cheklar va hisobotlar buzilmasin. Login, telefon, email, Telegram, rasm, parol, kirishlar va a’zoliklar ikkala holatda ham o‘chadi; shu telefon raqami bilan yangi hisob ochish mumkin. Tasdiqlash uchun login raqamini aynan yozasiz, sabab va parolingizni kiritasiz. Hisob ma’lumotlarining arxiv nusxasi serverda 30 kun saqlanadi, amal audit jurnaliga yoziladi va admin Telegram guruhiga xabar boradi. **O‘chirilgan hisoblar** ro‘yxati sahifaning pastida.
+
 **Xodimlar**da ruxsat etilgan tahrir, blokdan chiqarish, bloklash, taklifni qayta yuborish va arxiv amallari hisob holatiga qarab beriladi. Egasi, a’zolik va hisob blokini alohida tekshiring. Keraksiz to‘liq bazaga kirish o‘rniga mavjud boshqaruv amallaridan foydalaning.
 
 ## 4. Operator sifatida ishlash
