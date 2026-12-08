@@ -1,11 +1,11 @@
 :root {
-  --ilbi-loader-ink: #111a27;
+  --ilbi-loader-ink: #1c1830;
   --ilbi-loader-surface: #fff;
 }
 
 :root[data-theme='dark'] {
-  --ilbi-loader-ink: #f6f7fb;
-  --ilbi-loader-surface: #090d16;
+  --ilbi-loader-ink: #f2eef8;
+  --ilbi-loader-surface: #100d17;
 }
 
 .ilbi-loader {
@@ -29,7 +29,7 @@
   stroke-dasharray: 28 332;
   animation: ilbi-loader-reach 2.08s cubic-bezier(.45, 0, .55, 1) infinite;
 }
-.ilbi-loader__arc--blue { stroke: #006dff; }
+.ilbi-loader__arc--blue { stroke: #8a2aea; }
 .ilbi-loader__shine { animation: ilbi-loader-shine 6.4s cubic-bezier(.45, 0, .25, 1) infinite; }
 
 @keyframes ilbi-loader-orbit { to { transform: rotate(360deg); } }

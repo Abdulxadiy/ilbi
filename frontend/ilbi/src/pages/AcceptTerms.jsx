@@ -144,7 +144,7 @@ export default function AcceptTerms() {
           borderRadius: '50%',
           background: isDark
             ? 'radial-gradient(circle, rgba(var(--primary-rgb), 0.15) 0%, rgba(12, 10, 9, 0) 70%)'
-            : 'radial-gradient(circle, rgba(99, 102, 241, 0.10) 0%, rgba(240, 239, 235, 0) 70%)',
+            : 'radial-gradient(circle, rgba(157, 92, 223, 0.10) 0%, rgba(245, 244, 249, 0) 70%)',
           top: '15%',
           left: '50%',
           transform: 'translate(-50%, -15%)',
@@ -222,7 +222,7 @@ export default function AcceptTerms() {
                   width: 32,
                   height: 32,
                   borderRadius: 10,
-                  background: 'rgba(99, 102, 241, 0.15)',
+                  background: 'rgba(180, 129, 231, 0.15)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',

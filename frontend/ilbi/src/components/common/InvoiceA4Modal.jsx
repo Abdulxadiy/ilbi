@@ -770,7 +770,7 @@ export default function InvoiceA4Modal({
                 <div style={{ fontSize: 15, fontWeight: 800, color: '#111827', textTransform: 'uppercase' }}>
                   {documentTitle}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#2563eb', fontFamily: 'monospace', marginTop: 3 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#9248dc', fontFamily: 'monospace', marginTop: 3 }}>
                   № {invoiceNumber}
                 </div>
                 <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2 }}>

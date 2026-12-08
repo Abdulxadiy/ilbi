@@ -34,7 +34,7 @@ export default function IlbiLogo({
         <svg width={height} height={height} viewBox="0 0 280 280" fill="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={`${id}-blue`} x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#0095ff" /><stop offset=".43" stopColor="#006bff" /><stop offset="1" stopColor="#0049ff" />
+              <stop stopColor="#c77dff" /><stop offset=".43" stopColor="#8e3beb" /><stop offset="1" stopColor="#5a189a" />
             </linearGradient>
             <clipPath id={`${id}-ribbon`}><path d={paths.ribbon} /></clipPath>
           </defs>
@@ -42,8 +42,8 @@ export default function IlbiLogo({
           <path d={paths.stem} fill="currentColor" />
           <path d={paths.bowl} fill="currentColor" />
           <path d={paths.ribbon} fill={blue} />
-          {!mono && <path d={paths.ribbonFace} fill="#006bff" clipPath={`url(#${id}-ribbon)`} />}
-          <path d={paths.ribbonTurn} fill={mono ? 'currentColor' : '#0055ff'} />
+          {!mono && <path d={paths.ribbonFace} fill="#8e3beb" clipPath={`url(#${id}-ribbon)`} />}
+          <path d={paths.ribbonTurn} fill={mono ? 'currentColor' : '#7425c9'} />
         </svg>
       )}
       {!onlyIcon && (
@@ -51,7 +51,7 @@ export default function IlbiLogo({
           {glyphs.map(glyph => (
             <path
               key={glyph.name} d={glyph.d} transform={`translate(${glyph.x} 0)`}
-              fillRule="evenodd" fill={glyph.blue && !mono ? '#006bff' : 'currentColor'}
+              fillRule="evenodd" fill={glyph.blue && !mono ? '#8e3beb' : 'currentColor'}
             />
           ))}
         </svg>

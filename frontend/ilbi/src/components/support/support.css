@@ -946,7 +946,7 @@
 .support-widget-msg.own .support-widget-bubble {
   border-radius: 14px 14px 4px 14px;
   background: var(--primary);
-  color: var(--text-on-primary, #0B0909);
+  color: var(--text-on-primary, #ffffff);
   border: none;
 }
 
@@ -1052,7 +1052,7 @@
   border-radius: 10px;
   border: none;
   background: var(--primary);
-  color: var(--text-on-primary, #0B0909);
+  color: var(--text-on-primary, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1072,12 +1072,6 @@
   border: 1px solid var(--border-modal);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   padding: 12px;
-}
-
-.sidebar-support-widget:hover {
-  border-color: var(--primary) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.12);
 }
 
 @media (max-width: 760px) {

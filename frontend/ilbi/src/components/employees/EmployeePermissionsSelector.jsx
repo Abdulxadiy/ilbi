@@ -185,12 +185,12 @@ function StylishCategoryCheckbox({ checked, indeterminate, onChange, disabled })
         background: checked
           ? 'var(--primary)'
           : indeterminate
-          ? 'rgba(99, 102, 241, 0.15)'
+          ? 'rgba(180, 129, 231, 0.15)'
           : 'var(--bg-surface, rgba(255,255,255,0.03))',
         border: checked || indeterminate
           ? '1.5px solid var(--primary)'
           : '1.5px solid var(--border-hover, rgba(255,255,255,0.25))',
-        boxShadow: checked ? '0 0 8px rgba(99, 102, 241, 0.35)' : 'none',
+        boxShadow: checked ? '0 0 8px rgba(180, 129, 231, 0.35)' : 'none',
         transition: 'all 0.18s ease',
         flexShrink: 0,
       }}
@@ -381,10 +381,10 @@ export default function EmployeePermissionsSelector({
           padding: '12px 16px',
           borderRadius: 12,
           background: isFullAccess
-            ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.12) 100%)'
+            ? 'linear-gradient(135deg, rgba(180, 129, 231, 0.2) 0%, rgba(179, 124, 235, 0.12) 100%)'
             : 'var(--bg-surface, rgba(255, 255, 255, 0.03))',
           border: isFullAccess
-            ? '1px solid rgba(99, 102, 241, 0.45)'
+            ? '1px solid rgba(180, 129, 231, 0.45)'
             : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.08))',
           display: 'flex',
           alignItems: 'center',
@@ -408,7 +408,7 @@ export default function EmployeePermissionsSelector({
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              boxShadow: isFullAccess ? '0 0 12px rgba(99, 102, 241, 0.5)' : 'none',
+              boxShadow: isFullAccess ? '0 0 12px rgba(180, 129, 231, 0.5)' : 'none',
               transition: 'all 0.2s ease',
             }}
           >
@@ -478,7 +478,7 @@ export default function EmployeePermissionsSelector({
               background: presetsOpen
                 ? 'var(--primary)'
                 : activePreset
-                ? 'rgba(99, 102, 241, 0.15)'
+                ? 'rgba(180, 129, 231, 0.15)'
                 : 'var(--bg-chip, rgba(255, 255, 255, 0.05))',
               color: presetsOpen ? 'var(--text-on-primary)' : activePreset ? 'var(--primary)' : 'var(--text-primary)',
               border: presetsOpen || activePreset
@@ -487,7 +487,7 @@ export default function EmployeePermissionsSelector({
               fontWeight: 600,
               cursor: disabled ? 'not-allowed' : 'pointer',
               transition: 'all 0.2s ease',
-              boxShadow: presetsOpen ? '0 0 10px rgba(99, 102, 241, 0.35)' : 'none',
+              boxShadow: presetsOpen ? '0 0 10px rgba(180, 129, 231, 0.35)' : 'none',
             }}
             onClick={() => setPresetsOpen((prev) => !prev)}
             title="Tayyor lavozim shablonlarini ochish yoki yig‘ishtirish"
@@ -592,7 +592,7 @@ export default function EmployeePermissionsSelector({
                   width: 26,
                   height: 26,
                   borderRadius: 6,
-                  background: 'rgba(99, 102, 241, 0.2)',
+                  background: 'rgba(180, 129, 231, 0.2)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -663,7 +663,7 @@ export default function EmployeePermissionsSelector({
                     padding: '9px 11px',
                     borderRadius: 9,
                     background: isCurrent
-                      ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(99, 102, 241, 0.08) 100%)'
+                      ? 'linear-gradient(135deg, rgba(180, 129, 231, 0.18) 0%, rgba(180, 129, 231, 0.08) 100%)'
                       : 'var(--bg-chip, rgba(255, 255, 255, 0.03))',
                     border: isCurrent
                       ? '1.5px solid var(--primary)'
@@ -673,7 +673,7 @@ export default function EmployeePermissionsSelector({
                     flexDirection: 'column',
                     gap: 5,
                     transition: 'all 0.16s ease',
-                    boxShadow: isCurrent ? '0 0 10px rgba(99, 102, 241, 0.25)' : 'none',
+                    boxShadow: isCurrent ? '0 0 10px rgba(180, 129, 231, 0.25)' : 'none',
                   }}
                   onMouseEnter={(e) => {
                     if (!isCurrent) e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.2)';
@@ -781,7 +781,7 @@ export default function EmployeePermissionsSelector({
                   borderRadius: 10,
                   background: 'var(--bg-surface, rgba(255, 255, 255, 0.02))',
                   border: isCatAllSelected
-                    ? '1px solid rgba(99, 102, 241, 0.3)'
+                    ? '1px solid rgba(180, 129, 231, 0.3)'
                     : '1px solid var(--border-subtle, rgba(255, 255, 255, 0.06))',
                   overflow: 'hidden',
                   transition: 'border-color 0.2s ease',
@@ -797,7 +797,7 @@ export default function EmployeePermissionsSelector({
                     justifyContent: 'space-between',
                     gap: 10,
                     background: isCatAllSelected
-                      ? 'rgba(99, 102, 241, 0.07)'
+                      ? 'rgba(180, 129, 231, 0.07)'
                       : 'rgba(255, 255, 255, 0.02)',
                     cursor: 'pointer',
                     userSelect: 'none',
@@ -835,7 +835,7 @@ export default function EmployeePermissionsSelector({
                             background: isCatAllSelected
                               ? 'rgba(var(--success-rgb), 0.2)'
                               : catSelectedCount > 0
-                              ? 'rgba(99, 102, 241, 0.18)'
+                              ? 'rgba(180, 129, 231, 0.18)'
                               : 'var(--bg-chip, rgba(255, 255, 255, 0.05))',
                             color: isCatAllSelected
                               ? 'var(--accent-emerald)'
@@ -915,7 +915,7 @@ export default function EmployeePermissionsSelector({
                             padding: '8px 10px',
                             borderRadius: 8,
                             background: isChecked
-                              ? 'rgba(99, 102, 241, 0.08)'
+                              ? 'rgba(180, 129, 231, 0.08)'
                               : 'transparent',
                             display: 'flex',
                             alignItems: 'center',

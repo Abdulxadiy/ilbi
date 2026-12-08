@@ -48,6 +48,7 @@ import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
 import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
 import { useBonusCustomer } from '../hooks/useBonusCustomer';
 import { addQuantity, scaleQuantityOf, transferPriceOf } from '../utils/variantCard';
+import { tileHue, tileInitials } from '../utils/productTile';
 import { saleHasDebt } from '../utils/paymentLabels';
 import { usePermission } from '../components/inventory/documents/usePermission';
 import { useToast } from '../context/ToastContext';
@@ -1302,17 +1303,7 @@ export default function POS() {
         <div
           role="region"
           aria-label="Tovarlar"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            display: 'grid',
-            gridTemplateColumns: isMobile
-              ? 'repeat(auto-fill, minmax(145px, 1fr))'
-              : 'repeat(auto-fill, minmax(185px, 1fr))',
-            gap: isMobile ? 10 : 12,
-            alignContent: 'start',
-            paddingRight: 4,
-          }}
+          className="pos-product-grid"
         >
           {loadingProducts ? (
             <div style={{ gridColumn: '1 / -1', padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -1323,12 +1314,15 @@ export default function POS() {
               const activePrice = getDefaultPrice(v);
               const inStock = Number(v.stock_quantity || 0) > 0;
               const sellableAtPos = !v.currency || v.currency === 'UZS';
+              const available = inStock && sellableAtPos;
+              const title = v.product_name || v.name;
+              const variantName = v.name && v.name !== v.product_name && v.name.toLowerCase() !== 'standart' ? v.name : '';
               return (
                 <div
                   key={v.id}
                   role="button"
                   tabIndex={0}
-                  aria-disabled={!(inStock && sellableAtPos) || undefined}
+                  aria-disabled={!available || undefined}
                   onClick={() => addToCart(v)}
                   onKeyDown={(event) => {
                     // A card that cannot be sold still answers, so the cashier hears why (same toast as a click).
@@ -1336,104 +1330,47 @@ export default function POS() {
                     event.preventDefault();
                     addToCart(v);
                   }}
-                  className={`glass-card pos-product-card ${inStock && sellableAtPos ? 'interactive' : ''}`}
-                  style={{
-                    padding: 14,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    cursor: inStock && sellableAtPos ? 'pointer' : 'not-allowed',
-                    opacity: inStock && sellableAtPos ? 1 : 0.55,
-                    filter: inStock && sellableAtPos ? 'none' : 'grayscale(0.35)',
-                    position: 'relative',
-                    userSelect: 'none',
-                  }}
+                  className={`glass-card pos-product-card${available ? ' interactive' : ' is-unavailable'}`}
                 >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          background: inStock ? 'rgba(var(--success-rgb), 0.15)' : 'rgba(var(--danger-rgb), 0.15)',
-                          color: inStock ? 'var(--accent-emerald)' : 'var(--accent-rose)',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {!sellableAtPos ? 'POS uchun UZS narxi kerak' : inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
-                      </span>
+                  <div className="pos-tile-top">
+                    <span className="pos-tile-art" style={{ '--tile-hue': tileHue(title) }} aria-hidden="true">
+                      {tileInitials(title)}
+                    </span>
+                    <span className={`pos-tile-stock${inStock && sellableAtPos ? '' : ' is-out'}`}>
+                      {!sellableAtPos ? 'POS uchun UZS narxi kerak' : inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
+                    </span>
+                  </div>
+                  <div className="pos-tile-name">{title}</div>
+                  {(variantName || v.code) && (
+                    <div className="pos-tile-meta">
+                      {variantName && <span>{variantName}</span>}
                       {v.code && (
-                        <span
-                          title="3 bosqichli kod (kategoriya va narx bo‘yicha). Qidiruvda ham yozish mumkin."
-                          style={{ fontSize: 10, color: 'var(--primary)', fontFamily: 'monospace', fontWeight: 700 }}
-                        >
+                        <span className="pos-tile-code" title="3 bosqichli kod (kategoriya va narx bo‘yicha). Qidiruvda ham yozish mumkin.">
                           Kod: {v.code}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4, lineHeight: 1.3 }}>
-                      {v.product_name || v.name}
-                    </div>
-                    {v.name && v.name !== v.product_name && v.name.toLowerCase() !== 'standart' && (
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
-                        {v.name}
-                      </div>
+                  )}
+
+                  {/* The other prices. The one this sale uses is the big figure below and is not repeated here. */}
+                  <dl className="pos-tile-prices">
+                    {isPartnerSale && (
+                      <div><dt>Tavsiya:</dt><dd>{formatPrice(v.price_recommended, v.currency)}</dd></div>
                     )}
-                  </div>
+                    <div><dt>Min narx:</dt><dd>{formatPrice(v.price_min, v.currency)}</dd></div>
+                    {!isPartnerSale && (
+                      <div><dt>1-Narx:</dt><dd>{formatPrice(v.price_partner, v.currency)}</dd></div>
+                    )}
+                  </dl>
 
-                  <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {/* The other prices. The one this sale uses is the big figure below and is not repeated here. */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, color: 'var(--text-muted)' }}>
-                      {isPartnerSale && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Tavsiya:</span>
-                          <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
-                            {formatPrice(v.price_recommended, v.currency)}
-                          </span>
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Min narx:</span>
-                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {formatPrice(v.price_min, v.currency)}
-                        </span>
-                      </div>
-                      {!isPartnerSale && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>1-Narx:</span>
-                          <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
-                            {formatPrice(v.price_partner, v.currency)}
-                          </span>
-                        </div>
-                      )}
+                  <div className="pos-tile-foot">
+                    <div className="pos-tile-price">
+                      <span className={isPartnerSale ? 'is-partner' : ''}>{isPartnerSale ? '1-Narx (Ulgurji)' : 'Sotuv narxi'}</span>
+                      <strong className={isPartnerSale ? 'is-partner' : ''}>{formatPrice(activePrice, v.currency)}</strong>
                     </div>
-
-                    {/* Main Price & Add Button */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTop: '1px solid var(--border-subtle)' }}>
-                      <div>
-                        <div style={{ fontSize: 9, color: isPartnerSale ? 'var(--accent-emerald)' : 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                          {isPartnerSale ? '1-Narx (Ulgurji)' : 'Sotuv narxi'}
-                        </div>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: isPartnerSale ? 'var(--accent-emerald)' : 'var(--text-primary)' }}>
-                          {formatPrice(activePrice, v.currency)}
-                        </div>
-                      </div>
-                      <div
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: 'var(--radius-xs)',
-                          background: 'var(--primary-light)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'var(--primary)',
-                        }}
-                      >
-                        <Plus size={16} />
-                      </div>
-                    </div>
+                    <span className="pos-tile-add" aria-hidden="true">
+                      <Plus size={17} strokeWidth={2.4} />
+                    </span>
                   </div>
                 </div>
               );
@@ -1986,13 +1923,13 @@ export default function POS() {
               borderRadius: 'var(--radius-sm)',
               border: 'none',
               background: cart.length > 0 && !hasStockError && !discountPlan.problem
-                ? 'var(--accent-emerald)'
-                : 'rgba(255,255,255,0.06)',
-              color: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--on-success)' : 'var(--text-muted)',
+                ? 'var(--primary)'
+                : 'var(--bg-chip)',
+              color: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--text-on-primary)' : 'var(--text-muted)',
               fontSize: 16,
               fontWeight: 700,
               cursor: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'pointer' : 'not-allowed',
-              boxShadow: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--shadow-glow-emerald)' : 'none',
+              boxShadow: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--primary-glow)' : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

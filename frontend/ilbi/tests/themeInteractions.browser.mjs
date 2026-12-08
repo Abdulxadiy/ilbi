@@ -48,7 +48,7 @@ try{
   await b.call('Page.navigate',{url:live+'/login'});
   for(let i=0;i<200;i++){if(await b.evaluate(`Boolean(document.querySelector('#username'))&&!document.querySelector('.ilbi-intro[open]')`))break;await wait(70);}
   liveResult=await b.evaluate(`(${auditTheme.toString()})()`);
-  assert.equal(liveResult.primary,'#F0EFEB');assert.equal(liveResult.background,'#0B0909');assert.deepEqual(liveResult.failures,[]);
+  assert.equal(liveResult.primary,'#C29BFF');assert.equal(liveResult.background,'#100D17');assert.deepEqual(liveResult.failures,[]);
   await writeFile(resolve(out,'live-night-login.png'),Buffer.from((await b.call('Page.captureScreenshot',{format:'png',fromSurface:true})).data,'base64'));
  }
  const errors=b.errors.filter(e=>!e.includes('ERR_BLOCKED_BY_CLIENT'));

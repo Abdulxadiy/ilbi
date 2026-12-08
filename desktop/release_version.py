@@ -16,7 +16,7 @@ def check(root=ROOT):
     if not VERSION.fullmatch(desktop):
         raise ValueError("Invalid application version")
     versions = {}
-    for directory in ("desktop/ilbi", "frontend/ilbi"):
+    for directory in ("desktop/ilbi", "frontend/ilbi", "mobile-app"):
         versions[directory] = json.loads((root / directory / "package.json").read_text())["version"]
         lock = json.loads((root / directory / "package-lock.json").read_text())
         versions[directory + " lock"] = lock["version"]
@@ -24,6 +24,8 @@ def check(root=ROOT):
     versions["backend"] = tomllib.loads((root / "backend/pyproject.toml").read_text())["project"]["version"]
     backend_lock = tomllib.loads((root / "backend/uv.lock").read_text())
     versions["backend lock"] = next(item["version"] for item in backend_lock["package"] if item["name"] == "ilbi")
+    # The phone app carries the platform version too (owner, 2026-12-08): one number everywhere.
+    versions["mobile app.json"] = json.loads((root / "mobile-app/app.json").read_text())["expo"]["version"]
     preload = (root / "desktop/ilbi/preload.cjs").read_text()
     versions["desktop bridge"] = re.search(r"\bversion: '([^']+)'", preload)[1]
     if any(value != desktop for value in versions.values()):
@@ -38,7 +40,15 @@ def bump(version, root=ROOT):
     if not VERSION.fullmatch(version):
         raise ValueError("Use a version such as 1.3.1 or 1.4.0-beta.1")
     root = Path(root)
-    for directory in ("desktop/ilbi", "frontend/ilbi"):
+    path = root / "mobile-app/app.json"
+    config = json.loads(path.read_text())
+    expo = config["expo"]
+    if expo["version"] != version:
+        # Every new phone build needs a higher build number, or Android refuses the update.
+        expo["version"] = version
+        expo["android"]["versionCode"] = int(expo["android"]["versionCode"]) + 1
+        expo["ios"]["buildNumber"] = str(int(expo["ios"]["buildNumber"]) + 1)
+    for directory in ("desktop/ilbi", "frontend/ilbi", "mobile-app"):
         for name in ("package.json", "package-lock.json"):
             path = root / directory / name
             data = json.loads(path.read_text())
@@ -46,6 +56,7 @@ def bump(version, root=ROOT):
             if name == "package-lock.json":
                 data["packages"][""]["version"] = version
             path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    (root / "mobile-app/app.json").write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
     path = root / "backend/pyproject.toml"
     path.write_text(re.sub(r'(?m)^version = "[^"]+"', f'version = "{version}"', path.read_text(), count=1))
     path = root / "backend/uv.lock"

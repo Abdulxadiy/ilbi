@@ -32,19 +32,19 @@ export function logoDefinitions(id) {
       <stop stop-color="#272d38"/><stop offset="1" stop-color="#141820"/>
     </linearGradient>
     <linearGradient id="${id}-blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#0095ff"/><stop offset=".43" stop-color="#006bff"/><stop offset="1" stop-color="#0049ff"/>
+      <stop stop-color="#c77dff"/><stop offset=".43" stop-color="#8e3beb"/><stop offset="1" stop-color="#5a189a"/>
     </linearGradient>
     <linearGradient id="${id}-face" x1="90" y1="5" x2="138" y2="235" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#008dff"/><stop offset="1" stop-color="#0040ed"/>
+      <stop stop-color="#b266f7"/><stop offset="1" stop-color="#6420b5"/>
     </linearGradient>
-    <linearGradient id="${id}-specular"><stop stop-color="#80d8ff" stop-opacity="0"/>
-      <stop offset=".36" stop-color="#67d6ff" stop-opacity=".13"/>
+    <linearGradient id="${id}-specular"><stop stop-color="#ca9ef5" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#bd87f3" stop-opacity=".13"/>
       <stop offset=".5" stop-color="#e7fbff" stop-opacity=".86"/>
-      <stop offset=".57" stop-color="#8ae4ff" stop-opacity=".35"/>
-      <stop offset="1" stop-color="#80d8ff" stop-opacity="0"/>
+      <stop offset=".57" stop-color="#cfa7f6" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ca9ef5" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="${id}-aura"><stop stop-color="#6bcfff" stop-opacity=".24"/>
-      <stop offset="1" stop-color="#85d8ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}-aura"><stop stop-color="#bf8bf4" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#cca3f6" stop-opacity="0"/></radialGradient>
     <filter id="${id}-blur" x="-70%" y="-300%" width="240%" height="700%"><feGaussianBlur stdDeviation="4"/></filter>
     <clipPath id="${id}-ribbon-clip"><path d="${paths.ribbon}"/></clipPath>
     <mask id="${id}-draw-mask" maskUnits="userSpaceOnUse" x="0" y="-50" width="300" height="370">
@@ -67,25 +67,25 @@ export function logoMarkup(id) {
         <g data-part="2"><g mask="url(#${id}-draw-mask)">
           <path fill="url(#${id}-blue)" d="${paths.ribbon}"/>
           <path fill="url(#${id}-face)" d="${paths.ribbonFace}" clip-path="url(#${id}-ribbon-clip)"/>
-          <path fill="#0055ff" d="${paths.ribbonTurn}"/>
+          <path fill="#7425c9" d="${paths.ribbonTurn}"/>
           <path data-node="ribbon-glint" d="M93 8 V197 C93 234 132 265 170 247" stroke="#b8efff" stroke-width="1.5" fill="none" opacity="0"/>
         </g></g>
-        ${glyphs.map((g, i) => `<g transform="translate(${g.x + WORD_X} ${WORD_Y})"><g data-glyph="${i}" data-glyph-name="${g.name}"><path d="${g.d}" fill-rule="evenodd" fill="${g.blue ? '#0064ff' : ink}"/></g></g>`).join('')}
+        ${glyphs.map((g, i) => `<g transform="translate(${g.x + WORD_X} ${WORD_Y})"><g data-glyph="${i}" data-glyph-name="${g.name}"><path d="${g.d}" fill-rule="evenodd" fill="${g.blue ? '#8e3beb' : ink}"/></g></g>`).join('')}
       </g>
-      <path data-node="line" d="M114 8 V198" pathLength="1" stroke="#006bff" stroke-width="6" stroke-linecap="round" fill="none" stroke-dasharray="1 1"/>
+      <path data-node="line" d="M114 8 V198" pathLength="1" stroke="#8e3beb" stroke-width="6" stroke-linecap="round" fill="none" stroke-dasharray="1 1"/>
       <g data-node="sweep" opacity="0">
         <ellipse data-node="aura" cy="166" rx="140" ry="126" fill="url(#${id}-aura)"/>
         <g clip-path="url(#${id}-logo-clip)"><g data-node="specular">
           <rect x="-70" y="-25" width="140" height="420" fill="url(#${id}-specular)"/>
           <rect x="-1.5" y="-25" width="3" height="420" fill="#dbf8ff" opacity=".4"/>
         </g></g>
-        <ellipse data-node="streak" cy="173" rx="97" ry="1.2" fill="#73d5ff" opacity=".4"/>
+        <ellipse data-node="streak" cy="173" rx="97" ry="1.2" fill="#c392f4" opacity=".4"/>
       </g>
-      <g data-node="ripples" stroke="#55adff" fill="none" stroke-width="1" opacity="0">
+      <g data-node="ripples" stroke="#b477f2" fill="none" stroke-width="1" opacity="0">
         <path d="M0 142 Q-13 162 0 182 M-12 133 Q-32 162 -12 191 M277 142 Q290 162 277 182 M289 133 Q309 162 289 191"/>
       </g>
     </g>
-    <ellipse data-node="shadow" cx="114" cy="350" rx="22" ry="3.5" fill="#0070ff" filter="url(#${id}-blur)" opacity="0"/>
-    <g data-node="trail" fill="#0071ff" opacity="0"><circle data-node="trail-1" cx="114" r="10"/><circle data-node="trail-2" cx="114" r="8"/></g>
+    <ellipse data-node="shadow" cx="114" cy="350" rx="22" ry="3.5" fill="#8a2aea" filter="url(#${id}-blur)" opacity="0"/>
+    <g data-node="trail" fill="#8a2aea" opacity="0"><circle data-node="trail-1" cx="114" r="10"/><circle data-node="trail-2" cx="114" r="8"/></g>
     <g data-node="seed" fill="url(#${id}-blue)"><circle cx="0" cy="0" r="14"/></g>`;
 }

@@ -19,9 +19,9 @@ export const IlbiLogo: React.FC<IlbiLogoProps> = ({ height = 26, width, monochro
     <Svg width={calculatedWidth} height={height} viewBox="0 0 610 280">
       <Defs>
         <LinearGradient id="ilbi_full_blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="#0095ff" />
-          <Stop offset="0.43" stopColor="#006bff" />
-          <Stop offset="1" stopColor="#0049ff" />
+          <Stop stopColor="#c77dff" />
+          <Stop offset="0.43" stopColor="#8e3beb" />
+          <Stop offset="1" stopColor="#5a189a" />
         </LinearGradient>
         <ClipPath id="ilbi_full_ribbon_clip">
           <Path d="M90 5 C120 5 138 25 138 48 V187 C138 212 154 228 177 228 C190 228 202 220 212 210 C193 238 166 258 142 266 C109 252 90 229 90 198 Z" />
@@ -42,12 +42,12 @@ export const IlbiLogo: React.FC<IlbiLogoProps> = ({ height = 26, width, monochro
       />
       <Path
         d="M90 5 C120 5 138 25 138 48 V235 C117 233 101 225 90 215 Z"
-        fill="#006bff"
+        fill="#8e3beb"
         clipPath="url(#ilbi_full_ribbon_clip)"
       />
       <Path
         d="M90 214 C111 233 151 243 177 228 C190 228 202 220 212 210 C193 238 166 258 142 266 C117 255 98 237 90 214 Z"
-        fill="#0055ff"
+        fill="#7425c9"
       />
 
       {/* Lowercase wordmark: ilbi.uz */}
@@ -66,7 +66,7 @@ export const IlbiLogo: React.FC<IlbiLogoProps> = ({ height = 26, width, monochro
         {/* i */}
         <Path d="M19 9 A9 9 0 1 1 1 9 A9 9 0 1 1 19 9 Z M2 25 H18 V73 H2 Z" transform="translate(117, 0)" fill={letterColor} fillRule="evenodd" />
         {/* blue dot */}
-        <Path d="M19 65 A9.5 9.5 0 1 1 0 65 A9.5 9.5 0 1 1 19 65 Z" transform="translate(145, 0)" fill="#006bff" fillRule="evenodd" />
+        <Path d="M19 65 A9.5 9.5 0 1 1 0 65 A9.5 9.5 0 1 1 19 65 Z" transform="translate(145, 0)" fill="#8e3beb" fillRule="evenodd" />
         {/* u */}
         <Path d="M0 25 H16 V52 C16 59 19 62 25 62 C31 62 35 58 35 51 V25 H51 V73 H35 V67 C31 72 25 75 18 75 C6 75 0 67 0 54 Z" transform="translate(170, 0)" fill={letterColor} fillRule="evenodd" />
         {/* z */}

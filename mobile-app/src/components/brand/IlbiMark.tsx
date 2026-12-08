@@ -15,9 +15,9 @@ export const IlbiMark: React.FC<IlbiMarkProps> = ({ size = 32, monochromeColor }
     <Svg width={size} height={size} viewBox="0 0 280 280">
       <Defs>
         <LinearGradient id="ilbi_blue_grad" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="#0095ff" />
-          <Stop offset="0.43" stopColor="#006bff" />
-          <Stop offset="1" stopColor="#0049ff" />
+          <Stop stopColor="#c77dff" />
+          <Stop offset="0.43" stopColor="#8e3beb" />
+          <Stop offset="1" stopColor="#5a189a" />
         </LinearGradient>
         <ClipPath id="ilbi_ribbon_clip">
           <Path d="M90 5 C120 5 138 25 138 48 V187 C138 212 154 228 177 228 C190 228 202 220 212 210 C193 238 166 258 142 266 C109 252 90 229 90 198 Z" />
@@ -38,12 +38,12 @@ export const IlbiMark: React.FC<IlbiMarkProps> = ({ size = 32, monochromeColor }
       />
       <Path
         d="M90 5 C120 5 138 25 138 48 V235 C117 233 101 225 90 215 Z"
-        fill="#006bff"
+        fill="#8e3beb"
         clipPath="url(#ilbi_ribbon_clip)"
       />
       <Path
         d="M90 214 C111 233 151 243 177 228 C190 228 202 220 212 210 C193 238 166 258 142 266 C117 255 98 237 90 214 Z"
-        fill="#0055ff"
+        fill="#7425c9"
       />
     </Svg>
   );

@@ -470,7 +470,7 @@ export default function Login() {
           borderRadius: '50%',
           background: isDark
             ? 'radial-gradient(circle, rgba(var(--primary-rgb), 0.18) 0%, rgba(12, 10, 9, 0) 70%)'
-            : 'radial-gradient(circle, rgba(11, 9, 9, 0.08) 0%, rgba(240, 239, 235, 0) 70%)',
+            : 'radial-gradient(circle, rgba(142, 59, 235, 0.10) 0%, rgba(245, 244, 249, 0) 70%)',
           top: '20%',
           left: '50%',
           transform: 'translate(-50%, -20%)',

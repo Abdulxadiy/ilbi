@@ -19,7 +19,7 @@ def run():
         wait('Ilovani yangilang')
         ui['dismiss_debug_warning']()
         root = tree()
-        assert 'Sizda v1.0.0 (1). Yangisi: v1.0.0 (2).' in texts(root)
+        assert 'Sizdagi v1.0.0 uchun yangilangan nusxa chiqdi.' in texts(root)
         shot('01-native-version-reminder')
         tap('Yangilash')
         wait('Dizayn rejimida haqiqiy paket yuklanmaydi.')
@@ -37,8 +37,8 @@ def run():
         wait('Android uchun ILBI')
         shot('04-platform-downloads')
         tap('Yuklamalar bo‘limi: Yangilanish')
-        root = wait('Sizdagi versiya: v1.0.0 · 1')
-        assert 'Yangi versiya mavjud: v1.0.0 · 2' in texts(root)
+        root = wait('Sizdagi versiya: v1.0.0')
+        assert 'Ilovaning yangilangan nusxasi mavjud.' in texts(root)
         for label in ['Bosh', 'Tovar', 'Savdo', 'Qarz', 'Menyu']:
             assert any(n.get('content-desc') == label for n in root.iter('node')), label
         shot('05-update-details')

@@ -259,7 +259,7 @@ export default function Downloads() {
           <div className="updates-platform-list" aria-label="Qurilmalar uchun ILBI yuklamalari">
             {platforms.map(platform => <button key={platform} className="updates-platform-link" data-platform={platform} type="button" onClick={() => setTab('downloads', platform)}>
               <strong><PlatformIcon platform={platform} size={18} />{PLATFORM_NAMES[platform]}</strong>
-              <span>{state.loading ? 'Tekshirilmoqda…' : state.error ? 'Ro‘yxat olinmadi' : available[platform] ? `v${releases[platform].version}${releases[platform].buildNumber ? ` · Yig‘ilma ${releases[platform].buildNumber}` : ''}` : 'Paket hali chiqarilmagan'}</span>
+              <span>{state.loading ? 'Tekshirilmoqda…' : state.error ? 'Ro‘yxat olinmadi' : available[platform] ? `v${releases[platform].version}` : 'Paket hali chiqarilmagan'}</span>
               <small>{available[platform] ? 'Yuklamani ko‘rish' : 'Ma’lumotni ko‘rish'} <ArrowLeft size={13} aria-hidden="true" style={{ transform: 'rotate(180deg)' }} /></small>
             </button>)}
           </div>
@@ -454,7 +454,7 @@ export default function Downloads() {
             { id: 'android', name: 'Android', node: <article className="downloads-card" id="download-android" data-platform="android"><div className="downloads-platform-icon is-android"><PlatformIcon platform="android" size={32} /></div>
               <div className="downloads-card-heading"><h2>Android uchun ILBI</h2><span>{androidURL ? `v${android.version}` : 'Hozircha mavjud emas'}</span></div>
               <p>Telefon va planshetda savdo hamda do‘kon boshqaruvi. Mobil ilova platformadan alohida versiyalanadi.</p>
-              <div className="downloads-details"><span>Android</span>{android?.buildNumber && <span>Yig‘ilma {android.buildNumber}</span>}{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}</div>
+              <div className="downloads-details"><span>Android</span>{releaseSize(android?.bytes) && <span>{releaseSize(android.bytes)}</span>}</div>
               {androidURL ? <a className="btn btn-primary downloads-button" href={androidURL} target="_blank" rel="noopener noreferrer"><Download size={18} />Android uchun yuklab olish</a>
                 : <button type="button" className="btn btn-primary downloads-button" disabled>Android yuklamasi hali joylanmagan</button>}
               {androidURL && <small>{androidURL.startsWith('https://play.google.com/') ? 'Google Play’da o‘rnatish yoki yangilashni tugating.' : 'APK’ni yuklab, qurilmada oching.'} Mavjud ILBI’ni o‘chirish shart emas.</small>}
