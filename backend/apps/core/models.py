@@ -1,4 +1,5 @@
 from django.db import models
+
 from .event_clock import EventDateTimeField
 
 
@@ -91,6 +92,9 @@ class AuditAction(models.TextChoices):
     DEBT_LIMIT_CHANGE = "debt_limit_change", "Mijoz qarz limiti o‘zgartirildi"
     DEBT_LIMIT_OVERRIDE = "debt_limit_override", "Qarz limitidan oshirib nasiya berildi"
     CART_CLEARED = "cart_cleared", "To‘lovsiz savat tozalandi"
+    DEPUTY_APPOINT = "deputy_appoint", "O‘rinbosar tayinlandi"
+    DEPUTY_REVOKE = "deputy_revoke", "O‘rinbosarlik tugatildi"
+    TENANT_DELETE = "tenant_delete", "Do‘kon butunlay o‘chirildi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):
@@ -100,6 +104,7 @@ class ImmutableAuditLogQuerySet(models.QuerySet):
             raise ValidationError('AuditLog entries are immutable and cannot be updated.')
         rows = list(objs)
         for row in rows:
+            row.stamp_on_behalf()
             row.redact_credentials()
         return super().bulk_create(rows, *args, **kwargs)
 
@@ -159,10 +164,23 @@ class AuditLog(models.Model):
         self.description = safe_audit_text(self.description)
         self.user_agent = safe_audit_text(self.user_agent)
 
+    def stamp_on_behalf(self):
+        """A deputy acts in the owner's name: keep that proof with the row itself."""
+        if self.actor_id is None or self.tenant_id is None or not isinstance(self.changes, dict):
+            return
+        if "nomidan" in self.changes:
+            return
+        from apps.accounts.services.deputy_service import on_behalf_record
+
+        record = on_behalf_record(self.actor, self.tenant_id)
+        if record:
+            self.changes = {**self.changes, "nomidan": record}
+
     def save(self, *args, **kwargs):
         if self.pk:
             from django.core.exceptions import ValidationError
             raise ValidationError("AuditLog entries are immutable and cannot be updated.")
+        self.stamp_on_behalf()
         self.redact_credentials()
         super().save(*args, **kwargs)
 

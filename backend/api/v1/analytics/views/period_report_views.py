@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from api.v1.analytics.views.daily_summary_views import PARAMETERS, DailySummaryBaseView, _plain
+from apps.accounts.services.deputy_service import acting_name
 from apps.analytics.services.daily_summary_service import (
     LABELS,
     MONEY_COLUMNS,
@@ -186,7 +187,7 @@ class PeriodReportExportView(PeriodReportBaseView):
             workbook,
             ["Sana", "Turi", "Izoh", "Kiritdi", "Summa"],
             (
-                [row.date, row.category, row.note, (row.recorded_by.get_full_name() or row.recorded_by.username), row.amount]
+                [row.date, row.category, row.note, acting_name(row.recorded_by, row.tenant_id, row.created_at), row.amount]
                 for row in report["expenses"].iterator(chunk_size=500)
             ),
             "Xarajatlar", heading=True, widths={"Sana": 14, "Izoh": 44},

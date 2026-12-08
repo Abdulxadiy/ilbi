@@ -4,10 +4,30 @@ from rest_framework import serializers
 
 from api.fields import PhoneNumberField
 from apps.accounts.models.employee_model import Employee
+from apps.accounts.services import deputy_service
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
 from apps.permissions.models import Permission
 
 User = get_user_model()
+
+
+def membership_permissions(membership) -> list[str]:
+    """What a membership may do. The owner: "*". The owner's deputy: "*" and every code,
+    so that clients checking one code at a time also let the deputy through."""
+    if membership.is_owner:
+        return ["*"]
+    if deputy_service.employee_is_deputy(membership):
+        return ["*", *sorted(f"{row.category}.{row.codename}" for row in Permission.objects.all())]
+    return sorted(f"{p.category}.{p.codename}" for p in membership.permissions.all())
+
+
+def deputy_fields(membership) -> dict:
+    term = deputy_service.open_term(membership)
+    return {
+        "is_deputy": bool(term),
+        "deputy_owner_name": deputy_service.owner_label(term) if term else None,
+        "deputy_since": term.started_at if term else None,
+    }
 
 
 class CompleteProfileSerializer(serializers.Serializer):
@@ -70,7 +90,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
                 "id": membership.tenant_id,
                 "name": membership.tenant.name,
                 "is_owner": membership.is_owner,
-                "permissions": ["*"] if membership.is_owner else sorted(f"{p.category}.{p.codename}" for p in membership.permissions.all()),
+                **deputy_fields(membership),
+                "permissions": membership_permissions(membership),
             }
             for membership in obj.employments.filter(
                 is_active=True, tenant__is_active=True
@@ -91,9 +112,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             employee = memberships.first() if memberships.count() == 1 else None
         if employee is None:
             return []
-        return ["*"] if employee.is_owner else sorted(
-            f"{permission.category}.{permission.codename}" for permission in employee.permissions.all()
-        )
+        return membership_permissions(employee)
 
 
 class UserProfileUpdateSerializer(serializers.Serializer):
@@ -175,17 +194,26 @@ class EmployeeListSerializer(EmployeeOutputSerializer):
     password_set = serializers.SerializerMethodField()
     actions = serializers.SerializerMethodField()
     permission_ids = serializers.PrimaryKeyRelatedField(source='permissions', many=True, read_only=True)
+    deputy = serializers.SerializerMethodField()
 
     class Meta(EmployeeOutputSerializer.Meta):
         fields = EmployeeOutputSerializer.Meta.fields + [
             "first_name", "last_name", "username", "email", "role",
             "is_owner", "account_active", "password_set",
-            "archived_at", "actions", "permission_ids",
+            "archived_at", "actions", "permission_ids", "deputy",
         ]
         read_only_fields = fields
 
     def get_role(self, obj) -> str:
-        return "owner" if obj.is_owner else "staff"
+        if obj.is_owner:
+            return "owner"
+        return "deputy" if deputy_service.employee_is_deputy(obj) else "staff"
+
+    def get_deputy(self, obj) -> dict | None:
+        term = deputy_service.open_term(obj)
+        if term is None:
+            return None
+        return {"since": term.started_at, "owner_name": deputy_service.owner_label(term)}
 
     def get_password_set(self, obj) -> bool:
         return obj.user.has_usable_password()

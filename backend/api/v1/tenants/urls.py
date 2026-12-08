@@ -4,6 +4,7 @@ from django.urls import path
 
 from api.v1.accounts.views.employee_management_views import (
     EmployeeAccountStatusView,
+    EmployeeDeputyView,
     EmployeeDetailView,
     EmployeePermissionChoicesView,
     EmployeeResendInvitationView,
@@ -13,6 +14,7 @@ from api.v1.accounts.views.employee_views import EmployeeFireView, EmployeeHireV
 
 from .views import (
     CurrentTenantView,
+    DeletedTenantsView,
     MyPausedTenantsView,
     MyTenantSellerProfileView,
     MyTenantsView,
@@ -24,6 +26,7 @@ from .views import (
     TenantChangeOwnerView,
     TenantDeactivateView,
     TenantDetailView,
+    TenantPurgeView,
     TenantListCreateView,
     TenantResendOwnerInviteView,
     TenantSendLowStockReportNowView,
@@ -54,6 +57,8 @@ urlpatterns = [
         name="tenant-resend-owner-invite",
     ),
     path("<int:pk>/deactivate/", TenantDeactivateView.as_view(), name="tenant-deactivate"),
+    path("<int:pk>/purge/", TenantPurgeView.as_view(), name="tenant-purge"),
+    path("deleted/", DeletedTenantsView.as_view(), name="tenant-deleted-list"),
     path("<int:pk>/activate/", TenantActivateView.as_view(), name="tenant-activate"),
     path("<int:tenant_id>/employees/", EmployeeListView.as_view(), name="tenant-employee-list"),
     path("<int:tenant_id>/employees/permissions/", EmployeePermissionChoicesView.as_view(), name="tenant-employee-permissions"),
@@ -63,4 +68,5 @@ urlpatterns = [
     path("<int:tenant_id>/employees/<int:employee_id>/account-status/", EmployeeAccountStatusView.as_view(), name="tenant-employee-account-status"),
     path("<int:tenant_id>/employees/<int:employee_id>/resend-invite/", EmployeeResendInvitationView.as_view(), name="tenant-employee-resend-invite"),
     path("<int:tenant_id>/employees/<int:employee_id>/restore/", EmployeeRestoreView.as_view(), name="tenant-employee-restore"),
+    path("<int:tenant_id>/employees/<int:employee_id>/deputy/", EmployeeDeputyView.as_view(), name="tenant-employee-deputy"),
 ]

@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from api.permissions import HasEmployeePermission
 from api.v1.sales.serializers import DebtLimitInputSerializer, DebtLimitOutputSerializer
+from apps.accounts.services.deputy_service import acting_name
 from apps.sales.models import Counterparty
 from apps.sales.services.debt_limit_service import DebtLimitService, limit_of, limit_state, may_override
 
@@ -24,7 +25,7 @@ def limit_payload(counterparty, user, tenant):
         "counterparty_name": counterparty.name,
         **limit_state(counterparty, row),
         "updated_at": row.updated_at if row else None,
-        "updated_by_name": (editor.get_full_name() or editor.username) if editor else None,
+        "updated_by_name": acting_name(editor, counterparty.tenant_id, row.updated_at) if editor else None,
         "can_manage": may_override(user, tenant),
     }
 

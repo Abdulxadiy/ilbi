@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from api.exceptions import error_response
 from api.schema import DocumentUpdateInputSerializer
+from apps.accounts.models import DeputyTerm
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 
@@ -164,6 +165,10 @@ class DocumentationView(APIView):
     def get(self, request):
         user = request.user
         role = getattr(user, "role", None) if user.is_authenticated else "public"
+        # The owner's deputy (o‘rinbosar) works as the owner, so the owner's guides open too.
+        roles = {role}
+        if role == "staff" and DeputyTerm.objects.filter(user=user, ended_at__isnull=True, tenant__is_active=True).exists():
+            roles.add("owner")
         docs_root = _get_docs_root()
 
         doc_key = request.query_params.get("doc")
@@ -171,7 +176,7 @@ class DocumentationView(APIView):
             # Return list of accessible docs for current user
             accessible = []
             for key, meta in DOCS_MAP.items():
-                if "public" in meta["roles"] or (role and role in meta["roles"]):
+                if "public" in meta["roles"] or roles & set(meta["roles"]):
                     accessible.append({
                         "key": key,
                         "title": meta["title"],
@@ -185,7 +190,7 @@ class DocumentationView(APIView):
 
         meta = DOCS_MAP[doc_key]
         if "public" not in meta["roles"]:
-            if not user.is_authenticated or role not in meta["roles"]:
+            if not user.is_authenticated or not roles & set(meta["roles"]):
                 return error_response("Sizda ushbu qo'llanmani ko'rish huquqi mavjud emas.", "permission_denied", status=403)
 
         file_path = docs_root / meta["file"]

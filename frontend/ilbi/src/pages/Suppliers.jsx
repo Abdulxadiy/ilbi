@@ -4,7 +4,7 @@ import { suppliersApi } from '../api/client';
 import { useConfirm } from '../context/ConfirmContext';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
-import { useAuth } from '../hooks/useAuth';
+import { useOwnerRights } from '../hooks/useOwnerRights';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import usePersistedState from '../hooks/usePersistedState';
 import CustomSelect from '../components/common/CustomSelect';
@@ -154,7 +154,8 @@ export default function Suppliers() {
   const toast = useToast();
   const confirm = useConfirm();
   const { activeTenant } = useTenant();
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('true');
   const [exportOpen, setExportOpen] = useState(false);

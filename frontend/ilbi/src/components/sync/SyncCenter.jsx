@@ -26,8 +26,9 @@ export default function SyncCenter() {
   const desktop = Boolean(window.ilbiDesktop);
   const cloudSession = !parseJwt(getAccessToken())?.desktop_device;
   const enrollment = !state?.enrolled;
-  const ownedTenants = tenants.filter(tenant => tenant.is_owner);
-  const selectedTenant = activeTenant?.is_owner ? activeTenant : ownedTenants.length === 1 ? ownedTenants[0] : null;
+  // Shops this account may prepare: its own, or one where it is the owner's deputy (o‘rinbosar).
+  const ownedTenants = tenants.filter(tenant => tenant.is_owner || tenant.is_deputy);
+  const selectedTenant = activeTenant?.is_owner || activeTenant?.is_deputy ? activeTenant : ownedTenants.length === 1 ? ownedTenants[0] : null;
   const setupBlocked = !state ? 'Kassa holati tekshirilmoqda…' : !enrollment ? ''
     : isAdmin ? 'Offline bazani tayyorlash uchun do‘kon egasi hisobidan kiring. Platforma administratori hisobi bilan do‘kon ulanmaydi.'
       : loadingTenants ? 'Do‘konlaringiz yuklanmoqda…'

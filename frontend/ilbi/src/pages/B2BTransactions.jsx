@@ -21,7 +21,7 @@ import Modal from '../components/common/Modal';
 import InvoiceA4Modal from '../components/common/InvoiceA4Modal';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
-import { useAuth } from '../hooks/useAuth';
+import { useOwnerRights } from '../hooks/useOwnerRights';
 import CustomSelect from '../components/common/CustomSelect';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 
@@ -29,7 +29,8 @@ const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voi
 
 export default function B2BTransactions() {
   const { activeTenant } = useTenant();
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState('inbox'); // 'inbox' | 'outgoing'

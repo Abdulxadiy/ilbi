@@ -173,7 +173,7 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
       ListFooterComponent={<>{list.rows.length > 0 && list.error && <ListState error={list.error} onRetry={list.retry} />}{list.hasMore && <Button title="Yana xodimlar" variant="secondary" loading={list.loadingMore} onPress={list.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 17 }}>{employeeName(item)}</Text>
-        <Notice>{item.is_owner ? 'Do‘kon egasi' : item.position || 'Xodim'} · {item.archived_at ? 'Arxivlangan' : item.is_active ? 'Faol' : 'Ishdan bo‘shatilgan'}</Notice>
+        <Notice>{item.is_owner ? 'Do‘kon egasi' : item.is_deputy ? 'O‘rinbosar' : item.position || 'Xodim'} · {item.archived_at ? 'Arxivlangan' : item.is_active ? 'Faol' : 'Ishdan bo‘shatilgan'}</Notice>
         <Notice>{item.phone_number || 'Telefon ko‘rsatilmagan'}{item.email ? ' · ' + item.email : ''}</Notice>
         <Notice>{item.account_active ? 'Hisob faol' : 'Hisob bloklangan'} · {item.password_set ? 'Hisob sozlangan' : 'Hisobni sozlash kerak'}</Notice>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

@@ -59,8 +59,10 @@ def authorize(user, tenant_id):
         raise PermissionDenied("Faol do‘kon a’zoligi kerak.")
     # A full local replica contains cost/accounting data. Provisioning is an owner
     # operation rather than an alternative route around employee field permissions.
-    if not context.employee.is_owner:
-        raise PermissionDenied("Offline bazani tayyorlash uchun do‘kon egasi kirishi kerak.")
+    from apps.accounts.services import deputy_service
+
+    if not context.employee.is_owner and not deputy_service.employee_is_deputy(context.employee):
+        raise PermissionDenied("Offline bazani tayyorlash uchun do‘kon egasi yoki o‘rinbosar kirishi kerak.")
     return context.tenant
 
 

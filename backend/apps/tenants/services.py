@@ -253,6 +253,10 @@ class TenantService:
 
         tenant.owner = new_owner
         tenant.save(update_fields=["owner"])
+        # Deputies acted in the old owner's name; the new owner chooses their own.
+        from apps.accounts.services import deputy_service
+
+        deputy_service.end_for_tenant(tenant, actor=changed_by, reason="Do‘kon egasi almashdi")
 
         from apps.core.models import AuditAction
         from apps.core.services.audit_service import AuditService

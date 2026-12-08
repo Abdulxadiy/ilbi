@@ -17,13 +17,16 @@ import {
   Check,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useOwnerRights } from '../hooks/useOwnerRights';
 import { useToast } from '../context/ToastContext';
 import { docsApi } from '../api/client';
 import MarkdownViewer from '../components/docs/MarkdownViewer';
 import { formatDateTime } from '../utils/displayFormat';
 
 export default function Documentation() {
-  const { user, isOwner, isStaff, isAdmin } = useAuth();
+  const { user, isStaff, isAdmin } = useAuth();
+  // The owner's deputy (o‘rinbosar) reads the owner's guides too.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const toast = useToast();
 
   // Determine initial document key based on role

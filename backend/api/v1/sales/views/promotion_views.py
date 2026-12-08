@@ -16,6 +16,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from api.permissions import HasEmployeePermission
+from apps.accounts.services.deputy_service import acting_name
 from apps.core import event_clock
 from apps.sales import promotions as promos
 from apps.sales.models import Promotion
@@ -132,7 +133,7 @@ def promotion_rows(tenant, rows):
             "category": {"id": row.category.pk, "name": row.category.name} if row.category else None,
             "variants": [_ref(variant) for variant in variants], "min_total": row.min_total,
             "stats": stats.get(row.pk, empty), "created_at": row.created_at, "updated_at": row.updated_at,
-            "updated_by_name": (row.updated_by.get_full_name() or row.updated_by.username) if row.updated_by else None,
+            "updated_by_name": acting_name(row.updated_by, row.tenant_id, row.updated_at) if row.updated_by else None,
         })
     return result
 

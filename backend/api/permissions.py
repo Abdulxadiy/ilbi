@@ -1,11 +1,13 @@
-from rest_framework.exceptions import MethodNotAllowed
-from rest_framework.permissions import BasePermission
-from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 import secrets
 
-from apps.accounts.services.permission_service import PermissionService
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from rest_framework.exceptions import MethodNotAllowed
+from rest_framework.permissions import BasePermission
+
 from apps.accounts.models import Employee
+from apps.accounts.services import deputy_service
+from apps.accounts.services.permission_service import PermissionService
 
 
 class IsInternalService(BasePermission):
@@ -60,6 +62,33 @@ class IsActiveOwner(BasePermission):
                 user=user, is_owner=True, is_active=True, tenant__owner=user
             ).exists()
         )
+
+
+class IsOwnerOrDeputy(BasePermission):
+    """The selected shop's owner, or that shop's deputy (o‘rinbosar).
+
+    Needs the tenant context (``TenantContextMixin``): it reads the shop and
+    membership the request was resolved to, never a shop named by the client.
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        tenant = getattr(request, "tenant", None)
+        employee = getattr(request, "employee", None)
+        if tenant is None:
+            # Owner endpoints without a selected shop keep their old meaning.
+            return user.role == "owner"
+        return deputy_service.acts_as_owner(user, tenant, employee)
+
+
+class IsOwnerDeputyOrPlatformAdmin(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        if user and user.is_authenticated and user.role == "platform_admin":
+            return True
+        return IsOwnerOrDeputy().has_permission(request, view)
 
 
 class IsOwnerOrPlatformAdmin(BasePermission):

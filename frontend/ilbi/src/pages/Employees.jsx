@@ -1,7 +1,7 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteTenantSelect from '../components/common/RemoteTenantSelect';
 import React, { useEffect, useState } from 'react';
-import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound, MoreHorizontal } from 'lucide-react';
+import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound, MoreHorizontal, UserCog, UserMinus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { tenantApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
@@ -13,11 +13,18 @@ import CustomSelect from '../components/common/CustomSelect';
 import PhoneInput from '../components/common/PhoneInput';
 import EmployeePermissionsSelector from '../components/employees/EmployeePermissionsSelector';
 import IdentityRecoveryModal from '../components/common/IdentityRecoveryModal';
-import { formatNumber } from '../utils/displayFormat';
+import { formatDate, formatNumber } from '../utils/displayFormat';
 
 const PAGE_SIZE = 50;
 
 const canFire = employee => Boolean(employee.is_active && !employee.is_owner && !employee.archived_at);
+const isDeputyRow = employee => employee.role === 'deputy' || Boolean(employee.deputy);
+
+function roleLabel(employee) {
+  if (employee.is_owner) return 'Do‘kon egasi';
+  if (isDeputyRow(employee)) return 'O‘rinbosar';
+  return 'Xodim';
+}
 
 function employeeName(employee) {
   return [employee.first_name, employee.last_name].filter(Boolean).join(' ')
@@ -74,6 +81,11 @@ export default function Employees() {
   const [riskyTarget, setRiskyTarget] = useState(null);
   const [actionReason, setActionReason] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
+  // The owner's deputy (o‘rinbosar): appointing asks the owner's password, ending asks a reason.
+  const [deputyAction, setDeputyAction] = useState(null);
+  const [deputyPassword, setDeputyPassword] = useState('');
+  const [deputyReason, setDeputyReason] = useState('');
+  const [deputySubmitting, setDeputySubmitting] = useState(false);
   const [hireForm, setHireForm] = useState({
     phone_number: '', email: '', position: 'Kassir', first_name: '', last_name: '', permission_ids: [],
   });
@@ -191,6 +203,31 @@ export default function Employees() {
       toast.error(error.message || 'Amalni bajarib bo‘lmadi.');
     } finally {
       setActionSubmitting(false);
+    }
+  };
+
+  const openDeputyAction = (employee, type) => {
+    setDeputyAction({ employee, type, tenantId: selectedTenantId });
+    setDeputyPassword('');
+    setDeputyReason('');
+  };
+
+  const handleDeputyAction = async (event) => {
+    event.preventDefault();
+    if (!deputyAction) return;
+    const { employee, type, tenantId } = deputyAction;
+    setDeputySubmitting(true);
+    try {
+      if (type === 'appoint') await tenantApi.appointDeputy(tenantId, employee.id, deputyPassword);
+      else await tenantApi.revokeDeputy(tenantId, employee.id, deputyReason.trim());
+      toast.success(type === 'appoint' ? `${employeeName(employee)} o‘rinbosar qilindi.` : 'O‘rinbosarlik tugatildi.');
+      setDeputyAction(null);
+      setDeputyPassword('');
+      refreshList();
+    } catch (error) {
+      toast.error(error.message || 'Amalni bajarib bo‘lmadi.');
+    } finally {
+      setDeputySubmitting(false);
     }
   };
 
@@ -344,7 +381,10 @@ export default function Employees() {
                       </div>
                     </td>
                     <td style={{ padding: '14px 20px', fontSize: 13 }}>{employee.position || '—'}</td>
-                    <td style={{ padding: '14px 20px', fontSize: 13 }}>{employee.is_owner ? 'Do‘kon egasi' : 'Xodim'}</td>
+                    <td style={{ padding: '14px 20px', fontSize: 13 }}>
+                      <div style={{ fontWeight: isDeputyRow(employee) ? 700 : 400, color: isDeputyRow(employee) ? 'var(--primary)' : undefined }}>{roleLabel(employee)}</div>
+                      {employee.deputy && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{employee.deputy.owner_name} nomidan · {formatDate(employee.deputy.since)} dan</div>}
+                    </td>
                     <td style={{ padding: '14px 20px', fontSize: 12 }}>
                       <div>{employee.contact_phone || employee.phone_number || '—'}</div>
                       {employee.email && <div style={{ color: 'var(--text-muted)' }}>{employee.email}</div>}
@@ -360,8 +400,8 @@ export default function Employees() {
                         <button className="btn btn-secondary" onClick={() => openEdit(employee)} disabled={!employee.actions?.edit || actionLoadingId === employee.id} title="Ma’lumotlarni tahrirlash" aria-label={`${name}: tahrirlash`}><Pencil size={15} /></button>
                         {isAdmin && <button className="btn btn-secondary" title="Login va Telegramni boshqarish" aria-label={`${name}: login va Telegram`} onClick={() => setIdentityUser(employee.user)}><KeyRound size={15} /></button>}
                         <button className="btn btn-secondary" onClick={() => setRiskyTarget(employee)}
-                          disabled={actionLoadingId === employee.id || !(employee.actions?.block || employee.actions?.archive || canFire(employee))}
-                          title="Bloklash, ishdan bo‘shatish yoki o‘chirish" aria-label={`${name}: boshqa amallar`} aria-haspopup="dialog">
+                          disabled={actionLoadingId === employee.id || !(employee.actions?.block || employee.actions?.archive || employee.actions?.appoint_deputy || employee.actions?.revoke_deputy || canFire(employee))}
+                          title="O‘rinbosar qilish, bloklash, ishdan bo‘shatish yoki o‘chirish" aria-label={`${name}: boshqa amallar`} aria-haspopup="dialog">
                           <MoreHorizontal size={15} />
                         </button>
                       </>}
@@ -470,6 +510,9 @@ export default function Employees() {
             <input data-api-field="position" className="input-field" maxLength={100} value={editForm.position} onChange={(event) => setEditForm({ ...editForm, position: event.target.value })} />
           </label>
 
+          {isDeputyRow(editTarget.employee) && (
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>O‘rinbosar egasining barcha huquqlariga ega. Quyidagi ruxsatlar o‘rinbosarlik tugagandan keyin yana amal qiladi.</p>
+          )}
           {!editTarget.employee.is_owner && (
             <div style={{ marginTop: 4 }}>
               <label id="employees-edit-permissions-label" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'block', color: 'var(--text-primary)' }}>
@@ -502,6 +545,16 @@ export default function Employees() {
       <Modal isOpen={Boolean(riskyTarget)} onClose={() => setRiskyTarget(null)} title="Hisob bilan boshqa amallar" maxWidth={480}>
         {riskyTarget && <div style={{ display: 'grid', gap: 10 }}>
           <strong>{employeeName(riskyTarget)}</strong>
+          {riskyTarget.actions?.appoint_deputy && <button type="button" className="btn btn-secondary employee-risky-action"
+            onClick={() => { const employee = riskyTarget; setRiskyTarget(null); openDeputyAction(employee, 'appoint'); }}>
+            <UserCog size={16} />
+            <span><b>O‘rinbosar qilish</b><small>Sizning barcha huquqlaringiz bilan shu do‘konda ishlaydi; har bir amali “sizning ismingiz nomidan” deb yoziladi.</small></span>
+          </button>}
+          {riskyTarget.actions?.revoke_deputy && <button type="button" className="btn btn-secondary employee-risky-action"
+            onClick={() => { const employee = riskyTarget; setRiskyTarget(null); openDeputyAction(employee, 'revoke'); }}>
+            <UserMinus size={16} />
+            <span><b>O‘rinbosarlikni tugatish</b><small>Oddiy xodim bo‘lib qoladi; oldingi ruxsatlari yana amal qiladi.</small></span>
+          </button>}
           <button type="button" className="btn btn-secondary employee-risky-action" disabled={!riskyTarget.actions?.block}
             onClick={() => { const employee = riskyTarget; setRiskyTarget(null); openAccountAction(employee, employee.account_active ? 'block' : 'unblock'); }}>
             {riskyTarget.account_active ? <Ban size={16} /> : <ShieldCheck size={16} />}
@@ -519,6 +572,39 @@ export default function Employees() {
             <span><b>Xodimni o‘chirish</b><small>{riskyTarget.is_owner ? 'Do‘kon egasini o‘chirishdan oldin egalikni “Do‘konlar” sahifasida boshqa hisobga o‘tkazing.' : 'Ro‘yxatdan olinadi; savdo va audit tarixi saqlanadi.'}</small></span>
           </button>
         </div>}
+      </Modal>
+
+      <Modal isOpen={Boolean(deputyAction)} onClose={() => { if (!deputySubmitting) setDeputyAction(null); }}
+        title={deputyAction?.type === 'appoint' ? 'O‘rinbosar qilish' : 'O‘rinbosarlikni tugatish'} maxWidth={540}>
+        {deputyAction && <form onSubmit={handleDeputyAction} style={{ display: 'grid', gap: 15 }} data-deputy-form>
+          <strong>{employeeName(deputyAction.employee)}</strong>
+          {deputyAction.type === 'appoint' ? <>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              O‘rinbosar shu do‘konda siz qila oladigan hamma ishni qila oladi: savdo, ombor, narxlar, hisobotlar, Excel, xodimlarni boshqarish.
+              Uning har bir amali tarix, audit, chek va hujjatlarda “<b>sizning ismingiz</b> nomidan {employeeName(deputyAction.employee)}” deb yoziladi.
+            </p>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+              Faqat egada qoladi: o‘rinbosar tayinlash, do‘konni muzlatish yoki boshqa egaga o‘tkazish, sizning boshqa do‘konlaringiz. O‘rinbosar sizni yoki boshqa o‘rinbosarni boshqara olmaydi.
+              Xodim ishdan bo‘shatilsa, bloklansa yoki o‘chirilsa, o‘rinbosarlik o‘zi tugaydi.
+            </p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>Tasdiqlash uchun o‘z parolingiz
+              <input data-api-field="password" className="input-field" type="password" autoComplete="current-password" required value={deputyPassword} onChange={(event) => setDeputyPassword(event.target.value)} />
+            </label>
+          </> : <>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Xodim oddiy xodim bo‘lib qoladi va faqat o‘ziga berilgan ruxsatlar bilan ishlaydi. O‘rinbosar bo‘lgan davrdagi barcha izlar saqlanadi.
+            </p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>Sabab
+              <textarea data-api-field="reason" className="input-field" rows={3} maxLength={200} required value={deputyReason} onChange={(event) => setDeputyReason(event.target.value)} />
+            </label>
+          </>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" disabled={deputySubmitting} onClick={() => setDeputyAction(null)}>Bekor qilish</button>
+            <button type="submit" className="btn btn-primary" disabled={deputySubmitting || (deputyAction.type === 'appoint' ? !deputyPassword : !deputyReason.trim())}>
+              {deputySubmitting ? 'Bajarilmoqda...' : deputyAction.type === 'appoint' ? 'O‘rinbosar qilish' : 'Tugatish'}
+            </button>
+          </div>
+        </form>}
       </Modal>
 
       <Modal isOpen={Boolean(accountAction)} onClose={() => { if (!actionSubmitting) setAccountAction(null); }}

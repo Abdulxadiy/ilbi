@@ -641,7 +641,7 @@ export default function Profile() {
                   <Store size={13} aria-hidden="true" />
                   <span>{shop.name}</span>
                   <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {shop.is_owner ? 'egasi' : 'xodim'}{String(shop.id) === String(activeTenant?.id) ? ' · hozir ochiq' : ''}
+                    {shop.is_owner ? 'egasi' : shop.is_deputy ? `o‘rinbosar (${shop.deputy_owner_name || 'egasi'} nomidan)` : 'xodim'}{String(shop.id) === String(activeTenant?.id) ? ' · hozir ochiq' : ''}
                   </span>
                 </li>
               )) : <li style={{ padding: '3px 6px' }}>Hech qaysi do‘konga biriktirilmagan</li>}

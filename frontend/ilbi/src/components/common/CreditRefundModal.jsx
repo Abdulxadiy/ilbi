@@ -7,7 +7,7 @@ import { getAuthenticationGeneration } from '../../api/client';
 import { safeDisplayText } from '../../utils/safePresentation';
 import { validationFields } from '../../utils/formValidation';
 import { adjustmentAmount, adjustmentInput } from '../../utils/debtAdjustmentModel';
-import { acknowledgeWebAdjustment, captureAdjustmentSession, fetchWebAdjustmentQuote, pendingWebAdjustment, submitWebAdjustment } from '../../utils/debtAdjustmentCommands';
+import { acknowledgeWebAdjustment, captureAdjustmentSession, ownerRightsIn, fetchWebAdjustmentQuote, pendingWebAdjustment, submitWebAdjustment } from '../../utils/debtAdjustmentCommands';
 import { PendingAdjustmentError } from '../../utils/debtAdjustmentJournal';
 
 const credit = (customer, currency) => {
@@ -34,7 +34,7 @@ function RefundBody({ customer, user, tenant, onClose, onDone }) {
     })();
     return () => { mounted.current = false; };
   }, [session, customer?.id]);
-  const branches = user.tenants.filter(row => row.is_owner === true);
+  const branches = user.tenants.filter(row => ownerRightsIn(user, row));
   const edit = (field, value) => {
     if (processing.current || frozen.current || received.current || completed.current) return;
     setValues(previous => ({ ...previous, [field]: value, ...(field === 'currency' ? { amount: credit(customer, value) } : {}) }));
@@ -105,6 +105,6 @@ function RefundBody({ customer, user, tenant, onClose, onDone }) {
 
 export default function CreditRefundModal({ state, onClose, onDone }) {
   const { user } = useAuth(), { activeTenant } = useTenant();
-  if (!state || user?.role !== 'owner' || user.id !== state.actorId || activeTenant?.id !== state.tenantId || !activeTenant.is_owner || getAuthenticationGeneration() !== state.generation) return null;
+  if (!state || !ownerRightsIn(user, activeTenant) || user.id !== state.actorId || activeTenant?.id !== state.tenantId || getAuthenticationGeneration() !== state.generation) return null;
   return <RefundBody key={[state.actorId, state.tenantId, state.generation].join(':')} customer={state.customer} user={user} tenant={activeTenant} onClose={onClose} onDone={onDone} />;
 }

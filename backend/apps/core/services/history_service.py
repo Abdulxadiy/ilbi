@@ -6,9 +6,9 @@ from zoneinfo import ZoneInfo
 from django.db.models import CharField, F, Q, Value
 
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
+from apps.core.audit_privacy import safe_audit_data, safe_audit_text
 from apps.core.formatting import format_money, format_quantity
 from apps.core.models import AuditAction, AuditLog
-from apps.core.audit_privacy import safe_audit_data, safe_audit_text
 from apps.inventory.models import StockMovement
 from apps.sales.models import DebtPayment, Sale
 
@@ -18,7 +18,7 @@ CATALOG = Q(target_model__in=["Product", "ProductVariant", "Category", "ProductI
 )
 SALES = Q(target_model__in=["Sale", "SaleItem"]) | Q(action__startswith="b2b_")
 INVENTORY = Q(target_model__in=["StockMovement", "Stock", "TenantTransfer"]) | Q(action__startswith="tenant_transfer_")
-TEAM = Q(action__startswith="employee_") | Q(action=AuditAction.OWNER_TRANSFER)
+TEAM = Q(action__startswith="employee_") | Q(action__startswith="deputy_") | Q(action=AuditAction.OWNER_TRANSFER)
 FINANCE = Q(action__in=[AuditAction.CASH_DISCREPANCY, AuditAction.COUNTERPARTY_IMPORT]) | Q(
     target_model__in=["CashShift", "DailyCashReport", "CashIncome", "CashExpense", "DebtPayment"],
 )
@@ -44,6 +44,8 @@ ACTION_LABELS = {
     "void_sale": "Sotuv qaytarildi",
     "stock_adjustment": "Ombor qoldig‘i tuzatildi",
     "employee_hire": "Xodim qo‘shildi",
+    "deputy_appoint": "O‘rinbosar tayinlandi",
+    "deputy_revoke": "O‘rinbosarlik tugatildi",
     "employee_fire": "Xodim bo‘shatildi",
     "employee_update": "Xodim tahrirlandi",
     "employee_block": "Xodim bloklandi",
@@ -198,7 +200,7 @@ def _audit_category(obj):
         return "sales"
     if obj.target_model in ("StockMovement", "Stock", "TenantTransfer") or obj.action.startswith("tenant_transfer_"):
         return "inventory"
-    if obj.action.startswith("employee_") or obj.action == AuditAction.OWNER_TRANSFER:
+    if obj.action.startswith(("employee_", "deputy_")) or obj.action == AuditAction.OWNER_TRANSFER:
         return "team"
     if obj.action == AuditAction.CASH_DISCREPANCY or obj.target_model in (
         "CashShift",
@@ -209,6 +211,19 @@ def _audit_category(obj):
     ):
         return "finance"
     return "settings"
+
+
+def _actor_name(source, obj, actor, when):
+    """"<owner> nomidan <deputy>" when a deputy did it; audit rows use what they recorded."""
+    from apps.accounts.services import deputy_service
+
+    if actor is None:
+        return "Tizim"
+    if source == "audit":
+        return deputy_service.audit_actor_name(obj)
+    if not obj.tenant_id:
+        return deputy_service.person_name(actor)
+    return deputy_service.acting_name(actor, obj.tenant_id, getattr(obj, when, None))
 
 
 def history_event(source, obj, spec):
@@ -222,7 +237,7 @@ def history_event(source, obj, spec):
         "tenant_id": obj.tenant_id,
         "tenant_name": obj.tenant.name if obj.tenant_id else "Platforma",
         "actor_id": actor.pk if actor else None,
-        "actor_name": (actor.get_full_name() or actor.username) if actor else "Tizim",
+        "actor_name": _actor_name(source, obj, actor, when),
         "category": category,
         "amount": None,
         "currency": "",

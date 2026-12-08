@@ -1,7 +1,7 @@
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { confirmFinancialIdentity, getFinancialIntent, rejectFinancialIdentity, withFinancialIdentity, type FinancialIntent } from '../../api/financialIdentity';
-import { hasPermission } from '../auth/permissions';
+import { actsAsOwner, hasPermission } from '../auth/permissions';
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
 import { assertB2BResult, b2bBody, b2bCommand, commandFromB2BIntent, type B2BDraft, type B2BPayload } from './model';
 import { failureDetails } from '../../api/errors';
@@ -14,7 +14,7 @@ export async function requireB2BCapability() {
   if (value?.b2b_mutations !== 1 || !Array.isArray(value.operations) || !['accept', 'reject', 'receive', 'close_discrepancy'].every(kind => value.operations.includes(kind))) throw Error('Server xavfsiz B2B amallarini qo‘llamaydi. Amal yuborilmadi.');
 }
 function permission(user: UserProfile, tenant: UserTenant, kind: string) {
-  if (!hasPermission(user, tenant, 'sales.manage_b2b') || kind === 'close_discrepancy' && !tenant.is_owner) throw Error('B2B amali uchun vakolat berilmagan.');
+  if (!hasPermission(user, tenant, 'sales.manage_b2b') || kind === 'close_discrepancy' && !actsAsOwner(user, tenant)) throw Error('B2B amali uchun vakolat berilmagan.');
 }
 export async function acknowledgeB2B(record: AcceptedB2B) {
   assertAuthScope(record.scope);

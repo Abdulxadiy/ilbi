@@ -266,12 +266,34 @@ def apply_policy(user, device, grant):
     employee.is_active = True
     employee.is_owner = policy["owner"]
     employee.save(update_fields=["is_active", "is_owner"])
+    _apply_deputy(employee, policy.get("deputy"))
     permissions = []
     for code in policy["permissions"]:
         category, codename = code.split(".", 1)
         permission, _ = Permission.objects.get_or_create(category=category, codename=codename, defaults={"name": code})
         permissions.append(permission)
     employee.permissions.set(permissions)
+
+
+def _apply_deputy(employee, deputy):
+    """Mirror the cloud's deputy appointment in this desktop's own database."""
+    from apps.accounts.models import DeputyTerm
+
+    open_terms = DeputyTerm.objects.filter(employee=employee, ended_at__isnull=True)
+    if not isinstance(deputy, dict):
+        open_terms.update(ended_at=timezone.now(), end_reason="Bulutda tugatilgan")
+        return
+    owner_name = str(deputy.get("owner") or "")[:150]
+    since = parse_datetime(str(deputy.get("since") or "")) or timezone.now()
+    term = open_terms.first()
+    if term is None:
+        DeputyTerm.objects.create(
+            tenant_id=employee.tenant_id, employee=employee, user_id=employee.user_id,
+            owner_name=owner_name, started_at=since,
+        )
+    elif term.owner_name != owner_name:
+        term.owner_name = owner_name
+        term.save(update_fields=["owner_name"])
 
 
 def needs_unlock(register):

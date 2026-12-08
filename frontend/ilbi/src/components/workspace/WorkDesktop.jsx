@@ -20,7 +20,7 @@ import CompactSalesChart from './CompactSalesChart';
 import Reminders from './Reminders';
 import { workspaceApi } from '../../api/workspace';
 import { useTenant } from '../../context/TenantContext';
-import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { canUse } from '../../utils/workspace';
 import { formatNumber, formatUSD, formatUZS, formatShortDateTime } from '../../utils/displayFormat';
 import DateRangeFilter from '../common/DateRangeFilter';
@@ -40,7 +40,8 @@ function Figure({ value, unit = 'UZS', loading }) {
 export default function WorkDesktop({ data, loading, period, range, setRange }) {
   const navigate = useNavigate();
   const { activeTenant } = useTenant();
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const [snapshot, setSnapshot] = useState(null);
   const [retry, setRetry] = useState(0);
 

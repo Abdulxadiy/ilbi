@@ -13,8 +13,8 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from kombu.exceptions import OperationalError as QueueUnavailable
-from rest_framework import generics, status
-from rest_framework.exceptions import APIException, Throttled
+from rest_framework import generics, serializers, status
+from rest_framework.exceptions import APIException, Throttled, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
@@ -25,6 +25,7 @@ User = get_user_model()
 from api.mixins import TenantContextMixin
 from api.pagination import StandardResultsSetPagination
 from api.query_params import positive_id
+from api.v1.accounts.views.platform_views import PlatformWriteThrottle
 from api.permissions import (
     HasEmployeePermission,
     IsActiveOwner,
@@ -34,11 +35,14 @@ from api.permissions import (
 )
 from apps.core.formatting import format_money
 from apps.accounts.models import Employee
+from apps.accounts.services import deputy_service
+from apps.accounts.services.platform_accounts import verify_admin
 from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.password_reset_service import request_password_reset_for_user
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.tenants import pause as tenant_pause
+from apps.tenants import purge as tenant_purge
 from apps.tenants.models import SellerProfile, Tenant
 from apps.tenants.settings_revision import settings_revision
 from apps.accounts.services.permission_service import PermissionService
@@ -381,12 +385,12 @@ class TenantDetailView(TenantContextMixin, generics.RetrieveUpdateDestroyAPIView
         role = getattr(self.request.user, "role", None)
         if role == "platform_admin":
             return TenantAdminSerializer
-        elif role == "owner":
+        elif role == "owner" or deputy_service.is_deputy(self.request.user, self.tenant, self.employee):
             return TenantOwnerSerializer
         return TenantStaffSerializer
 
     def update(self, request, *args, **kwargs):
-        if request.user.role == "staff":
+        if request.user.role == "staff" and not deputy_service.is_deputy(request.user, self.tenant, self.employee):
             return Response(
                 {"detail": "Staff cannot edit tenant information."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -524,7 +528,7 @@ class CurrentTenantView(TenantContextMixin, APIView):
             return Response({"detail": "Do'kon topilmadi."}, status=status.HTTP_404_NOT_FOUND)
         if request.user.role == "platform_admin":
             return Response(TenantAdminSerializer(tenant).data)
-        elif request.user.role == "owner":
+        elif request.user.role == "owner" or deputy_service.is_deputy(request.user, tenant, self.employee):
             return Response(TenantOwnerSerializer(tenant).data)
         if self._can_manage(request, tenant):
             return Response(TenantSettingsSerializer(tenant).data)
@@ -755,3 +759,51 @@ class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, A
             "success": False,
             "detail": res.get("detail", "Hisobot yuborilmadi. Sozlamalarni tekshiring.")
         }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TenantPurgeInput(serializers.Serializer):
+    admin_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=4096)
+    confirm_name = serializers.CharField(max_length=200, trim_whitespace=False)
+    reason = serializers.CharField(min_length=5, max_length=500)
+
+
+class TenantPurgeView(APIView):
+    """GET: what deleting the shop would remove. POST: delete it for good.
+
+    Platform administrator only, for a shop that is already paused, with the
+    administrator's password, the shop's exact name and a reason. An archive of
+    every row is kept on the server for 30 days (``apps.tenants.purge``).
+    """
+
+    permission_classes = [IsPlatformAdmin]
+    throttle_classes = [PlatformWriteThrottle]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def get(self, request, pk):
+        tenant = get_object_or_404(Tenant, pk=pk)
+        return Response(tenant_purge.preview(tenant))
+
+    @extend_schema(request=TenantPurgeInput, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        serializer = TenantPurgeInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        get_object_or_404(Tenant, pk=pk)
+        actor = User.objects.get(pk=request.user.pk)
+        verify_admin(actor, data["admin_password"])
+        if actor.token_version != request.user.token_version:
+            raise ValidationError({"detail": "Sessiya o‘zgargan. Qayta kiring."})
+        result = tenant_purge.purge(
+            pk, actor=actor, confirm_name=data["confirm_name"], reason=data["reason"].strip(), request=request,
+        )
+        return Response({**result, "detail": "Do‘kon butunlay o‘chirildi. Arxiv nusxasi serverda 30 kun saqlanadi."})
+
+
+class DeletedTenantsView(APIView):
+    """GET: the shops deleted for good, newest first."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        return Response({"results": tenant_purge.deleted_shops()})

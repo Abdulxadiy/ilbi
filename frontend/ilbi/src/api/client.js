@@ -687,6 +687,11 @@ export const tenantApi = {
     request(`/tenants/${id}/deactivate/`, {
       method: 'POST',
     }),
+  // Deleting a shop for good (platform administrator, paused shops only).
+  getTenantPurgePreview: (id) => request(`/tenants/${id}/purge/`),
+  purgeTenant: (id, { admin_password, confirm_name, reason }) =>
+    request(`/tenants/${id}/purge/`, { method: 'POST', body: JSON.stringify({ admin_password, confirm_name, reason }) }),
+  getDeletedTenants: () => request('/tenants/deleted/'),
   hireEmployee: (tenantId, data) =>
     request(`/tenants/${tenantId}/employees/hire/`, {
       method: 'POST',
@@ -706,6 +711,11 @@ export const tenantApi = {
     request(`/tenants/${tenantId}/employees/${employeeId}/`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   restoreEmployee: (tenantId, employeeId, reason) =>
     request(`/tenants/${tenantId}/employees/${employeeId}/restore/`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  // The owner's deputy (o‘rinbosar): the owner appoints with their password; the owner or the platform ends it.
+  appointDeputy: (tenantId, employeeId, password) =>
+    request(`/tenants/${tenantId}/employees/${employeeId}/deputy/`, { method: 'POST', body: JSON.stringify({ password }) }),
+  revokeDeputy: (tenantId, employeeId, reason) =>
+    request(`/tenants/${tenantId}/employees/${employeeId}/deputy/`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   fireEmployee: (tenantId, targetUserId) =>
     request(`/tenants/${tenantId}/employees/fire/`, {
       method: 'POST',

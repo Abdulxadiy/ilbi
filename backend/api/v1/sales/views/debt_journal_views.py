@@ -12,7 +12,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from api.pagination import StandardResultsSetPagination
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.query_params import day_range, positive_id
 from api.v1.exports import export_details, person_name
 from api.v1.sales.serializers import DebtPaymentOutputSerializer
@@ -132,7 +132,7 @@ class DebtPaymentJournalView(SalesAPIView):
 class DebtPaymentJournalExportView(SalesAPIView):
     """Nasiya daftari Excelda: the journal's filters, names instead of ids, totals per currency."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "sales.manage_counterparty"
     http_method_names = ["get", "head", "options"]
 

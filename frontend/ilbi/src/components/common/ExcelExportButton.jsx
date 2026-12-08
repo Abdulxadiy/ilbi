@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { request } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { downloadFile } from '../../utils/downloadFile';
-import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 
 export default function ExcelExportButton({
   endpoint, ids, params, filename, disabled = false,
@@ -12,7 +12,8 @@ export default function ExcelExportButton({
 }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const download = async () => {
     if (!isOwner || busy) return;
     setBusy(true);

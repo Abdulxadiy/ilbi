@@ -3,13 +3,14 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.services import deputy_service
 from api.mixins import TenantContextMixin
-from api.permissions import IsOwnerOrPlatformAdmin
+from api.permissions import IsOwnerDeputyOrPlatformAdmin
 from api.v1.accounts.serializers import (
     EmployeeActionReasonSerializer,
     EmployeeBlockSerializer,
@@ -28,7 +29,7 @@ def _employee(view, request, tenant_id, employee_id):
         tenant = get_object_or_404(Tenant, pk=tenant_id)
     else:
         tenant = view.resolve_tenant_from_url(request, tenant_id)
-        if tenant.owner_id != request.user.pk or not view.employee.is_owner:
+        if not deputy_service.acts_as_owner(request.user, tenant, view.employee):
             raise PermissionDenied("Faqat do‘kon egasi ruxsat etilgan.")
     return get_object_or_404(
         Employee.objects.select_related("user", "tenant").prefetch_related("user__employments"),
@@ -37,7 +38,7 @@ def _employee(view, request, tenant_id, employee_id):
 
 
 class EmployeeDetailView(TenantContextMixin, APIView):
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=EmployeeEditSerializer, responses={200: EmployeeListSerializer})
     def patch(self, request, tenant_id, employee_id):
@@ -61,7 +62,7 @@ class EmployeeDetailView(TenantContextMixin, APIView):
 
 
 class EmployeeAccountStatusView(TenantContextMixin, APIView):
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=EmployeeBlockSerializer, responses={200: EmployeeListSerializer})
     def post(self, request, tenant_id, employee_id):
@@ -75,7 +76,7 @@ class EmployeeAccountStatusView(TenantContextMixin, APIView):
 
 
 class EmployeeRestoreView(TenantContextMixin, APIView):
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=EmployeeActionReasonSerializer, responses={200: EmployeeListSerializer})
     def post(self, request, tenant_id, employee_id):
@@ -89,7 +90,7 @@ class EmployeeRestoreView(TenantContextMixin, APIView):
 
 
 class EmployeeResendInvitationView(TenantContextMixin, APIView):
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, tenant_id, employee_id):
@@ -115,7 +116,7 @@ class EmployeeResendInvitationView(TenantContextMixin, APIView):
 
 
 class EmployeePermissionChoicesView(TenantContextMixin, APIView):
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def get(self, request, tenant_id):
@@ -123,7 +124,7 @@ class EmployeePermissionChoicesView(TenantContextMixin, APIView):
             get_object_or_404(Tenant, pk=tenant_id)
         else:
             tenant = self.resolve_tenant_from_url(request, tenant_id)
-            if tenant.owner_id != request.user.pk or not self.employee.is_owner:
+            if not deputy_service.acts_as_owner(request.user, tenant, self.employee):
                 raise PermissionDenied('Faqat do‘kon egasi ruxsat etilgan.')
         return Response([
             {"id": permission.pk, "category": permission.category,
@@ -131,3 +132,44 @@ class EmployeePermissionChoicesView(TenantContextMixin, APIView):
             for permission in Permission.objects.order_by('category', 'codename')
             if permission.full_code not in OWNER_ONLY_PERMISSIONS
         ])
+
+
+class DeputyAppointSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=4096)
+
+
+class DeputyRevokeSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+class EmployeeDeputyView(TenantContextMixin, APIView):
+    """POST: make an employee the owner's deputy (o‘rinbosar). DELETE: end it.
+
+    Only the shop's owner appoints, after typing their own password; the owner
+    or the platform administrator ends it. A deputy does everything the owner
+    does in this shop, and it is recorded as "<owner> nomidan <deputy>".
+    """
+
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
+
+    @extend_schema(request=DeputyAppointSerializer, responses={200: EmployeeListSerializer})
+    def post(self, request, tenant_id, employee_id):
+        employee = _employee(self, request, tenant_id, employee_id)
+        serializer = DeputyAppointSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        deputy_service.appoint(
+            employee=employee, actor=request.user, password=serializer.validated_data["password"], request=request,
+        )
+        employee = Employee.objects.select_related("user", "tenant").prefetch_related("user__employments").get(pk=employee.pk)
+        return Response(EmployeeListSerializer(employee, context={"request": request}).data)
+
+    @extend_schema(request=DeputyRevokeSerializer, responses={200: EmployeeListSerializer})
+    def delete(self, request, tenant_id, employee_id):
+        employee = _employee(self, request, tenant_id, employee_id)
+        serializer = DeputyRevokeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        deputy_service.revoke(
+            employee=employee, actor=request.user, reason=serializer.validated_data["reason"], request=request,
+        )
+        employee = Employee.objects.select_related("user", "tenant").prefetch_related("user__employments").get(pk=employee.pk)
+        return Response(EmployeeListSerializer(employee, context={"request": request}).data)

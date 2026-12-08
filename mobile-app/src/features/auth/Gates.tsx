@@ -76,7 +76,7 @@ export function StoreSelection() {
               <View style={gateStyles.storeBadgesRow}>
                 <View style={[gateStyles.badgePill, { backgroundColor: colors.surfaceSecondary }]}>
                   <Text style={[gateStyles.badgeText, { color: colors.textSecondary }]}>
-                    {tenant.is_owner ? 'Do‘kon egasi' : 'Xodim'}
+                    {tenant.is_owner ? 'Do‘kon egasi' : tenant.is_deputy ? 'O‘rinbosar' : 'Xodim'}
                   </Text>
                 </View>
                 <Text style={[gateStyles.storeIdText, { color: colors.textMuted }]}>

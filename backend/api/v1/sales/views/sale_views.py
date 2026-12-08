@@ -9,7 +9,7 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from api.pagination import unpaginated
-from api.permissions import HasEmployeePermission, IsActiveOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.schema import optional_pagination
 from api.v1.sales.serializers import (
     PublicReceiptSerializer,
@@ -183,7 +183,7 @@ class SaleDetailView(SalesAPIView):
 
 
 class SaleReceiptTokenRotateView(SalesAPIView):
-    permission_classes = [IsActiveOwner]
+    permission_classes = [IsOwnerOrDeputy]
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):

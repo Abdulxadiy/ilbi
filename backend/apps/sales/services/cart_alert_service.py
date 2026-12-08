@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.accounts.services.deputy_service import acting_name
 from apps.catalog.models import ProductVariant
 from apps.core.formatting import format_money
 from apps.core.models import AuditAction
@@ -51,7 +52,7 @@ def cart_alert_text(cart) -> str:
     from apps.tg_bot.formatting import escape_html
 
     cashier = cart.cashier
-    who = (cashier.get_full_name() or cashier.username) if cashier else "—"
+    who = acting_name(cashier, cart.tenant_id, cart.created_at) if cashier else "—"
     moment = timezone.localtime(cart.created_at).strftime("%d.%m.%Y %H:%M")
     lines = [
         "🛒 <b>TO‘LOVSIZ TOZALANGAN SAVAT</b>",

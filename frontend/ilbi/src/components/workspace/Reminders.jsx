@@ -9,13 +9,15 @@ import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { workspaceApi } from '../../api/workspace';
 import { formatShortDateTime } from '../../utils/displayFormat';
 
 export default function Reminders({ compact = false, initiallyCreating = false }) {
   const { reminders, refreshReminders } = useWorkspace();
   const { activeTenant } = useTenant();
-  const { user, isOwner } = useAuth();
+  const { user } = useAuth();
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const toast = useToast();
   const confirm = useConfirm();
   const [creating, setCreating] = useState(initiallyCreating);

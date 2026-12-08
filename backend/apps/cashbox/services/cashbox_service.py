@@ -1,17 +1,19 @@
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import DecimalField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
+from apps.accounts.services.deputy_service import acting_name
 from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashReport
 from apps.core import event_clock as timezone
 from apps.sales import payments
 from apps.sales.discounts import sale_discount_amount
-from apps.sales.promotions import sale_promotion_amount
 from apps.sales.models import DebtPayment, Notification, Sale
 from apps.sales.models.sale_model import SaleRefund
+from apps.sales.promotions import sale_promotion_amount
 from apps.tenants.models import Tenant
 from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.recipients import shop_report_chats
@@ -425,8 +427,7 @@ class CashboxService:
         To'liq Z-Hisobot formati: veb-interfeys va ichki bildirishnomalar uchun.
         Barcha bandlar (Naqd, Karta, Nasiya, Qo'shimcha kirim va Chiqimlar) to'liq saqlanadi.
         """
-        name_parts = [report.closed_by.first_name, report.closed_by.last_name]
-        seller_name = " ".join(p for p in name_parts if p).strip() or report.closed_by.username or report.closed_by.phone_number
+        seller_name = acting_name(report.closed_by, report.tenant_id, report.created_at)
 
         def _fmt_usd(val):
             v = Decimal(str(val or 0))
@@ -523,8 +524,7 @@ class CashboxService:
 
     @classmethod
     def format_daily_telegram_report(cls, report: DailyCashReport) -> str:
-        name_parts = [report.closed_by.first_name, report.closed_by.last_name]
-        seller_name = " ".join(p for p in name_parts if p).strip() or report.closed_by.username or report.closed_by.phone_number
+        seller_name = acting_name(report.closed_by, report.tenant_id, report.created_at)
 
         def _fmt_usd(val):
             v = Decimal(str(val or 0))

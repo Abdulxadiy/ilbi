@@ -2,6 +2,7 @@
 
 from drf_spectacular.utils import extend_schema
 
+from apps.accounts.services import deputy_service
 from api.schema import optional_pagination
 
 from django.db.models import Q
@@ -46,6 +47,9 @@ class EmployeeListView(TenantContextMixin, APIView):
             tenant = self.resolve_tenant_from_url(request, tenant_id)
             if tenant.owner_id != request.user.id or not self.employee.is_owner:
                 raise PermissionDenied("Faqat do‘kon egasi xodimlarni ko‘ra oladi.")
+        elif deputy_service.is_deputy(request.user, self.tenant, self.employee):
+            # The owner's deputy (o‘rinbosar) runs the team like the owner.
+            tenant = self.resolve_tenant_from_url(request, tenant_id)
         else:
             raise PermissionDenied("Faqat do‘kon egasi yoki platforma administratori ruxsat etilgan.")
 

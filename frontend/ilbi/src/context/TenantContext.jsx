@@ -1,8 +1,8 @@
 import { localStore, sessionStore } from '../utils/brandStorage.js';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import TenantContext from './tenantContextObject.js';
 
-const TenantContext = createContext(null);
 const tenantStorageKey = (userId) => `ilbi_active_tenant:${userId}`;
 
 export function TenantProvider({ children }) {

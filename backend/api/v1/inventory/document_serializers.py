@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
+from apps.accounts.services.deputy_service import acting_name
 from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import StockBatch, Supplier, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services.document_service import MAX_LINES, document_cost_totals, line_cost, line_unit_cost
@@ -20,10 +21,14 @@ def line_sale_price(line):
     return line.product_variant.price_recommended
 
 
-def _user_name(user):
+def _user_name(user, obj=None, when=None):
+    """The person's name; a deputy's action reads "<owner> nomidan <deputy>"."""
     if user is None:
         return ""
-    return user.get_full_name() or user.username
+    tenant_id = getattr(obj, "tenant_id", None)
+    if tenant_id is None:
+        return user.get_full_name() or user.username
+    return acting_name(user, tenant_id, getattr(obj, when, None) if when else None, fallback="")
 
 
 def money_map(totals):
@@ -63,7 +68,7 @@ class SupplierSerializer(SensitiveCostSerializerMixin, serializers.ModelSerializ
         read_only_fields = fields
 
     def get_created_by_name(self, obj) -> str:
-        return _user_name(obj.created_by)
+        return _user_name(obj.created_by, obj, "created_at")
 
     def get_balances(self, obj) -> dict:
         known = self.context.get("supplier_balances")
@@ -393,10 +398,10 @@ class WarehouseDocumentListSerializer(
         return money_map(payment["paid"]) if payment else None
 
     def get_created_by_name(self, obj) -> str:
-        return _user_name(obj.created_by)
+        return _user_name(obj.created_by, obj, "created_at")
 
     def get_completed_by_name(self, obj) -> str:
-        return _user_name(obj.completed_by)
+        return _user_name(obj.completed_by, obj, "completed_at")
 
 
 class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
@@ -498,7 +503,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
         return money_map({currency: sale[currency] - cost[currency] for currency in sale})
 
     def get_cancelled_by_name(self, obj) -> str:
-        return _user_name(obj.cancelled_by)
+        return _user_name(obj.cancelled_by, obj, "cancelled_at")
 
     def get_supplier_tax_id(self, obj) -> str:
         return obj.supplier.tax_id if obj.supplier_id else ""
@@ -655,7 +660,7 @@ class StocktakeLineSerializer(SensitiveCostSerializerMixin, serializers.ModelSer
         return str(-value if difference < 0 else value)
 
     def get_counted_by_name(self, obj) -> str:
-        return _user_name(obj.counted_by)
+        return _user_name(obj.counted_by, obj, "counted_at")
 
     def get_stock_quantity(self, obj) -> str | None:
         quantities = self.context.get("stock_quantities")
@@ -736,4 +741,4 @@ class OpenStocktakeSerializer(serializers.ModelSerializer):
         return "Barcha tovarlar"
 
     def get_created_by_name(self, obj) -> str:
-        return _user_name(obj.created_by)
+        return _user_name(obj.created_by, obj, "created_at")

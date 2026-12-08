@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.accounts.models import Employee
+from apps.accounts.services import deputy_service
 from apps.sales.models import B2BMutationReceipt, Sale
 from apps.tenants.models import Tenant
 
@@ -61,13 +61,8 @@ def keyed_b2b_mutation(operation):
                 raise ValidationError({'operation_id': ['Amal uchun haqiqiy UUID kaliti kerak.']}) from None
             scope = {'b2b_target_tenant': view.tenant} if operation in ('accept', 'reject') else {'tenant': view.tenant}
             sale = get_object_or_404(Sale, pk=sale_id, b2b_target_tenant__isnull=False, **scope)
-            if operation == 'close_discrepancy' and (
-                view.tenant.owner_id != request.user.pk or not Employee.objects.filter(
-                    user=request.user, tenant=view.tenant, is_owner=True, is_active=True,
-                    archived_at__isnull=True,
-                ).exists()
-            ):
-                raise PermissionDenied('B2B qaytish tafovutini faqat faol do‘kon egasi yopishi mumkin.')
+            if operation == 'close_discrepancy' and not deputy_service.acts_as_owner(request.user, view.tenant):
+                raise PermissionDenied('B2B qaytish tafovutini faqat faol do‘kon egasi yoki o‘rinbosar yopishi mumkin.')
             payload = {name: value for name, value in request.data.items() if name != 'operation_id'}
             fingerprint = hashlib.sha256(json.dumps(
                 {'sale_id': sale_id, 'operation': operation, 'payload': payload},

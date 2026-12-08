@@ -1,4 +1,5 @@
 """Frozen document identity. Private parties must never enter the public receipt DTO."""
+from apps.accounts.services.deputy_service import acting_name
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
 
 PUBLIC_RECEIPT_FIELDS = (
@@ -12,7 +13,8 @@ def document_snapshot(tenant, user, counterparty):
         **receipt_settings(tenant),
         "document_parties": {
             "version": 1,
-            "cashier_name": user.get_full_name(),
+            # A deputy sells in the owner's name: "<owner> nomidan <deputy>" stays on the receipt.
+            "cashier_name": acting_name(user, tenant.pk, fallback=""),
             "customer_name": counterparty.name if counterparty else None,
             "customer_phone": counterparty.phone_number if counterparty else None,
             "recipient_store_name": counterparty.target_tenant.name

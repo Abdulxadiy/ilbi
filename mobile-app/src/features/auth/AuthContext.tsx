@@ -10,7 +10,8 @@ import { parseSetupChallenge, type SetupChallenge } from './setupModel';
 import { saveRememberedLogin } from './rememberedLogin';
 import { markActive } from './appActivity';
 
-export interface UserTenant { id: number; name: string; is_owner: boolean; permissions: string[]; }
+/** `is_deputy`: this account is the owner's deputy (o‘rinbosar) here and acts with the owner's rights. */
+export interface UserTenant { id: number; name: string; is_owner: boolean; permissions: string[]; is_deputy?: boolean; deputy_owner_name?: string | null; }
 export interface UserProfile {
   id: number; username: string; first_name: string; last_name: string; phone_number: string;
   role: 'owner' | 'staff' | 'platform_admin'; tenants: UserTenant[];

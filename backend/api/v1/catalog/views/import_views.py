@@ -6,7 +6,7 @@ from rest_framework import serializers
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from apps.catalog.models.import_model import CatalogImportJob
 from apps.catalog.services import CategoryServiceError, ProductServiceError
 from apps.catalog.services.import_service import TEMPLATE_HEADERS, CatalogImportService
@@ -28,7 +28,7 @@ class ImportJobSerializer(serializers.ModelSerializer):
 
 
 class CatalogImportTemplateView(CatalogAPIView):
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "catalog.add_product"
 
     @extend_schema(responses={(200, XLSX_MIME): OpenApiTypes.BINARY})

@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.services import deputy_service
 from apps.accounts.models import Employee, User
 from apps.accounts.services import login_throttle
 from apps.accounts.services.password_reset_service import (
@@ -28,12 +29,25 @@ class EmployeeManagementService:
         elsewhere = any(row.is_active and row.tenant_id != employee.tenant_id for row in memberships)
         is_admin = actor.role == "platform_admin"
         tenant_owner = actor.role == "owner" and employee.tenant.owner_id == actor.id
-        authority = is_admin or (tenant_owner and not employee.is_owner and user.role == "staff")
+        # The owner's deputy manages ordinary staff; the owner and deputies stay with the owner.
+        deputy = (
+            not tenant_owner and not is_admin
+            and not deputy_service.employee_is_deputy(employee)
+            and deputy_service.is_deputy(actor, employee.tenant)
+        )
+        authority = is_admin or ((tenant_owner or deputy) and not employee.is_owner and user.role == "staff")
         authority = authority and actor.is_active and user.role != "platform_admin" and actor.id != user.id
         account_authority = authority and (is_admin or not elsewhere)
         archived = employee.archived_at is not None
         current_owner = employee.tenant.owner_id == user.id
+        owner_here = tenant_owner and actor.is_active and not archived and employee.is_active
+        is_deputy = deputy_service.employee_is_deputy(employee)
         return {
+            # Only the owner appoints a deputy; the owner or the platform ends the appointment.
+            "appoint_deputy": bool(
+                owner_here and user.role == "staff" and not employee.is_owner and not is_deputy and user.is_active
+            ),
+            "revoke_deputy": bool(is_deputy and (tenant_owner or is_admin)),
             "edit": bool(account_authority and not archived),
             "block": bool(account_authority and not archived),
             "invite": bool(account_authority and not archived and employee.is_active and user.is_active and user.email),
@@ -43,10 +57,9 @@ class EmployeeManagementService:
 
     @classmethod
     def _authorize(cls, actor, employee, action):
-        if actor.role != "platform_admin" and not Employee.objects.filter(
-            user=actor, tenant=employee.tenant, is_owner=True, is_active=True,
-            tenant__owner=actor, tenant__is_active=True,
-        ).exists():
+        if actor.role != "platform_admin" and not (
+            employee.tenant.is_active and deputy_service.acts_as_owner(actor, employee.tenant)
+        ):
             raise PermissionDenied("Faqat do‘kon egasi yoki platforma administratori ruxsat etilgan.")
         if not cls.allowed_actions(actor, employee)[action]:
             if action == "archive" and employee.tenant.owner_id == employee.user_id:
@@ -113,6 +126,8 @@ class EmployeeManagementService:
         if user.is_active == (not blocked):
             return employee
         invalidate_password_links(user.pk)
+        if blocked:
+            deputy_service.end_for_employee(employee, actor=actor, reason="Hisob bloklandi", request=request)
         user.is_active = not blocked
         user.token_version += 1
         user.save(update_fields=["is_active", "token_version"])
@@ -131,6 +146,7 @@ class EmployeeManagementService:
         employee = cls._locked(employee)
         cls._authorize(actor, employee, "archive")
         now = timezone.now()
+        deputy_service.end_for_employee(employee, actor=actor, reason="Xodim arxivlandi", request=request)
         employee.archived_at = now
         employee.is_active = False
         employee.fired_at = employee.fired_at or now

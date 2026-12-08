@@ -7,6 +7,7 @@ import {
   Store, Sliders, BookOpen, Layers, Settings
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { useTenant } from '../../context/TenantContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -25,6 +26,7 @@ const WorkspaceTools = lazy(() => import('../workspace/WorkspaceTools'));
 
 export default function WorkspaceNavbar({ statusControl, unreadCount, notifications, onOpenNotifications }) {
   const { user, isOwner, isAdmin, logout } = useAuth();
+  const { actsAsOwner, isDeputy, deputy } = useOwnerRights();
   const { activeTenant } = useTenant();
   const { isDark, toggleTheme } = useTheme();
   const { reminders } = useWorkspace();
@@ -47,7 +49,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
     []
   );
 
-  const navItems = getNavigation({ user, isOwner, isAdmin });
+  const navItems = getNavigation({ user, isOwner: actsAsOwner, isAdmin, isDeputy });
   const favoritePaths = Array.isArray(favorites)
     ? favorites.filter(path => navItems.some(item => item.to === path)).slice(0, 6)
     : [];
@@ -65,6 +67,8 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
       ? 'Do‘kon egasi'
       : user?.role === 'platform_admin'
       ? 'Administrator'
+      : isDeputy
+      ? `O‘rinbosar · ${deputy.ownerName} nomidan`
       : 'Kassir / Xodim';
 
   const closeMenus = () => root.current?.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
@@ -337,7 +341,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
                     <span>Mening do‘konlarim</span>
                   </NavLink>
                 )}
-                {(isOwner || isAdmin || user?.permissions?.includes('tenants.manage_settings')) && (
+                {(actsAsOwner || isAdmin || user?.permissions?.includes('tenants.manage_settings')) && (
                   <NavLink to="/services" onClick={closeMenus}>
                     <Sliders size={16} />
                     <span>Xizmatlar va sozlamalar</span>

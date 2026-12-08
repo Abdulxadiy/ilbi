@@ -1,16 +1,18 @@
-from decimal import Decimal
-from datetime import date, datetime, time, timedelta
 from collections import defaultdict
-from django.utils import timezone
-from django.contrib.auth import get_user_model
-from django.db.models import DecimalField, Sum, Q, F, Case, When, Count, Max, Min
-from django.db.models.functions import Coalesce, TruncDate
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
-from apps.sales import payments
-from apps.sales.models import Sale, SaleItem, Counterparty, DebtPayment
-from apps.sales.quantities import effective_quantity_expression
-from apps.inventory.models import Stock
+from django.contrib.auth import get_user_model
+from django.db.models import Case, Count, DecimalField, F, Max, Min, Q, Sum, When
+from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
+
+from apps.accounts.services.deputy_service import acting_name
 from apps.catalog.models import ProductVariant
+from apps.inventory.models import Stock
+from apps.sales import payments
+from apps.sales.models import Counterparty, DebtPayment, Sale, SaleItem
+from apps.sales.quantities import effective_quantity_expression
 
 
 class AnalyticsServiceError(Exception):
@@ -337,9 +339,8 @@ class AnalyticsService:
         }
         for seller_id, cashier in cashiers.items():
             seller = sellers[seller_id]
-            name_parts = [seller.first_name, seller.last_name]
-            full_name = " ".join(p for p in name_parts if p).strip()
-            cashier["name"] = full_name or seller.username or seller.phone_number or f"User #{seller.id}"
+            # A deputy (o‘rinbosar) reads "<owner> nomidan <deputy>".
+            cashier["name"] = acting_name(seller, tenant.pk, fallback=f"User #{seller.id}")
 
         # Top 10 products by revenue; equal revenue keeps the most recently sold first.
         # "Debt" is what was taken on credit; a mixed receipt shares its lines by its parts.

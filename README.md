@@ -1,6 +1,6 @@
 # ILBI Platform
 
-Current platform release: [v2.1.0](docs/releases/v2.1.0.md).
+Current platform release: [v2.1.1](docs/releases/v2.1.1.md).
 
 Repository: [Abdulxadiy/ilbi](https://github.com/Abdulxadiy/ilbi). Clone with `git clone https://github.com/Abdulxadiy/ilbi.git`; the project root is `ilbi/` and the Django backend is `backend/`.
 

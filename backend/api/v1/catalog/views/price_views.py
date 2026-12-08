@@ -18,8 +18,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from api.pagination import StandardResultsSetPagination
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.query_params import day_range, positive_id
+from apps.accounts.services.deputy_service import acting_name
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import PriceChange, ProductVariant
 from apps.catalog.services import PriceConflict, PriceService, PriceServiceError
@@ -270,7 +271,7 @@ def history_payload(change, with_cost):
         "reference": change.reference,
         "note": change.note,
         "batch": str(change.batch) if change.batch else None,
-        "changed_by_name": person_name(change.changed_by),
+        "changed_by_name": acting_name(change.changed_by, change.tenant_id, change.created_at, fallback="") if change.changed_by_id else person_name(None),
         "old_partner": text(change.old_partner),
         "new_partner": text(change.new_partner),
         "old_min": text(change.old_min),
@@ -303,7 +304,7 @@ class PriceHistoryExportView(_PriceView):
     """GET /api/v1/catalog/prices/history/export/ -- the history with the list's filters, as Excel
     (owner only)."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "catalog.view_product"
     http_method_names = ["get", "head", "options"]
 
@@ -344,7 +345,7 @@ class PriceHistoryExportView(_PriceView):
             if with_cost:
                 rate = markup(change.new_recommended, change.cost_price)
                 values += [change.cost_price, rate / 100 if rate is not None else None]
-            values += [person_name(change.changed_by), change.note]
+            values += [acting_name(change.changed_by, change.tenant_id, change.created_at, fallback="") if change.changed_by_id else "", change.note]
             return values
 
         details = []

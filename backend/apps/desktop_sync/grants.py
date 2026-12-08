@@ -35,15 +35,25 @@ def public_key():
 def access_policy(user, tenant_id):
     from apps.accounts.models import Employee
 
+    from apps.accounts.services import deputy_service
+    from apps.permissions.models import Permission
+
     employee = Employee.objects.filter(user=user, tenant_id=tenant_id, is_active=True).first()
     if employee is None or not user.is_active:
         raise ValueError("Xodimning do‘konga kirish ruxsati yo‘q.")
-    return {
+    term = deputy_service.open_term(employee)
+    policy = {
         "role": user.role,
         "owner": employee.is_owner,
         "permissions": sorted(permission.full_code for permission in employee.permissions.all()),
         "token_version": user.token_version,
     }
+    if term is not None:
+        # The owner's deputy: every permission, so that desktops older than this
+        # release (which ignore "deputy") still let the deputy do it offline.
+        policy["permissions"] = sorted(permission.full_code for permission in Permission.objects.all())
+        policy["deputy"] = {"owner": deputy_service.owner_label(term), "since": term.started_at.isoformat()}
+    return policy
 
 
 def issue_grant(device, user):

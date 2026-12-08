@@ -15,7 +15,7 @@ try {
     for(let i=0;i<180;i++){if(await browser.evaluate(expression))return;await delay(40);}
     throw Error(`Timeout: ${expression}\n${browser.errors.join('\n')}`);
   };
-  const clickText = text => browser.evaluate(`(()=>{const button=[...document.querySelectorAll('button')].find(node=>node.textContent.trim()===${JSON.stringify(text)});if(!button)throw Error('Missing button');button.click();})()`);
+  const clickText = text => browser.evaluate(`(()=>{const button=[...document.querySelectorAll('button')].find(node=>!node.closest('.sidebar')&&node.textContent.trim()===${JSON.stringify(text)});if(!button)throw Error('Missing button');button.click();})()`);
   const fill = async (selector,value) => {
     await browser.evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   };

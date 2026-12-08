@@ -1,9 +1,25 @@
-import { canOpenModule, hasPermission } from '../src/features/auth/permissions';
+import { actsAsOwner, canOpenModule, hasPermission } from '../src/features/auth/permissions';
 import type { UserProfile, UserTenant } from '../src/features/auth/AuthContext';
 const a: UserTenant = { id: 1, name: 'A', is_owner: false, permissions: ['sales.add_sale', 'sales.record_debt_payment'] };
 const b: UserTenant = { id: 2, name: 'B', is_owner: false, permissions: ['analytics.view_dashboard'] };
 const user = { id: 1, role: 'staff', terms_accepted: true, tenants: [a, b], permissions: ['*', 'catalog.view_product'] } as UserProfile;
 describe('Active-store permissions', () => {
+  test('the owner deputy (o‘rinbosar) acts as the owner only in the shop the server names', () => {
+    const deputy = { ...user, tenants: [{ ...a, is_deputy: true, deputy_owner_name: 'Ali Valiyev' }, b] } as UserProfile;
+    expect(actsAsOwner(deputy, a)).toBe(true);
+    expect(actsAsOwner(deputy, b)).toBe(false);
+    expect(canOpenModule(deputy, a, 'Employees')).toBe(true);
+    expect(canOpenModule(deputy, a, 'History')).toBe(true);
+    expect(canOpenModule(deputy, b, 'History')).toBe(false);
+    expect(hasPermission(deputy, a, 'employees.hire_employee')).toBe(true);
+    expect(hasPermission(deputy, a, 'sales.correct_debt_payment')).toBe(true);
+    expect(hasPermission(deputy, b, 'sales.add_sale')).toBe(false);
+    // A flag on the passed row is not enough: the profile's own row decides.
+    expect(actsAsOwner(user, { ...a, is_deputy: true })).toBe(false);
+    expect(actsAsOwner({ ...deputy, terms_accepted: false } as UserProfile, a)).toBe(false);
+    expect(actsAsOwner({ ...deputy, role: 'platform_admin' } as UserProfile, a)).toBe(false);
+  });
+
   test('employee management requires accepted terms and actual selected ownership or platform administration', () => {
     const owner = { ...user, role: 'owner', tenants: [{ ...a, is_owner: true }, b] } as UserProfile;
     expect(canOpenModule(owner, a, 'Employees')).toBe(true);
