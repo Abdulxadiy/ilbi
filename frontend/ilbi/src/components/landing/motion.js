@@ -63,6 +63,9 @@ export const money = (value) =>
 /**
  * Marks [data-reveal] blocks inside root as visible once they enter the screen.
  * Blocks stay visible afterwards, so scrolling back never hides text again.
+ * The mark is an attribute React does not manage (data-shown), not a class: React rewrites
+ * className whenever a block's own classes change (the workflow switches to "is-manual"
+ * when a step is clicked), and a class added here would be wiped and the block hidden again.
  */
 export function useReveal(root) {
   useEffect(() => {
@@ -70,14 +73,14 @@ export function useReveal(root) {
     if (!node) return undefined;
     const targets = [...node.querySelectorAll("[data-reveal]")];
     if (window.matchMedia(QUERY).matches || !("IntersectionObserver" in window)) {
-      targets.forEach((target) => target.classList.add("is-visible"));
+      targets.forEach((target) => target.setAttribute("data-shown", ""));
       return undefined;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-visible");
+          entry.target.setAttribute("data-shown", "");
           observer.unobserve(entry.target);
         }
       },
