@@ -2962,6 +2962,106 @@ html:has(.ilbi-landing .lp-dialog[open]) {
 
 /* ── Responsive ──────────────────────────────────────── */
 
+/* Contacts: three plain, large, tappable ways to reach a person. */
+.lp-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.lp-contact-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 26px;
+  border: 1px solid var(--lp-line);
+  border-radius: 22px;
+  background: var(--lp-surface);
+  box-shadow: var(--lp-shadow-sm);
+  color: var(--lp-ink);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.25s var(--lp-ease),
+    transform 0.25s var(--lp-ease);
+}
+
+.lp-contact-card:hover,
+.lp-contact-card:focus-visible {
+  border-color: var(--lp-primary);
+  box-shadow: var(--lp-shadow-lg);
+  transform: translateY(-3px);
+}
+
+.lp-contact-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: var(--lp-tint);
+  color: var(--lp-accent);
+}
+
+.lp-contact-label {
+  color: var(--lp-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lp-contact-value {
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.lp-contact-note {
+  color: var(--lp-ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.lp-contact-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--lp-accent);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.lp-contact-card:hover .lp-contact-action svg {
+  transform: translateX(3px);
+}
+
+.lp-contact-action svg {
+  transition: transform 0.25s var(--lp-ease);
+}
+
+.lp-footer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-style: normal;
+}
+
+.lp-footer-contacts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--lp-ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lp-footer-contacts a:hover {
+  color: var(--lp-accent);
+}
+
 @media (max-width: 1080px) {
   .lp-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2973,6 +3073,14 @@ html:has(.ilbi-landing .lp-dialog[open]) {
 }
 
 @media (max-width: 920px) {
+  .lp-contact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-contact-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .lp-demo-stage {
     margin: 0 24px 0 92px;
   }
@@ -3060,6 +3168,14 @@ html:has(.ilbi-landing .lp-dialog[open]) {
 }
 
 @media (max-width: 640px) {
+  .lp-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-footer-top {
+    flex-wrap: wrap;
+  }
+
   .lp-header-entry {
     display: none;
   }
