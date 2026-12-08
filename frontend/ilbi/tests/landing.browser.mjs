@@ -261,10 +261,12 @@ try {
               `${width === 390 ? "mobile" : "desktop"}-${theme}`,
             );
           for (const selector of [
-            "#platforma",
-            "#jarayon",
             "#imkoniyatlar",
-            ".lp-receipt-feature",
+            ".lp-bento-card:nth-child(4)",
+            ".lp-bento-card:nth-child(7)",
+            "#jarayon",
+            "#qurilmalar",
+            "#xavfsizlik",
             "#savollar",
             ".lp-final-section",
             ".lp-footer",
@@ -272,10 +274,6 @@ try {
             await scroll(selector);
             await audit(`${theme}-${width}-${selector}`);
           }
-          const overlap = await browser.evaluate(
-            `(()=>{const t=document.querySelector('.lp-feature-text').getBoundingClientRect(),p=document.querySelector('.lp-paper').getBoundingClientRect();return Math.min(t.right,p.right)-Math.max(t.left,p.left)>0&&Math.min(t.bottom,p.bottom)-Math.max(t.top,p.top)>0})()`,
-          );
-          assert.equal(overlap, false, `${width}: receipt artwork covers copy`);
           assert.ok(
             await browser.evaluate("window.scrollY>100"),
             "window scroll position must update",
@@ -289,539 +287,87 @@ try {
     },
   );
   await check(
-    "Six real carousel scenes load with stable captions, side previews and keyboard navigation in both themes",
+    "Reduced motion: the sale preview holds a still, complete cart and nothing animates",
     async () => {
-      for (const theme of ["light", "dark"]) {
-        if (
-          (await browser.evaluate("document.documentElement.dataset.theme")) !==
-          theme
-        )
-          await click(".lp-header-actions button");
-        for (const width of [1440, 390]) {
-          await browser.resize(width, width === 390 ? 844 : 1000);
-          await delay(100);
-          await browser.evaluate(
-            "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'})",
-          );
-          const heights = [];
-          for (const view of [
-            "pos",
-            "checkout",
-            "receipt",
-            "inventory",
-            "dashboard",
-            "team",
-          ]) {
-            await click(`#lp-tab-${view}`);
-            await wait(
-              "document.querySelector('.pc-slide.is-active img').complete && document.querySelector('.pc-slide.is-active img').naturalWidth===1440",
-            );
-            assert.equal(
-              await browser.evaluate(
-                "document.querySelector('.lp-carousel').dataset.activeScene",
-              ),
-              view,
-            );
-            assert.equal(
-              await browser.evaluate(
-                `document.querySelector('#lp-tab-${view}').getAttribute('aria-selected')`,
-              ),
-              "true",
-            );
-            heights.push(
-              await browser.evaluate(
-                "document.querySelector('.pc-caption').offsetHeight",
-              ),
-            );
-            assert.equal(
-              await browser.evaluate(
-                "document.querySelectorAll('.pc-slide[data-distance=\"1\"]').length",
-              ),
-              2,
-            );
-            const bounds = await browser.evaluate(
-              "(()=>{const slide=document.querySelector('.pc-slide.is-active'),r=slide.getBoundingClientRect(),img=slide.querySelector('img'),image=img.getBoundingClientRect();return {left:r.left,right:r.right,imageWidth:image.width,imageHeight:image.height,layoutWidth:img.clientWidth,layoutHeight:img.clientHeight}})()",
-            );
-            assert.ok(
-              bounds.left > 0 && bounds.right < width,
-              `${width}: complete active frame with side previews`,
-            );
-            assert.ok(
-              Math.abs(bounds.imageWidth - bounds.layoutWidth) < 1 &&
-                Math.abs(bounds.imageHeight - bounds.layoutHeight) < 1,
-              `${width}/${view}: the selected screenshot must not be enlarged again by perspective after rasterization`,
-            );
-            await audit(`carousel-${theme}-${width}-${view}`);
-            if (view === "pos" || view === "checkout" || view === "team")
-              await screenshot(`carousel-${theme}-${width}-${view}`);
-          }
-          assert.equal(
-            Math.max(...heights),
-            Math.min(...heights),
-            "Changing scene must not shift page layout",
-          );
-        }
-      }
-      await browser.evaluate("document.querySelector('#lp-tab-pos').focus()");
-      await key("ArrowRight", "ArrowRight", 39);
+      await open();
+      await delay(1500);
       assert.equal(
-        await browser.evaluate("document.activeElement.id"),
-        "lp-tab-checkout",
+        await browser.evaluate("document.querySelector('.lp-demo').dataset.step"),
+        "3",
       );
-      await key("End", "End", 35);
       assert.equal(
-        await browser.evaluate("document.activeElement.id"),
-        "lp-tab-team",
+        await browser.evaluate(
+          "document.querySelectorAll('.lp-demo-cart li:not(.lp-demo-empty)').length",
+        ),
+        3,
+      );
+      assert.equal(
+        await browser.evaluate(
+          "document.querySelector('.lp-demo-total strong').textContent",
+        ),
+        "35 500 so‘m",
+      );
+      assert.equal(
+        await browser.evaluate("Boolean(document.querySelector('.lp-demo-done'))"),
+        false,
+      );
+      assert.equal(
+        await browser.evaluate(
+          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.classList.contains('is-visible')&&getComputedStyle(e).opacity==='1')",
+        ),
+        true,
+        "Every block is readable without motion",
+      );
+      assert.deepEqual(
+        await browser.evaluate(
+          "document.getAnimations().filter(a=>a.playState==='running').map(a=>a.animationName)",
+        ),
+        [],
+      );
+    },
+  );
+  await check(
+    "Workflow steps respond to mouse and arrow keys",
+    async () => {
+      await scroll("#jarayon");
+      const tabs = "#jarayon [role=tab]";
+      assert.equal(
+        await browser.evaluate(`document.querySelectorAll('${tabs}').length`),
+        4,
+      );
+      await click(`${tabs}:nth-of-type(3)`);
+      assert.equal(
+        await browser.evaluate(
+          `document.querySelectorAll('${tabs}')[2].getAttribute('aria-selected')`,
+        ),
+        "true",
+      );
+      assert.equal(
+        await browser.evaluate(
+          "document.querySelector('.lp-flow-result strong').textContent",
+        ),
+        "Aziza R.",
+      );
+      await browser.evaluate(
+        `document.querySelectorAll('${tabs}')[2].focus()`,
+      );
+      await key("ArrowDown", "ArrowDown", 40);
+      await delay(60);
+      assert.equal(
+        await browser.evaluate(
+          `document.activeElement===document.querySelectorAll('${tabs}')[3]&&document.activeElement.getAttribute('aria-selected')==='true'`,
+        ),
+        true,
       );
       await key("Home", "Home", 36);
-      assert.equal(
-        await browser.evaluate("document.activeElement.id"),
-        "lp-tab-pos",
-      );
-      await screenshot("product-dark");
-    },
-  );
-  await check(
-    "Gallery viewer supports next/previous, original-size zoom, focus trapping and Escape",
-    async () => {
-      for (const [width, height] of [
-        [1440, 1000],
-        [390, 844],
-        [320, 740],
-      ]) {
-        await browser.resize(width, height);
-        await delay(80);
-        await click("#lp-tab-pos");
-        await browser.evaluate(
-          "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'});document.querySelector('.pc-slide.is-active .pc-image-action').focus()",
-        );
-        await click(".pc-slide.is-active .pc-image-action");
-        await wait("document.querySelector('.pc-viewer[open]')");
-        await key("ArrowRight", "ArrowRight", 39);
-        await wait(
-          "document.querySelector('.lp-carousel').dataset.activeScene==='checkout'",
-        );
-        await click(
-          '.pc-viewer button[aria-label="Rasmni asl o‘lchamda ko‘rish"]',
-        );
-        await wait(
-          "document.querySelector('.pc-viewer-canvas').dataset.zoomed==='true' && document.querySelector('.pc-viewer-canvas').scrollLeft>0",
-        );
-        assert.ok(
-          await browser.evaluate(
-            "document.querySelector('.pc-viewer-canvas img').getBoundingClientRect().width>=1440",
-          ),
-          "Original pixels are available",
-        );
-        assert.equal(
-          await browser.evaluate(
-            "Boolean(document.querySelector('.pc-viewer-canvas img').naturalWidth)",
-          ),
-          true,
-        );
-        const panBefore = await browser.evaluate(
-          "document.querySelector('.pc-viewer-canvas').scrollLeft",
-        );
-        await browser.evaluate(
-          "document.querySelector('.pc-viewer-canvas').focus()",
-        );
-        await key("ArrowRight", "ArrowRight", 39);
-        await delay(160);
-        assert.ok(
-          (await browser.evaluate(
-            "document.querySelector('.pc-viewer-canvas').scrollLeft",
-          )) > panBefore,
-          "Arrow keys pan an original-size image when its canvas has focus",
-        );
-        assert.equal(
-          await browser.evaluate(
-            "document.querySelector('.lp-carousel').dataset.activeScene",
-          ),
-          "checkout",
-        );
-        await browser.evaluate(
-          "document.querySelector('.pc-viewer-header button').focus()",
-        );
-        await audit(`viewer-${width}-zoomed`);
-        await screenshot(`viewer-${width}-zoomed`);
-        await key("ArrowRight", "ArrowRight", 39);
-        await wait(
-          "document.querySelector('.lp-carousel').dataset.activeScene==='receipt'",
-        );
-        assert.equal(
-          await browser.evaluate(
-            "document.querySelector('.pc-viewer-canvas').dataset.zoomed",
-          ),
-          "false",
-        );
-        for (let i = 0; i < 8; i++) await key("Tab", "Tab", 9);
-        assert.equal(
-          await browser.evaluate(
-            "Boolean(document.activeElement.closest('.pc-viewer'))",
-          ),
-          true,
-        );
-        await key("Escape", "Escape", 27);
-        await wait("!document.querySelector('.pc-viewer')");
-        assert.equal(
-          await browser.evaluate(
-            "Boolean(document.activeElement.closest('.pc-slide.is-active'))",
-          ),
-          true,
-          "Focus returns to the visible scene",
-        );
-      }
-    },
-  );
-  await check(
-    "Touch swipes and mouse dragging navigate without accidental zoom; vertical touch scroll remains native",
-    async () => {
-      await browser.resize(390, 844);
-      await delay(80);
-      await click("#lp-tab-pos");
-      await browser.evaluate(
-        "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'})",
-      );
-      await browser.call("Emulation.setTouchEmulationEnabled", {
-        enabled: true,
-        maxTouchPoints: 1,
-      });
-      const swipe = async (dx, dy) => {
-        const point = await browser.evaluate(
-          "(()=>{const r=document.querySelector('.pc-viewport').getBoundingClientRect();return {x:r.left+r.width*.55,y:r.top+r.height*.5}})()",
-        );
-        const touches = (x, y) => [
-          { x, y, id: 1, radiusX: 2, radiusY: 2, force: 1 },
-        ];
-        await browser.call("Input.dispatchTouchEvent", {
-          type: "touchStart",
-          touchPoints: touches(point.x, point.y),
-        });
-        for (let i = 1; i <= 6; i++) {
-          await browser.call("Input.dispatchTouchEvent", {
-            type: "touchMove",
-            touchPoints: touches(
-              point.x + (dx * i) / 6,
-              point.y + (dy * i) / 6,
-            ),
-          });
-          await delay(22);
-        }
-        await browser.call("Input.dispatchTouchEvent", {
-          type: "touchEnd",
-          touchPoints: [],
-        });
-        await delay(100);
-      };
-      await swipe(-150, 3);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.activeScene",
-        ),
-        "checkout",
-      );
-      assert.equal(
-        await browser.evaluate("Boolean(document.querySelector('.pc-viewer'))"),
-        false,
-      );
-      await swipe(150, 3);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.activeScene",
-        ),
-        "pos",
-      );
-      const before = await browser.evaluate("scrollY");
-      await swipe(3, -140);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.activeScene",
-        ),
-        "pos",
-      );
-      assert.ok(
-        (await browser.evaluate("scrollY")) > before + 30,
-        "Vertical swipe scrolls the document",
-      );
-      await browser.call("Emulation.setTouchEmulationEnabled", {
-        enabled: false,
-      });
-      await browser.resize(1440, 1000);
-      await delay(80);
-      await browser.evaluate(
-        "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'})",
-      );
-      const point = await browser.evaluate(
-        "(()=>{const r=document.querySelector('.pc-viewport').getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+r.height*.45}})()",
-      );
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        x: point.x,
-        y: point.y,
-        button: "none",
-        buttons: 0,
-      });
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mousePressed",
-        x: point.x,
-        y: point.y,
-        button: "left",
-        buttons: 1,
-        clickCount: 1,
-      });
-      for (let i = 1; i <= 5; i++)
-        await browser.call("Input.dispatchMouseEvent", {
-          type: "mouseMoved",
-          x: point.x - i * 40,
-          y: point.y + 3,
-          button: "left",
-          buttons: 1,
-        });
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mouseReleased",
-        x: point.x - 200,
-        y: point.y + 3,
-        button: "left",
-        buttons: 0,
-        clickCount: 1,
-      });
-      await delay(100);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.activeScene",
-        ),
-        "checkout",
-      );
-      assert.equal(
-        await browser.evaluate("Boolean(document.querySelector('.pc-viewer'))"),
-        false,
-      );
-    },
-  );
-  await check(
-    "An unavailable image has a working retry without blocking carousel navigation",
-    async () => {
-      await browser.call("Network.clearBrowserCache");
-      await browser.call("Network.setCacheDisabled", { cacheDisabled: true });
-      await browser.call("Network.setBlockedURLs", {
-        urls: [
-          "*fonts.googleapis.com*",
-          "*fonts.gstatic.com*",
-          "*landing/receipt-dark.png*",
-        ],
-      });
-      await open();
-      await scroll("#platforma");
-      await click("#lp-tab-receipt");
-      await wait(
-        "document.querySelector('.pc-slide.is-active .pc-image-error')",
-      );
-      await browser.call("Network.setBlockedURLs", {
-        urls: ["*fonts.googleapis.com*", "*fonts.gstatic.com*"],
-      });
-      await click(".pc-slide.is-active .pc-image-error button");
-      await wait(
-        "document.querySelector('.pc-slide.is-active img.is-loaded') && !document.querySelector('.pc-slide.is-active .pc-image-error')",
-      );
-      await browser.call("Network.setCacheDisabled", { cacheDisabled: false });
-    },
-  );
-  await check(
-    "Automatic carousel advances and pauses on hover, focus, offscreen, hidden page and manual navigation",
-    async () => {
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-      });
-      await open();
-      await browser.resize(1440, 1000);
-      await delay(100);
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        x: 5,
-        y: 5,
-        button: "none",
-        buttons: 0,
-      });
-      await browser.evaluate(
-        "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'})",
-      );
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='true'",
-      );
-      await delay(150);
-      const point = await browser.evaluate(
-        "(()=>{const r=document.querySelector('.pc-viewport').getBoundingClientRect();return {x:r.left+r.width*.5,y:r.top+r.height*.4}})()",
-      );
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        ...point,
-        button: "none",
-        buttons: 0,
-      });
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='false'",
-      );
-      const progress = () =>
-        browser.evaluate(
-          "getComputedStyle(document.querySelector('.lp-carousel')).getPropertyValue('--pc-time')",
-        );
-      const held = await progress();
-      await delay(250);
-      assert.equal(await progress(), held, "Hover pauses the progress clock");
-      await browser.call("Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        x: 5,
-        y: 5,
-        button: "none",
-        buttons: 0,
-      });
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.activeScene==='checkout'",
-      );
-      await top();
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='false'",
-      );
-      const outside = await progress();
-      await delay(250);
-      assert.equal(
-        await progress(),
-        outside,
-        "Offscreen gallery does not advance its clock",
-      );
-      await browser.evaluate(
-        "document.querySelector('.pc-viewport').scrollIntoView({behavior:'instant',block:'center'});document.querySelector('.pc-navigation button').focus()",
-      );
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='false'",
-      );
-      await browser.evaluate("document.querySelector('.pc-playback').focus()");
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='true'",
-      );
-      await browser.evaluate(
-        "Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))",
-      );
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='false'",
-      );
-      const hidden = await progress();
-      await delay(250);
-      assert.equal(
-        await progress(),
-        hidden,
-        "Hidden page pauses the progress clock",
-      );
-      await browser.evaluate(
-        "delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))",
-      );
-      await wait(
-        "document.querySelector('.lp-carousel').dataset.running==='true'",
-      );
-      await click('.pc-navigation button[aria-label="Keyingi lavha"]');
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.playing",
-        ),
-        "false",
-      );
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-      });
-      await open();
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-carousel').dataset.playing",
-        ),
-        "false",
-        "Reduced motion disables automatic playback by default",
-      );
-    },
-  );
-  await check(
-    "Four connected workflow steps and three role permission examples respond",
-    async () => {
-      for (let i = 0; i < 4; i++) {
-        await browser.evaluate(
-          `document.querySelectorAll('.lp-step')[${i}].click()`,
-        );
-        assert.equal(
-          await browser.evaluate(
-            `document.querySelectorAll('.lp-step')[${i}].getAttribute('aria-pressed')`,
-          ),
-          "true",
-        );
-        assert.ok(
-          (
-            await browser.evaluate(
-              "document.querySelector('.lp-result-top').textContent",
-            )
-          ).includes(`0${i + 1} / 04`),
-        );
-      }
-      for (let i = 0; i < 3; i++) {
-        await browser.evaluate(
-          `document.querySelectorAll('.lp-role-buttons button')[${i}].click()`,
-        );
-        assert.equal(
-          await browser.evaluate(
-            "document.querySelectorAll('.lp-allowed').length",
-          ),
-          i === 2 ? 3 : 1,
-        );
-      }
-    },
-  );
-  await check(
-    "Presentation dialog: three slides, arrow keys, focus trap, Escape and restored focus",
-    async () => {
-      await top();
-      await browser.evaluate(
-        "document.querySelector('.lp-hero-actions button').focus()",
-      );
-      await click(".lp-hero-actions button");
-      await wait("document.querySelector('.lp-tour[open]')");
-      assert.equal(
-        await browser.evaluate(
-          "document.activeElement.closest('dialog')?.classList.contains('lp-tour')",
-        ),
-        true,
-      );
-      await key("ArrowRight", "ArrowRight", 39);
       await delay(60);
-      assert.ok(
-        (
-          await browser.evaluate(
-            "document.querySelector('#lp-tour-title').textContent",
-          )
-        ).includes("Raqamlar"),
-      );
-      await key("ArrowRight", "ArrowRight", 39);
-      await delay(60);
-      assert.ok(
-        (
-          await browser.evaluate(
-            "document.querySelector('#lp-tour-title').textContent",
-          )
-        ).includes("vazifasi"),
-      );
-      for (let i = 0; i < 7; i++) await key("Tab", "Tab", 9);
       assert.equal(
         await browser.evaluate(
-          "document.activeElement.closest('dialog')?.classList.contains('lp-tour')",
+          "document.querySelector('.lp-flow-result strong').textContent",
         ),
-        true,
+        "14 500 so‘m",
       );
-      await audit("tour-dialog");
-      await screenshot("tour-dark");
-      await key("Escape", "Escape", 27);
-      await wait("!document.querySelector('.lp-tour')");
-      assert.equal(
-        await browser.evaluate(
-          "document.activeElement.matches('.lp-hero-actions button')",
-        ),
-        true,
-      );
+      await audit("workflow-keyboard");
     },
   );
   await check("FAQ disclosure works with mouse and keyboard", async () => {
@@ -883,6 +429,8 @@ try {
         ),
         "true",
       );
+      await audit("mobile-menu-open");
+      await screenshot("mobile-menu");
       await click('.lp-nav a[href="#imkoniyatlar"]');
       await wait("location.hash==='#imkoniyatlar'");
       assert.equal(
@@ -900,274 +448,59 @@ try {
     },
   );
   await check(
-    "Reduced motion disables animations and automatic sale; manual sample still completes",
+    "Normal motion plays the sale, reveals every block on scroll and stops when reduced motion is turned on",
     async () => {
-      await open();
-      await delay(1800);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-sale-button').textContent.includes('Savdoni')",
-        ),
-        true,
-      );
-      assert.deepEqual(
-        await browser.evaluate(
-          "document.getAnimations().filter(a=>a.playState==='running').map(a=>a.animationName)",
-        ),
-        [],
-      );
-      await click(".lp-sale-button");
-      assert.ok(
-        (
+      await browser.resize(1440, 1000);
+      await browser.call("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+      });
+      try {
+        await open();
+        assert.equal(
           await browser.evaluate(
-            "document.querySelector('.lp-sale-status').textContent",
-          )
-        ).includes("qayd etildi"),
-      );
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.lp-stock-tag strong').textContent.trim()",
-        ),
-        "30 dona",
-      );
-    },
-  );
-  await check(
-    "Normal motion completes sale and respects a preference change while open",
-    async () => {
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-      });
-      await open();
-      await wait("document.querySelector('.lp-sale-card.is-complete')");
-      await click(".lp-sale-button");
-      await wait("document.querySelector('.lp-sale-card.is-complete')");
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-      });
-      await delay(100);
-      assert.deepEqual(
-        await browser.evaluate(
-          "document.getAnimations().filter(a=>a.playState==='running').map(a=>a.animationName)",
-        ),
-        [],
-      );
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelector('.ilbi-landing').classList.contains('lp-motion')",
-        ),
-        false,
-      );
-    },
-  );
-  await check(
-    "Reversible scroll restores identical text, UI depth and hero frames",
-    async () => {
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-      });
-      await browser.resize(1440, 1000);
-      await open();
-      const sample = (selector) =>
-        browser.evaluate(
-          `(()=>{const e=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(e);return {enter:Number(s.getPropertyValue('--lp-enter')),lift:Number.parseFloat(s.getPropertyValue('--lp-lift')),opacity:Number(s.opacity),transform:s.transform}})()`,
+            "getComputedStyle(document.querySelector('#imkoniyatlar [data-reveal]')).opacity",
+          ),
+          "0",
+          "Blocks below the fold wait for the visitor",
         );
-      const point = async (y) => {
-        await browser.evaluate(
-          `window.scrollTo({top:${y},behavior:'instant'})`,
-        );
-        await delay(130);
-      };
-      report.motionSamples = [];
-      for (const selector of [
-        ".lp-section-heading[data-reveal]",
-        ".lp-showcase",
-        ".lp-branches",
-        ".lp-telegram-feature",
-      ]) {
-        const y = await browser.evaluate(
-          `(()=>{const e=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(e);return e.getBoundingClientRect().top+scrollY-(parseFloat(s.getPropertyValue('--lp-lift'))||0)-innerHeight*.84})()`,
-        );
-        await point(y);
-        const first = await sample(selector);
+        await wait("document.querySelector('.lp-demo-done')");
         assert.ok(
-          first.enter > 0 && first.enter < 1,
-          selector + ": an actual intermediate frame",
-        );
-        await point(y + 240);
-        const forward = await sample(selector);
-        assert.ok(
-          forward.enter > first.enter,
-          selector + ": opens as you scroll",
-        );
-        await point(y);
-        const backward = await sample(selector);
-        for (const prop of ["enter", "lift", "opacity"])
-          assert.ok(
-            Math.abs(first[prop] - backward[prop]) < 0.002,
-            `${selector}: ${prop} must rewind exactly`,
-          );
-        assert.equal(first.transform, backward.transform);
-        report.motionSamples.push({ selector, y, first, forward, backward });
-      }
-      await point(180);
-      const heroFirst = await browser.evaluate(
-        "getComputedStyle(document.querySelector('.lp-scene')).transform",
-      );
-      await point(400);
-      assert.notEqual(
-        await browser.evaluate(
-          "getComputedStyle(document.querySelector('.lp-scene')).transform",
-        ),
-        heroFirst,
-      );
-      await point(180);
-      assert.equal(
-        await browser.evaluate(
-          "getComputedStyle(document.querySelector('.lp-scene')).transform",
-        ),
-        heroFirst,
-      );
-    },
-  );
-  await check(
-    "Pinned story advances 0→1→2→3 and rewinds 3→2→1→0 on desktop, laptop, tablet and mobile",
-    async () => {
-      for (const theme of ["light", "dark"]) {
-        if (
-          (await browser.evaluate("document.documentElement.dataset.theme")) !==
-          theme
-        )
-          await click(".lp-header-actions button");
-        for (const [width, height] of [
-          [1440, 1000],
-          [1366, 768],
-          [1024, 700],
-          [768, 1000],
-          [390, 844],
-          [320, 740],
-        ]) {
-          await browser.resize(width, height);
-          await delay(100);
-          const position = await browser.evaluate(
-            `(()=>{const s=document.querySelector('[data-scroll-story]'),a=s.querySelector('[data-story-stage]'),h=document.querySelector('.lp-header').offsetHeight;return {start:s.getBoundingClientRect().top+scrollY-h,travel:s.offsetHeight-a.offsetHeight,enabled:s.classList.contains('lp-story-enabled')}})()`,
-          );
-          assert.equal(
-            position.enabled,
-            true,
-            `${width}x${height}: story enabled`,
-          );
-          for (const [index, progress] of [
-            0.08, 0.38, 0.63, 0.9, 0.63, 0.38, 0.08,
-          ].entries()) {
+          (
             await browser.evaluate(
-              `window.scrollTo({top:${position.start + position.travel * progress},behavior:'instant'})`,
-            );
-            // Measure settled text, separately from the scrub-frame checks.
-            await delay(450);
-            const phase = Math.min(3, Math.floor(progress * 4));
-            assert.equal(
-              await browser.evaluate(
-                "document.querySelector('[data-scroll-story]').dataset.storyPhase",
-              ),
-              String(phase),
-            );
-            assert.ok(
-              (
-                await browser.evaluate(
-                  "document.querySelector('.lp-result-top').textContent",
-                )
-              ).includes(`0${phase + 1} / 04`),
-            );
-            const bounds = await browser.evaluate(
-              `(()=>{const h=document.querySelector('.lp-header').getBoundingClientRect(),s=document.querySelector('[data-story-stage]').getBoundingClientRect(),t=document.querySelector('.lp-story-stage .lp-section-heading').getBoundingClientRect(),b=document.querySelector('.lp-story-hint').getBoundingClientRect();return {header:h.bottom,stage:s.top,title:t.top,bottom:b.bottom}})()`,
-            );
-            assert.ok(
-              Math.abs(bounds.stage - bounds.header) < 2,
-              `${width}x${height}: stable sticky position`,
-            );
-            assert.ok(
-              bounds.title >= bounds.header,
-              `${width}x${height}: title under the header`,
-            );
-            assert.ok(
-              bounds.bottom <= height,
-              `${width}x${height}: story UI fits the viewport (${bounds.bottom})`,
-            );
-            await audit(
-              `scrub-${theme}-${width}x${height}-${index}-phase${phase}`,
-            );
-            if (
-              (width === 1440 || width === 390) &&
-              (index === 1 || index === 3)
+              "document.querySelector('.lp-demo-stock').textContent",
             )
-              await screenshot(`scroll-${theme}-${width}-phase${phase}`);
-          }
+          ).includes("30 ta"),
+        );
+        await screenshot("motion-sale-done");
+        const height = await browser.evaluate(
+          "document.documentElement.scrollHeight",
+        );
+        for (let y = 0; y < height; y += 400) {
+          await browser.evaluate(`window.scrollTo({top:${y},behavior:'instant'})`);
+          await delay(70);
         }
+        await wait(
+          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.classList.contains('is-visible'))",
+        );
+        await scroll("#imkoniyatlar");
+        await delay(1200);
+        await screenshot("motion-features");
+        await top();
+        await browser.call("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        });
+        await wait("document.querySelector('.lp-demo').dataset.step==='3'");
+        assert.equal(
+          await browser.evaluate(
+            "Boolean(document.querySelector('.lp-demo-done'))",
+          ),
+          false,
+        );
+      } finally {
+        await browser.call("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        });
       }
-      await browser.resize(1440, 1000);
-      await delay(100);
-      await click(".lp-step:nth-child(3)");
-      await wait(
-        "document.querySelector('[data-scroll-story]').dataset.storyPhase==='2'",
-      );
-      await delay(600);
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelectorAll('.lp-step')[2].getAttribute('aria-pressed')",
-        ),
-        "true",
-      );
-    },
-  );
-  await check(
-    "Short windows and reduced motion keep the full unpinned explanation and usable controls",
-    async () => {
-      await browser.resize(390, 600);
-      await delay(100);
-      assert.equal(
-        await browser.evaluate(
-          "Boolean(document.querySelector('.lp-story-enabled'))",
-        ),
-        false,
-      );
-      assert.notEqual(
-        await browser.evaluate(
-          "getComputedStyle(document.querySelector('.lp-step strong')).display",
-        ),
-        "none",
-      );
-      assert.equal(
-        await browser.evaluate(
-          "getComputedStyle(document.querySelector('.lp-step-short')).display",
-        ),
-        "none",
-      );
-      await browser.resize(390, 844);
-      await delay(100);
-      await browser.call("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-      });
-      await delay(100);
-      assert.equal(
-        await browser.evaluate(
-          "Boolean(document.querySelector('.lp-story-enabled'))",
-        ),
-        false,
-      );
-      assert.deepEqual(
-        await browser.evaluate(
-          "document.getAnimations().filter(a=>a.playState==='running').map(a=>a.animationName)",
-        ),
-        [],
-      );
-      await click(".lp-step:nth-child(4)");
-      assert.equal(
-        await browser.evaluate(
-          "document.querySelectorAll('.lp-step')[3].getAttribute('aria-pressed')",
-        ),
-        "true",
-      );
     },
   );
   await check("Theme choice persists after reload", async () => {

@@ -4,8 +4,8 @@ Allow: /$
 Allow: /download$
 Allow: /sitemap.xml$
 Allow: /assets/
-Allow: /landing/
 Allow: /brand/
+Allow: /fonts/
 Allow: /favicon.svg
 
 Sitemap: https://ilbi.uz/sitemap.xml

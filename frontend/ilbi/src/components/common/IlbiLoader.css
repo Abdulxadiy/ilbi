@@ -1,11 +1,11 @@
 :root {
-  --ilbi-loader-ink: #111a27;
+  --ilbi-loader-ink: #1c1830;
   --ilbi-loader-surface: #fff;
 }
 
 :root[data-theme='dark'] {
-  --ilbi-loader-ink: #f6f7fb;
-  --ilbi-loader-surface: #090d16;
+  --ilbi-loader-ink: #f2eef8;
+  --ilbi-loader-surface: #100d17;
 }
 
 .ilbi-loader {
