@@ -16,6 +16,10 @@ Administrator oddiy do‘kon xodimi sifatida ishga olinmaydi. Yangi administrato
 
 Faollikni o‘zgartirish do‘konga kirish va amallarga ta’sir qiladi. Saqlanib qolgan tarixni o‘chirishga teng emas. Egasini almashtirishdan oldin hisob va yangi egani tekshiring.
 
+**Do‘konni butunlay o‘chirish.** Avval do‘konni **Muzlatish** kerak: faol do‘konni o‘chirib bo‘lmaydi. So‘ng qatordagi **O‘chirish** tugmasi oynani ochadi: unda nimalar o‘chishi sanab ko‘rsatiladi (sotuvlar, tovarlar, mijozlar, xodimlar, ombor, smenalar). Do‘kon nomini aynan yozing, sababni yozing va administrator parolingizni kiriting. Boshqa do‘konlarning yozuvlari (masalan, B2B o‘tkazmalar) shu do‘konga bog‘langan bo‘lsa, o‘chirish to‘xtatiladi va qaysi yozuvlar ekani ko‘rsatiladi.
+
+O‘chirishdan oldin barcha yozuvlarning arxiv nusxasi serverda 30 kun saqlanadi (tashqariga ochilmaydi). Amal audit jurnaliga «Do‘kon butunlay o‘chirildi» deb yoziladi va admin Telegram guruhiga xabar boradi. Do‘kon xodimlari tizimdan chiqariladi; boshqa do‘konda ishlamaydigan hisoblar paroli bekor qilinadi. Hisoblarning o‘zi (login, Telegram) saqlanadi. **O‘chirilgan do‘konlar** ro‘yxati shu sahifaning pastida: kim, qachon, nima sababdan o‘chirgani va arxiv qachongacha saqlanishi.
+
 ## 3. Hisob xavfsizligi
 
 Login, Telegram ulanishi va bir martalik kod talablariga administrator ham bo‘ysunadi. Kirishdagi xato urinishlar bosqichma-bosqich cheklanadi: 5 xatodan so‘ng 60 soniya; keyingi bosqichda 3 xatodan so‘ng 1 soat; keyin 1 xatodan so‘ng 1 kun. Uchta kunlik blok sikli muvaffaqiyatli kirishsiz takrorlansa hisob bloklanadi. Muvaffaqiyatli kirish hisoblagichlarni tozalaydi.

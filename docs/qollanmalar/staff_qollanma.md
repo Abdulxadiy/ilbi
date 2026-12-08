@@ -6,6 +6,8 @@ Yangilangan: **2026-12-07**. Ekrandagi qadamlar **Xodimlar: Amaliy Yo‘riqnoma*
 
 Taklif havolasi orqali parol o‘rnating. Login sifatida foydalanuvchi nomi, telefon yoki email kiritiladi. Telegram ulanishi talab qilinsa, login oynasidagi bot havolasini ochib, o‘zingizning kontaktingizni ulashing. Keyin kelgan bir martalik kodni kiriting.
 
+Ega sizni **o‘rinbosar** qilsa, shu do‘konda egasining barcha huquqlari bilan ishlaysiz: menyuda Tarix, Xodimlar, Audit va sozlamalar paydo bo‘ladi, profilingizda «O‘rinbosar · Ega ismi nomidan» deb yoziladi. Har bir amalingiz «Ega ismi nomidan Sizning ismingiz» deb belgilanadi. O‘rinbosar egani yoki boshqa o‘rinbosarni boshqara olmaydi va yangi o‘rinbosar tayinlay olmaydi.
+
 Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishni so‘rang. Menyuda bo‘lim borligi undagi barcha amallar sizga ruxsat etilganini anglatmaydi. Dashboard ham alohida vakolatga bog‘liq.
 
 ## 2. Qaysi ishga qanday ruxsat kerak?

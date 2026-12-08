@@ -90,6 +90,18 @@ Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ha
 
 Bloklash hisobga kirishni cheklaydi; ishdan bo‘shatish do‘kondagi a’zolikni yakunlaydi; arxivlash yozuvni joriy ro‘yxatdan chiqaradi. Tarix saqlanadi. Bir necha do‘konda a’zoligi bor hisobga umumiy o‘zgartirishlar cheklanishi mumkin. Egani almashtirishni administrator bajaradi.
 
+### O‘rinbosar
+
+Ishonchli xodimni **o‘rinbosar** qilishingiz mumkin: **Xodimlar** → xodim qatoridagi «…» → **O‘rinbosar qilish**, so‘ng o‘z parolingizni kiriting. O‘rinbosar shu do‘konda siz qila oladigan hamma ishni qiladi: savdo, ombor, narxlar, aksiya va bonuslar, hisobotlar, Excel, Tarix va audit, xodimlarni ishga olish va boshqarish, sozlamalar.
+
+Uning har bir amali sizning ismingiz bilan belgilanadi: Tarix, audit jurnali, chek, ombor hujjatlari, Excel va hisobotlarda «**Sizning ismingiz nomidan Xodim ismi**» deb yoziladi. O‘rinbosarlik tugagandan keyin ham o‘sha davrdagi yozuvlar shu ko‘rinishda qoladi.
+
+Faqat sizda qoladi: o‘rinbosar tayinlash, do‘konni muzlatish yoki boshqa egaga o‘tkazish, boshqa do‘konlaringiz va ular orasidagi o‘tkazmalar. O‘rinbosar sizni, boshqa o‘rinbosarni yoki o‘zini boshqara olmaydi. O‘rinbosarlikni **O‘rinbosarlikni tugatish** tugmasi bilan (sabab yozib) to‘xtatasiz; xodim ishdan bo‘shatilsa, bloklansa, o‘chirilsa yoki do‘kon egasi almashsa, o‘rinbosarlik o‘zi tugaydi. Ish stoli dasturi (oflayn kassa) o‘rinbosarlikni keyingi sinxronlashda oladi.
+
+### Yangi ruxsatlar avtomatik qo‘shildi
+
+v2.1.1 dan boshlab tayyor shablon (Kassir, Omborchi, Menejer va boshqalar) bilan ishga olingan xodimlarga keyingi relizlarda qo‘shilgan ruxsatlar (minimal qoldiq, narxlar, to‘plamlar, aksiyalar, bonuslar, inventarizatsiya sanog‘i) shablonga qarab o‘zi berildi. Shablondagi ruxsatlardan birortasi qo‘lda olib tashlangan xodimlarga tegilmadi: ularni **Xodimlar**da o‘zingiz tekshiring. Har bir qo‘shilgan ruxsat audit jurnalida «Rol shabloni yangilandi» deb yozilgan. Tarozi ishlatsangiz, tovarlarning PLU kodi va tarozi prefiksini o‘zingiz kiriting: bu do‘kon ma’lumoti, uni dastur o‘zi bilmaydi.
+
 **Xizmatlar va sozlamalar**da Telegram hisobotlari manzili, hisobot vaqti va bildirishnoma tanlovlarini tekshiring. Telegramga xabar borishi bot ulanishi, tanlangan manzil va xizmatlar ishlashiga bog‘liq. Guruhga yuboradigan ma’lumotlar tarkibini tekshirib tanlang.
 
 ## 6. Tarix
