@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
+from apps.accounts.services import deputy_service
 from api.permissions import HasEmployeePermission
 from api.v1.sales.serializers import (
     CartAlertInputSerializer,
@@ -37,7 +38,7 @@ class PosSettingsView(SalesAPIView):
         from apps.tg_bot.models import TelegramContact
 
         owner = self.tenant.owner
-        is_owner = self.tenant.owner_id == request.user.pk
+        is_owner = deputy_service.acts_as_owner(request.user, self.tenant, self.employee)
         return {
             "cart_alert_target": row.cart_alert_target,
             "max_discount_percent": row.max_discount_percent,

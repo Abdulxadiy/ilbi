@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from api.serializers import SensitiveCostSerializerMixin
+from apps.accounts.services.deputy_service import acting_name
 from apps.sales import payments
 from apps.sales.document_identity import document_party, document_store, public_receipt_snapshot
 from apps.sales.models import (
@@ -64,7 +65,7 @@ class CounterpartyOutputSerializer(serializers.ModelSerializer):
 
         recorded_by_name = ""
         if payment.recorded_by:
-            recorded_by_name = payment.recorded_by.get_full_name() or payment.recorded_by.username
+            recorded_by_name = acting_name(payment.recorded_by, payment.tenant_id, getattr(payment, "created_at", None))
 
         return {
             "id": payment.id,
@@ -134,7 +135,7 @@ class DebtPaymentOutputSerializer(serializers.ModelSerializer):
 
     def get_recorded_by_name(self, obj) -> str:
         if obj.recorded_by:
-            return obj.recorded_by.get_full_name() or obj.recorded_by.username
+            return acting_name(obj.recorded_by, obj.tenant_id, getattr(obj, "created_at", None))
         return "Kassir"
 
     def get_branch_id(self, obj) -> int | None:

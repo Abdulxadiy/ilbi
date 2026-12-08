@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from api.mixins import TenantContextMixin
 from api.pagination import StandardResultsSetPagination
-from api.permissions import IsOwnerOrPlatformAdmin
+from api.permissions import IsOwnerDeputyOrPlatformAdmin
 from api.query_params import positive_id
 from api.schema import optional_pagination
 from api.v1.sales.serializers import SaleOutputSerializer
@@ -39,7 +39,7 @@ class HistoryQuerySerializer(serializers.Serializer):
 
 class HistoryBaseView(TenantContextMixin, APIView):
     # History includes prices, cash and staff changes, like the existing audit journal.
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     def selected_tenant_id(self, request):
         if request.user.role == "platform_admin":

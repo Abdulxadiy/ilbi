@@ -20,8 +20,9 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.query_params import day_range
+from apps.accounts.services import deputy_service
 from apps.accounts.services.permission_service import PermissionService
 from apps.core.spreadsheets import MONEY_FORMAT, XLSX_MIME, excel_response
 from apps.sales import bonus
@@ -254,15 +255,15 @@ class BonusReportView(SalesAPIView):
         return Response({
             "rows": BonusCustomerRowSerializer(rows, many=True).data,
             "totals": {key: str(value) if isinstance(value, Decimal) else value for key, value in totals.items()},
-            # The Excel file is the owner's, like the other data lists.
-            "can_export": request.user.role == "owner",
+            # The Excel file is the owner's (and the deputy's), like the other data lists.
+            "can_export": deputy_service.acts_as_owner(request.user, self.tenant, self.employee),
         })
 
 
 class BonusReportExportView(SalesAPIView):
     """The same list as Excel (owner only, like the other data lists)."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = bonus.MANAGE_PERMISSION
     http_method_names = ["get", "head", "options"]
 

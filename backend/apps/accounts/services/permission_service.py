@@ -20,10 +20,13 @@ Role behavior:
   User row for audit purposes (fire() Variant A), but their Employee
   record is is_active=False, so they are correctly denied here.
 - staff: allowed only if their current ACTIVE Employee record has the
-  requested Permission attached.
+  requested Permission attached -- unless that membership is the owner's
+  deputy (o‘rinbosar, apps.accounts.services.deputy_service): a deputy holds
+  every permission in that one shop, owner-only ones included.
 - customer, or anyone with no active employment at all: never allowed.
 """
 from apps.accounts.models import Employee
+from apps.accounts.services import deputy_service
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
 
 
@@ -62,8 +65,6 @@ class PermissionService:
 
         # Old/manual grants cannot turn non-assignable owner actions into staff powers.
         owner_only = codename in OWNER_ONLY_PERMISSIONS
-        if owner_only and user.role != "owner":
-            return False
 
         if employee is None and tenant is not None:
             employee = Employee.objects.filter(
@@ -72,7 +73,12 @@ class PermissionService:
         if employee is None or not employee.is_active:
             return False
 
-        if employee.is_owner and employee.tenant_id == getattr(tenant, "id", None):
+        same_shop = employee.tenant_id == getattr(tenant, "id", None)
+        if user.role == "owner":
+            return bool(employee.is_owner and same_shop)
+
+        # The owner's deputy (o‘rinbosar) holds every right the owner holds in that shop.
+        if same_shop and deputy_service.employee_is_deputy(employee):
             return True
 
         if owner_only:

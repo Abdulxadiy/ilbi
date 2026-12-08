@@ -8,12 +8,14 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from api.mixins import OwnerStaffOnlyAPIView
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.v1.inventory.views.movement_views import filtered_movements
 from api.v1.inventory.views.stock_views import filtered_stock_queryset
 from api.v1.sales.serializers import CounterpartyDueQuerySerializer, SaleListQuerySerializer
 from api.v1.sales.views.sale_views import SaleListCreateView
+from apps.accounts.services.deputy_service import acting_name
 from apps.accounts.services.permission_service import PermissionService
+from apps.catalog.models import Category, ProductVariant
 from apps.core.spreadsheets import (
     INTEGER_FORMAT,
     MAX_EXCEL_DATA_ROWS,
@@ -23,12 +25,11 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
-from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import Stock, StockMovement
 from apps.sales import payments
 from apps.sales.discounts import item_discount_amount, sale_discount_amount
-from apps.sales.promotions import item_promotion_amount, sale_promotion_amount
 from apps.sales.models import Counterparty, Sale, SaleItem
+from apps.sales.promotions import item_promotion_amount, sale_promotion_amount
 from apps.sales.services.counterparty_queries import (
     DUE_SOON_DAYS,
     counterparty_business_date,
@@ -183,7 +184,7 @@ def due_label(counterparty, today):
 
 
 class SelectedExportView(OwnerStaffOnlyAPIView):
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
 
     def selected(self, request, queryset):
         serializer = SelectedRowsSerializer(data=request.data)
@@ -403,7 +404,7 @@ class CounterpartyExportView(SelectedExportView):
 
 
 class SalesExportView(SaleListCreateView):
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     http_method_names = ["get", "head", "options"]
 
     @extend_schema(
@@ -419,7 +420,7 @@ class SalesExportView(SaleListCreateView):
             [
                 s.receipt_number,
                 s.created_at,
-                s.sold_by.get_full_name() or s.sold_by.username,
+                acting_name(s.sold_by, s.tenant_id, s.created_at),
                 s.counterparty.name if s.counterparty_id else "Oddiy xaridor",
                 payments.label(s),
                 s.get_status_display(),
@@ -504,7 +505,7 @@ class SalesExportView(SaleListCreateView):
             return [
                 sale.receipt_number,
                 sale.created_at,
-                sale.sold_by.get_full_name() or sale.sold_by.username,
+                acting_name(sale.sold_by, sale.tenant_id, sale.created_at),
                 sale.counterparty.name if sale.counterparty_id else "Oddiy xaridor",
                 payments.label(sale),
                 sale.get_status_display(),
@@ -563,7 +564,7 @@ class MovementExportQuerySerializer(serializers.Serializer):
 class StockMovementExportView(OwnerStaffOnlyAPIView):
     """Ombor harakatlari Excelda: harakatlar ro‘yxatining filtrlari bo‘yicha."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "inventory.view_stock"
     http_method_names = ["get", "head", "options"]
 

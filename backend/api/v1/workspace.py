@@ -9,14 +9,16 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.services import deputy_service
 from api.mixins import OwnerStaffOnlyAPIView
 from apps.accounts.models import Employee
+from apps.accounts.services.deputy_service import acting_name
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.core.models import WorkspaceReminder
-from apps.core.services.workspace_notifications import notify_assignment, mark_reminder_notifications_read
+from apps.core.services.workspace_notifications import mark_reminder_notifications_read, notify_assignment
 from apps.inventory.services import DeficitService
 from apps.sales.models import Counterparty, Sale
 
@@ -26,7 +28,8 @@ class WorkspaceView(OwnerStaffOnlyAPIView):
 
     @property
     def is_owner(self):
-        return self.employee and self.employee.is_owner and self.tenant.owner_id == self.request.user.pk
+        # The owner's deputy (o‘rinbosar) sees and assigns the shop's reminders like the owner.
+        return deputy_service.acts_as_owner(self.request.user, self.tenant, self.employee)
 
     def reminders(self):
         rows = WorkspaceReminder.objects.filter(tenant=self.tenant).select_related("assigned_to", "created_by")
@@ -85,7 +88,7 @@ class WorkspaceMemberSerializer(serializers.Serializer):
 def reminder_assignee(view, data):
     user_id = data.pop("assigned_to_id", view.request.user.pk)
     if not view.is_owner and user_id != view.request.user.pk:
-        raise PermissionDenied("Boshqa xodimga eslatma biriktirish uchun do‘kon egasi bo‘lish kerak.")
+        raise PermissionDenied("Boshqa xodimga eslatma biriktirish uchun do‘kon egasi yoki o‘rinbosar bo‘lish kerak.")
     membership = get_object_or_404(Employee, user_id=user_id, tenant=view.tenant, is_active=True)
     return membership.user_id
 
@@ -273,7 +276,7 @@ class WorkspaceOverviewView(WorkspaceView):
                     "currency": row.currency,
                     "status": row.get_status_display(),
                     "customer": row.counterparty.name if row.counterparty else "Chakana savdo",
-                    "cashier": row.sold_by.get_full_name() or row.sold_by.username,
+                    "cashier": acting_name(row.sold_by, row.tenant_id, row.created_at),
                 }
                 for row in rows
             ]

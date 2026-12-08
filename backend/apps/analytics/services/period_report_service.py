@@ -13,9 +13,9 @@ from decimal import Decimal
 from django.db.models import Count, F, Sum
 
 from apps.accounts.models import User
+from apps.accounts.services.deputy_service import acting_name
 from apps.analytics.services.daily_summary_service import (
     CENT,
-    NOTES as DAILY_NOTES,
     ZERO,
     DailySummaryService,
     counted_expenses,
@@ -30,6 +30,9 @@ from apps.analytics.services.daily_summary_service import (
     period_bounds,
     returned_amount,
     returned_lines,
+)
+from apps.analytics.services.daily_summary_service import (
+    NOTES as DAILY_NOTES,
 )
 from apps.sales import payments as paid
 from apps.sales.models import Sale
@@ -168,7 +171,8 @@ class PeriodReportService:
             seller(row["sale__sold_by_id"])["returned"] += row["amount"] or ZERO
         people = User.objects.in_bulk([key for key in sellers if key is not None])
         for entry in sellers.values():
-            entry["name"] = _person(people.get(entry["user_id"]))
+            person = people.get(entry["user_id"])
+            entry["name"] = acting_name(person, tenant.pk, fallback="Noma’lum") if person else _person(None)
             money_row(
                 entry, "sales", "cash", "card", "debt", "bonus", "discount", "promotion", "returned", "profit",
             )

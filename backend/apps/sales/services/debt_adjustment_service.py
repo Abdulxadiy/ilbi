@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from apps.accounts.services import deputy_service
 from apps.accounts.services.permission_service import PermissionService
 from apps.sales.models import Counterparty, DebtPayment
 from apps.tenants.models import Tenant
@@ -53,7 +54,8 @@ class DebtAdjustmentService:
             .order_by("pk")
         }
         source, target = tenants[counterparty.tenant_id], tenants[target.pk]
-        if not actor.is_active or actor.role != "platform_admin" and source.owner_id != actor.pk:
+        # The owner, or the owner's deputy (o‘rinbosar) in this shop.
+        if not actor.is_active or actor.role != "platform_admin" and not deputy_service.acts_as_owner(actor, source):
             raise DebtServiceError("Tuzatish uchun amaldagi do‘kon egasi vakolati talab qilinadi.")
         for tenant in (source, target):
             if not PermissionService.has_permission(actor, "sales.correct_debt_payment", tenant=tenant):

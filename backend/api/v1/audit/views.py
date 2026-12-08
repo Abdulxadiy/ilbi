@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from api.mixins import TenantContextMixin
 from api.pagination import StandardResultsSetPagination
-from api.permissions import IsOwnerOrPlatformAdmin
+from api.permissions import IsOwnerDeputyOrPlatformAdmin
 from api.query_params import positive_id
 from api.schema import optional_pagination
 from api.v1.audit.serializers import AuditLogSerializer
@@ -39,7 +39,7 @@ class AuditLogListView(TenantContextMixin, APIView):
     and platform_admin (all tenants, with optional tenant_id filter).
     Staff and unauthenticated users receive 403 Forbidden.
     """
-    permission_classes = [IsOwnerOrPlatformAdmin]
+    permission_classes = [IsOwnerDeputyOrPlatformAdmin]
 
     @extend_schema(request=None, responses={200: optional_pagination(AuditLogSerializer)})
     def get(self, request):
@@ -50,7 +50,8 @@ class AuditLogListView(TenantContextMixin, APIView):
             tenant_id = positive_id(request.query_params.get("tenant_id"), "tenant_id")
             if tenant_id:
                 queryset = queryset.filter(tenant_id=tenant_id)
-        elif user.role == "owner":
+        elif user.role in ("owner", "staff"):
+            # The owner and the owner's deputy (the permission class let only them in).
             tenant = self.tenant
             if not tenant:
                 return Response(

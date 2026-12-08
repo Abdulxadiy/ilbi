@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.accounts.services import deputy_service
 from apps.accounts.models import Employee
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.services import ProductService
@@ -627,12 +628,8 @@ class B2BTransferService:
         )
         if sale.tenant_id != tenant.id or sale.b2b_target_tenant_id is None:
             raise B2BTransferServiceError("Tafovutni faqat jo‘natuvchi do‘kon yopishi mumkin.")
-        if tenant.owner_id != closing_user.id:
-            raise B2BTransferServiceError("B2B qaytish tafovutini faqat do‘kon egasi yopishi mumkin.")
-        if not Employee.objects.filter(
-            user=closing_user, tenant=tenant, is_active=True, is_owner=True
-        ).exists():
-            raise B2BTransferServiceError("Do‘kon egasining faol a’zoligi talab qilinadi.")
+        if not deputy_service.acts_as_owner(closing_user, tenant):
+            raise B2BTransferServiceError("B2B qaytish tafovutini faqat do‘kon egasi yoki o‘rinbosar yopishi mumkin.")
 
         canonical_items = sorted(
             (

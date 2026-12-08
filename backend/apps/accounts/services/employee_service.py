@@ -3,6 +3,7 @@
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from apps.accounts.models import User, Employee
+from apps.accounts.services import deputy_service
 from apps.permissions.constants import OWNER_ONLY_PERMISSIONS
 from apps.accounts.services.email_utils import EMAIL_TAKEN, email_taken_by_another
 from apps.accounts.services.phone_utils import PHONE_RULE, canonical_phone_number
@@ -31,18 +32,14 @@ class EmployeeService:
             if hired_by.role != "platform_admin":
                 raise PermissionDeniedError("Only platform_admin can assign the owner role.")
         elif role == "staff":
-            if hired_by.role == "owner" and (
-                tenant.owner_id != hired_by.id
-                or not Employee.objects.filter(
-                    user=hired_by,
-                    tenant=tenant,
-                    is_owner=True,
-                    is_active=True,
-                ).exists()
-            ):
+            if hired_by.role == "platform_admin":
+                return
+            # The owner's deputy (o‘rinbosar) hires for that shop like the owner.
+            if deputy_service.acts_as_owner(hired_by, tenant):
+                return
+            if hired_by.role == "owner":
                 raise PermissionDeniedError("Owner faqat o‘z do‘koniga xodim yollashi mumkin.")
-            if hired_by.role not in ("owner", "platform_admin"):
-                raise PermissionDeniedError("Only owner or platform_admin can hire staff.")
+            raise PermissionDeniedError("Only owner or platform_admin can hire staff.")
         else:
             raise EmployeeServiceError(f"hire() cannot assign role '{role}'.")
 
@@ -55,6 +52,14 @@ class EmployeeService:
             fired_by.role == "owner"
             and employee.tenant.owner_id == fired_by.id
             and not employee.is_owner
+        ):
+            return
+        # A deputy lets ordinary staff go; the owner and other deputies are the owner's to decide.
+        if (
+            fired_by.pk != employee.user_id
+            and not employee.is_owner
+            and not deputy_service.employee_is_deputy(employee)
+            and deputy_service.is_deputy(fired_by, employee.tenant)
         ):
             return
         raise PermissionDeniedError("You are not allowed to fire this employee.")
@@ -211,6 +216,7 @@ class EmployeeService:
 
         EmployeeService._check_fire_permission(fired_by, employee)
 
+        deputy_service.end_for_employee(employee, actor=fired_by, reason="Xodim ishdan bo‘shatildi")
         employee.is_active = False
         employee.fired_at = timezone.now()
         employee.fired_by = fired_by

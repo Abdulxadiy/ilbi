@@ -11,17 +11,19 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from api.pagination import StandardResultsSetPagination
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.query_params import positive_id
 from api.v1.inventory.document_serializers import (
-    _user_name,
     WarehouseDocumentCancelSerializer,
     WarehouseDocumentDetailSerializer,
     WarehouseDocumentListSerializer,
     WarehouseDocumentWriteSerializer,
+    _user_name,
 )
 from api.v1.inventory.idempotency import keyed_inventory_mutation
 from apps.accounts.services.permission_service import PermissionService
+from apps.catalog.services.bundle_service import BundleConflict
+from apps.catalog.services.price_service import LINE_PRICE_FIELDS
 from apps.core.spreadsheets import (
     INTEGER_FORMAT,
     MAX_EXPORT_ROWS,
@@ -30,8 +32,6 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
-from apps.catalog.services.bundle_service import BundleConflict
-from apps.catalog.services.price_service import LINE_PRICE_FIELDS
 from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
 from apps.inventory.services.supplier_ledger_service import document_payments
@@ -254,7 +254,7 @@ DOCUMENT_HEADERS = [
 class WarehouseDocumentListExportView(_DocumentView):
     """The documents list as an Excel file, with the list's filters (owner only)."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "inventory.view_stock"
     http_method_names = ["get", "head", "options"]
 
@@ -302,7 +302,7 @@ class WarehouseDocumentListExportView(_DocumentView):
                             owed - paid if owed is not None and paid is not None else None,
                             payment_label(document, payment),
                             document.payment_due_on,
-                            _user_name(document.created_by),
+                            _user_name(document.created_by, document, "created_at"),
                             document.created_at,
                             document.completed_at,
                             document.note,

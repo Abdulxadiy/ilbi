@@ -38,8 +38,11 @@ def authenticated(request):
 def can_manage_queue(user):
     from apps.accounts.models import Employee
 
+    from apps.accounts.services import deputy_service
+
     device = get_state("device") or {}
-    return Employee.objects.filter(user=user, tenant_id=device.get("tenant_id"), is_active=True, is_owner=True).exists()
+    employee = Employee.objects.filter(user=user, tenant_id=device.get("tenant_id"), is_active=True).first()
+    return bool(employee and (employee.is_owner or deputy_service.employee_is_deputy(employee)))
 
 
 def endpoint(request, path):

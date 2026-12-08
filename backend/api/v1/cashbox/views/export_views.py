@@ -10,9 +10,10 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.v1.cashbox.views.cashbox_views import _BaseCashboxAPIView, filter_cashbox_rows
-from api.v1.exports import export_details, person_name as person
+from api.v1.exports import export_details
+from api.v1.exports import person_name as person
 from apps.cashbox.models import CashExpense, CashIncome, DailyCashReport
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.core.spreadsheets import MAX_EXPORT_ROWS, MONEY_FORMAT, XLSX_MIME, excel_response
@@ -39,7 +40,7 @@ def shift_label(entry):
 
 
 class _CashboxExportView(_BaseCashboxAPIView):
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     http_method_names = ["get", "head", "options"]
 
     def checked(self, request):

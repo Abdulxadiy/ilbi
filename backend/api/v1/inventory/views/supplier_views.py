@@ -8,8 +8,9 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from apps.accounts.services import deputy_service
 from api.pagination import StandardResultsSetPagination, unpaginated
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.v1.exports import period_text
 from api.v1.inventory.document_serializers import SupplierSerializer, SupplierWriteSerializer, money_map
 from api.v1.inventory.idempotency import keyed_inventory_mutation
@@ -18,6 +19,7 @@ from api.v1.inventory.supplier_ledger_serializers import (
     SupplierLedgerEntrySerializer,
     SupplierPaymentInputSerializer,
 )
+from apps.accounts.services.deputy_service import acting_name
 from apps.accounts.services.permission_service import PermissionService
 from apps.core.spreadsheets import INTEGER_FORMAT, MAX_EXPORT_ROWS, MONEY_FORMAT, XLSX_MIME, excel_response
 from apps.inventory.models import Supplier, SupplierLedgerEntry
@@ -156,7 +158,7 @@ class SupplierBalancesExportView(InventoryAPIView):
     """Ta’minotchilar bilan hisob-kitob Excelda: the page's filters, and for any days the balance at
     the start, what raised and lowered it, the balance at the end; overdue intakes as of today."""
 
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = "inventory.view_supplier"
     http_method_names = ["get", "head", "options"]
 
@@ -403,7 +405,7 @@ class SupplierLedgerExportView(_LedgerView):
                     running,
                     entry.get_method_display() if entry.method else "",
                     entry.note,
-                    (entry.created_by.get_full_name() or entry.created_by.username) if entry.created_by_id else "",
+                    acting_name(entry.created_by, entry.tenant_id, entry.created_at) if entry.created_by_id else "",
                 ]
             for currency in currencies:
                 yield [date_to or timezone.localdate(), "Davr oxiridagi qoldiq", "", currency, None,
@@ -505,9 +507,8 @@ class SupplierCorrectionView(InventoryAPIView):
     @extend_schema(request=SupplierCorrectionInputSerializer, responses={201: SupplierLedgerEntrySerializer})
     @keyed_inventory_mutation("supplier_entry", "supplier.correction")
     def post(self, request, supplier_id):
-        owner = self.employee is not None and self.employee.is_owner and self.tenant.owner_id == request.user.pk
-        if not owner:
-            raise PermissionDenied("Ta’minotchi balansini faqat do‘kon egasi tuzatadi.")
+        if not deputy_service.acts_as_owner(request.user, self.tenant, self.employee):
+            raise PermissionDenied("Ta’minotchi balansini faqat do‘kon egasi yoki o‘rinbosar tuzatadi.")
         supplier = get_object_or_404(Supplier, pk=supplier_id, tenant=self.tenant)
         serializer = SupplierCorrectionInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

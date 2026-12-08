@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.accounts.services.deputy_service import acting_name
 from apps.inventory.models import SupplierLedgerEntry, WarehouseDocument
 
 from .serializers import InventoryIdempotencyInputSerializer
@@ -30,10 +31,14 @@ CORRECTION_CHOICES = [
 ]
 
 
-def _user_name(user):
+def _user_name(user, obj=None, when=None):
+    """The person's name; a deputy's action reads "<owner> nomidan <deputy>"."""
     if user is None:
         return ""
-    return user.get_full_name() or user.username
+    tenant_id = getattr(obj, "tenant_id", None)
+    if tenant_id is None:
+        return user.get_full_name() or user.username
+    return acting_name(user, tenant_id, getattr(obj, when, None) if when else None, fallback="")
 
 
 class SupplierLedgerEntrySerializer(serializers.ModelSerializer):
@@ -78,7 +83,7 @@ class SupplierLedgerEntrySerializer(serializers.ModelSerializer):
         return obj.document.kind if obj.document_id else ""
 
     def get_created_by_name(self, obj) -> str:
-        return _user_name(obj.created_by)
+        return _user_name(obj.created_by, obj, "created_at")
 
     def get_balance_after(self, obj) -> str | None:
         value = getattr(obj, "balance_after", None)

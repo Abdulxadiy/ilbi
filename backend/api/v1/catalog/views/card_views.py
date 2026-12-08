@@ -21,7 +21,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from api.permissions import HasEmployeePermission, IsOwner
+from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.v1.catalog.serializers import VariantCardSerializer
 from apps.catalog.models import ProductVariant, VariantCard
 from apps.catalog.services import card_service
@@ -148,7 +148,7 @@ class ScaleView(CatalogAPIView):
 
 
 class ScaleExportView(CatalogAPIView):
-    permission_classes = [IsOwner, HasEmployeePermission]
+    permission_classes = [IsOwnerOrDeputy, HasEmployeePermission]
     required_permission = READ
     http_method_names = ["get", "head", "options"]
 
