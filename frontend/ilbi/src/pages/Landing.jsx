@@ -21,9 +21,11 @@ import {
   History,
   KeyRound,
   Menu,
+  MessageCircle,
   Monitor,
   Moon,
   Package,
+  Phone,
   Printer,
   RotateCcw,
   ScanBarcode,
@@ -38,6 +40,7 @@ import {
   X,
 } from "lucide-react";
 import IlbiLogo from "../components/common/IlbiLogo";
+import { CONTACTS } from "../content/contacts";
 import IlbiLoader from "../components/common/IlbiLoader";
 import { paths } from "../components/common/ilbi/logo";
 import { useTheme } from "../context/ThemeContext";
@@ -564,6 +567,7 @@ export default function Landing() {
     ["#jarayon", "Qanday ishlaydi"],
     ["#qurilmalar", "Qurilmalar"],
     ["#savollar", "Savollar"],
+    ["#aloqa", "Aloqa"],
     ["/download", "Yuklab olish"],
   ];
 
@@ -1041,6 +1045,65 @@ export default function Landing() {
           </div>
         </section>
 
+        <section
+          id="aloqa"
+          className="lp-section lp-container lp-contact-section"
+          aria-labelledby="lp-contact-title"
+        >
+          <div className="lp-section-head" data-reveal>
+            <span className="lp-kicker">Aloqa</span>
+            <h2 id="lp-contact-title">
+              Biz bilan <span>bog‘laning.</span>
+            </h2>
+            <p>
+              Ulanish, narx yoki ish jarayoni bo‘yicha savolingiz bo‘lsa, o‘zingizga
+              qulay yo‘lni tanlang. Buning uchun akkaunt shart emas.
+            </p>
+          </div>
+          <div className="lp-contact-grid" data-reveal>
+            <a className="lp-contact-card" href={`tel:${CONTACTS.phone}`}>
+              <span className="lp-contact-icon" aria-hidden="true">
+                <Phone size={24} />
+              </span>
+              <span className="lp-contact-label">Qo‘ng‘iroq qiling</span>
+              <strong className="lp-contact-value">{CONTACTS.phoneDisplay}</strong>
+              <span className="lp-contact-note">To‘g‘ridan-to‘g‘ri gaplashamiz.</span>
+              <span className="lp-contact-action">
+                Qo‘ng‘iroq qilish <ArrowRight size={16} />
+              </span>
+            </a>
+            <a
+              className="lp-contact-card"
+              href={CONTACTS.telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="lp-contact-icon" aria-hidden="true">
+                <Send size={24} />
+              </span>
+              <span className="lp-contact-label">Telegramda yozing</span>
+              <strong className="lp-contact-value">@{CONTACTS.telegram}</strong>
+              <span className="lp-contact-note">Operator bilan yozishma.</span>
+              <span className="lp-contact-action">
+                Telegramni ochish <ArrowUpRight size={16} />
+              </span>
+            </a>
+            <Link className="lp-contact-card" to="/support">
+              <span className="lp-contact-icon" aria-hidden="true">
+                <MessageCircle size={24} />
+              </span>
+              <span className="lp-contact-label">Saytda yozing</span>
+              <strong className="lp-contact-value">Yordam markazi</strong>
+              <span className="lp-contact-note">
+                Murojaat qoldiring, javob shu chatga keladi.
+              </span>
+              <span className="lp-contact-action">
+                Murojaat yozish <ArrowRight size={16} />
+              </span>
+            </Link>
+          </div>
+        </section>
+
         <section className="lp-container lp-final-section" data-reveal>
           <div className="lp-final">
             <div className="lp-final-rings" aria-hidden="true">
@@ -1075,6 +1138,15 @@ export default function Landing() {
               <IlbiLogo size={32} />
             </Link>
             <p>Savdo, ombor va hisobot bitta joyda.</p>
+            <address className="lp-footer-contacts" aria-label="Aloqa">
+              <a href={`tel:${CONTACTS.phone}`}>
+                <Phone size={15} aria-hidden="true" />
+                {CONTACTS.phoneDisplay}
+              </a>
+              <a href={CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer">
+                <Send size={15} aria-hidden="true" />@{CONTACTS.telegram}
+              </a>
+            </address>
             <a
               href="#asosiy"
               className="lp-back-top"
