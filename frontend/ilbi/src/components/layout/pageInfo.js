@@ -3,16 +3,29 @@
 
 export const SITE_TITLE = 'ILBI — Savdo va boshqaruv tizimi';
 
-// Public pages keep the titles search engines already know.
+// Public pages name what people search for: a till and stock program for a shop.
 const PUBLIC_TITLES = {
-  '/': 'ILBI — Har bir savdo. Bir butun manzara.',
-  '/download': 'ILBI — Yuklab olish',
+  '/': 'ILBI — do‘kon uchun kassa va ombor dasturi',
+  '/download': 'ILBI yuklab olish — Windows, Linux va Android',
   '/desktop-guide': 'ILBI — Ilovani sozlash',
   '/login': 'Kirish — ILBI',
   '/setup-account': 'Hisobni sozlash — ILBI',
   '/reset-password': 'Parolni tiklash — ILBI',
   '/accept-terms': 'Foydalanish shartlari — ILBI',
 };
+
+// The two pages search engines may list (robots.txt, sitemap.xml). Every other address
+// is marked "noindex" and has no canonical address.
+const INDEXED_PAGES = {
+  '/': 'ILBI — do‘kon uchun savdo va boshqaruv platformasi. Kassa, ombor, nasiya, mijozlar, jamoa va hisobotlarni bir joydan boshqaring.',
+  '/download': 'ILBI ilovasini yuklab oling: Windows va Linux uchun kompyuter ilovasi, Android uchun telefon ilovasi. Kompyuter ilovasi internet uzilganda ham ishlaydi.',
+};
+
+export function searchInfo(pathname) {
+  const description = INDEXED_PAGES[pathname];
+  if (!description) return { indexed: false };
+  return { indexed: true, canonical: `https://ilbi.uz${pathname}`, description };
+}
 
 export function pageInfo(pathname, isAdmin = false) {
   if (pathname.startsWith('/inventory/documents/')) {

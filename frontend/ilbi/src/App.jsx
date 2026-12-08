@@ -12,7 +12,7 @@ import SessionRecovery from './components/auth/SessionRecovery';
 import DesktopUpdateNotice from './components/sync/DesktopUpdateNotice';
 import DesktopSessionGuard from './components/sync/DesktopSessionGuard';
 import WebIdleGuard from './components/auth/WebIdleGuard';
-import { documentTitle } from './components/layout/pageInfo.js';
+import { documentTitle, searchInfo } from './components/layout/pageInfo.js';
 const Layout = lazy(() => import('./components/layout/Layout'));
 const HelpLauncher = lazy(() => import('./components/support/HelpLauncher'));
 const Landing = lazy(() => import('./pages/Landing'));
@@ -113,9 +113,23 @@ function RoutePresentation() {
   const { pathname } = useLocation();
   const { isAdmin } = useAuth();
   useEffect(() => {
-    const isLanding = pathname === '/';
     document.title = documentTitle(pathname, isAdmin);
-    document.querySelector('meta[name="robots"]')?.setAttribute('content', isLanding || pathname === '/download' ? 'index, follow' : 'noindex, nofollow');
+    // The page index.html serves for every address: search engines read these after rendering.
+    const search = searchInfo(pathname);
+    document.querySelector('meta[name="robots"]')?.setAttribute('content', search.indexed ? 'index, follow' : 'noindex, nofollow');
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (search.indexed) {
+      if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        document.head.append(canonical);
+      }
+      canonical.href = search.canonical;
+      document.querySelector('meta[name="description"]')?.setAttribute('content', search.description);
+      document.querySelector('meta[property="og:url"]')?.setAttribute('content', search.canonical);
+    } else {
+      canonical?.remove();
+    }
   }, [pathname, isAdmin]);
   // The help button is for people who ask. The administrator answers, from "Yordam: murojaatlar".
   if (pathname === '/' || pathname === '/desktop-guide' || isAdmin) return null;

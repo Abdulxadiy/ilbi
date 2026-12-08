@@ -27,7 +27,9 @@ test('the sitemap names the public pages and crawlers may read each one', () => 
   assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
   const paths = [...sitemap.matchAll(/<loc>https:\/\/ilbi\.uz(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
   assert.deepEqual(paths, ['/', '/download']);
-  for (const path of [...paths, '/sitemap.xml']) assert.equal(allowed(robots, path), true, path);
-  for (const path of ['/login', '/dashboard', '/download/extra', '/r/receipt']) assert.equal(allowed(robots, path), false, path);
+  // The landing page's theme script and the download page's release list are fetched while
+  // the page renders; a crawler that may not read them sees an unfinished page.
+  for (const path of [...paths, '/sitemap.xml', '/theme-init.js', '/downloads/releases.json', '/assets/index-1.js', '/fonts/manrope-latin.woff2']) assert.equal(allowed(robots, path), true, path);
+  for (const path of ['/login', '/dashboard', '/download/extra', '/r/receipt', '/api/v1/auth/me/', '/downloads/ilbi-setup.exe', '/media/x.png']) assert.equal(allowed(robots, path), false, path);
   assert.match(robots, /^Sitemap: https:\/\/ilbi\.uz\/sitemap\.xml$/m);
 });

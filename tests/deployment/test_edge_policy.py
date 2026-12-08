@@ -251,6 +251,10 @@ class EdgePolicyTests(unittest.TestCase):
         scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", page, flags=re.S)
         self.assertTrue(scripts)
         for attributes, body in scripts:
+            if attributes.strip() == 'type="application/ld+json"':
+                # A data block for search engines: browsers never run it. It must be plain JSON.
+                self.assertIsInstance(json.loads(body), dict)
+                continue
             self.assertIn("src=", attributes)
             self.assertEqual(body.strip(), "")
         self.assertIsNone(re.search(r"\son[a-z]+\s*=", page))
