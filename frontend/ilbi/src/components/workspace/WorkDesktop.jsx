@@ -102,7 +102,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
       </div>
 
       {/* 2. DO'KONNING UMUMIY HOLATI & BALANSI (Store Overview - All-Time) */}
-      <div>
+      <div data-search-anchor="desk-overview">
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Do‘konning umumiy holati va balansi
@@ -181,7 +181,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
       </div>
 
       {/* 3. DAVRIY MOLIYAVIY TAHLIL (Selected Period KPIs) */}
-      <div>
+      <div data-search-anchor="desk-period">
         <div style={{ marginBottom: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Davriy moliyaviy tahlil
@@ -307,7 +307,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
         }}
       >
         {/* To'lov Turlari Taqsimoti */}
-        <section className="workspace-card" style={{ padding: 20 }}>
+        <section className="workspace-card" data-search-anchor="desk-payments" style={{ padding: 20 }}>
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <CreditCard size={18} />
@@ -399,7 +399,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
         </section>
 
         {/* Kassirlar Peshqadamligi */}
-        <section className="workspace-card" style={{ padding: 20 }}>
+        <section className="workspace-card" data-search-anchor="desk-cashiers" style={{ padding: 20 }}>
           <div style={{ marginBottom: 16 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Award size={18} />
@@ -464,7 +464,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
       </div>
 
       {/* 6. Eng Ko'p Sotilgan Tovar (Top-10) */}
-      <section className="workspace-card" style={{ padding: 20 }}>
+      <section className="workspace-card" data-search-anchor="desk-top" style={{ padding: 20 }}>
         <div style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <ShoppingBag size={18} />

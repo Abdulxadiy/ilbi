@@ -63,7 +63,7 @@ export default function ScaleSettings() {
   };
 
   return (
-    <div className="glass-card" data-testid="scale-settings" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="glass-card" data-testid="scale-settings" data-search-anchor="services-scale" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <Scale size={20} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 2 }} />
         <div>

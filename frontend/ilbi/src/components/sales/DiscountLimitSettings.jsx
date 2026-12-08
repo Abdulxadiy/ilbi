@@ -43,7 +43,7 @@ export default function DiscountLimitSettings() {
   };
 
   return (
-    <div className="glass-card" data-testid="discount-limit-settings" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="glass-card" data-testid="discount-limit-settings" data-search-anchor="services-discount-limit" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <BadgePercent size={20} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 2 }} />
         <div>

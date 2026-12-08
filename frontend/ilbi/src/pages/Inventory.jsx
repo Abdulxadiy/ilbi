@@ -39,6 +39,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
 import { formatNumber, formatDateTime, shopDayKey } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 const NO_FILTERS = {};
 const DEFAULT_INVENTORY_FILTERS = {
@@ -86,6 +87,7 @@ export default function Inventory() {
   const canViewSupplier = isOwner || activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
 
   const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'transfers' | 'deficits' | 'movements'
+  useSearchTab(tab => { if (['stock', 'transfers', 'deficits', 'movements', 'batches'].includes(tab)) setActiveTab(tab); });
   const [transferTargets, setTransferTargets] = useState([]);
   const [deficitsList, setDeficitsList] = useState([]);
   const [deficitCount, setDeficitCount] = useState(0);

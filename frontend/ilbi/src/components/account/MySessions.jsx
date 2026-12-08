@@ -53,7 +53,7 @@ export default function MySessions() {
 
   const others = data ? data.sessions.filter(row => !row.current).length : 0;
   return (
-    <section className="glass-card" data-my-sessions style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <section className="glass-card" data-my-sessions data-search-anchor="profile-sessions" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
         <MonitorSmartphone size={18} style={{ color: 'var(--primary)' }} aria-hidden="true" />
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', flex: 1 }}>Faol kirishlar</h4>

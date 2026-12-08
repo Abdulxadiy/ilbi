@@ -37,6 +37,7 @@ import CustomerProfileModal from '../components/support/CustomerProfileModal';
 import CustomSelect from '../components/common/CustomSelect';
 import '../components/support/support.css';
 import { formatDateTime } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 function getDocIcon(key, category) {
   if (key.includes('admin')) return ShieldCheck;
@@ -98,6 +99,7 @@ function SupportCenter({ user, authenticated, operator }) {
   const [newForm, setNewForm] = useState(false);
   const [form, setForm] = useState({ name: [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || '', subject: '', text: '', consent: false });
   const [tab, setTab] = useState(!operator && params.has('doc') ? 'guide' : 'chat');
+  useSearchTab(next => { if (!operator && (next === 'chat' || next === 'guide')) setTab(next); });
   const [documents, setDocuments] = useState([]);
   const [docKey, setDocKey] = useState(params.get('doc') || 'yordam_uz');
   const [document, setDocument] = useState(null);

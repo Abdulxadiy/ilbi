@@ -21,7 +21,7 @@ export default function DeletedTenantsPanel({ reloadKey = 0 }) {
   }, [open, reloadKey]);
 
   return (
-    <details className="glass-card admin-card" data-deleted-tenants onToggle={event => setOpen(event.currentTarget.open)}>
+    <details className="glass-card admin-card" data-deleted-tenants data-search-anchor="tenants-deleted" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="admin-heading" style={{ cursor: 'pointer' }}>
         <span className="admin-icon"><Archive size={20} /></span>
         <div><h3>O‘chirilgan do‘konlar</h3><div className="admin-muted">Butunlay o‘chirilgan do‘konlar. Arxiv nusxasi serverda 30 kun saqlanadi.</div></div>

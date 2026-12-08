@@ -22,7 +22,7 @@ const TARGETS = [{ value: 'personal', label: 'Mening shaxsiy Telegramimga' }, { 
 
 function BackupStatus({ backup }) {
   const status = backupStatus(backup);
-  return <div className={`admin-note admin-backup admin-backup-${status.tone}`} data-testid="platform-backup-status" data-tone={status.tone}>
+  return <div className={`admin-note admin-backup admin-backup-${status.tone}`} data-testid="platform-backup-status" data-search-anchor="platform-backup" data-tone={status.tone}>
     <DatabaseBackup size={18} />
     <div>
       <span className="admin-muted">Zaxira nusxa holati</span>
@@ -58,7 +58,7 @@ export default function PlatformAlertSettings() {
     catch (err) { setError(err.message); } finally { setBusy(false); }
   }
   const chosen = data ? data.kinds.filter(kind => data[kind.key]).length : 0;
-  return <section className="glass-card admin-card admin-form" aria-labelledby="platform-alerts-title" data-testid="platform-alerts">
+  return <section className="glass-card admin-card admin-form" aria-labelledby="platform-alerts-title" data-testid="platform-alerts" data-search-anchor="platform-alerts">
     <div className="admin-heading"><span className="admin-icon"><Activity size={22} /></span><div><h3 id="platform-alerts-title">Platforma xabarlari</h3><div className="admin-muted">Faqat administrator uchun: platforma holati, xatoliklar va admin ishlari. Do‘kon hisobotlari bu yerga kelmaydi.</div></div></div>
     {!data ? <div role={error ? 'alert' : 'status'}>{error || <IlbiLoader label="Sozlamalar yuklanmoqda..." />}</div> : <form className="admin-form" onSubmit={save}>
       <fieldset className="admin-kinds">
@@ -68,7 +68,7 @@ export default function PlatformAlertSettings() {
       <div className="admin-grid">
         <label className="admin-field">Qayerga yuborilsin?<CustomSelect data-api-field="target" fullWidth aria-label="Platforma xabarlari manzili" value={data.target} onChange={target => change({ target })} options={TARGETS} /></label>
         {data.target !== 'personal' && <label className="admin-field">Admin guruhi chat ID si<input data-api-field="group_chat_id" className="input-field" inputMode="text" placeholder="-1001234567890" pattern="-[1-9][0-9]*" required value={data.group_chat_id} onChange={event => change({ group_chat_id: event.target.value })} /><span className="admin-muted">Do‘kon guruhini emas, faqat adminlar guruhini yozing.</span></label>}
-        <label className="admin-field">Kunlik hisobot vaqti<input data-api-field="daily_summary_time" className="input-field" type="time" required disabled={!data.daily_summary} value={data.daily_summary_time} onChange={event => change({ daily_summary_time: event.target.value })} /><span className="admin-muted">Toshkent vaqti bilan.</span></label>
+        <label className="admin-field" data-search-anchor="platform-alerts-daily">Kunlik hisobot vaqti<input data-api-field="daily_summary_time" className="input-field" type="time" required disabled={!data.daily_summary} value={data.daily_summary_time} onChange={event => change({ daily_summary_time: event.target.value })} /><span className="admin-muted">Toshkent vaqti bilan.</span></label>
       </div>
       <BackupStatus backup={data.backup} />
       {data.target !== 'group' && <div className="admin-note"><ShieldCheck size={18} /><span>{data.personal_linked ? 'Shaxsiy Telegramingiz ulangan.' : 'Shaxsiy Telegram ulanmagan. Botga /start yuborib, o‘z raqamingizni ulashing.'}</span></div>}

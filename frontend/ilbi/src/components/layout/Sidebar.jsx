@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useDeferredValue } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, Search, ChevronDown, Sun, Moon, Bell, BellRing, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -9,8 +9,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { resolveAvatarUrl } from '../../api/client';
 import IlbiLogo from '../common/IlbiLogo';
-import { getNavigation, NAV_GROUPS } from './navigation';
+import { NAV_GROUPS } from './navigation';
 import WorkspaceSwitch from './WorkspaceSwitch';
+import SidebarSearchResults from './SidebarSearchResults';
+import { useSearchContext, usePlaceResults, useRecordResults } from '../../hooks/usePlatformSearch';
+import { normalizeSearchText, scorePlace } from '../../utils/platformSearch';
 
 // Inside a section the everyday pages come first.
 const SECTION_ORDER = ['/sales', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
@@ -30,12 +33,15 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const { user, isAdmin, logout } = useAuth();
-  const { actsAsOwner, isDeputy, deputy } = useOwnerRights();
+  const { isDeputy, deputy } = useOwnerRights();
   const { activeTenant } = useTenant();
   const { reminders } = useWorkspace();
   const { isDark, toggleTheme } = useTheme();
   const confirm = useConfirm();
   const [filterQuery, setFilterQuery] = useState('');
+  const searchInput = useRef(null);
+  const navList = useRef(null);
+  const [focusSearch, setFocusSearch] = useState(0);
 
   const handleNavClick = () => {
     if (mobileOpen && onCloseMobile) {
@@ -57,13 +63,65 @@ export default function Sidebar({
     }
   };
 
-  const allNavItems = getNavigation({ user, isOwner: actsAsOwner, isAdmin, isDeputy });
+  const searchContext = useSearchContext();
+  const allNavItems = searchContext.navItems;
   // "Yuklab olish" bo‘lim emas — u asosiy menyudan chiqarilib, pastki burchakdagi amallar blokiga joylanadi
   const navItems = allNavItems.filter((item) => item.to !== '/download');
 
+  // The search finds sections by name and keyword in any spelling (Cyrillic, o‘/o, x/h), and
+  // below them the cards, tabs, settings and actions inside the platform and the shop's records.
+  const settledQuery = useDeferredValue(filterQuery);
   const filteredItems = navItems.filter((item) =>
-    [item.label, item.keywords].join(' ').toLowerCase().includes(filterQuery.toLowerCase())
+    !filterQuery.trim() ||
+    scorePlace(filterQuery, { title: item.label, keywords: item.keywords }) > 0 ||
+    [item.label, item.keywords].join(' ').toLowerCase().includes(filterQuery.trim().toLowerCase())
   );
+  const places = usePlaceResults(normalizeSearchText(settledQuery).length >= 2 ? settledQuery : '', searchContext, 8);
+  const records = useRecordResults(settledQuery);
+  const iconOf = (path) => allNavItems.find((item) => item.to === path)?.icon;
+  const finishSearch = () => {
+    setFilterQuery('');
+    handleNavClick();
+  };
+
+  // Ctrl+K (⌘K) puts the cursor in the search box; a folded menu opens first.
+  useEffect(() => {
+    const keydown = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return;
+      if (drawer && !mobileOpen) return;
+      event.preventDefault();
+      if (isCollapsed && !mobileOpen && onToggleCollapse) onToggleCollapse();
+      setFocusSearch((value) => value + 1);
+    };
+    document.addEventListener('keydown', keydown);
+    return () => document.removeEventListener('keydown', keydown);
+  }, [drawer, mobileOpen, isCollapsed, onToggleCollapse]);
+  useEffect(() => {
+    if (focusSearch) searchInput.current?.focus();
+  }, [focusSearch]);
+
+  const resultLinks = () => [...(navList.current?.querySelectorAll('a.item') || [])];
+  const handleSearchKeys = (event) => {
+    if (event.key === 'Escape' && filterQuery) {
+      event.stopPropagation();
+      setFilterQuery('');
+    } else if (event.key === 'Enter' && filterQuery.trim()) {
+      event.preventDefault();
+      resultLinks()[0]?.click();
+    } else if (event.key === 'ArrowDown' && filterQuery.trim()) {
+      event.preventDefault();
+      resultLinks()[0]?.focus();
+    }
+  };
+  const handleResultKeys = (event) => {
+    if (!filterQuery.trim() || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+    const links = resultLinks();
+    const at = links.indexOf(document.activeElement);
+    if (at < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowUp' && at === 0) searchInput.current?.focus();
+    else links[Math.max(0, Math.min(links.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+  };
 
   // Sections the person folded stay folded on this device. Every link stays in the page,
   // so a folded section only hides its rows.
@@ -247,24 +305,34 @@ export default function Sidebar({
       {!isEffectiveCollapsed && (
         <div className="search">
           <input
-            type="text"
-            placeholder="Bo‘lim qidirish..."
-            aria-label="Bo‘lim qidirish"
+            ref={searchInput}
+            type="search"
+            placeholder={isAdmin || !activeTenant ? 'Bo‘lim yoki sozlama…' : 'Bo‘lim, sozlama, tovar…'}
+            aria-label="Platforma bo‘ylab qidirish"
+            title="Bo‘limlar, kartalar, sozlamalar va yozuvlar (Ctrl + K)"
+            autoComplete="off"
+            enterKeyHint="go"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
+            onKeyDown={handleSearchKeys}
           />
-          <Search size={18} className="search-icon" />
+          {filterQuery ? (
+            <button type="button" className="search-clear" aria-label="Qidiruvni tozalash" onClick={() => { setFilterQuery(''); searchInput.current?.focus(); }}>
+              <X size={15} />
+            </button>
+          ) : <Search size={18} className="search-icon" />}
         </div>
       )}
 
       {/* Nav List with Capsule Pill Highlighting */}
-      <nav>
+      <nav ref={navList} onKeyDown={handleResultKeys} className={searching ? 'is-searching' : undefined}>
         {sections.map((section) => {
           // The section of the open page never folds away: the person always sees where they are.
           const holdsActive = section.items.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
           const folded = !searching && section.label && !holdsActive && foldedGroups.includes(section.id);
           return (
             <div key={section.id} className={`nav-section nav-section-${section.id}${folded ? ' is-folded' : ''}`}>
+              {section.id === 'search' && section.items.length > 0 && <span className="search-group-label">Bo‘limlar</span>}
               {section.label && (isEffectiveCollapsed ? (
                 <span className="nav-section-rule" aria-hidden="true" />
               ) : (
@@ -287,7 +355,7 @@ export default function Sidebar({
                       <NavLink
                         key={item.to}
                         to={item.to}
-                        onClick={handleNavClick}
+                        onClick={searching ? finishSearch : handleNavClick}
                         className={({ isActive }) => `item sidebar-support-widget ${isActive ? 'active' : ''}`}
                         title="Yordam markazi — savolingiz bo‘lsa, yozing"
                       >
@@ -308,7 +376,7 @@ export default function Sidebar({
                       key={item.to}
                       to={item.to}
                       end={item.to === '/dashboard' || item.to === '/inventory' || item.to === '/catalog'}
-                      onClick={handleNavClick}
+                      onClick={searching ? finishSearch : handleNavClick}
                       className={({ isActive }) => `item ${isActive ? 'active' : ''}`}
                       title={isEffectiveCollapsed ? item.label : undefined}
                     >
@@ -324,6 +392,15 @@ export default function Sidebar({
             </div>
           );
         })}
+        {searching && (
+          <SidebarSearchResults
+            places={places}
+            records={records}
+            iconOf={iconOf}
+            onOpen={finishSearch}
+            hasSections={filteredItems.length > 0}
+          />
+        )}
       </nav>
 
       {/* Bottom Action Row (Theme Switcher, Notifications, Logout) */}

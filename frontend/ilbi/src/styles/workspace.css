@@ -249,6 +249,10 @@
   background: var(--bg-chip);
   color: var(--text-secondary);
 }
+.workspace-search-item.type-place .workspace-search-item-icon {
+  background: var(--primary-light);
+  color: var(--primary);
+}
 .workspace-search-item-info {
   flex: 1;
   min-width: 0;

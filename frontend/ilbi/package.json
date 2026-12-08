@@ -22,6 +22,7 @@
     "test:document-share": "node tests/documentShare.browser.mjs",
     "test:currency": "node tests/currencySettings.browser.mjs",
     "test:history": "node tests/history.browser.mjs",
+    "test:platform-search": "node tests/platformSearch.browser.mjs",
     "test:my-tenants": "node tests/myTenants.browser.mjs",
     "test:tables": "node tests/tableActions.browser.mjs",
     "test:phone-strips": "node tests/phoneStrips.browser.mjs",

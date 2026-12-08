@@ -106,7 +106,7 @@ export default function ReceiptSettingsPanel({ tenant, value, onChange, onSave, 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
       {/* Settings Form Card */}
-      <div className="glass-card" style={{ padding: 24, display: 'grid', gap: 18, alignContent: 'start' }}>
+      <div className="glass-card" data-search-anchor="services-receipt" style={{ padding: 24, display: 'grid', gap: 18, alignContent: 'start' }}>
         <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
           Chek va soliq sozlamalari
         </h3>
