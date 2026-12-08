@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsPlatformAdmin
 from apps.accounts.models import AuthSession, User
-from apps.accounts.services import auth_sessions, login_throttle
+from apps.accounts.services import account_admin, auth_sessions, login_throttle
 from apps.accounts.services.password_reset_service import invalidate_password_links
 from apps.accounts.services.platform_accounts import log_platform_action, recover_identity, verify_admin
 from apps.core.models import AuditAction, AuditLog
@@ -85,7 +85,11 @@ class PlatformAccountsView(APIView):
 
     @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
-        rows = User.objects.prefetch_related("employments__tenant").order_by("-created_at", "-pk")
+        rows = (
+            User.objects.prefetch_related("employments__tenant")
+            .exclude(phone_number__startswith=account_admin.DELETED_PREFIX)
+            .order_by("-created_at", "-pk")
+        )
         search = request.query_params.get("search", "").strip()[:100]
         if search:
             rows = rows.filter(
@@ -327,3 +331,72 @@ class PlatformOverviewView(APIView):
                 ],
             }
         )
+
+
+class UsernameInput(serializers.Serializer):
+    username = serializers.CharField(max_length=100, trim_whitespace=True)
+    expected_username = serializers.CharField(max_length=100, allow_blank=True, required=False, default="")
+    admin_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    reason = serializers.CharField(min_length=5, max_length=500)
+
+
+class PlatformUsernameView(APIView):
+    """POST /api/v1/platform/accounts/<id>/username/ — give the account a new sign-in name.
+
+    The name must be free (letter case ignored); the person is signed out everywhere
+    and signs in with the new name.
+    """
+
+    permission_classes = [IsPlatformAdmin]
+    throttle_classes = [PlatformWriteThrottle]
+
+    @extend_schema(request=UsernameInput, responses=OpenApiTypes.OBJECT)
+    def post(self, request, pk):
+        serializer = UsernameInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = account_admin.change_username(
+            actor=request.user, user_id=pk, values=serializer.validated_data, request=request
+        )
+        return Response(
+            {**account_data(user), "detail": "Foydalanuvchi nomi o‘zgartirildi. Hisob barcha qurilmalarda qayta kiradi."}
+        )
+
+
+class AccountDeleteInput(serializers.Serializer):
+    confirm_login = serializers.CharField(max_length=40, trim_whitespace=True)
+    admin_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=4096)
+    reason = serializers.CharField(min_length=5, max_length=500)
+
+
+class PlatformAccountDeleteView(APIView):
+    """GET: what deleting the account would do. POST: delete it for good (``account_admin``)."""
+
+    permission_classes = [IsPlatformAdmin]
+    throttle_classes = [PlatformWriteThrottle]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request, pk):
+        user = get_object_or_404(User.objects.exclude(phone_number__startswith=account_admin.DELETED_PREFIX), pk=pk)
+        return Response(account_admin.preview(user))
+
+    @extend_schema(request=AccountDeleteInput, responses=OpenApiTypes.OBJECT)
+    def post(self, request, pk):
+        serializer = AccountDeleteInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = account_admin.delete_account(
+            actor=request.user, user_id=pk, values=serializer.validated_data, request=request
+        )
+        detail = (
+            "Hisob butunlay o‘chirildi."
+            if result["mode"] == "full"
+            else "Hisob o‘chirildi. Do‘kon tarixi to‘g‘ri qolishi uchun ismi bilan bo‘sh yozuv qoldi."
+        )
+        return Response({**result, "detail": detail + " Arxiv nusxasi serverda 30 kun saqlanadi."})
+
+
+class PlatformDeletedAccountsView(APIView):
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        return Response({"results": account_admin.deleted_accounts()})
