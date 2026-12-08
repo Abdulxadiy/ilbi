@@ -33,6 +33,7 @@ import Pagination from '../components/common/Pagination';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useAuth } from '../hooks/useAuth';
+import { useOwnerRights } from '../hooks/useOwnerRights';
 import { useTenant } from '../context/TenantContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
@@ -79,7 +80,8 @@ function savedIntakeItemCount(userId, tenantId) {
 export default function Inventory() {
   const toast = useToast();
   const confirm = useConfirm();
-  const { isOwner, user } = useAuth();
+  const { user } = useAuth();
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const { activeTenant } = useTenant();
   const canViewSupplier = isOwner || activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
 

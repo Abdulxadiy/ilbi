@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, BarChart3, CreditCard, Package, ShoppingCart } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { getNavigation } from '../layout/navigation';
 import { RANGE_PRESETS } from '../../utils/dateRange';
 import { formatNumber } from '../../utils/displayFormat';
@@ -22,8 +23,9 @@ const amount = (value) => Number(value || 0);
  * from the same dashboard answer the cards below use.
  */
 export default function DashboardHero({ kpi, chart, range, loading }) {
-  const { user, isOwner, isAdmin } = useAuth();
-  const allowed = new Set(getNavigation({ user, isOwner, isAdmin }).map((item) => item.to));
+  const { user, isAdmin } = useAuth();
+  const { actsAsOwner, isDeputy } = useOwnerRights();
+  const allowed = new Set(getNavigation({ user, isOwner: actsAsOwner, isAdmin, isDeputy }).map((item) => item.to));
   const actions = ACTIONS.filter((action) => allowed.has(action.to));
   const periodLabel = RANGE_PRESETS.find((preset) => preset.value === range?.preset)?.label || 'Tanlangan davr';
   const cash = amount(kpi.cash_revenue_uzs);

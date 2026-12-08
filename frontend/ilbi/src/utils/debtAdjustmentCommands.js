@@ -4,9 +4,11 @@ import { adjustmentInput, adjustmentQuote, adjustmentReceipt } from './debtAdjus
 import { createAdjustmentJournal, PendingAdjustmentError } from './debtAdjustmentJournal.js';
 export const debtAdjustmentJournal = createAdjustmentJournal();
 const positive = value => Number.isSafeInteger(value) && value > 0;
+// The owner, or the owner's deputy (o‘rinbosar) in that shop; the server checks again.
+export const ownerRightsIn = (user, row) => (user?.role === 'owner' && row?.is_owner === true) || (user?.role === 'staff' && row?.is_deputy === true);
 export function captureAdjustmentSession(user, tenant) {
   const member = user?.tenants?.find(row => row.id === tenant?.id);
-  if (user?.role !== 'owner' || user.terms_accepted !== true || !positive(user.id) || !positive(tenant?.id) || member?.is_owner !== true) throw Error('Mijoz haqqini qaytarish uchun faol do‘kon egasi vakolati talab qilinadi.');
+  if (!ownerRightsIn(user, member) || user.terms_accepted !== true || !positive(user.id) || !positive(tenant?.id)) throw Error('Mijoz haqqini qaytarish uchun faol do‘kon egasi vakolati talab qilinadi.');
   const source = { origin: window.location.origin, actorId: user.id, tenantId: tenant.id }, generation = getAuthenticationGeneration();
   const assertCurrent = () => {
     const selected = sessionStore.getItem('ilbi_active_tenant:' + source.actorId) || localStore.getItem('ilbi_active_tenant:' + source.actorId);
@@ -19,7 +21,7 @@ export function captureAdjustmentSession(user, tenant) {
 }
 function branchAllowed(session, payload) {
   session.assertCurrent();
-  if (session.user.tenants.find(row => row.id === payload.branch_id)?.is_owner !== true) throw Error('Qaytaruvchi do‘konda egasi vakolati talab qilinadi.');
+  if (!ownerRightsIn(session.user, session.user.tenants.find(row => row.id === payload.branch_id))) throw Error('Qaytaruvchi do‘konda egasi vakolati talab qilinadi.');
 }
 const context = (session, customerId, payload) => ({ actorId: session.source.actorId, tenantId: session.source.tenantId, customerId, branchId: payload.branch_id });
 export async function fetchWebAdjustmentQuote(session, customerId, raw) {

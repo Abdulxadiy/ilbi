@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, Search, ChevronDown, Sun, Moon, Bell, BellRing, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { useTenant } from '../../context/TenantContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,7 +29,8 @@ export default function Sidebar({
   mobileOpen = false,
   onCloseMobile,
 }) {
-  const { user, isOwner, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
+  const { actsAsOwner, isDeputy, deputy } = useOwnerRights();
   const { activeTenant } = useTenant();
   const { reminders } = useWorkspace();
   const { isDark, toggleTheme } = useTheme();
@@ -55,7 +57,7 @@ export default function Sidebar({
     }
   };
 
-  const allNavItems = getNavigation({ user, isOwner, isAdmin });
+  const allNavItems = getNavigation({ user, isOwner: actsAsOwner, isAdmin, isDeputy });
   // "Yuklab olish" bo‘lim emas — u asosiy menyudan chiqarilib, pastki burchakdagi amallar blokiga joylanadi
   const navItems = allNavItems.filter((item) => item.to !== '/download');
 
@@ -91,6 +93,8 @@ export default function Sidebar({
       ? 'Do‘kon egasi'
       : user?.role === 'platform_admin'
       ? 'Administrator'
+      : isDeputy
+      ? `O‘rinbosar · ${deputy.ownerName} nomidan`
       : 'Kassir / Xodim';
 
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || 'Foydalanuvchi';

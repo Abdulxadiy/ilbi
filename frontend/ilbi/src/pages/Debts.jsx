@@ -21,7 +21,7 @@ import {
 import { getAuthenticationGeneration, salesApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import CreditRefundModal from '../components/common/CreditRefundModal';
-import { captureAdjustmentSession, pendingWebAdjustment } from '../utils/debtAdjustmentCommands';
+import { captureAdjustmentSession, ownerRightsIn, pendingWebAdjustment } from '../utils/debtAdjustmentCommands';
 import { safeDisplayText } from '../utils/safePresentation';
 import Modal from '../components/common/Modal';
 import ExcelExportButton from '../components/common/ExcelExportButton';
@@ -47,7 +47,8 @@ export default function Debts() {
   const toast = useToast();
   const confirm = useConfirm();
   const canManageCp = activeTenant?.is_owner || activeTenant?.permissions?.includes("sales.manage_counterparty");
-  const canCorrectDebt = user?.role === 'owner' && user.terms_accepted === true && activeTenant?.is_owner === true;
+  // The owner, or the owner's deputy (o‘rinbosar) in this shop.
+  const canCorrectDebt = ownerRightsIn(user, activeTenant) && user.terms_accepted === true;
   const [editingCp, setEditingCp] = useState(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
 

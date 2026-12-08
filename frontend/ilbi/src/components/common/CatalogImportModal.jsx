@@ -1,7 +1,7 @@
 import React from 'react';
 import SpreadsheetImportModal from './SpreadsheetImportModal';
 import { catalogApi } from '../../api/client';
-import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { formatNumber } from '../../utils/displayFormat';
 
 const fieldNames = {
@@ -18,7 +18,8 @@ const columns = [
 ];
 
 export default function CatalogImportModal(props) {
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   return <SpreadsheetImportModal {...props} api={catalogApi} canDownloadTemplate={isOwner}
     title="Excel / CSV fayldan mahsulot yuklash" templateFilename="ilbi-import-shablon.xlsx"
     fieldNames={fieldNames} columns={columns} entityLabel="mahsulot"

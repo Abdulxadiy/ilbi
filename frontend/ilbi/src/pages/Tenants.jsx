@@ -15,6 +15,7 @@ import {
   Building,
   Edit2,
   Mail,
+  Trash2,
 } from 'lucide-react';
 import { tenantApi } from '../api/client';
 import Modal from '../components/common/Modal';
@@ -24,6 +25,8 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { showOwnerInvitationResult } from '../utils/ownerInvitation';
 import { formatDate } from '../utils/displayFormat';
+import TenantPurgeModal from '../components/platform/TenantPurgeModal';
+import DeletedTenantsPanel from '../components/platform/DeletedTenantsPanel';
 
 export default function Tenants() {
   const toast = useToast();
@@ -33,6 +36,9 @@ export default function Tenants() {
   const [creating, setCreating] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [inviteLoadingId, setInviteLoadingId] = useState(null);
+  // Deleting a shop for good: only a paused shop, behind its own confirmation window.
+  const [purgeTarget, setPurgeTarget] = useState(null);
+  const [deletedVersion, setDeletedVersion] = useState(0);
 
   // Edit tenant state
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -492,6 +498,18 @@ export default function Tenants() {
                         )}
                       </button>
 
+                      <button
+                        onClick={() => setPurgeTarget(t)}
+                        disabled={t.is_active}
+                        title={t.is_active ? 'Butunlay o‘chirish uchun avval do‘konni muzlating' : 'Do‘konni barcha ma’lumotlari bilan butunlay o‘chirish'}
+                        aria-label={`${t.name}: butunlay o‘chirish`}
+                        className="btn btn-secondary"
+                        style={{ padding: '6px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5, color: t.is_active ? undefined : 'var(--accent-rose)' }}
+                      >
+                        <Trash2 size={13} />
+                        <span>O‘chirish</span>
+                      </button>
+
                     </div>
                   </td>
                 </tr>
@@ -789,6 +807,19 @@ export default function Tenants() {
         </form>
       </Modal>
 
+      <DeletedTenantsPanel reloadKey={deletedVersion} />
+
+      <TenantPurgeModal
+        key={purgeTarget?.id || 'closed'}
+        tenant={purgeTarget}
+        onClose={() => setPurgeTarget(null)}
+        onDeleted={(result) => {
+          toast.success(result?.detail || `“${purgeTarget?.name}” butunlay o‘chirildi.`);
+          setPurgeTarget(null);
+          setDeletedVersion(version => version + 1);
+          loadTenants();
+        }}
+      />
     </div>
   );
 }

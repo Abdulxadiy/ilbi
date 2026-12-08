@@ -40,7 +40,9 @@ export const NAV_GROUPS = [
   { id: 'help' },
 ];
 
-export function getNavigation({ user, isOwner, isAdmin }) {
+/** `isOwner` is true for the owner and for the owner's deputy (o‘rinbosar) in the open shop;
+ * `isDeputy` keeps the owner's own account pages (their list of shops) for the owner. */
+export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   const userPerms = user?.permissions || [];
   const canAccessDashboard =
     !user ||
@@ -181,7 +183,7 @@ export function getNavigation({ user, isOwner, isAdmin }) {
     ...(isAdmin || isOwner
       ? [
           { to: '/history', group: 'reports', label: 'Tarix', icon: History },
-          ...(isOwner ? [{ to: '/my-tenants', group: 'manage', label: 'Mening do‘konlarim', icon: Store }] : []),
+          ...(isOwner && !isDeputy ? [{ to: '/my-tenants', group: 'manage', label: 'Mening do‘konlarim', icon: Store }] : []),
           {
             to: '/employees', group: 'manage',
             label: 'Xodimlar',

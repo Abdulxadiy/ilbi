@@ -2,7 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { Download, Save, Scale } from 'lucide-react';
 import { cardsApi } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
-import { useAuth } from '../../hooks/useAuth';
+import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { downloadFile } from '../../utils/downloadFile';
 import { parsePrefixes, scaleBarcode } from '../../utils/variantCard';
 import { formatNumber } from '../../utils/displayFormat';
@@ -11,7 +11,8 @@ import { formatNumber } from '../../utils/displayFormat';
 // A weighed product gets its PLU on its product card (Katalog → Karta).
 export default function ScaleSettings() {
   const toast = useToast();
-  const { isOwner } = useAuth();
+  // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
+  const { actsAsOwner: isOwner } = useOwnerRights();
   const prefixId = useId();
   const lengthId = useId();
   const [scale, setScale] = useState(null);

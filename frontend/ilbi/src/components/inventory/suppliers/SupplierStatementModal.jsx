@@ -184,7 +184,8 @@ function StatementBody({ supplier, canPay, onPay, onChanged, refreshKey }) {
   const [result, setResult] = useState({ key: null, statement: null, error: null });
   const [correcting, setCorrecting] = useState(false);
   const [revision, setRevision] = useState(0);
-  const owner = Boolean(activeTenant?.is_owner);
+  // The owner, or the owner's deputy (o‘rinbosar).
+  const owner = Boolean(activeTenant?.is_owner || activeTenant?.is_deputy);
   const params = { date_from: dateFrom, date_to: dateTo };
   const requestKey = JSON.stringify([supplier.id, dateFrom, dateTo, revision, refreshKey]);
 

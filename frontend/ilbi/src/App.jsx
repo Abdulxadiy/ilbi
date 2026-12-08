@@ -2,7 +2,8 @@ import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { useAuth } from './hooks/useAuth';
-import { TenantProvider } from './context/TenantContext';
+import { useOwnerRights } from './hooks/useOwnerRights';
+import { TenantProvider, useTenant } from './context/TenantContext';
 import { ToastProvider } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -63,8 +64,14 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-function RoleProtectedRoute({ children, allowedRoles, allowedPermission }) {
+function RoleProtectedRoute({ children, allowedRoles, allowedPermission, allowDeputy = false }) {
   const { role, isAuthenticated, user, loading, sessionError } = useAuth();
+  // The owner's deputy (o‘rinbosar) opens the owner's pages of the shop they stand in for. Until
+  // the open shop is known (the first render after sign-in), any shop they stand in for counts;
+  // the server still answers each request for the shop the request names.
+  const { isDeputy } = useOwnerRights();
+  const { activeTenant, tenants } = useTenant();
+  const deputyHere = isDeputy || (!activeTenant && role === 'staff' && tenants.some(row => row.is_deputy === true));
   if (loading) return <AppLoadingScreen message="Xavfsiz sessiya tekshirilmoqda..." />;
   if (sessionError) return <SessionRecovery />;
   if (!isAuthenticated) {
@@ -73,7 +80,7 @@ function RoleProtectedRoute({ children, allowedRoles, allowedPermission }) {
   if (user && user.terms_accepted === false) {
     return <Navigate to="/accept-terms" replace />;
   }
-  if (!allowedRoles.includes(role) && !(allowedPermission && (user?.permissions || []).includes(allowedPermission))) {
+  if (!allowedRoles.includes(role) && !(allowDeputy && deputyHere) && !(allowedPermission && (user?.permissions || []).includes(allowedPermission))) {
     return <Navigate to="/dashboard" replace />;
   }
   return children;
@@ -173,7 +180,7 @@ export default function App() {
                   <Route path="b2b" element={<ShopRoute><B2BTransactions /></ShopRoute>} />
                   <Route path="shifts" element={<ShopRoute><Shifts /></ShopRoute>} />
                   <Route path="reports" element={<ShopRoute><Reports /></ShopRoute>} />
-                  <Route path="history" element={<RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}><History /></RoleProtectedRoute>} />
+                  <Route path="history" element={<RoleProtectedRoute allowedRoles={['owner', 'platform_admin']} allowDeputy><History /></RoleProtectedRoute>} />
                   <Route
                     path="tenants"
                     element={
@@ -201,7 +208,7 @@ export default function App() {
                   <Route
                     path="employees"
                     element={
-                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}>
+                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']} allowDeputy>
                         <Employees />
                       </RoleProtectedRoute>
                     }
@@ -209,7 +216,7 @@ export default function App() {
                   <Route
                     path="services"
                     element={
-                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']} allowedPermission="tenants.manage_settings">
+                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']} allowedPermission="tenants.manage_settings" allowDeputy>
                         <Services />
                       </RoleProtectedRoute>
                     }
@@ -217,7 +224,7 @@ export default function App() {
                   <Route
                     path="audit"
                     element={
-                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']}>
+                      <RoleProtectedRoute allowedRoles={['owner', 'platform_admin']} allowDeputy>
                         <Audit />
                       </RoleProtectedRoute>
                     }
