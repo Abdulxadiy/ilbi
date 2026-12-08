@@ -117,6 +117,8 @@ class MobileDownloadsTests(unittest.TestCase):
         self.assertIn('rm -f "$RUNNER_TEMP/ilbi-android.p12"', workflow)
         self.assertIn("if: always()", workflow)
         self.assertIn("group: ilbi-production", workflow)
+        # Deploy secrets and variables live in the production environment (as in deploy.yml).
+        self.assertEqual(workflow.count("environment: production"), 3)
         self.assertIn("--prune", workflow)
         self.assertIn("bash ops/check_deploy_target.sh", workflow)
         self.assertNotRegex(workflow, r"echo[^\n]*\$KEYSTORE")

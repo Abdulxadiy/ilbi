@@ -1,8 +1,10 @@
 name: Android APK
 # Builds the signed Android app after a successful production deploy, but only when the
 # phone version in mobile-app/app.json is not live yet, then publishes it on ilbi.uz.
-# Needs the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD
-# (key alias "ilbi"); without them the run only warns and builds nothing.
+# Needs the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias "ilbi"),
+# as repository or production-environment secrets; without them the run only warns and
+# builds nothing. Every job uses the production environment, like deploy.yml, so the
+# deploy SSH secrets and variables that live there are available.
 on:
   workflow_run:
     workflows: [Deploy production]
@@ -20,6 +22,7 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
+    environment: production
     outputs:
       build: ${{ steps.plan.outputs.build }}
       sha: ${{ steps.plan.outputs.sha }}
@@ -54,6 +57,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 90
     defaults: { run: { working-directory: mobile-app } }
     steps:
@@ -99,6 +103,7 @@ jobs:
   publish:
     needs: [plan, build]
     runs-on: ubuntu-latest
+    environment: production
     # Shares the production lock with deploys, only for the short publishing step.
     concurrency:
       group: ilbi-production
