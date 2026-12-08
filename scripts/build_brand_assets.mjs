@@ -6,9 +6,9 @@ import { paths, glyphs } from '../frontend/ilbi/src/components/common/ilbi/logo.
 const root = new URL('../', import.meta.url);
 const target = new URL('frontend/ilbi/public/brand/', root);
 await mkdir(target, { recursive: true });
-const definitions = `<defs><linearGradient id="blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse"><stop stop-color="#0095ff"/><stop offset=".43" stop-color="#006bff"/><stop offset="1" stop-color="#0049ff"/></linearGradient><clipPath id="ribbon"><path d="${paths.ribbon}"/></clipPath></defs>`;
-const mark = (mono = false) => `<g fill="${mono ? '#000' : '#141820'}"><path d="${paths.dot}"/><path d="${paths.stem}"/><path d="${paths.bowl}"/></g><path d="${paths.ribbon}" fill="${mono ? '#000' : 'url(#blue)'}"/>${mono ? '' : `<path d="${paths.ribbonFace}" fill="#006bff" clip-path="url(#ribbon)"/>`}<path d="${paths.ribbonTurn}" fill="${mono ? '#000' : '#0055ff'}"/>`;
-const word = (mono = false) => glyphs.map(g => `<path d="${g.d}" transform="translate(${g.x} 0)" fill-rule="evenodd" fill="${mono ? '#000' : g.blue ? '#006bff' : '#141820'}"/>`).join('');
+const definitions = `<defs><linearGradient id="blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse"><stop stop-color="#c77dff"/><stop offset=".43" stop-color="#8e3beb"/><stop offset="1" stop-color="#5a189a"/></linearGradient><clipPath id="ribbon"><path d="${paths.ribbon}"/></clipPath></defs>`;
+const mark = (mono = false) => `<g fill="${mono ? '#000' : '#141820'}"><path d="${paths.dot}"/><path d="${paths.stem}"/><path d="${paths.bowl}"/></g><path d="${paths.ribbon}" fill="${mono ? '#000' : 'url(#blue)'}"/>${mono ? '' : `<path d="${paths.ribbonFace}" fill="#8e3beb" clip-path="url(#ribbon)"/>`}<path d="${paths.ribbonTurn}" fill="${mono ? '#000' : '#7425c9'}"/>`;
+const word = (mono = false) => glyphs.map(g => `<path d="${g.d}" transform="translate(${g.x} 0)" fill-rule="evenodd" fill="${mono ? '#000' : g.blue ? '#8e3beb' : '#141820'}"/>`).join('');
 const svg = (viewBox, content) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" role="img" aria-label="ilbi.uz">${definitions}${content}</svg>\n`;
 const horizontal = svg('0 0 610 280', mark() + `<g transform="translate(310 103)">${word()}</g>`);
 await writeFile(new URL('ilbi-logo.svg', target), horizontal);

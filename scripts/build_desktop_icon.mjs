@@ -7,15 +7,15 @@ import { launchBrowser } from '../frontend/ilbi/tests/browser/chrome.mjs';
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
   <linearGradient id="tile" x1="0" y1="0" x2="0.7" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f5f7fb"/></linearGradient>
-  <linearGradient id="blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse"><stop stop-color="#0095ff"/><stop offset=".43" stop-color="#006bff"/><stop offset="1" stop-color="#0049ff"/></linearGradient>
+  <linearGradient id="blue" x1="90" y1="5" x2="165" y2="266" gradientUnits="userSpaceOnUse"><stop stop-color="#c77dff"/><stop offset=".43" stop-color="#8e3beb"/><stop offset="1" stop-color="#5a189a"/></linearGradient>
   <clipPath id="ribbon"><path d="${paths.ribbon}"/></clipPath>
 </defs>
 <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#tile)" stroke="#dce3ed" stroke-width="2"/>
 <g transform="translate(57.23 59.38) scale(1.43)">
   <g fill="#141820"><path d="${paths.dot}"/><path d="${paths.stem}"/><path d="${paths.bowl}"/></g>
   <path d="${paths.ribbon}" fill="url(#blue)"/>
-  <path d="${paths.ribbonFace}" fill="#006bff" clip-path="url(#ribbon)"/>
-  <path d="${paths.ribbonTurn}" fill="#0055ff"/>
+  <path d="${paths.ribbonFace}" fill="#8e3beb" clip-path="url(#ribbon)"/>
+  <path d="${paths.ribbonTurn}" fill="#7425c9"/>
 </g></svg>\n`;
 const root = new URL('../', import.meta.url);
 await writeFile(new URL('frontend/ilbi/public/brand/ilbi-desktop.svg', root), svg);

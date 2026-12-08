@@ -467,7 +467,7 @@ def send_password_reset_email(
                   <!-- Primary Action Button -->
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 28px 0;">
                     <tr>
-                      <td align="center" style="background-color: #006bff; border-radius: 10px;">
+                      <td align="center" style="background-color: #8e3beb; border-radius: 10px;">
                         <a href="{reset_url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 14.5px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 10px; letter-spacing: -0.01em;">
                           {button_text}
                         </a>
