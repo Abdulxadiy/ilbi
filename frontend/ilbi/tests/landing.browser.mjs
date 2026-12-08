@@ -240,6 +240,12 @@ try {
         ),
         "index, follow",
       );
+      assert.equal(
+        await browser.evaluate(
+          "document.querySelector('link[rel=canonical]')?.href",
+        ),
+        "https://ilbi.uz/",
+      );
     },
   );
   await check(
@@ -534,6 +540,10 @@ try {
           "document.querySelector('meta[name=robots]').content",
         ),
         "noindex, nofollow",
+      );
+      assert.equal(
+        await browser.evaluate("document.querySelector('link[rel=canonical]')"),
+        null,
       );
       await click('a[aria-label="ILBI bosh sahifaga qaytish"]');
       await wait("document.querySelector('.ilbi-landing')");

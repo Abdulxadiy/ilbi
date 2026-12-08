@@ -16,7 +16,41 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>ILBI — Har bir savdo. Bir butun manzara.</title>
+    <title>ILBI — do‘kon uchun kassa va ombor dasturi</title>
+    <!-- Search engines read the site name and logo from this data block. It is data, not a
+         script: browsers never run it, so the Content-Security-Policy is not involved. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://ilbi.uz/#website",
+            "name": "ILBI",
+            "alternateName": "ilbi.uz",
+            "url": "https://ilbi.uz/",
+            "inLanguage": "uz"
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://ilbi.uz/#organization",
+            "name": "ILBI",
+            "url": "https://ilbi.uz/",
+            "logo": "https://ilbi.uz/brand/ilbi-icon-512.png"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "ILBI",
+            "url": "https://ilbi.uz/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Windows, Linux, Android",
+            "inLanguage": "uz",
+            "description": "Do‘kon uchun savdo va boshqaruv platformasi: kassa, ombor, nasiya, mijozlar, jamoa va hisobotlar bir joyda.",
+            "publisher": { "@id": "https://ilbi.uz/#organization" }
+          }
+        ]
+      }
+    </script>
     <!-- No inline scripts: the production Content-Security-Policy allows only files of this site. -->
     <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/src/components/common/IlbiLoader.css" />

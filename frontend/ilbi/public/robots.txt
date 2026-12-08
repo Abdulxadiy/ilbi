@@ -7,5 +7,7 @@ Allow: /assets/
 Allow: /brand/
 Allow: /fonts/
 Allow: /favicon.svg
+Allow: /theme-init.js$
+Allow: /downloads/releases.json$
 
 Sitemap: https://ilbi.uz/sitemap.xml
