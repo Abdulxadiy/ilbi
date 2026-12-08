@@ -12,7 +12,7 @@ import { radius, spacing, typography } from '../theme/tokens';
 
 
 export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigation }) => {
-  const { colors, isDark, mode, setMode } = useTheme();
+  const { colors, mode, setMode } = useTheme();
   const appNavigation = useAppNavigation();
   const { user, activeTenant, logout } = useAuth();
 
@@ -161,7 +161,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
             onPress={() => setMode('light')}
             style={[
               styles.themeSegmentBtn,
-              mode === 'light' && { backgroundColor: isDark ? '#262626' : '#FFFFFF', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
+              mode === 'light' && { backgroundColor: colors.surface, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
             ]}
           >
             <Sun size={15} color={mode === 'light' ? colors.text : colors.textMuted} />
@@ -180,7 +180,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
             onPress={() => setMode('dark')}
             style={[
               styles.themeSegmentBtn,
-              mode === 'dark' && { backgroundColor: isDark ? '#262626' : '#FFFFFF', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
+              mode === 'dark' && { backgroundColor: colors.surface, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
             ]}
           >
             <Moon size={15} color={mode === 'dark' ? colors.text : colors.textMuted} />

@@ -123,21 +123,21 @@ export const CatalogScreen: React.FC = () => {
               style={[
                 styles.chip,
                 {
-                  backgroundColor: categoryId ? (isDark ? '#262626' : '#0B0909') : colors.surface,
-                  borderColor: categoryId ? (isDark ? '#3E3E3E' : '#0B0909') : colors.border,
+                  backgroundColor: categoryId ? colors.primaryActionBg : colors.surface,
+                  borderColor: categoryId ? colors.primaryActionBg : colors.border,
                 },
               ]}
             >
-              <FolderTree size={14} color={categoryId ? '#FFFFFF' : colors.textSecondary} />
+              <FolderTree size={14} color={categoryId ? colors.primaryActionText : colors.textSecondary} />
               <Text
                 style={[
                   styles.chipText,
-                  { color: categoryId ? '#FFFFFF' : colors.text, fontWeight: categoryId ? '600' : '500' },
+                  { color: categoryId ? colors.primaryActionText : colors.text, fontWeight: categoryId ? '600' : '500' },
                 ]}
               >
                 {categoryId ? (params.categoryName || 'Kategoriya') + ': filtrni tozalash' : 'Kategoriyalar'}
               </Text>
-              {categoryId ? <X size={12} color="#FFFFFF" /> : null}
+              {categoryId ? <X size={12} color={colors.primaryActionText} /> : null}
             </TouchableOpacity>
           ) : null}
 
@@ -148,16 +148,16 @@ export const CatalogScreen: React.FC = () => {
             style={[
               styles.chip,
               {
-                backgroundColor: exactBarcode ? (isDark ? '#262626' : '#0B0909') : colors.surface,
-                borderColor: exactBarcode ? (isDark ? '#3E3E3E' : '#0B0909') : colors.border,
+                backgroundColor: exactBarcode ? colors.primaryActionBg : colors.surface,
+                borderColor: exactBarcode ? colors.primaryActionBg : colors.border,
               },
             ]}
           >
-            <Barcode size={14} color={exactBarcode ? '#FFFFFF' : colors.textSecondary} />
+            <Barcode size={14} color={exactBarcode ? colors.primaryActionText : colors.textSecondary} />
             <Text
               style={[
                 styles.chipText,
-                { color: exactBarcode ? '#FFFFFF' : colors.text, fontWeight: exactBarcode ? '600' : '500' },
+                { color: exactBarcode ? colors.primaryActionText : colors.text, fontWeight: exactBarcode ? '600' : '500' },
               ]}
             >
               {exactBarcode ? "Aniq shtrix-kod: yoqilgan" : "Aniq shtrix-kod bo‘yicha"}

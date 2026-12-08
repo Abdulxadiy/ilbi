@@ -52,14 +52,14 @@ export const SyncBanner: React.FC<SyncBannerProps> = ({ isOffline = false, onSyn
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? '#1C1917' : '#F5F4F0',
+          backgroundColor: colors.surfaceSecondary,
           borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
         },
       ]}
     >
       <View style={styles.leftRow}>
         <View style={styles.iconCircle}>
-          <CloudOff size={16} color={isDark ? '#F5F5F4' : '#1C1917'} />
+          <CloudOff size={16} color={colors.text} />
         </View>
         <View style={styles.textContainer}>
           <Text style={[styles.title, { color: colors.text }]}>
