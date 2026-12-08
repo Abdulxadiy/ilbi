@@ -313,7 +313,7 @@ try {
       );
       assert.equal(
         await browser.evaluate(
-          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.classList.contains('is-visible')&&getComputedStyle(e).opacity==='1')",
+          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.hasAttribute('data-shown')&&getComputedStyle(e).opacity==='1')",
         ),
         true,
         "Every block is readable without motion",
@@ -341,6 +341,14 @@ try {
           `document.querySelectorAll('${tabs}')[2].getAttribute('aria-selected')`,
         ),
         "true",
+      );
+      // Choosing a step re-renders the block's classes; it must stay shown (it used to vanish).
+      await delay(900);
+      assert.deepEqual(
+        await browser.evaluate(
+          "(()=>{const f=document.querySelector('.lp-flow');return {manual:f.classList.contains('is-manual'),shown:f.hasAttribute('data-shown'),opacity:getComputedStyle(f).opacity};})()",
+        ),
+        { manual: true, shown: true, opacity: "1" },
       );
       assert.equal(
         await browser.evaluate(
@@ -480,7 +488,7 @@ try {
           await delay(70);
         }
         await wait(
-          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.classList.contains('is-visible'))",
+          "[...document.querySelectorAll('[data-reveal]')].every(e=>e.hasAttribute('data-shown'))",
         );
         await scroll("#imkoniyatlar");
         await delay(1200);

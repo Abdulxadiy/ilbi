@@ -76,6 +76,53 @@ class MobileDownloadsTests(unittest.TestCase):
         _, staged = self.stage(buildNumber="2")
         activator.activate(self.output, staged, self.commit)
 
+    def test_a_new_key_needs_the_exact_old_key_named_and_old_apks_can_be_pruned(self):
+        _, staged = self.stage()
+        activator.activate(self.output, staged, self.commit)
+        old_folder = self.output / "mobile" / self.commit
+        before = (self.output / "releases.json").read_bytes()
+        self.commit = "c" * 40
+        _, staged = self.stage(buildNumber="2", signerSha256="d" * 64)
+        for wrong in [None, "e" * 64, "not-a-digest"]:
+            with self.assertRaises(ValueError):
+                activator.activate(self.output, staged, self.commit, wrong)
+        self.assertEqual((self.output / "releases.json").read_bytes(), before)
+        result = activator.activate(self.output, staged, self.commit, "b" * 64)
+        self.assertTrue(result["signerReplaced"])
+        self.assertEqual(json.loads((self.output / "releases.json").read_text())["mobile"]["android"]["signerSha256"], "d" * 64)
+        # Something that is not an APK folder stays; the old APK folder goes; the live one stays.
+        stray = self.output / "mobile" / ("f" * 40)
+        stray.mkdir()
+        (stray / "notes.txt").write_text("keep")
+        self.assertEqual(activator.prune(self.output, self.commit), ["a" * 40])
+        self.assertFalse(old_folder.exists())
+        self.assertTrue((self.output / "mobile" / self.commit).is_dir())
+        self.assertTrue(stray.is_dir())
+        # Once replaced, the old key cannot come back.
+        self.commit = "9" * 40
+        _, staged = self.stage(buildNumber="3", signerSha256="b" * 64)
+        with self.assertRaises(ValueError):
+            activator.activate(self.output, staged, self.commit, "b" * 64)
+
+    def test_the_pinned_record_names_the_key_it_replaced(self):
+        record = json.loads((ROOT / "mobile-app/android-signing-public.json").read_text())
+        self.assertRegex(record["signerSha256"], r"^[a-f0-9]{64}$")
+        self.assertRegex(record["replaces"]["signerSha256"], r"^[a-f0-9]{64}$")
+        self.assertNotEqual(record["signerSha256"], record["replaces"]["signerSha256"])
+
+    def test_android_workflow_builds_only_with_the_pinned_key_and_cleans_up(self):
+        workflow = (ROOT / ".github/workflows/mobile-android.yml").read_text(encoding="utf-8")
+        self.assertIn("workflows: [Deploy production]", workflow)
+        self.assertIn("scripts/build_apk.py", workflow)  # refuses any key but the pinned one
+        self.assertIn('rm -f "$RUNNER_TEMP/ilbi-android.p12"', workflow)
+        self.assertIn("if: always()", workflow)
+        self.assertIn("group: ilbi-production", workflow)
+        # Deploy secrets and variables live in the production environment (as in deploy.yml).
+        self.assertEqual(workflow.count("environment: production"), 3)
+        self.assertIn("--prune", workflow)
+        self.assertIn("bash ops/check_deploy_target.sh", workflow)
+        self.assertNotRegex(workflow, r"echo[^\n]*\$KEYSTORE")
+
     def test_debug_and_foreign_signatures_are_rejected_before_export(self):
         config = {"expo": {"version": "1.0.0", "android": {"versionCode": 1}}}
         badging = "package: name='uz.ilbi.mobile' versionCode='1' versionName='1.0.0'\n"

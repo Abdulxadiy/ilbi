@@ -1,5 +1,10 @@
 {
   "schema": 1,
   "applicationId": "uz.ilbi.mobile",
-  "signerSha256": "09fc04394dfd3d8e63abe97a0b71f066ced06a90cd7e94773705f1efae2cd756"
+  "signerSha256": "c4d27cc365c16e0a30a5c91f5fcd8068ccc17681bd936a2c974f01a73aed58ed",
+  "replaces": {
+    "signerSha256": "09fc04394dfd3d8e63abe97a0b71f066ced06a90cd7e94773705f1efae2cd756",
+    "date": "2026-12-08",
+    "reason": "The first key was lost with the owner's old computer; the owner chose a new key. Phones with the old app remove it once and install the new one."
+  }
 }

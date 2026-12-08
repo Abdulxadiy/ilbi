@@ -1301,7 +1301,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   transition-delay: calc(var(--i, 0) * 80ms);
 }
 
-[data-reveal].is-visible {
+[data-reveal][data-shown] {
   opacity: 1;
   transform: none;
 }
@@ -1332,7 +1332,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
     box-shadow 0.3s;
 }
 
-.lp-bento-card.is-visible:hover {
+.lp-bento-card[data-shown]:hover {
   border-color: var(--lp-tint-2);
   box-shadow: var(--lp-shadow-lg);
   transform: translateY(-4px);
@@ -1422,7 +1422,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   opacity: 0;
 }
 
-.is-visible .lp-laser {
+[data-shown] .lp-laser {
   animation: lp-laser 3.2s ease-in-out infinite;
 }
 
@@ -1455,7 +1455,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   box-shadow: var(--lp-shadow-sm);
 }
 
-.is-visible .lp-scan-result {
+[data-shown] .lp-scan-result {
   animation: lp-result 3.2s var(--lp-ease) infinite;
 }
 
@@ -1565,7 +1565,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   background: var(--lp-primary);
 }
 
-.is-visible .lp-stock i::after {
+[data-shown] .lp-stock i::after {
   animation: lp-fill 1.4s var(--lp-ease) 0.3s both;
 }
 
@@ -1582,7 +1582,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   color: var(--lp-warn);
 }
 
-.is-visible .lp-stock .is-low i {
+[data-shown] .lp-stock .is-low i {
   animation: lp-warn-pulse 2s ease-in-out 1.6s infinite;
 }
 
@@ -1655,7 +1655,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   white-space: nowrap;
 }
 
-.is-visible .lp-debts em {
+[data-shown] .lp-debts em {
   animation: lp-stamp 4s var(--lp-ease) 0.8s infinite;
 }
 
@@ -1739,11 +1739,11 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   stroke-dashoffset: 0;
 }
 
-.is-visible .lp-chart-line {
+[data-shown] .lp-chart-line {
   animation: lp-draw 2s var(--lp-ease) 0.3s both;
 }
 
-.is-visible .lp-chart-area {
+[data-shown] .lp-chart-area {
   animation: lp-fade 1.2s ease 1s both;
 }
 
@@ -1811,11 +1811,11 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   transform: translateX(15px);
 }
 
-.is-visible .lp-roles i.lp-late {
+[data-shown] .lp-roles i.lp-late {
   animation: lp-toggle-bg 4s ease infinite;
 }
 
-.is-visible .lp-roles i.lp-late::after {
+[data-shown] .lp-roles i.lp-late::after {
   animation: lp-toggle 4s var(--lp-ease) infinite;
 }
 
@@ -1903,11 +1903,11 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   box-shadow: 0 8px 20px -6px rgba(224, 33, 95, 0.6);
 }
 
-.is-visible .lp-tag {
+[data-shown] .lp-tag {
   animation: lp-swing 4s ease-in-out infinite;
 }
 
-.is-visible .lp-tag em {
+[data-shown] .lp-tag em {
   animation: lp-badge 4s var(--lp-ease) infinite;
 }
 
@@ -1979,7 +1979,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   background: repeating-linear-gradient(90deg, #1c1830 0 2px, transparent 2px 4px, #1c1830 4px 5px, transparent 5px 7px, #1c1830 7px 10px, transparent 10px 12px);
 }
 
-.is-visible .lp-label {
+[data-shown] .lp-label {
   animation: lp-print 4.2s var(--lp-ease) infinite;
 }
 
@@ -2062,12 +2062,12 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   font-weight: 800;
 }
 
-.is-visible .lp-typing {
+[data-shown] .lp-typing {
   display: inline-flex;
   animation: lp-typing-box 5s ease infinite;
 }
 
-.is-visible .lp-bubble {
+[data-shown] .lp-bubble {
   animation: lp-bubble 5s var(--lp-ease) infinite;
 }
 
@@ -2411,7 +2411,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
     box-shadow 0.3s;
 }
 
-.lp-device.is-visible:hover {
+.lp-device[data-shown]:hover {
   box-shadow: var(--lp-shadow-lg);
   transform: translateY(-4px);
   transition-delay: 0s;
@@ -2439,7 +2439,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   opacity: 0;
 }
 
-.is-visible .lp-device-icon::after {
+[data-shown] .lp-device-icon::after {
   animation: lp-ring 2.8s ease-out infinite;
   animation-delay: calc(var(--i, 0) * 0.9s);
 }
@@ -2560,7 +2560,7 @@ html:has(.ilbi-landing .lp-dialog[open]) {
     background-color 0.3s;
 }
 
-.lp-security-item.is-visible:hover {
+.lp-security-item[data-shown]:hover {
   border-color: rgba(217, 190, 255, 0.45);
   background: rgba(255, 255, 255, 0.08);
   transform: translateY(-4px);
@@ -2733,23 +2733,23 @@ html:has(.ilbi-landing .lp-dialog[open]) {
   transform-box: fill-box;
 }
 
-.lp-final-section.is-visible .lp-mark-dot {
+.lp-final-section[data-shown] .lp-mark-dot {
   animation: lp-mark-drop 0.7s var(--lp-ease) 0.2s both;
 }
 
-.lp-final-section.is-visible .lp-mark-stem {
+.lp-final-section[data-shown] .lp-mark-stem {
   animation: lp-mark-rise 0.7s var(--lp-ease) 0.35s both;
 }
 
-.lp-final-section.is-visible .lp-mark-bowl {
+.lp-final-section[data-shown] .lp-mark-bowl {
   animation: lp-mark-grow 0.8s var(--lp-ease) 0.5s both;
 }
 
-.lp-final-section.is-visible .lp-mark-ribbon {
+.lp-final-section[data-shown] .lp-mark-ribbon {
   animation: lp-mark-wipe 0.9s var(--lp-ease) 0.75s both;
 }
 
-.lp-final-section.is-visible .lp-mark-shine {
+.lp-final-section[data-shown] .lp-mark-shine {
   animation: lp-mark-shine 5s ease-in-out 1.8s infinite;
 }
 
