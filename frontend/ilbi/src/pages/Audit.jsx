@@ -102,8 +102,8 @@ export default function Audit() {
           display: 'flex',
           alignItems: 'center',
           gap: 14,
-          background: 'rgba(99, 102, 241, 0.08)',
-          border: '1px solid rgba(99, 102, 241, 0.2)',
+          background: 'rgba(180, 129, 231, 0.08)',
+          border: '1px solid rgba(180, 129, 231, 0.2)',
         }}
       >
         <ShieldCheck size={26} color="var(--primary)" />

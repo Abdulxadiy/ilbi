@@ -1,7 +1,34 @@
 /* ==========================================================================
-   ILBI DESIGN SYSTEM — Warm Bone / Inverse Graphite
+   ILBI DESIGN SYSTEM — Ametist (light) / Ametist night (dark)
    Sampled & Enhanced from Files/sidebar-tutorial architecture
    ========================================================================== */
+
+/* Manrope (SIL OFL 1.1, public/fonts/OFL-Manrope.txt), served from this site so the desktop app works offline. */
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/manrope-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/manrope-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/manrope-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 
 /* --------------------------------------------------------------------------
    Theme Variables
@@ -29,41 +56,44 @@
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-full: 9999px;
+  --font-sans: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Manrope', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, 'Courier New', monospace;
 }
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F0EFEB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  /* Inverse of light: graphite surfaces, bone-white controls, blue ILBI identity. */
-  --bg-app: #0B0909;
-  --bg-sidebar: #141212;
-  --bg-surface: #1A1818;
-  --bg-card: #171515;
-  --bg-card-hover: #222020;
-  --bg-input: #100E0E;
-  --bg-chip: #252222;
-  --bg-chip-hover: #302C2C;
-  --bg-modal: #191717;
-  --border-subtle: rgba(240, 239, 235, 0.08);
-  --border-card: rgba(240, 239, 235, 0.12);
-  --border-modal: rgba(240, 239, 235, 0.16);
-  --border-hover: rgba(240, 239, 235, 0.25);
-  --border-focus: #F0EFEB;
-  --dialog-backdrop: rgba(11, 9, 9, 0.85);
-  --primary: #F0EFEB;
-  --primary-rgb: 240, 239, 235;
-  --on-primary-rgb: 11, 9, 9;
-  --primary-hover: #DAD9D2;
-  --primary-light: rgba(240, 239, 235, 0.08);
-  --primary-glow: 0 0 20px rgba(240, 239, 235, 0.08);
-  --primary-foreground: #0B0909;
-  --text-on-primary: #0B0909;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F2EEF8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* Ametist night: deep violet-graphite surfaces, lavender controls with dark text. */
+  --bg-app: #100D17;
+  --bg-sidebar: #17131F;
+  --bg-surface: #1C1726;
+  --bg-card: #18141F;
+  --bg-card-hover: #221C2E;
+  --bg-input: #130F1A;
+  --bg-chip: #261F33;
+  --bg-chip-hover: #302840;
+  --bg-modal: #1A1624;
+  --border-subtle: rgba(236, 230, 250, 0.08);
+  --border-card: rgba(236, 230, 250, 0.12);
+  --border-modal: rgba(236, 230, 250, 0.16);
+  --border-hover: rgba(236, 230, 250, 0.26);
+  --border-focus: #C9A2FF;
+  --dialog-backdrop: rgba(16, 13, 23, 0.85);
+  --primary: #C29BFF;
+  --primary-rgb: 194, 155, 255;
+  --on-primary-rgb: 20, 14, 31;
+  --primary-hover: #D3B5FF;
+  --primary-light: rgba(194, 155, 255, 0.12);
+  --primary-glow: 0 0 20px rgba(194, 155, 255, 0.18);
+  --primary-foreground: #140E1F;
+  --text-on-primary: #140E1F;
   --accent-emerald: #10b981;
   --accent-cyan: #22d3ee;
   --accent-amber: #fbbf24;
   --accent-rose: #fb7185;
-  --accent-purple: #c084fc;
+  --accent-purple: #C9A2FF;
   --warning-rgb: 251, 191, 36;
   --success-rgb: 16, 185, 129;
   --danger-rgb: 251, 113, 133;
@@ -74,57 +104,57 @@
   --on-info: #052830;
   --chart-revenue: #34d399;
   --chart-cost: #fb7185;
-  --chart-profit: #60a5fa;
+  --chart-profit: #B98BFF;
   --chart-debt: #fbbf24;
-  --text-primary: #F0EFEB;
-  --text-secondary: #B8B2B2;
-  --text-muted: #A19A9A;
-  --text-inverse: #0B0909;
+  --text-primary: #F2EEF8;
+  --text-secondary: #BDB5CC;
+  --text-muted: #A39BB4;
+  --text-inverse: #100D17;
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 10px 30px -4px rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 20px 50px -10px rgba(0, 0, 0, 0.75);
-  --chart-tooltip-bg: #191717;
-  --chart-tooltip-border: rgba(240, 239, 235, 0.12);
+  --chart-tooltip-bg: #1A1624;
+  --chart-tooltip-border: rgba(236, 230, 250, 0.12);
   --chart-tooltip-shadow: var(--shadow-lg);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230B0909' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  /* Light Mode: Warm Bone (#F0EFEB) & Obsidian Black (#0B0909) */
-  --bg-app: #F0EFEB;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231C1830' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* Light Mode: Ametist (2026-12-08) — lavender-white ground, white cards, #8E3BEB primary */
+  --bg-app: #F5F4F9;
   --bg-sidebar: #ffffff;
-  --bg-surface: #faf9f6;
+  --bg-surface: #FAF9FD;
   --bg-card: #ffffff;
-  --bg-card-hover: #f7f6f2;
+  --bg-card-hover: #F8F6FC;
   --bg-input: #ffffff;
-  --bg-chip: #e5e4de;
-  --bg-chip-hover: #dad9d2;
+  --bg-chip: #EEEBF5;
+  --bg-chip-hover: #E3DEEE;
   --bg-modal: #ffffff;
 
-  --border-subtle: rgba(11, 9, 9, 0.08);
-  --border-card: rgba(11, 9, 9, 0.12);
-  --border-modal: rgba(11, 9, 9, 0.16);
-  --border-hover: rgba(11, 9, 9, 0.25);
-  --border-focus: #0B0909;
-  --dialog-backdrop: rgba(11, 9, 9, 0.45);
+  --border-subtle: rgba(28, 24, 48, 0.07);
+  --border-card: rgba(28, 24, 48, 0.11);
+  --border-modal: rgba(28, 24, 48, 0.15);
+  --border-hover: rgba(28, 24, 48, 0.24);
+  --border-focus: #8E3BEB;
+  --dialog-backdrop: rgba(28, 24, 48, 0.45);
 
-  /* Primary Accent: Obsidian Black */
-  --primary: #0B0909;
-  --primary-rgb: 11, 9, 9;
-  --on-primary-rgb: 240, 239, 235;
-  --primary-hover: #262323;
-  --primary-light: rgba(11, 9, 9, 0.08);
-  --primary-glow: 0 0 20px rgba(11, 9, 9, 0.18);
-  --primary-foreground: #F0EFEB;
-  --text-on-primary: #F0EFEB;
+  /* Primary Accent: Ametist */
+  --primary: #8E3BEB;
+  --primary-rgb: 142, 59, 235;
+  --on-primary-rgb: 255, 255, 255;
+  --primary-hover: #7A2AD6;
+  --primary-light: rgba(142, 59, 235, 0.10);
+  --primary-glow: 0 0 20px rgba(142, 59, 235, 0.22);
+  --primary-foreground: #ffffff;
+  --text-on-primary: #ffffff;
 
   /* Secondary Accents */
   --accent-emerald: #036446;
   --accent-cyan: #0369a1;
   --accent-amber: #92400e;
   --accent-rose: #be123c;
-  --accent-purple: #6d28d9;
+  --accent-purple: #6A1FC4;
   --warning-rgb: 146, 64, 14;
   --success-rgb: 3, 100, 70;
   --danger-rgb: 190, 18, 60;
@@ -135,22 +165,22 @@
   --on-info: #ffffff;
   --chart-revenue: #15803d;
   --chart-cost: #b91c1c;
-  --chart-profit: #1d4ed8;
+  --chart-profit: #7A2AD6;
   --chart-debt: #92400e;
 
   /* Typography Colors */
-  --text-primary: #0B0909;
-  --text-secondary: #4a4646;
-  --text-muted: #605a5a;
+  --text-primary: #1C1830;
+  --text-secondary: #4A4560;
+  --text-muted: #625C78;
   --text-inverse: #ffffff;
 
   /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(11, 9, 9, 0.06);
-  --shadow-md: 0 10px 30px -4px rgba(11, 9, 9, 0.1);
-  --shadow-lg: 0 20px 50px -10px rgba(11, 9, 9, 0.15);
+  --shadow-sm: 0 2px 8px rgba(28, 24, 48, 0.06);
+  --shadow-md: 0 10px 30px -4px rgba(28, 24, 48, 0.10);
+  --shadow-lg: 0 20px 50px -10px rgba(28, 24, 48, 0.16);
   /* Chart Tooltip Solid */
   --chart-tooltip-bg: #ffffff;
-  --chart-tooltip-border: rgba(11, 9, 9, 0.12);
+  --chart-tooltip-border: rgba(28, 24, 48, 0.12);
   --chart-tooltip-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06);
 }
 
@@ -166,7 +196,8 @@
 html, body {
   height: 100%;
   width: 100%;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-size: 15px;
@@ -178,8 +209,8 @@ html, body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
@@ -1211,7 +1242,7 @@ input[type="number"] {
 }
 
 [data-theme="light"] .btn-primary {
-  box-shadow: 0 4px 16px rgba(11, 9, 9, 0.15);
+  box-shadow: 0 4px 16px rgba(142, 59, 235, 0.22);
 }
 
 /* Date & Time Inputs color scheme and calendar picker indicator */
@@ -1243,7 +1274,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 [data-theme="light"] .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 6px 20px rgba(11, 9, 9, 0.25);
+  box-shadow: 0 6px 20px rgba(142, 59, 235, 0.32);
 }
 
 .btn-secondary {

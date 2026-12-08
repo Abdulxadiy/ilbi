@@ -1986,13 +1986,13 @@ export default function POS() {
               borderRadius: 'var(--radius-sm)',
               border: 'none',
               background: cart.length > 0 && !hasStockError && !discountPlan.problem
-                ? 'var(--accent-emerald)'
-                : 'rgba(255,255,255,0.06)',
-              color: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--on-success)' : 'var(--text-muted)',
+                ? 'var(--primary)'
+                : 'var(--bg-chip)',
+              color: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--text-on-primary)' : 'var(--text-muted)',
               fontSize: 16,
               fontWeight: 700,
               cursor: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'pointer' : 'not-allowed',
-              boxShadow: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--shadow-glow-emerald)' : 'none',
+              boxShadow: cart.length > 0 && !hasStockError && !discountPlan.problem ? 'var(--primary-glow)' : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

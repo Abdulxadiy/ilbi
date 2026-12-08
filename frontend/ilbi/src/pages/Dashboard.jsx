@@ -315,7 +315,7 @@ function TenantDashboard() {
               <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>
                 Jami Do‘konlar (Tenants)
               </span>
-              <div style={{ width: 36, height: 36, borderRadius: 'var(--radius-sm)', background: 'rgba(99, 102, 241, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 36, height: 36, borderRadius: 'var(--radius-sm)', background: 'rgba(180, 129, 231, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Store size={18} color="var(--primary)" />
               </div>
             </div>
@@ -387,14 +387,14 @@ function TenantDashboard() {
           style={{
             padding: '14px 18px',
             borderRadius: 'var(--radius-sm)',
-            background: 'rgba(99, 102, 241, 0.08)',
-            border: '1px solid rgba(99, 102, 241, 0.25)',
+            background: 'rgba(180, 129, 231, 0.08)',
+            border: '1px solid rgba(180, 129, 231, 0.25)',
             display: 'flex',
             alignItems: 'center',
             gap: 14,
           }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(99, 102, 241, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(180, 129, 231, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Lock size={18} color="var(--primary)" />
           </div>
           <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
@@ -607,7 +607,7 @@ function TenantDashboard() {
           {/* Panel B: Recent audited actions */}
           <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 'var(--radius-sm)', background: 'rgba(99, 102, 241, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 36, height: 36, borderRadius: 'var(--radius-sm)', background: 'rgba(180, 129, 231, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <ShieldCheck size={18} color="var(--primary)" />
               </div>
               <div>
@@ -728,7 +728,7 @@ function TenantDashboard() {
             width: 56,
             height: 56,
             borderRadius: '50%',
-            background: 'rgba(99, 102, 241, 0.1)',
+            background: 'rgba(180, 129, 231, 0.1)',
             color: 'var(--primary)',
             display: 'flex',
             alignItems: 'center',
@@ -896,7 +896,7 @@ function TenantDashboard() {
                     width: 36,
                     height: 36,
                     borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(99, 102, 241, 0.14)',
+                    background: 'rgba(180, 129, 231, 0.14)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -917,14 +917,14 @@ function TenantDashboard() {
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 Yalpi savdo potensiali
               </span>
-              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-purple)', background: 'rgba(99, 102, 241, 0.12)', padding: '2px 8px', borderRadius: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-purple)', background: 'rgba(180, 129, 231, 0.12)', padding: '2px 8px', borderRadius: 6 }}>
                 Potensial
               </span>
             </div>
           </div>
 
           {/* Top Card 4: Jami Jamg'arilgan Sof Foyda (All-Time) */}
-          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid #1d4ed8' }}>
+          <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '3px solid #8538d1' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
@@ -940,13 +940,13 @@ function TenantDashboard() {
                     width: 36,
                     height: 36,
                     borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(29, 78, 216, 0.14)',
+                    background: 'rgba(133, 56, 209, 0.14)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Award size={18} color="#1d4ed8" />
+                  <Award size={18} color="#8538d1" />
                 </div>
               </div>
               <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
@@ -1157,13 +1157,13 @@ function TenantDashboard() {
                     width: 34,
                     height: 34,
                     borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(29, 78, 216, 0.14)',
+                    background: 'rgba(133, 56, 209, 0.14)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <DollarSign size={16} color="#1d4ed8" />
+                  <DollarSign size={16} color="#8538d1" />
                 </div>
               </div>
               <div className="dashboard-amount" style={{ color: 'var(--text-primary)' }}>
@@ -1180,7 +1180,7 @@ function TenantDashboard() {
                     ? data.sales_chart.map((c) => Number(c.profit_uzs || 1) / 1000 + 8)
                     : []
                 }
-                color="#1d4ed8"
+                color="#8538d1"
               />
             </div>
           </div>
@@ -1501,7 +1501,7 @@ function TenantDashboard() {
                       width: 26,
                       height: 26,
                       borderRadius: '50%',
-                      background: 'rgba(99, 102, 241, 0.15)',
+                      background: 'rgba(180, 129, 231, 0.15)',
                       color: 'var(--primary)',
                       fontSize: 12,
                       fontWeight: 700,
