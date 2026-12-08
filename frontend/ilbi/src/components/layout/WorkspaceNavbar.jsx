@@ -166,7 +166,7 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
           onClick={() => setSearchOpen(true)}
         >
           <Search size={18} />
-          <span>Tovar, mijoz, chek yoki bo‘lim qidirish…</span>
+          <span>{isAdmin ? 'Bo‘lim, karta yoki sozlama qidirish…' : 'Tovar, mijoz, chek, bo‘lim yoki sozlama…'}</span>
           <kbd>Ctrl K</kbd>
         </button>
 

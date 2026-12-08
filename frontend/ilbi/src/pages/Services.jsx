@@ -32,6 +32,9 @@ import DiscountLimitSettings from '../components/sales/DiscountLimitSettings';
 import ScaleSettings from '../components/sales/ScaleSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
+
+const SERVICE_TABS = ['currency', 'telegram', 'receipt', 'automation'];
 
 function TenantServices() {
   const { user, isAdmin } = useAuth();
@@ -41,6 +44,8 @@ function TenantServices() {
   const loadGeneration = useRef(0);
 
   const [activeTab, setActiveTab] = useState('currency'); // 'currency' | 'telegram' | 'receipt' | 'automation'
+  // A search result opens the tab its card is on.
+  useSearchTab(tab => { if (SERVICE_TABS.includes(tab)) setActiveTab(tab); });
   const [selectedTenantId, setSelectedTenantId] = useState(user?.tenant_id || null);
   const [tenant, setTenant] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -373,7 +378,7 @@ function TenantServices() {
       {/* ========================================================================= */}
       {activeTab === 'currency' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="glass-card" data-search-anchor="services-rate" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
@@ -577,7 +582,7 @@ function TenantServices() {
       {activeTab === 'telegram' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Card: Telegram Guruh / Kanal ID */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="glass-card" data-search-anchor="services-telegram" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
@@ -740,7 +745,7 @@ function TenantServices() {
           </div>
 
           {/* Card: Report Destination Selectors */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="glass-card" data-search-anchor="services-report-target" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Hisobotlar yuborilish manzili
@@ -923,7 +928,7 @@ function TenantServices() {
           </div>
 
           {/* Card: Web Interfeys va Qo'shimcha Signallar */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="glass-card" data-search-anchor="services-signals" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
               Web interfeys va qo‘shimcha signallar
             </h3>
@@ -1085,7 +1090,7 @@ function TenantServices() {
       {activeTab === 'automation' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Card: Daily Report Time */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="glass-card" data-search-anchor="services-daily-time" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
@@ -1152,7 +1157,7 @@ function TenantServices() {
           </div>
 
           {/* Card: Low Stock Report Schedule */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="glass-card" data-search-anchor="services-deficit-report" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1351,7 +1356,7 @@ function TenantServices() {
           </div>
 
           {/* Card: Manual Instant Trigger */}
-          <div className="glass-card" style={{ padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+          <div className="glass-card" data-search-anchor="services-send-now" style={{ padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ maxWidth: 650 }}>
               <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Qo‘lda tezkor hisobot yuborish (Instant Trigger)
@@ -1378,7 +1383,7 @@ function TenantServices() {
             </button>
           </div>
 
-          <div className="glass-card" style={{ padding: 24 }}>
+          <div className="glass-card" data-search-anchor="services-status" style={{ padding: 24 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>Xizmatlar holati</h3>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
               Bu sahifada Redis, Celery va Telegram uchun jonli diagnostika mavjud emas. Xizmat holatini server monitoringi orqali tekshiring.
@@ -1393,6 +1398,8 @@ function TenantServices() {
 export default function Services() {
   const { isAdmin } = useAuth();
   const [scope, setScope] = useState('platform');
+  // The administrator's search results name either the platform's own settings or a shop's tab.
+  useSearchTab(tab => setScope(tab === 'platform' ? 'platform' : 'tenant'));
   if (!isAdmin) return <TenantServices />;
   return <div className="admin-page">
     <div className="admin-toolbar"><button className={`btn ${scope === 'platform' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setScope('platform')}>Platforma bildirishnomalari</button><button className={`btn ${scope === 'tenant' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setScope('tenant')}>Do‘kon sozlamalari</button></div>

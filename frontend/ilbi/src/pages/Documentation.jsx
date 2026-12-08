@@ -22,6 +22,7 @@ import { useToast } from '../context/ToastContext';
 import { docsApi } from '../api/client';
 import MarkdownViewer from '../components/docs/MarkdownViewer';
 import { formatDateTime } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 export default function Documentation() {
   const { user, isStaff, isAdmin } = useAuth();
@@ -142,6 +143,11 @@ export default function Documentation() {
     ...(fallbackTabs.find((tab) => tab.key === doc.key) || { icon: FileText }),
     key: doc.key, label: doc.title, category: doc.category,
   })) : fallbackTabs;
+  // A search result names a document; "guide" is this role's own practical guide.
+  useSearchTab(key => {
+    const wanted = key === 'guide' ? getDefaultDoc() : key;
+    if (allTabs.some(tab => tab.key === wanted)) setActiveTab(wanted);
+  });
 
 
   // Fetch the open document. An answer that arrives after another tab was opened

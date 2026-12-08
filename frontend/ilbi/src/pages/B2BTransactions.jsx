@@ -24,6 +24,7 @@ import { useTenant } from '../context/TenantContext';
 import { useOwnerRights } from '../hooks/useOwnerRights';
 import CustomSelect from '../components/common/CustomSelect';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0));
 
@@ -34,6 +35,7 @@ export default function B2BTransactions() {
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState('inbox'); // 'inbox' | 'outgoing'
+  useSearchTab(tab => { if (tab === 'inbox' || tab === 'outgoing') setActiveTab(tab); });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Invoice A4 Modal

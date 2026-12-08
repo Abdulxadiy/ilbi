@@ -52,7 +52,7 @@ export default function PlatformAccounts() {
   }
   return <div className="admin-page">
     <header className="glass-card admin-card admin-heading"><span className="admin-icon"><Users size={24} /></span><div style={{ flex: 1 }}><h2>Barcha hisoblar</h2><div className="admin-muted">Egalari, xodimlar va platforma hisoblari — bitta joyda.</div></div><button className="btn btn-secondary" disabled={loading} onClick={refresh}><RefreshCw size={16} />Yangilash</button></header>
-    <section className="glass-card admin-card admin-form">
+    <section className="glass-card admin-card admin-form" data-search-anchor="accounts-list">
       <div className="admin-muted">Yangi do‘kon egasi <Link className="admin-link" to="/tenants">Do‘konlar</Link>, xodim esa <Link className="admin-link" to="/employees">Jamoa</Link> bo‘limidan qo‘shiladi.</div>
       <div className="admin-grid">
         <label className="admin-field">Hisobni qidirish<input className="input-field" type="search" value={input} onChange={event => setInput(event.target.value)} placeholder="Ism, login, telefon yoki email" /></label>

@@ -403,7 +403,7 @@ export default function Profile() {
       </div>
 
       {/* Edit Form */}
-      <form onSubmit={handleSaveProfile} className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <form onSubmit={handleSaveProfile} className="glass-card" data-search-anchor="profile-info" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
           Shaxsiy ma’lumotlarni tahrirlash
         </h4>
@@ -700,7 +700,7 @@ export default function Profile() {
       </form>
 
       {/* Security & Password Section */}
-      <div className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="glass-card" data-search-anchor="profile-password" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <h4 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
           Xavfsizlik va parol boshqaruvi
         </h4>

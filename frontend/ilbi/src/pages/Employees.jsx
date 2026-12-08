@@ -307,7 +307,7 @@ export default function Employees() {
             <RemoteTenantSelect autoSelect value={adminTenantId || ''}
               onChange={value => { setAdminTenantId(Number(value)); setPage(1); }} />
           )}
-          <button className="btn btn-primary" onClick={() => setHireModalOpen(true)} disabled={!selectedTenantId}>
+          <button className="btn btn-primary" data-search-anchor="employees-add" onClick={() => setHireModalOpen(true)} disabled={!selectedTenantId}>
             <UserPlus size={16} /> Xodim qo‘shish
           </button>
         </div>
@@ -349,7 +349,7 @@ export default function Employees() {
         />
       </div>
 
-      <div className="glass-card" style={{ overflow: 'hidden', padding: 0 }}>
+      <div className="glass-card" data-search-anchor="employees-list" style={{ overflow: 'hidden', padding: 0 }}>
         <div className="table-responsive">
           <table className="table-actions" style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>

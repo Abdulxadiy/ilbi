@@ -6,6 +6,7 @@ import { DrawerContentComponentProps } from 'expo-router/drawer';
 import { Archive, BarChart3, Bell, ClipboardCheck, Clock, Download, FileText, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, ShoppingCart, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
 import { useAppNavigation } from './useAppNavigation';
 import { IlbiLogo } from '../components/brand/IlbiLogo';
+import { searchAppPlaces, scoreText, type AppPlace } from './appSearch';
 import { useAuth } from '../features/auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import { radius, spacing, typography } from '../theme/tokens';
@@ -21,30 +22,41 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
   const insets = useSafeAreaInsets();
 
   const menuItems = [
-    ...(user?.role === 'platform_admin' ? [{ id: 'admin', label: 'Platforma boshqaruvi', icon: Home, route: 'Admin' }] : []),
-    { id: 'bosh', label: 'Bosh sahifa', icon: Home, route: 'Bosh' },
-    { id: 'kassa', label: 'Kassa', icon: ShoppingCart, route: 'Savdo' },
-    { id: 'smena', label: 'Kassa va smena', icon: Wallet, route: 'Cashbox' },
-    { id: 'tovarlar', label: 'Tovarlar', icon: Package, route: 'Tovar' },
-    { id: 'ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory' },
-    { id: 'inventarizatsiya', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake' },
-    { id: 'mijozlar', label: 'Mijozlar', icon: Users, drawerRoute: 'Customers' },
-    { id: 'xodimlar', label: 'Xodimlar', icon: Users, route: 'Employees' },
-    { id: 'qarzlar', label: 'Qarzlar', icon: Clock, route: 'Qarz' },
-    { id: 'hujjatlar', label: 'Hujjatlar', icon: FileText, drawerRoute: 'Documents' },
-    { id: 'hisobotlar', label: 'Hisobotlar', icon: BarChart3, drawerRoute: 'Reports' },
-    { id: 'tarix', label: 'Tarix', icon: Clock, route: 'History' },
-    { id: 'savdolar-tarixi', label: 'Savdolar tarixi', icon: Clock, route: 'SalesHistory' },
-    { id: 'b2b', label: 'B2B savdolar', icon: Store, route: 'B2B' },
-    { id: 'bildirishnomalar', label: 'Bildirishnomalar', icon: Bell, route: 'Notifications' },
-    { id: 'profil', label: 'Profil', icon: UserIcon, route: 'Profile' },
-    { id: 'sync', label: 'Amallar va sinxronlash', icon: Archive, route: 'Sync' },
-    { id: 'sozlamalar', label: 'Sozlamalar', icon: Settings, drawerRoute: 'Settings' },
+    ...(user?.role === 'platform_admin' ? [{ id: 'admin', label: 'Platforma boshqaruvi', icon: Home, route: 'Admin', keywords: 'admin hisoblar dokonlar murojaat sotuvchi' }] : []),
+    { id: 'bosh', label: 'Bosh sahifa', icon: Home, route: 'Bosh', keywords: 'asosiy ish stoli bugun' },
+    { id: 'kassa', label: 'Kassa', icon: ShoppingCart, route: 'Savdo', keywords: 'savdo sotuv savat pos chek' },
+    { id: 'smena', label: 'Kassa va smena', icon: Wallet, route: 'Cashbox', keywords: 'smena z hisobot chiqim kirim' },
+    { id: 'tovarlar', label: 'Tovarlar', icon: Package, route: 'Tovar', keywords: 'mahsulot katalog narx shtrix kod' },
+    { id: 'ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory', keywords: 'qoldiq kirim transfer harakat' },
+    { id: 'inventarizatsiya', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake', keywords: 'sanash revizia kamomad' },
+    { id: 'mijozlar', label: 'Mijozlar', icon: Users, drawerRoute: 'Customers', keywords: 'mijoz kontragent xaridor nasiya' },
+    { id: 'xodimlar', label: 'Xodimlar', icon: Users, route: 'Employees', keywords: 'jamoa kassir ruxsat orinbosar' },
+    { id: 'qarzlar', label: 'Qarzlar', icon: Clock, route: 'Qarz', keywords: 'nasiya qarz tolov' },
+    { id: 'hujjatlar', label: 'Hujjatlar', icon: FileText, drawerRoute: 'Documents', keywords: 'chek faktura pdf' },
+    { id: 'hisobotlar', label: 'Hisobotlar', icon: BarChart3, drawerRoute: 'Reports', keywords: 'kunlik davr foyda excel' },
+    { id: 'tarix', label: 'Tarix', icon: Clock, route: 'History', keywords: 'amallar faoliyat audit' },
+    { id: 'savdolar-tarixi', label: 'Savdolar tarixi', icon: Clock, route: 'SalesHistory', keywords: 'chek sotuv qaytarish' },
+    { id: 'b2b', label: 'B2B savdolar', icon: Store, route: 'B2B', keywords: 'hamkor faktura' },
+    { id: 'bildirishnomalar', label: 'Bildirishnomalar', icon: Bell, route: 'Notifications', keywords: 'xabar push' },
+    { id: 'profil', label: 'Profil', icon: UserIcon, route: 'Profile', keywords: 'parol ism telefon' },
+    { id: 'sync', label: 'Amallar va sinxronlash', icon: Archive, route: 'Sync', keywords: 'oflayn navbat sinxron' },
+    { id: 'sozlamalar', label: 'Sozlamalar', icon: Settings, drawerRoute: 'Settings', keywords: 'mavzu server kesh' },
   ];
 
+  // The box finds sections by name or keyword in any spelling (Cyrillic, o‘/o, x/h) and, below
+  // them, the screens and settings inside the app that this person may open.
+  const searching = sectionSearch.trim() !== '';
   const filteredItems = menuItems.filter((item) =>
-    canOpen(item.route || item.drawerRoute || '') && item.label.toLowerCase().includes(sectionSearch.toLowerCase())
+    canOpen(item.route || item.drawerRoute || '') && (!searching
+      || scoreText(sectionSearch, item.label, item.keywords) > 0
+      || item.label.toLowerCase().includes(sectionSearch.trim().toLowerCase()))
   );
+  const places = searching ? searchAppPlaces(sectionSearch, canOpen, user?.role === 'platform_admin') : [];
+  const openPlace = (place: AppPlace) => {
+    navigation.closeDrawer();
+    setSectionSearch('');
+    appNavigation.navigate(place.route, place.params);
+  };
 
   const handleNavigate = (item: (typeof menuItems)[0]) => {
     navigation.closeDrawer();
@@ -107,8 +119,10 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
         {/* Section Search */}
         <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
           <Search size={16} color={colors.textMuted} />
-          <TextInput accessibilityLabel="Bo'lim qidirish..."
-            placeholder="Bo'lim qidirish..."
+          <TextInput accessibilityLabel="Ilova bo‘ylab qidirish"
+            placeholder="Bo‘lim yoki sozlama qidirish..."
+            autoCorrect={false}
+            autoCapitalize="none"
             placeholderTextColor={colors.textMuted}
             value={sectionSearch}
             onChangeText={setSectionSearch}
@@ -138,6 +152,26 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
               </TouchableOpacity>
             );
           })}
+          {places.length > 0 ? (
+            <View accessibilityLabel="Ilova ichida topilganlar">
+              <Text style={[styles.groupLabel, { color: colors.textMuted }]}>ILOVA ICHIDA</Text>
+              {places.map((place) => (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${place.title}, ${place.where}`}
+                  key={place.id} onPress={() => openPlace(place)} style={styles.menuItem}>
+                  <View style={styles.menuIconContainer}>
+                    <Search size={17} color={colors.textMuted} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.menuItemText, { color: colors.text }]} numberOfLines={1}>{place.title}</Text>
+                    <Text style={[styles.placeWhere, { color: colors.textMuted }]} numberOfLines={1}>{place.where}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+          {searching && !filteredItems.length && !places.length ? (
+            <Text style={[styles.placeWhere, { color: colors.textMuted, paddingVertical: spacing.md }]}>Hech narsa topilmadi</Text>
+          ) : null}
         </View>
 
         {/* Logout Action */}
@@ -302,6 +336,17 @@ const styles = StyleSheet.create({
   menuItemText: {
     fontSize: typography.size.md,
     fontWeight: typography.weight.medium,
+  },
+  groupLabel: {
+    fontSize: typography.size.xs,
+    fontWeight: typography.weight.semibold,
+    letterSpacing: 0.6,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  placeWhere: {
+    fontSize: typography.size.xs,
+    marginTop: 2,
   },
   logoutButton: {
     flexDirection: 'row',

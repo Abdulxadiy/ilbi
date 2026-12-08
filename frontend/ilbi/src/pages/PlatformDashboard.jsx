@@ -64,7 +64,7 @@ export default function PlatformDashboard() {
     </header>
     {error && <div className="admin-error" role="alert">{error}</div>}
 
-    {data && <section className={`glass-card admin-card admin-form centre-attention ${data.attention.length ? 'has-items' : ''}`} data-attention aria-live="polite">
+    {data && <section className={`glass-card admin-card admin-form centre-attention ${data.attention.length ? 'has-items' : ''}`} data-attention data-search-anchor="centre-attention" aria-live="polite">
       <div className="admin-heading">{data.attention.length ? <AlertTriangle size={18} color="var(--accent-amber)" /> : <CheckCircle2 size={18} color="var(--accent-emerald)" />}<h3>{data.attention.length ? `E’tibor talab qiladi: ${data.attention.length} ta` : 'Hammasi joyida: e’tibor talab qiladigan ish yo‘q'}</h3></div>
       {data.attention.map(row => {
         const body = <><div><strong>{row.title}</strong>{row.detail && <div className="admin-muted">{row.detail}</div>}</div>{row.to && <ArrowRight size={16} />}</>;
@@ -77,7 +77,7 @@ export default function PlatformDashboard() {
     <div className="admin-grid">{tiles.map(({ icon: Icon, title, count, note, to }) => <Link to={to} key={title} className="glass-card admin-card admin-stat"><div className="admin-heading"><Icon size={18} color="var(--primary)" /><span>{title}</span></div><strong>{count ?? '—'}</strong><span className="admin-muted">{note}</span></Link>)}</div>
 
     <div className="centre-columns">
-      <section className="glass-card admin-card admin-form" data-centre-health>
+      <section className="glass-card admin-card admin-form" data-centre-health data-search-anchor="centre-health">
         <div className="admin-heading"><Activity size={18} color="var(--primary)" /><h3>Server holati</h3></div>
         {health?.checks.length ? <>
           <ul className="centre-checks">{health.checks.map(check => <CheckRow key={check.name} check={check} />)}</ul>
@@ -92,13 +92,13 @@ export default function PlatformDashboard() {
         <div className="admin-muted">Telegram bot: {data ? data.telegram_configured ? 'sozlangan' : 'sozlanmagan — server sozlamasini tekshiring' : 'tekshirilmoqda…'}</div>
       </section>
 
-      <section className="glass-card admin-card admin-form" data-centre-backup>
+      <section className="glass-card admin-card admin-form" data-centre-backup data-search-anchor="centre-backup">
         <div className="admin-heading"><DatabaseBackup size={18} color="var(--primary)" /><h3>Zaxira nusxa</h3><Link className="admin-link" to="/services" style={{ marginLeft: 'auto' }}>Sozlamalar →</Link></div>
         {backup ? <div className={`admin-backup-line admin-backup-${backup.tone}`}><strong>{backup.title}</strong></div> : <div className="admin-muted">Yuklanmoqda…</div>}
         {backup?.lines.map(line => <div key={line.text} className={`admin-backup-line admin-backup-${line.tone}`} style={{ fontSize: 13, lineHeight: 1.6 }}>{line.text}</div>)}
       </section>
 
-      <section className="glass-card admin-card admin-form" data-centre-security>
+      <section className="glass-card admin-card admin-form" data-centre-security data-search-anchor="centre-security">
         <div className="admin-heading"><MonitorSmartphone size={18} color="var(--primary)" /><h3>Kirishlar va xavfsizlik</h3><Link className="admin-link" to="/accounts" style={{ marginLeft: 'auto' }}>Hisoblar →</Link></div>
         <div className="centre-day">
           <span><strong>{number(sessions.web)}</strong> brauzer</span>
@@ -116,12 +116,12 @@ export default function PlatformDashboard() {
       </section>
     </div>
 
-    <section className="glass-card admin-card admin-form" data-centre-areas>
+    <section className="glass-card admin-card admin-form" data-centre-areas data-search-anchor="centre-areas">
       <div className="admin-heading"><Sliders size={18} color="var(--primary)" /><h3>Boshqaruv bo‘limlari</h3></div>
       <div className="centre-areas">{AREAS.map(({ to, icon: Icon, title, note }) => <Link key={to} to={to} className="centre-area"><Icon size={18} /><span><strong>{title}</strong><span className="admin-muted">{note}</span></span></Link>)}</div>
     </section>
 
-    <section className="glass-card admin-card admin-form">
+    <section className="glass-card admin-card admin-form" data-search-anchor="centre-activity">
       <div className="admin-heading"><h3>So‘nggi amallar</h3><Link className="admin-link" to="/audit" style={{ marginLeft: 'auto' }}>Barcha yozuvlar →</Link></div>
       {data?.activity.map(row => <div key={row.id} className="admin-note" style={{ justifyContent: 'space-between' }}><div><strong>{row.action}</strong><div className="admin-muted">{row.actor} · {row.description}</div></div><span className="admin-muted" style={{ flexShrink: 0 }}>{formatDate(row.created_at)}</span></div>)}
       {data && !data.activity.length && <div className="admin-empty">Hali audit yozuvi yo‘q.</div>}

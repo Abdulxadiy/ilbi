@@ -1,56 +1,48 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ArrowUpRight, Package, User, Receipt, ArrowRight, X, Loader2, SearchX } from 'lucide-react';
+import { Search, ArrowUpRight, Package, User, Receipt, ArrowRight, X, Loader2, SearchX, Compass } from 'lucide-react';
 import Modal from '../common/Modal';
-import { workspaceApi } from '../../api/workspace';
-import { useTenant } from '../../context/TenantContext';
-import { useAuth } from '../../hooks/useAuth';
+import { useSearchContext, usePlaceResults, useRecordResults, recordTarget } from '../../hooks/usePlatformSearch';
+import { normalizeSearchText, placeTarget, placeTrail, scorePlace } from '../../utils/platformSearch';
 
 const types = {
   product: [Package, 'Tovarlar', 'type-product'],
   customer: [User, 'Mijozlar', 'type-customer'],
-  sale: [Receipt, 'Cheklar', 'type-sale']
+  sale: [Receipt, 'Cheklar', 'type-sale'],
+  place: [Compass, 'Platforma ichida', 'type-place'],
 };
 
 export default function WorkspaceSearch({ onClose, navItems }) {
   const navigate = useNavigate();
-  const { activeTenant } = useTenant();
-  const { isAdmin } = useAuth();
+  const searchContext = useSearchContext();
   const [query, setQuery] = useState('');
-  const [snapshot, setSnapshot] = useState(null);
   const [index, setIndex] = useState(0);
   const clean = query.trim();
 
-  useEffect(() => {
-    if (clean.length < 2 || !activeTenant?.id || isAdmin) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      workspaceApi.search(clean, controller.signal).then(data => {
-        if (!controller.signal.aborted) setSnapshot({ query: clean, tenant: activeTenant.id, results: data.results });
-      }).catch(error => {
-        if (!controller.signal.aborted) setSnapshot({ query: clean, tenant: activeTenant.id, results: [], error: error.message });
-      });
-    }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [clean, activeTenant?.id, isAdmin]);
-
-  const current = snapshot?.query === clean && snapshot?.tenant === activeTenant?.id ? snapshot : null;
-  const isSearching = clean.length >= 2 && !current && !isAdmin && activeTenant;
-
-  const pages = navItems.filter(item => !clean || [item.label, item.keywords].join(' ').toLocaleLowerCase().includes(clean.toLocaleLowerCase())).map(item => ({
+  // The shop's records first (as before), then the cards, tabs and settings inside the
+  // platform, then the sections. The administrator gets the last two.
+  const records = useRecordResults(query);
+  const current = records.settled ? records : null;
+  const isSearching = records.searching;
+  const places = usePlaceResults(normalizeSearchText(clean).length >= 2 ? clean : '', searchContext, 10).map(place => ({
+    type: 'place', id: place.id, title: place.title, subtitle: placeTrail(place), target: placeTarget(place),
+    icon: navItems.find(item => item.to === (place.section || place.to))?.icon,
+  }));
+  const pages = navItems.filter(item => !clean
+    || scorePlace(clean, { title: item.label, keywords: item.keywords }) > 0
+    || [item.label, item.keywords].join(' ').toLocaleLowerCase().includes(clean.toLocaleLowerCase())).map(item => ({
     type: 'page', title: item.label, url: item.to, icon: item.icon,
   }));
-  const rows = [...(current?.results || []), ...pages];
+  const rows = [...records.results, ...places, ...pages];
 
   useEffect(() => {
     document.getElementById(`workspace-result-${index}`)?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
   function open(row) {
-    const params = new URLSearchParams();
-    if (row.search) params.set('workspace_search', row.search);
-    if (row.id) params.set('workspace_id', row.id);
-    navigate(`${row.url}${params.size ? '?' + params : ''}`);
+    if (row.type === 'place') navigate(row.target.url, { state: row.target.state });
+    else if (row.type === 'page') navigate(row.url);
+    else navigate(recordTarget(row));
     onClose();
   }
 
@@ -60,8 +52,8 @@ export default function WorkspaceSearch({ onClose, navItems }) {
         <Search size={20} className="workspace-search-icon" />
         <input
           autoFocus
-          aria-label="Tovar, mijoz yoki chek qidirish"
-          placeholder="Tovar, shtrix-kod, mijoz yoki chek raqami…"
+          aria-label={searchContext.isAdmin ? 'Bo‘lim, karta yoki sozlama qidirish' : 'Tovar, mijoz, chek yoki sozlama qidirish'}
+          placeholder={searchContext.isAdmin ? 'Bo‘lim, karta yoki sozlama…' : 'Tovar, shtrix-kod, mijoz, chek yoki sozlama…'}
           role="combobox"
           aria-expanded="true"
           aria-controls="workspace-search-results"
@@ -112,6 +104,7 @@ export default function WorkspaceSearch({ onClose, navItems }) {
           return (
             <button
               key={`${row.type}-${row.id || row.url}`}
+              data-place={row.type === 'place' ? row.id : undefined}
               id={`workspace-result-${rowIndex}`}
               type="button"
               role="option"
@@ -134,13 +127,13 @@ export default function WorkspaceSearch({ onClose, navItems }) {
             </button>
           );
         })}
-        {!rows.length && current && (
+        {!rows.length && (current || !records.enabled) && clean && (
           <div className="workspace-search-empty-state">
             <div className="workspace-search-empty-icon">
               <SearchX size={24} />
             </div>
             <p className="workspace-search-empty-title">Hech narsa topilmadi</p>
-            <p className="workspace-search-empty-desc">«{clean}» bo‘yicha hech qanday tovar, mijoz yoki chek topilmadi.</p>
+            <p className="workspace-search-empty-desc">«{clean}» bo‘yicha hech qanday bo‘lim, sozlama, tovar, mijoz yoki chek topilmadi.</p>
           </div>
         )}
       </div>

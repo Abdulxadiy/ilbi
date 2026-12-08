@@ -780,7 +780,7 @@ function TenantDashboard() {
       {/* 1. DO'KONNING UMUMIY HOLATI & BALANSI (TOP SECTION: STORE OVERVIEW)       */}
       {/* Barcha davrlar bo'yicha doimiy moliyaviy aktivlar va balans ko'rsatkichlari */}
       {/* ========================================================================= */}
-      <div>
+      <div data-search-anchor="desk-overview">
         <div style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Do‘konning umumiy holati va balansi
@@ -1019,7 +1019,7 @@ function TenantDashboard() {
       {/* 2. DAVRIY MOLIYAVIY TAHLIL & FILTER (PERIOD-BASED SECTION)                 */}
       {/* Tanlangan davr (Bugun, Kecha, 7 kun, Oy, Yil) bo'yicha dinamik hisobotlar */}
       {/* ========================================================================= */}
-      <div>
+      <div data-search-anchor="desk-period">
         <div
           style={{
             display: 'flex',
@@ -1307,7 +1307,7 @@ function TenantDashboard() {
         }}
       >
         {/* Payment Methods Breakdown */}
-        <div className="glass-card" style={{ padding: 24 }}>
+        <div className="glass-card" data-search-anchor="desk-payments" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 4px' }}>
             To‘lov turlari taqsimoti
           </h3>
@@ -1398,7 +1398,7 @@ function TenantDashboard() {
         </div>
 
         {/* Cashier Leaderboard */}
-        <div className="glass-card" style={{ padding: 24 }}>
+        <div className="glass-card" data-search-anchor="desk-cashiers" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px' }}>
             Kassirlar peshqadamligi
           </h3>
@@ -1480,7 +1480,7 @@ function TenantDashboard() {
           <Reminders />
         </React.Suspense>
 
-        <div className="glass-card" style={{ padding: 24 }}>
+        <div className="glass-card" data-search-anchor="desk-top" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 16px' }}>
             Eng ko‘p sotilgan tovar (Top-10)
           </h3>

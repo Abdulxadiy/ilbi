@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { getServerScope } from '../../api/environment';
 import { Page, Notice } from '../../components/ui/Page';
@@ -52,9 +53,14 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
   const { user, activeTenant } = useAuth(), { colors } = useTheme(), fields = useFormErrors();
   const [snapshot, setSnapshot] = useState(initial), [draft, setDraft] = useState<StoreDraft>(() => settingsDraft(initial));
   const [baselines, setBaselines] = useState<Record<StoreSection, StoreSettings>>(() => Object.fromEntries(Object.keys(storeSections).map(section => [section, initial])) as Record<StoreSection, StoreSettings>);
-  const [section, setSection] = useState<StoreSection>('identity'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  // The side menu's search opens a section directly (?bolim=currency).
+  const { bolim } = useLocalSearchParams<{ bolim?: string }>();
+  const asked = typeof bolim === 'string' && Object.prototype.hasOwnProperty.call(storeSections, bolim) ? bolim as StoreSection : null;
+  const [seenAsk, setSeenAsk] = useState(asked);
+  const [section, setSection] = useState<StoreSection>(asked || 'identity'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [confirm, setConfirm] = useState<StoreAction | 'reload' | null>(null), [uncertain, setUncertain] = useState<StoreAction | null>(null);
   const [calculator, setCalculator] = useState('100'), [direction, setDirection] = useState('UZS');
+  if (asked !== seenAsk) { setSeenAsk(asked); if (asked) setSection(asked); }
   const lock = useRef(false);
   const set = (field: string, value: string | boolean) => { setDraft(previous => ({ ...previous, [field]: value })); fields.clear(field); setMessage(''); };
   const save = async () => {

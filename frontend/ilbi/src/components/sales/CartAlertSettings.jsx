@@ -41,7 +41,7 @@ export default function CartAlertSettings() {
   };
 
   return (
-    <div className="glass-card" data-testid="cart-alert-settings" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="glass-card" data-testid="cart-alert-settings" data-search-anchor="services-cart-alert" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <ShoppingCart size={20} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 2 }} />
         <div>

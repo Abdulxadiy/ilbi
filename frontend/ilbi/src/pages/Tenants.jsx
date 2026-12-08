@@ -224,6 +224,7 @@ export default function Tenants() {
         <button
           onClick={() => setCreateModalOpen(true)}
           className="btn btn-primary"
+          data-search-anchor="tenants-create"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 18px' }}
         >
           <Plus size={18} />
@@ -299,7 +300,7 @@ export default function Tenants() {
       </div>
 
       {/* Tenants Table */}
-      <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="glass-card" data-search-anchor="tenants-list" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
           <table className="table-actions" style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>

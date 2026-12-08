@@ -59,3 +59,7 @@ Faqat egasi tegishli ruxsat bergan bo‘lsa **Qarzlar → Qarz To‘lash**ni ish
 **Yordam markazi → Yangi murojaat**. Mavzu, muammo kuzatilgan sahifa va qilgan amalingizni yozing. Rasm qo‘shishda faqat tushuntirilayotgan joyni ko‘rsating, maxfiy ma’lumotlarni olib tashlang.
 
 Xabar va javob shu chatda saqlanadi. Telefon: **+998 77 021 21 49**; Telegram: **@abdulxadiy_0**. Parol va OTP’ni hech kimga yubormang.
+
+## 7. Kerakli joyni tez topish
+
+Yon menyudagi qidiruv oynasiga (yoki **Ctrl + K**) so‘z yozing: **smena**, **qarz**, **kirim**, tovar nomi, mijoz telefoni yoki chek raqami. Bo‘limlar, ularning ichidagi amallar va do‘kon yozuvlari chiqadi; faqat sizga ruxsat berilgan joylar ko‘rinadi. Natijani bosing yoki **Enter**ni bosing.

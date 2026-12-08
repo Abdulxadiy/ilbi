@@ -47,6 +47,7 @@ import { useAccountDraftFile } from '../hooks/useAccountDraftFile';
 import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 const defaultProductForm = {
   name: '',
@@ -378,6 +379,7 @@ export default function Catalog() {
   const [selectedCat, setSelectedCat] = useState('');
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
+  useSearchTab(tab => { if (tab === 'active' || tab === 'archived') setActiveTab(tab); });
   const [cameraScannerOpen, setCameraScannerOpen] = useState(false);
   const [scannerTarget, setScannerTarget] = useState('search'); // 'search' | 'product_barcode' | 'edit_barcode'
   const pageSize = 24;
@@ -1058,7 +1060,7 @@ export default function Catalog() {
         {/* The page title is in the app header above, so the actions sit right under it. */}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginLeft: 'auto' }}>
           {canImport && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>Fayldan yuklash</button>}
-          <button className="btn btn-secondary" data-testid="catalog-labels" onClick={() => setLabelVariant({ several: true })}
+          <button className="btn btn-secondary" data-testid="catalog-labels" data-search-anchor="catalog-labels" onClick={() => setLabelVariant({ several: true })}
             title="Bir nechta mahsulotga yorliq chop etish">
             <Barcode size={16} />
             <span>Yorliqlar</span>
@@ -1066,6 +1068,7 @@ export default function Catalog() {
           <button
             onClick={() => setManageCategoriesModalOpen(true)}
             className="btn btn-secondary"
+            data-search-anchor="catalog-categories"
             title="Kategoriyalarni ko‘rish, tahrirlash va o‘chirish"
           >
             <FolderTree size={16} />

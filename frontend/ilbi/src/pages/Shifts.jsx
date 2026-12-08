@@ -34,6 +34,7 @@ import DateRangeFilter from '../components/common/DateRangeFilter';
 import ExcelExportButton from '../components/common/ExcelExportButton';
 import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 import { formatNumber, formatUSD, formatDate, formatDateTime, shopDayKey } from '../utils/displayFormat';
+import { useSearchTab } from '../hooks/useSearchTarget';
 
 const expenseStorageKey = (tenantId) => `ilbi_custom_expense_categories:${tenantId || 'pending'}`;
 const incomeStorageKey = (tenantId) => `ilbi_custom_income_sources:${tenantId || 'pending'}`;
@@ -82,6 +83,7 @@ export default function Shifts() {
   const [openingCashUsd, setOpeningCashUsd] = useState('0');
   const [openingShift, setOpeningShift] = useState(false);
   const [activeTab, setActiveTab] = useState('reports'); // 'reports' | 'expenses' | 'income'
+  useSearchTab(tab => { if (['reports', 'expenses', 'income'].includes(tab)) setActiveTab(tab); });
   const [shiftStatus, setShiftStatus] = useState(null);
   const [search, setSearch] = useState('');
   const settledSearch = useDebouncedValue(search.trim());
@@ -417,7 +419,7 @@ export default function Shifts() {
 
           {/* Quick Action Buttons */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button
+            <button data-search-anchor="shift-income"
               disabled={!canRecordIncome || !isShiftOpen}
               onClick={() => {
                 setIncomeAmount('');
@@ -443,7 +445,7 @@ export default function Shifts() {
               <span>+ Kassaga Kirim</span>
             </button>
 
-            <button
+            <button data-search-anchor="shift-expense"
               disabled={!canRecordExpense || !isShiftOpen}
               onClick={() => {
                 setExpenseAmount('');
@@ -470,7 +472,7 @@ export default function Shifts() {
             </button>
 
             {isShiftOpen ? (
-              <button
+              <button data-search-anchor="shift-close"
                 disabled={!canManageShift}
                 onClick={() => {
                   setActualCashUzs(String(expectedUzs));

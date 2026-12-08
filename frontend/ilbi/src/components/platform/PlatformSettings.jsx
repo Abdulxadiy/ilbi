@@ -41,7 +41,7 @@ export default function PlatformSettings() {
     catch (err) { setError(err.message); } finally { setBusy(false); }
   }
   return <div className="admin-page">
-    <section className="glass-card admin-card admin-form">
+    <section className="glass-card admin-card admin-form" data-search-anchor="platform-support-alerts">
       <div className="admin-heading"><span className="admin-icon"><Bell size={22} /></span><div><h3>Yordam markazi bildirishnomalari</h3><div className="admin-muted">Platformadagi yangi murojaat va mijoz xabarlari uchun Telegram xabarnomasi.</div></div></div>
       {!data ? <div role={error ? 'alert' : 'status'}>{error || <IlbiLoader label="Sozlamalar yuklanmoqda..." />}</div> : <form className="admin-form" onSubmit={save}>
         <label className="admin-check"><input type="checkbox" checked={data.enabled} onChange={event => setData({ ...data, enabled: event.target.checked })} /><span><strong>Telegram orqali xabardor qilish</strong><div className="admin-muted">Barcha do‘konlar va mehmonlarning yordam murojaatlari uchun.</div></span></label>
@@ -57,7 +57,7 @@ export default function PlatformSettings() {
       </form>}
     </section>
     <PlatformAlertSettings />
-    <section className="glass-card admin-card admin-form"><div className="admin-heading"><span className="admin-icon"><KeyRound size={22} /></span><div><h3>Hisob va kirish xavfsizligi</h3><div className="admin-muted">Login raqami, shaxsiy Telegram va hisobni tiklash amallari auditda saqlanadi.</div></div></div><div className="admin-toolbar"><button className="btn btn-secondary" onClick={() => setIdentityOpen(true)}>O‘z login va Telegramimni boshqarish</button><a className="admin-link" href="/accounts">Barcha hisoblarni boshqarish →</a></div></section>
+    <section className="glass-card admin-card admin-form" data-search-anchor="platform-account-security"><div className="admin-heading"><span className="admin-icon"><KeyRound size={22} /></span><div><h3>Hisob va kirish xavfsizligi</h3><div className="admin-muted">Login raqami, shaxsiy Telegram va hisobni tiklash amallari auditda saqlanadi.</div></div></div><div className="admin-toolbar"><button className="btn btn-secondary" onClick={() => setIdentityOpen(true)}>O‘z login va Telegramimni boshqarish</button><a className="admin-link" href="/accounts">Barcha hisoblarni boshqarish →</a></div></section>
     <IdentityRecoveryModal key={identityOpen ? 'open' : 'closed'} userId={identityOpen ? user?.id : null} onClose={() => setIdentityOpen(false)} />
   </div>;
 }

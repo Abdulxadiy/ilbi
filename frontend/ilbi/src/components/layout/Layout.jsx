@@ -19,6 +19,7 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { pageInfo } from './pageInfo.js';
 import { WorkspaceProvider, useWorkspace } from '../../context/WorkspaceContext';
+import { useSearchSpotlight } from '../../hooks/useSearchTarget';
 import '../../styles/workspace.css';
 import { platformApi } from '../../api/platform';
 import { formatNumber, formatUSD } from '../../utils/displayFormat';
@@ -32,6 +33,8 @@ function LayoutContent({ children }) {
   const confirm = useConfirm();
   const { isAdmin, user } = useAuth();
   const { activeTenant } = useTenant();
+  // A search result names a card: scroll to it and light it up once the page shows it.
+  useSearchSpotlight();
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [shiftData, setShiftData] = useState(null);
