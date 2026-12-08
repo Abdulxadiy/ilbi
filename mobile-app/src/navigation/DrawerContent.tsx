@@ -56,7 +56,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
   };
 
   const displayName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username : 'Foydalanuvchi';
-  const roleName = user?.role === 'owner' ? "Do'kon egasi" : user?.role === 'staff' ? 'Xodim' : 'Administrator';
+  const roleName = user?.role === 'owner' ? "Do'kon egasi" : user?.role === 'staff' ? (activeTenant?.is_deputy ? `O‘rinbosar · ${activeTenant.deputy_owner_name || "do'kon egasi"} nomidan` : 'Xodim') : 'Administrator';
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>

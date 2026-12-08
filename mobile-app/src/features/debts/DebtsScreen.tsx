@@ -28,7 +28,7 @@ export const DebtsScreen: React.FC = () => {
   return <DebtsBody key={[getServerScope(), user?.id, activeTenant?.id].join(':')} />;
 };
 function DebtsBody() {
-  const { user, activeTenant } = useAuth(), { can } = usePermissions(), { colors } = useTheme(), navigation = useAppNavigation();
+  const { user, activeTenant } = useAuth(), { can, isOwner } = usePermissions(), { colors } = useTheme(), navigation = useAppNavigation();
   const allowed = can('sales.manage_counterparty') || can('sales.record_debt_payment');
   const [search, setSearch] = useState(''), query = useDebounced(search.trim());
   const [balance, setBalance] = useState<DebtBalance>('debtors'), [due, setDue] = useState<DebtDue>(''), [filtersOpen, setFiltersOpen] = useState(false);
@@ -101,7 +101,7 @@ function DebtsBody() {
         <Text style={{ color: Number(item.debt_balance_uzs) > 0 || Number(item.debt_balance_usd) > 0 ? colors.danger : colors.text }}>{formatAmount(item.debt_balance_uzs)} UZS / {formatAmount(item.debt_balance_usd)} USD</Text>
         {item.debt_due_date ? <Notice>Qarz muddati: {item.debt_due_date}{(Number(item.debt_balance_uzs) > 0 || Number(item.debt_balance_usd) > 0) && debts.summary?.business_date ? ' · ' + dueOptions.find(row => row.value === dueStatus(item.debt_due_date, debts.summary.business_date))?.label : ''}</Notice> : null}
         {(Number(item.debt_balance_uzs) > 0 || Number(item.debt_balance_usd) > 0) && can('sales.record_debt_payment') && <Button title="To‘lov qabul qilish" variant="secondary" onPress={() => open(item)} />}
-        {(Number(item.debt_balance_uzs) < 0 || Number(item.debt_balance_usd) < 0) && user?.role === 'owner' && can('sales.correct_debt_payment') && <Button title={item.name + ': mijoz haqqini qaytarish'} variant="secondary" onPress={() => setRefunding(item)} />}
+        {(Number(item.debt_balance_uzs) < 0 || Number(item.debt_balance_usd) < 0) && isOwner && can('sales.correct_debt_payment') && <Button title={item.name + ': mijoz haqqini qaytarish'} variant="secondary" onPress={() => setRefunding(item)} />}
         <Button title={item.name + ': ko‘chirma'} variant="ghost" onPress={() => navigation.navigate('Customer', { id: String(item.id) })} />
       </View>} />
     <BottomSheet visible={selected !== null} title={selected?.name || 'Qarz to‘lovi'} scrollable onClose={() => { if (!submitting.current && !paying) { currentDialog.current = ''; setSelected(null); } }}>

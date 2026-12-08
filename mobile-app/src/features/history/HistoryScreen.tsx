@@ -8,6 +8,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
+import { actsAsOwner } from '../auth/permissions';
 import { useScopedQuery } from '../../hooks/useScopedQuery';
 import { useDebounced } from '../../hooks/usePagedResource';
 import { positiveId, formatAmount } from '../reports/model';
@@ -30,7 +31,8 @@ function parseDetail(value: any) {
 const categories = [['all', 'Barchasi'], ['sales', 'Savdolar'], ['inventory', 'Ombor'], ['catalog', 'Tovarlar'], ['finance', 'Moliya'], ['team', 'Jamoa'], ['settings', 'Sozlamalar']] as const;
 export const HistoryScreen: React.FC = () => {
   const navigation = useAppNavigation(), { colors } = useTheme(), { user, activeTenant } = useAuth();
-  const allowed = user?.role === 'owner' && user.tenants.some(member => member.id === activeTenant?.id && member.is_owner);
+  // The owner, or the owner's deputy (o‘rinbosar) in this shop.
+  const allowed = actsAsOwner(user, activeTenant);
   const [search, setSearch] = useState(''), [category, setCategory] = useState('all'), [page, setPage] = useState(1);
   const debounced = useDebounced(search.trim());
   const params = new URLSearchParams({ category, page: String(page), page_size: '30' });

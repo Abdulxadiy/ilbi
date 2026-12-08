@@ -1,5 +1,5 @@
 import type { UserProfile, UserTenant } from '../auth/AuthContext';
-import { ownerOnly } from '../auth/permissions';
+import { actsAsOwner, ownerOnly } from '../auth/permissions';
 import { formError } from '../../api/validation';
 
 export type PermissionChoice = { id: number; category: string; codename: string; name: string; code: string };
@@ -8,6 +8,8 @@ export type Employee = {
   id: number; user: number; tenant: number; phone_number: string; contact_phone: string;
   first_name: string; last_name: string; username: string; email: string; position: string;
   is_active: boolean; is_owner: boolean; account_active: boolean; password_set: boolean;
+  /** The owner's deputy (o‘rinbosar); appointing and ending it is done on the web. */
+  is_deputy: boolean;
   hired_at: string; fired_at: string | null; archived_at: string | null; permission_ids: number[];
   actions: Record<EmployeeAction, boolean>;
 };
@@ -17,7 +19,7 @@ const id = (value: unknown): value is number => typeof value === 'number' && Num
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 const actions: EmployeeAction[] = ['edit', 'block', 'invite', 'archive', 'restore'];
 export function teamManager(user: UserProfile | null, tenant: UserTenant | null) {
-  return Boolean(user?.terms_accepted && (user.role === 'platform_admin' || user.role === 'owner' && tenant && user.tenants.some(row => row.id === tenant.id && row.is_owner)));
+  return Boolean(user?.terms_accepted && (user.role === 'platform_admin' || actsAsOwner(user, tenant)));
 }
 export function employeeBase(tenantId: number) {
   if (!id(tenantId)) throw Error('Avval haqiqiy do‘konni tanlang.');
@@ -41,6 +43,7 @@ export function parseEmployee(value: any, tenantId: number): Employee {
     id: value.id, user: value.user, tenant: value.tenant, phone_number: text(value.phone_number), contact_phone: text(value.contact_phone),
     first_name: text(value.first_name), last_name: text(value.last_name), username: text(value.username), email: text(value.email), position: text(value.position),
     is_active: value.is_active, is_owner: value.is_owner, account_active: value.account_active, password_set: value.password_set,
+    is_deputy: value.role === 'deputy',
     hired_at: text(value.hired_at), fired_at: value.fired_at == null ? null : text(value.fired_at), archived_at: value.archived_at == null ? null : text(value.archived_at),
     permission_ids: [...new Set<number>(value.permission_ids)],
     actions: Object.fromEntries(actions.map(key => [key, value.actions?.[key] === true])) as Employee['actions'],

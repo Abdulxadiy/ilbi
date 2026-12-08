@@ -28,8 +28,7 @@ export function CustomerStatementScreen() {
   return <CustomerStatement key={[getServerScope(), user?.id, activeTenant?.id, id].join(':')} customerId={Number.isSafeInteger(id) ? id : 0} />;
 }
 function CustomerStatement({ customerId }: { customerId: number }) {
-  const navigation = useAppNavigation(), { can } = usePermissions(), { colors } = useTheme();
-  const { user } = useAuth();
+  const navigation = useAppNavigation(), { can, isOwner } = usePermissions(), { colors } = useTheme();
   const [adjustment, setAdjustment] = useState<AdjustmentKind | null>(null), [message, setMessage] = useState('');
   const allowed = Boolean(customerId && (can('sales.manage_counterparty') || can('sales.record_debt_payment')));
   const base = `/sales/counterparties/${customerId}/`;
@@ -55,7 +54,7 @@ function CustomerStatement({ customerId }: { customerId: number }) {
         <Notice>Musbat — mijoz qarzi; manfiy — mijoz haqqi.</Notice>
         {profile.data.debt_due_date ? <Notice>Qarz muddati: {profile.data.debt_due_date}</Notice> : null}
         <DebtLimitSection customerId={customerId} />
-        {profile.data.is_active && user?.role === 'owner' && can('sales.correct_debt_payment') && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {profile.data.is_active && isOwner && can('sales.correct_debt_payment') && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(parseMoneyMinor(profile.data.debt_balance_uzs, true) < 0 || parseMoneyMinor(profile.data.debt_balance_usd, true) < 0) && <Button title="Mijoz haqqini qaytarish" variant="secondary" onPress={() => setAdjustment('credit_refund')} />}
           <Button title="Qarz hisobini tuzatish" variant="secondary" onPress={() => setAdjustment('correction')} />
         </View>}

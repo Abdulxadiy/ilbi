@@ -9,7 +9,7 @@ import { Notice } from '../../components/ui/Page';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { useAuth } from '../auth/AuthContext';
-import { hasPermission } from '../auth/permissions';
+import { actsAsOwner, hasPermission } from '../auth/permissions';
 import { parseMoneyMinor } from '../../domain/money';
 import { PendingOperationError } from '../../api/financialIdentity';
 import { formatAmount } from '../reports/model';
@@ -28,7 +28,7 @@ export function DebtAdjustmentSheet({ customer, kind, onClose, onDone }: { custo
   const [branch, setBranch] = useState(String(activeTenant?.id || '')), [note, setNote] = useState(refund ? 'Mijozga ortiqcha haq qaytarildi' : '');
   const [quote, setQuote] = useState<AdjustmentQuote | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [locked, setLocked] = useState(false), [accepted, setAccepted] = useState(false), [needsReview, setNeedsReview] = useState(false);
   const processing = useRef(false), completed = useRef(false), frozen = useRef<AdjustmentPayload | null>(null), acceptedRecord = useRef<AcceptedAdjustment | null>(null);
-  const branches = user?.tenants.filter(tenant => user.role === 'owner' && hasPermission(user, tenant, 'sales.correct_debt_payment')) || [];
+  const branches = user?.tenants.filter(tenant => actsAsOwner(user, tenant) && hasPermission(user, tenant, 'sales.correct_debt_payment')) || [];
   const edit = (field: string, change: () => void) => { if (processing.current || frozen.current || acceptedRecord.current) return; change(); setQuote(null); setError(''); form.clear(field); };
   const payload = () => adjustmentPayload({ kind, amount, currency, payment_type: channel, branch_id: Number(branch), note });
   const calculate = async () => {
