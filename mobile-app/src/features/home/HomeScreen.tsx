@@ -16,7 +16,7 @@ import { NotificationBell } from '../notifications/NotificationBell';
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { user, activeTenant } = useAuth();
   const { canOpen } = usePermissions();
   const canDashboard = hasPermission(user, activeTenant, 'analytics.view_dashboard');
@@ -48,7 +48,7 @@ export const HomeScreen: React.FC = () => {
           <View style={styles.headerRight}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Do‘konni almashtirish" onPress={() => navigation.navigate('Stores')} style={[styles.storeBadge, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
               <Text style={[styles.storeBadgeText, { color: colors.text }]} numberOfLines={1}>
-                {activeTenant?.name ? activeTenant.name.slice(0, 8) : 'Markaziy'} ∨
+                {activeTenant?.name || 'Markaziy'} ∨
               </Text>
             </TouchableOpacity>
             <NotificationBell />
@@ -67,173 +67,69 @@ export const HomeScreen: React.FC = () => {
           <Text style={[styles.dateText, { color: colors.textSecondary }]}>{todayDateStr}</Text>
         </View>
 
-        {/* Dashboard Metrics Cards (Expo Dashboard 2-column grid style) */}
+        {/* Today at a glance: one strong card instead of four small ones. */}
         {canDashboard && (
-          <View style={styles.metricsGrid}>
-            {/* KPI 1: Bugungi savdo */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              disabled={!canOpen('Reports')}
-              accessibilityState={{ disabled: !canOpen('Reports') }}
-              onPress={() => navigation.navigate('Reports')}
-              style={[
-                styles.kpiCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <View style={styles.kpiHeaderRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Bugungi savdo</Text>
-                <View style={[styles.kpiBadge, { backgroundColor: colors.surfaceSecondary }]}>
-                  <Text style={[styles.kpiBadgeText, { color: colors.primaryAction }]}>so‘m</Text>
-                </View>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={`Bugungi savdo: ${metrics.todaySales} so‘m. Hisobotlarni ochish`}
+            disabled={!canOpen('Reports')}
+            accessibilityState={{ disabled: !canOpen('Reports') }}
+            onPress={() => navigation.navigate('Reports')}
+            style={[styles.hero, { backgroundColor: isDark ? HERO_DARK : HERO_LIGHT }]}
+          >
+            <View style={styles.heroTop}>
+              <Text style={styles.heroLabel}>Bugungi savdo</Text>
+              <View style={styles.heroChip}>
+                <Text style={styles.heroChipText} numberOfLines={1}>{activeTenant?.name || 'Markaziy'}</Text>
               </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]} numberOfLines={1}>
-                {metrics.todaySales}
-              </Text>
-              <Text style={[styles.kpiSubtext, { color: colors.textSecondary }]}>
-                Umumiy savdo tushumi
-              </Text>
-            </TouchableOpacity>
-
-            {/* KPI 2: Savdolar soni */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              disabled={!canOpen('SalesHistory')}
-              accessibilityState={{ disabled: !canOpen('SalesHistory') }}
-              onPress={() => navigation.navigate('SalesHistory')}
-              style={[
-                styles.kpiCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <View style={styles.kpiHeaderRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Savdolar soni</Text>
-                <View style={[styles.kpiBadge, { backgroundColor: colors.surfaceSecondary }]}>
-                  <Text style={[styles.kpiBadgeText, { color: colors.success }]}>↑ cheklar</Text>
-                </View>
+            </View>
+            <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+              {metrics.todaySales}<Text style={styles.heroUnit}> so‘m</Text>
+            </Text>
+            <View style={styles.heroStats}>
+              <View style={styles.heroStat}>
+                <Text style={styles.heroStatLabel}>Cheklar</Text>
+                <Text style={styles.heroStatValue} numberOfLines={1}>{metrics.salesCount}</Text>
               </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]} numberOfLines={1}>
-                {metrics.salesCount}
-              </Text>
-              <Text style={[styles.kpiSubtext, { color: colors.textSecondary }]}>
-                Muvaffaqiyatli xaridlar
-              </Text>
-            </TouchableOpacity>
-
-            {/* KPI 3: Mijozlar qarzi */}
-            {canOpen('Qarz') ? (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                onPress={() => navigation.navigate('Qarz')}
-                style={[
-                  styles.kpiCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.borderSubtle,
-                  },
-                ]}
-              >
-                <View style={styles.kpiHeaderRow}>
-                  <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Mijozlar qarzi</Text>
-                  <View style={[styles.kpiBadge, { backgroundColor: colors.surfaceSecondary }]}>
-                    <Text style={[styles.kpiBadgeText, { color: colors.danger }]}>nasiya</Text>
-                  </View>
+              {canOpen('Qarz') ? <>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStat}>
+                  <Text style={styles.heroStatLabel}>Mijozlar qarzi</Text>
+                  <Text style={styles.heroStatValue} numberOfLines={1}>{metrics.debtSum}</Text>
                 </View>
-                <Text style={[styles.kpiValue, { color: colors.text }]} numberOfLines={1}>
-                  {metrics.debtSum}
-                </Text>
-                <Text style={[styles.kpiSubtext, { color: colors.textSecondary }]}>
-                  Kutilayotgan summa
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-
-            {/* KPI 4: Faol do'kon */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              onPress={() => navigation.navigate('Stores')}
-              style={[
-                styles.kpiCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <View style={styles.kpiHeaderRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Faol do‘kon</Text>
-                <View style={[styles.kpiBadge, { backgroundColor: colors.surfaceSecondary }]}>
-                  <Text style={[styles.kpiBadgeText, { color: colors.success }]}>● faol</Text>
-                </View>
-              </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]} numberOfLines={1}>
-                {activeTenant?.name ? (activeTenant.name.length > 11 ? activeTenant.name.slice(0, 10) + '…' : activeTenant.name) : 'Markaziy'}
-              </Text>
-              <Text style={[styles.kpiSubtext, { color: colors.textSecondary }]}>
-                Joriy savdo nuqtasi
-              </Text>
-            </TouchableOpacity>
-          </View>
+              </> : null}
+            </View>
+          </TouchableOpacity>
         )}
 
-        {/* Primary Action Button: Yangi savdo */}
-        {canOpen('Savdo') && <Button
-          title="Yangi savdo"
-          icon={<Plus size={18} color={colors.primaryActionText} />}
-          size="lg"
-          fullWidth
-          onPress={() => navigation.navigate('Savdo')}
-          style={styles.newSaleBtn}
-        />}
-
-        {/* Quick Actions (Tovar, Qarz, Hujjatlar) */}
-        <View style={styles.quickActionsRow}>
-          {canOpen('Tovar') && <TouchableOpacity accessibilityRole="button"
-            onPress={() => navigation.navigate('Tovar')}
-            style={[styles.quickActionBtn, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: colors.surfaceSecondary }]}>
-              <Package size={20} color={colors.text} />
-            </View>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Tovar</Text>
-          </TouchableOpacity>}
-
-          {canOpen('Qarz') && <TouchableOpacity accessibilityRole="button"
-            onPress={() => navigation.navigate('Qarz')}
-            style={[styles.quickActionBtn, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: colors.surfaceSecondary }]}>
-              <Clock size={20} color={colors.text} />
-            </View>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Qarz</Text>
-          </TouchableOpacity>}
-
-          {canOpen('Documents') && <TouchableOpacity accessibilityRole="button"
-            onPress={() => navigation.navigate('Documents')}
-            style={[styles.quickActionBtn, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: colors.surfaceSecondary }]}>
-              <FileText size={20} color={colors.text} />
-            </View>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Hujjatlar</Text>
-          </TouchableOpacity>}
+        {/* Main actions: the sale first and biggest, the rest beside it. */}
+        <View style={styles.actionsGrid}>
+          {canOpen('Savdo') && (
+            <ActionTile
+              label="Yangi savdo"
+              hint="Kassani ochish"
+              icon={<Plus size={20} color={colors.primaryActionText} />}
+              main
+              onPress={() => navigation.navigate('Savdo')}
+            />
+          )}
+          {canOpen('Tovar') && (
+            <ActionTile label="Tovar" hint="Katalog va narxlar" icon={<Package size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Tovar')} />
+          )}
+          {canOpen('Qarz') && (
+            <ActionTile label="Qarz" hint="Nasiya va to‘lovlar" icon={<Clock size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Qarz')} />
+          )}
+          {canOpen('Documents') && (
+            <ActionTile label="Hujjatlar" hint="Cheklar va fakturalar" icon={<FileText size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Documents')} />
+          )}
         </View>
 
         {/* Recent Sales Section */}
         {canSales && <><View style={styles.recentSectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>So&#39;nggi savdolar</Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('SalesHistory')}>
-            <Text style={[styles.viewAllText, { color: colors.textSecondary }]}>Barchasi ›</Text>
+            <Text style={[styles.viewAllText, { color: colors.primaryAction }]}>Barchasi ›</Text>
           </TouchableOpacity>
         </View>
 
@@ -249,8 +145,8 @@ export const HomeScreen: React.FC = () => {
                 request('/sales/' + sale.id + '/').then(record => navigation.navigate('ReceiptView', { sale: record })).catch(error => setLoadError(error.message));
               }}
             >
-              <View style={[styles.receiptIconWrapper, { backgroundColor: colors.surfaceSecondary }]}>
-                <Receipt size={18} color={colors.text} />
+              <View style={[styles.receiptIconWrapper, { backgroundColor: isDark ? 'rgba(194, 155, 255, 0.14)' : 'rgba(142, 59, 235, 0.10)' }]}>
+                <Receipt size={18} color={colors.primaryAction} />
               </View>
 
               <View style={styles.saleDetails}>
@@ -277,6 +173,29 @@ export const HomeScreen: React.FC = () => {
   );
 };
 
+const HERO_LIGHT = '#7A2AD6';
+const HERO_DARK = '#5E1DB0';
+
+const ActionTile: React.FC<{ label: string; hint: string; icon: React.ReactNode; main?: boolean; onPress: () => void }> = ({ label, hint, icon, main, onPress }) => {
+  const { colors, isDark } = useTheme();
+  const tint = isDark ? 'rgba(194, 155, 255, 0.14)' : 'rgba(142, 59, 235, 0.10)';
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[styles.actionTile, main
+        ? { backgroundColor: colors.primaryActionBg, borderColor: colors.primaryActionBg }
+        : { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
+    >
+      <View style={[styles.actionIcon, { backgroundColor: main ? 'rgba(255, 255, 255, 0.2)' : tint }]}>{icon}</View>
+      <Text style={[styles.actionLabel, { color: main ? colors.primaryActionText : colors.text }]} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.actionHint, { color: main ? colors.primaryActionText : colors.textSecondary }]} numberOfLines={1}>{hint}</Text>
+    </TouchableOpacity>
+  );
+};
+
 function homeDashboard(value: any) {
   const kpi = value?.kpi || value;
   if (!kpi || (kpi.total_sales_uzs == null && kpi.today_sales_sum == null)) throw Error('Server bosh sahifa statistikasini tasdiqlamadi.');
@@ -296,6 +215,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   storeBadge: {
+    maxWidth: 120,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.sm,
@@ -335,80 +255,107 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     fontWeight: typography.weight.medium,
   },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
+  hero: {
+    borderRadius: 20,
+    padding: spacing.lg,
     marginBottom: spacing.lg,
+    shadowColor: '#5A189A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    elevation: 6,
   },
-  kpiCard: {
-    width: '47.5%',
-    flexGrow: 1,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  kpiHeaderRow: {
+  heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
+    gap: spacing.sm,
   },
-  kpiLabel: {
+  heroLabel: {
+    color: 'rgba(255, 255, 255, 0.86)',
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.semibold,
+  },
+  heroChip: {
+    maxWidth: '55%',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  heroChipText: {
+    color: '#FFFFFF',
+    fontSize: typography.size.xs,
+    fontWeight: typography.weight.semibold,
+  },
+  heroValue: {
+    color: '#FFFFFF',
+    fontSize: 32,
+    fontWeight: '800',
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  heroUnit: {
+    fontSize: typography.size.md,
+    fontWeight: typography.weight.semibold,
+    color: 'rgba(255, 255, 255, 0.86)',
+  },
+  heroStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  heroStat: {
+    flex: 1,
+  },
+  heroDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+    marginHorizontal: spacing.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  heroStatLabel: {
+    color: 'rgba(255, 255, 255, 0.8)',
     fontSize: typography.size.xs,
     fontWeight: typography.weight.medium,
   },
-  kpiBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-  },
-  kpiBadgeText: {
-    fontSize: 10,
-    fontWeight: typography.weight.semibold,
-  },
-  kpiValue: {
-    fontSize: typography.size.xl,
+  heroStatValue: {
+    color: '#FFFFFF',
+    fontSize: typography.size.lg,
     fontWeight: typography.weight.bold,
-    marginVertical: 4,
-  },
-  kpiSubtext: {
-    fontSize: typography.size.xs,
     marginTop: 2,
   },
-  newSaleBtn: {
-    marginBottom: spacing.lg,
-  },
-  quickActionsRow: {
+  actionsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.md,
     marginBottom: spacing.xl,
-    gap: spacing.sm,
   },
-  quickActionBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.md,
-    borderRadius: radius.lg,
+  actionTile: {
+    width: '47.5%',
+    flexGrow: 1,
+    padding: spacing.md,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  quickActionIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
-  quickActionText: {
+  actionLabel: {
+    fontSize: typography.size.md,
+    fontWeight: typography.weight.bold,
+  },
+  actionHint: {
     fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
+    marginTop: 2,
+    opacity: 0.9,
   },
   recentSectionHeader: {
     flexDirection: 'row',

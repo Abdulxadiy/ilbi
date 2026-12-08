@@ -1,4 +1,5 @@
 import { BarcodeScanner } from '../scanner/BarcodeScanner';
+import { ProductMark } from '../../components/ui/ProductMark';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useFeedback } from '../../hooks/useFeedback';
 import { useDebounced, usePagedResource } from '../../hooks/usePagedResource';
@@ -212,9 +213,7 @@ export const CatalogScreen: React.FC = () => {
               },
             ]}
           >
-            <View style={[styles.thumbBox, { backgroundColor: colors.surfaceSecondary }]}>
-              <Text style={{ fontSize: 20 }}>📦</Text>
-            </View>
+            <ProductMark name={item.product_name} style={styles.thumbBox} />
 
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': batafsil'} onPress={() => navigation.navigate('Product', { id: String(item.product) })} style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>{item.product_name}</Text>
@@ -323,7 +322,7 @@ const styles = StyleSheet.create({
   thumbBox: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,

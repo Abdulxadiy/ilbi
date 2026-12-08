@@ -1,4 +1,5 @@
 import { useFeedback } from '../../hooks/useFeedback';
+import { ProductMark } from '../../components/ui/ProductMark';
 import { formatQuantity, parseQuantity } from '../../domain/quantity';
 import { taxLine } from '../../domain/tax';
 import { tryMoney } from '../../domain/money';
@@ -321,9 +322,9 @@ export const CartScreen: React.FC = () => {
               <View style={[styles.cartRow, { borderBottomColor: colors.borderSubtle }]}>
                 {/* Product thumbnail & Name */}
                 <View style={[styles.productCell, styles.colProduct]}>
-                  <View style={[styles.thumbBox, { backgroundColor: colors.surfaceSecondary }]}>
-                    <>{item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={{ width: 26, height: 26, borderRadius: 4 }} /> : <Text style={styles.thumbEmoji}>📦</Text>}</>
-                  </View>
+                  {item.imageUrl
+                    ? <View style={[styles.thumbBox, { backgroundColor: colors.surfaceSecondary }]}><Image source={{ uri: item.imageUrl }} style={{ width: 26, height: 26, borderRadius: 4 }} /></View>
+                    : <ProductMark name={item.productName} style={styles.thumbBox} fontSize={10} />}
                   <View style={styles.productTextWrapper}>
                     <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>
                       {item.productName}
@@ -525,9 +526,7 @@ export const CartScreen: React.FC = () => {
           <View style={styles.priceSheetContent}>
             {/* Product Header in Sheet */}
             <View style={styles.sheetProductHeader}>
-              <View style={[styles.sheetThumbBox, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text style={{ fontSize: 20 }}>📦</Text>
-              </View>
+              <ProductMark name={editingItem.productName} style={styles.sheetThumbBox} fontSize={14} />
               <View style={styles.sheetProductText}>
                 <Text style={[styles.sheetProductName, { color: colors.text }]}>
                   {editingItem.productName}
@@ -795,9 +794,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
-  },
-  thumbEmoji: {
-    fontSize: 14,
   },
   productTextWrapper: {
     flex: 1,
