@@ -18,7 +18,8 @@ class ReleaseVersionTests(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         for name in ("desktop/ilbi/package.json", "desktop/ilbi/package-lock.json", "frontend/ilbi/package.json",
-                     "frontend/ilbi/package-lock.json", "backend/pyproject.toml", "backend/uv.lock", "desktop/ilbi/preload.cjs", "README.md"):
+                     "frontend/ilbi/package-lock.json", "backend/pyproject.toml", "backend/uv.lock", "desktop/ilbi/preload.cjs", "README.md",
+                     "mobile-app/package.json", "mobile-app/package-lock.json", "mobile-app/app.json"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -42,6 +43,26 @@ class ReleaseVersionTests(unittest.TestCase):
         after = json.loads(path.read_text())["packages"].copy()
         after.pop("")
         self.assertEqual(before, after)
+
+    def test_bump_moves_the_phone_app_and_raises_its_build_numbers(self):
+        path = self.root / "mobile-app/app.json"
+        before = json.loads(path.read_text())["expo"]
+        bump("9.4.1", self.root)
+        after = json.loads(path.read_text())["expo"]
+        self.assertEqual(after["version"], "9.4.1")
+        self.assertEqual(after["android"]["versionCode"], before["android"]["versionCode"] + 1)
+        self.assertEqual(int(after["ios"]["buildNumber"]), int(before["ios"]["buildNumber"]) + 1)
+        self.assertEqual(json.loads((self.root / "mobile-app/package.json").read_text())["version"], "9.4.1")
+        bump("9.4.1", self.root)
+        self.assertEqual(json.loads(path.read_text())["expo"]["android"]["versionCode"], after["android"]["versionCode"])
+
+    def test_stale_phone_version_blocks_release(self):
+        path = self.root / "mobile-app/app.json"
+        config = json.loads(path.read_text())
+        config["expo"]["version"] = "0.0.1"
+        path.write_text(json.dumps(config))
+        with self.assertRaisesRegex(ValueError, "versions differ"):
+            check(self.root)
 
     def test_stale_desktop_bridge_blocks_release(self):
         path = self.root / "desktop/ilbi/preload.cjs"

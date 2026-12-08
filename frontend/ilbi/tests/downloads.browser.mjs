@@ -139,7 +139,8 @@ try {
   await browser.call('Page.reload');
   await wait('!window.downloadBeforeReload && Boolean(document.querySelector("[data-platform=android] a.downloads-button"))');
   assert.equal(await browser.evaluate('document.querySelector("[data-platform=android] a.downloads-button").getAttribute("href")'), origin + '/downloads/mobile/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ILBI-1.0.0-android-2.apk');
-  assert.equal(await browser.evaluate('document.querySelector("article[data-platform=android]").textContent.includes("Yig‘ilma 2")'), true);
+  // The platform is live: the page shows the version only, never a build count (owner, 2026-12-08).
+  assert.equal(await browser.evaluate('document.body.innerText.includes("Yig‘ilma")'), false);
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
   // A feed that still lists an iPhone package does not bring the iPhone card back.
   assert.equal(await browser.evaluate('document.querySelectorAll(".downloads-button[href]").length'), 3);

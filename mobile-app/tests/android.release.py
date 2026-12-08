@@ -22,7 +22,7 @@ def run():
         tap('Yuklab olish', scroll=True)
         wait('Android uchun ILBI')
         tap('Yuklamalar bo‘limi: Yangilanish')
-        wait('Sizdagi versiya: v1.0.0 · 1')
+        wait('Sizdagi versiya: v1.0.0')
         shot('02-standalone-native-identity')
         details = adb('shell', 'dumpsys', 'package', ui['PACKAGE'])
         assert 'versionName=1.0.0' in details

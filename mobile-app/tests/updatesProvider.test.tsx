@@ -65,7 +65,7 @@ describe('Native update reminder and download flow', () => {
   test('downloads share the official feed and show independent mobile version plus unavailable iOS', async () => {
     const screen = await render(<DownloadsScreen tabbed />, { wrapper });
     expect(screen.getByLabelText('Yuklamalar bo‘limi: Yangilanish').props.accessibilityState.checked).toBe(true);
-    expect(await screen.findByText('Sizdagi versiya: v1.0.0 · 1')).toBeTruthy();
+    expect(await screen.findByText('Sizdagi versiya: v1.0.0')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Yuklamalar bo‘limi: Yuklab olish'));
     expect(await screen.findByText('Android uchun ILBI')).toBeTruthy();
     expect(screen.queryByText(/SHA-256/)).toBeNull();

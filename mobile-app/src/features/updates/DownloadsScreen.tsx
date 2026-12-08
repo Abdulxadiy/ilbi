@@ -15,7 +15,7 @@ function ReleaseCard({ platform, release }: { platform: ReleasePlatform; release
   const { colors } = useTheme(), updates = useUpdates();
   return <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 10 }}>
     <Text style={{ color: colors.text, fontWeight: '700', fontSize: 18 }}>{labels[platform]} uchun ILBI</Text>
-    {release ? <><Notice>v{release.version}{release.buildNumber ? ' · ' + release.buildNumber : ''}{release.bytes ? ' · ' + (release.bytes / 1024 ** 2).toFixed(1) + ' MB' : ''}{release.channel === 'preview' ? ' · Sinov nusxasi' : ''}</Notice>
+    {release ? <><Notice>v{release.version}{release.bytes ? ' · ' + (release.bytes / 1024 ** 2).toFixed(1) + ' MB' : ''}</Notice>
       <Button title={release.kind === 'store' ? 'Ilovalar do‘konida ochish' : labels[platform] + ' uchun yuklab olish'} disabled={isDesignPreview || updates.opening} onPress={() => { void updates.open(release); }} />
     </> : <Notice>Rasmiy yuklama hali joylanmagan.</Notice>}
   </View>;
@@ -31,12 +31,12 @@ export function DownloadsScreen({ tabbed = false }: { tabbed?: boolean }) {
     {updates.error ? <Notice error>{updates.error}{updates.feed ? ' Oxirgi tekshirilgan ro‘yxat ko‘rsatilmoqda.' : ''}</Notice> : null}
     {updates.actionMessage ? <Notice>{updates.actionMessage}</Notice> : null}
     {tab === 'updates' ? <>
-      <Notice>{updates.installed ? `Sizdagi versiya: v${updates.installed.version} · ${updates.installed.buildNumber}` : 'O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.'}</Notice>
-      {updates.candidate ? <><Notice>Yangi versiya mavjud: v{updates.candidate.version} · {updates.candidate.buildNumber}. Yangilashni qurilmangizdagi rasmiy oynada tugating.</Notice><Button title="Yangilash" loading={updates.opening} onPress={() => { void updates.open(updates.candidate!); }} /></> : updates.feed && updates.installed && updates.feed[updates.installed.platform] ? <Notice>{updates.error ? 'Yangilanish holatini tasdiqlash uchun qayta tekshiring.' : 'Yangiroq versiya topilmadi.'}</Notice> : <Notice>Bu qurilma uchun rasmiy reliz ma’lumoti hali mavjud emas.</Notice>}
+      <Notice>{updates.installed ? `Sizdagi versiya: v${updates.installed.version}` : 'O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.'}</Notice>
+      {updates.candidate ? <><Notice>{updates.candidate.version === updates.installed?.version ? 'Ilovaning yangilangan nusxasi mavjud.' : `Yangi versiya mavjud: v${updates.candidate.version}.`} Yangilashni qurilmangizdagi rasmiy oynada tugating.</Notice><Button title="Yangilash" loading={updates.opening} onPress={() => { void updates.open(updates.candidate!); }} /></> : updates.feed && updates.installed && updates.feed[updates.installed.platform] ? <Notice>{updates.error ? 'Yangilanish holatini tasdiqlash uchun qayta tekshiring.' : 'Yangiroq versiya topilmadi.'}</Notice> : <Notice>Bu qurilma uchun rasmiy reliz ma’lumoti hali mavjud emas.</Notice>}
       {updates.checkedAt ? <Notice>Tekshirildi: {new Date(updates.checkedAt).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}</Notice> : null}
       <Button title="Barcha ilovalarni ko‘rish" variant="secondary" onPress={() => setTab('downloads')} />
     </> : <>
-      <Notice>Rasmiy ILBI paketlari. Platforma va mobil ilova versiyalari alohida yuritiladi.</Notice>
+      <Notice>Rasmiy ILBI paketlari.</Notice>
       {(['android', 'ios', 'windows', 'linux'] as ReleasePlatform[]).map(platform => <ReleaseCard key={platform} platform={platform} release={updates.feed?.[platform] || null} />)}
       <Notice>Android: APK yuklangach uni qurilmada oching yoki Google Play’dan yangilang. iPhone va iPad: App Store yoki TestFlight’dan foydalaning. Mavjud ilovani o‘chirib tashlamasdan yangilang.</Notice>
     </>}
