@@ -33,10 +33,24 @@ test('menejer preset includes management permissions', () => {
   assert.ok(menejer.permissions.includes('manage_counterparty'));
 });
 
-test('administrator preset includes all 25 permissions', () => {
+// Every permission a shop can give (36). Hiring and granting stay with the owner and the deputy.
+const ALL_ASSIGNABLE = new Set(ROLE_PRESETS.flatMap((preset) => preset.permissions));
+
+test('administrator preset holds every assignable permission', () => {
   const admin = ROLE_PRESETS.find((p) => p.key === 'administrator');
   assert.equal(admin.label, 'Administrator');
-  assert.equal(admin.permissions.length, 25);
+  assert.equal(admin.permissions.length, 36);
+  assert.equal(new Set(admin.permissions).size, 36);
+  for (const code of ALL_ASSIGNABLE) assert.ok(admin.permissions.includes(code), code);
+  for (const code of ['count_stock', 'manage_stock_norms', 'give_discount', 'manage_promotions', 'use_bonus', 'manage_bonus', 'pay_supplier', 'manage_settings']) {
+    assert.ok(admin.permissions.includes(code), code);
+  }
+});
+
+test('the warehouse presets and the manager also count stocktakes', () => {
+  for (const key of ['omborchi', 'bosh_omborchi', 'menejer']) {
+    assert.ok(ROLE_PRESETS.find((p) => p.key === key).permissions.includes('count_stock'), key);
+  }
 });
 
 test('cashier presets may count a stocktake but not change stock', () => {
@@ -48,28 +62,28 @@ test('cashier presets may count a stocktake but not change stock', () => {
   }
 });
 
-test('only the manager preset may set credit limits and confirm sales past them', () => {
+test('only the manager and administrator presets may set credit limits and confirm sales past them', () => {
   for (const preset of ROLE_PRESETS) {
-    assert.equal(preset.permissions.includes('manage_debt_limit'), preset.key === 'menejer', preset.key);
+    assert.equal(preset.permissions.includes('manage_debt_limit'), ['menejer', 'administrator'].includes(preset.key), preset.key);
   }
 });
 
-test('only the senior cashier and manager presets may give discounts at the till', () => {
+test('only the senior cashier, manager and administrator presets may give discounts at the till', () => {
   for (const preset of ROLE_PRESETS) {
-    assert.equal(preset.permissions.includes('give_discount'), ['katta_kassir', 'menejer'].includes(preset.key), preset.key);
+    assert.equal(preset.permissions.includes('give_discount'), ['katta_kassir', 'menejer', 'administrator'].includes(preset.key), preset.key);
   }
 });
 
 test('the warehouse presets and the manager may set minimum stock and the reorder rule', () => {
   for (const preset of ROLE_PRESETS) {
-    const allowed = ['omborchi', 'bosh_omborchi', 'menejer'].includes(preset.key);
+    const allowed = ['omborchi', 'bosh_omborchi', 'menejer', 'administrator'].includes(preset.key);
     assert.equal(preset.permissions.includes('manage_stock_norms'), allowed, preset.key);
     if (allowed) assert.ok(preset.permissions.includes('view_stock'), `${preset.key} sees the stock it plans`);
   }
 });
 
-test('only the manager preset may set up promotions; the till applies them for everyone', () => {
+test('only the manager and administrator presets may set up promotions; the till applies them for everyone', () => {
   for (const preset of ROLE_PRESETS) {
-    assert.equal(preset.permissions.includes('manage_promotions'), preset.key === 'menejer', preset.key);
+    assert.equal(preset.permissions.includes('manage_promotions'), ['menejer', 'administrator'].includes(preset.key), preset.key);
   }
 });
