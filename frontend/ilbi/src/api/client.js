@@ -1043,6 +1043,11 @@ export const salesApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  // The previous program's receipts, a read-only archive. Cloud only; the desktop forwards it live.
+  getLegacySales: (params = {}, options = {}) => request(`/sales/legacy-sales/?${queryString(params)}`, options),
+  getLegacySale: (id, options = {}) => request(`/sales/legacy-sales/${id}/`, options),
+  importLegacySales: receipts =>
+    request('/sales/legacy-sales/import/', { method: 'POST', body: JSON.stringify({ receipts }) }),
   // Credit (nasiya) limit, F-30. Kept in the cloud only; the desktop forwards it live.
   getDebtLimit: (counterpartyId, options = {}) => request(`/sales/debt-limits/${counterpartyId}/`, options),
   setDebtLimit: (counterpartyId, limitUzs) =>

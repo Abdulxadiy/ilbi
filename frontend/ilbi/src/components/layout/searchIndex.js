@@ -107,6 +107,10 @@ export const SEARCH_PLACES = [
     to: '/b2b', tab: 'inbox', keywords: 'b2b faktura kiruvchi qabul hamkor' },
   { id: 'b2b-outgoing', kind: 'tab', role: 'shop', title: 'Jo‘natilgan B2B va qaytishlar', where: ['B2B tranzaksiyalar'],
     to: '/b2b', tab: 'outgoing', keywords: 'b2b jonatilgan qaytish tafovut hamkor' },
+  { id: 'legacy-sales', kind: 'page', role: 'shop', title: 'Eski savdolar (oldingi dastur cheklari)', where: ['Eski savdolar'],
+    to: '/sales/archive', anchor: 'legacy-sales-about', perm: 'sales.view_sale', keywords: 'eski arxiv oldingi dastur chek savdo tarix kochirilgan' },
+  { id: 'legacy-sales-import', kind: 'action', role: 'shop', owner: true, title: 'Eski cheklarni fayldan yuklash', where: ['Eski savdolar'],
+    to: '/sales/archive', anchor: 'legacy-sales-import', keywords: 'eski chek arxiv json yuklash import kochirish' },
   { id: 'sales-returns', kind: 'page', role: 'shop', title: 'Chekni qaytarish (vozvrat)', where: ['Savdolar tarixi'],
     to: '/sales', keywords: 'qaytarish vozvrat chek bekor' },
 
