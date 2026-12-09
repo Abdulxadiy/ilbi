@@ -112,6 +112,12 @@ Sotuv yozuvini bossangiz, cheklar bo‘limidagi kabi chek ochiladi: 58/80 mm, ch
 
 Mavjud sotuv va ombor yozuvlari ham ko‘rinadi. Katalog qo‘shish/tahrirlash/arxivlash/tiklash/o‘chirish qaydlari imkoniyat joriy etilgandan boshlab saqlanadi; oldin qayd etilmagan tahrirlar tiklanmaydi. Egasi faqat tanlangan do‘kon tarixini ko‘radi. Barcha do‘konlarni saralash platforma administratoriga tegishli; umumiy tarix oddiy xodimlarga ochilmaydi.
 
+### Eski savdolar
+
+Oldingi dasturingizdan ko‘chirilgan cheklar **Savdo → Eski savdolar** bo‘limida saqlanadi. Har chekda sana, raqam, kassir, mijoz, tovar qatorlari (shtrix kod, miqdor, narx, chegirma, qaytarilgan miqdor) va to‘lovlar ko‘rinadi. Chek raqami, tovar nomi, shtrix kod, mijoz yoki kassir bo‘yicha qidirish, valyuta, qaytarish va sana bo‘yicha saralash mumkin.
+
+Bu arxiv **faqat ko‘rish uchun**: eski cheklar omborga, kassaga, smenaga, nasiyalarga va hisobotlarga qo‘shilmaydi, ularni tahrirlab yoki o‘chirib bo‘lmaydi. Ko‘rish uchun savdolar tarixini ko‘rish ruxsati yetadi. Excelga yuklash va **Fayldan yuklash** (.json) faqat egasi yoki o‘rinbosarga ochiq; bir fayl qayta yuklansa, avval yuklangan cheklar takrorlanmaydi. Bu bo‘lim internet orqali ishlaydi.
+
 ## 7. Yordam
 
 **Yordam markazi**dagi murojaatlaringiz faqat sizga va platforma operatorlariga ko‘rinadi; bir do‘konda ishlaydigan boshqa xodimlarga avtomatik ochilmaydi. Suhbat do‘kon tanlangan holda ochilsa, operator shu kontekstni ko‘radi. Parol va OTP kodini yubormang.

@@ -32,6 +32,7 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | Kassada bonus ball bilan to‘lash | Bonus ball bilan to‘lash ruxsati |
 | Bonus qoidalari va mijozlar hisoboti | Bonus qoidalarini boshqarish ruxsati |
 | POS’da savdo | Savdo ruxsati, ochiq smena va do‘konning sotuvchi profili |
+| Eski savdolar (oldingi dastur cheklari, faqat ko‘rish) | Savdolar tarixini ko‘rish ruxsati |
 | Chekni qaytarish | Bekor qilish vakolati va 7 kunlik muddat |
 | Haqiqiy qarz to‘lovi | `sales.record_debt_payment` |
 | Smena va kassa | Kassani ko‘rish/boshqarish ruxsatlari |
