@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "2.1.4",
+  "version": "2.1.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -46,6 +46,7 @@
     "test:mixed-payment": "node tests/mixedPayment.browser.mjs",
     "test:promotions": "node tests/promotions.browser.mjs",
     "test:bonus": "node tests/bonus.browser.mjs",
+    "test:legacy-sales": "node tests/legacySales.browser.mjs",
     "test:bundles": "node tests/bundles.browser.mjs",
     "test:product-card": "node tests/productCard.browser.mjs",
     "test:counterparty-import": "node tests/counterpartyImport.browser.mjs",

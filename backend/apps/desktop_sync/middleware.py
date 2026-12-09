@@ -47,6 +47,8 @@ LIVE_ONLY_PREFIXES = (
     "sales/promotions/",
     # Bonus points (F-10): tiers, balances and the till's lookup all live on the server.
     "sales/bonus/",
+    # Eski savdolar: receipts imported from the previous till program live on the server only.
+    "sales/legacy-sales/",
     "internal/",
 )
 

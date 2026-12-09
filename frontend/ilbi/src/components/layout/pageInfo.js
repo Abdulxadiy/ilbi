@@ -98,6 +98,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Savdolar tarixi',
         subtitle: 'Cheklar, sotuvlar jurnali, bekor qilishlar va kassa tushumlari',
       };
+    case '/sales/archive':
+      return {
+        title: 'Eski savdolar',
+        subtitle: 'Oldingi dasturdan ko‘chirilgan cheklar: faqat ko‘rish, qidirish va Excel',
+      };
     case '/debts':
       return {
         title: 'Mijoz nasiyalari',

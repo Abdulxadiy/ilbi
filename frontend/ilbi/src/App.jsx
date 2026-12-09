@@ -27,6 +27,7 @@ const Prices = lazy(() => import('./pages/Prices'));
 const Bundles = lazy(() => import('./pages/Bundles'));
 const Promotions = lazy(() => import('./pages/Promotions'));
 const Bonus = lazy(() => import('./pages/Bonus'));
+const LegacySales = lazy(() => import('./pages/LegacySales'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
@@ -180,6 +181,7 @@ export default function App() {
                   <Route path="catalog/bundles" element={<ShopRoute><Bundles /></ShopRoute>} />
                   <Route path="sales/promotions" element={<ShopRoute><Promotions /></ShopRoute>} />
                   <Route path="sales/bonus" element={<ShopRoute><Bonus /></ShopRoute>} />
+                  <Route path="sales/archive" element={<ShopRoute><LegacySales /></ShopRoute>} />
                   <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />
                   <Route path="inventory/documents" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/new/:kind" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />

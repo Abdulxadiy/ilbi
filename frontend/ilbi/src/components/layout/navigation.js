@@ -25,6 +25,7 @@ import {
   Gift,
   Sparkles,
   PackageOpen,
+  Archive,
 } from 'lucide-react';
 
 
@@ -68,6 +69,8 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   // Bonus points (F-10): the tiers and the customers' cards are their own permission; paying
   // with points at the till is another one.
   const canManageBonus = isOwner || userPerms.includes('*') || userPerms.includes('sales.manage_bonus');
+  // The previous program's receipts (read-only archive) follow the sales history permission.
+  const canSeeSales = isOwner || userPerms.includes('*') || userPerms.includes('sales.view_sale');
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -157,6 +160,9 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
             keywords: 'chek sotuv',
             icon: Receipt,
           },
+          ...(canSeeSales
+            ? [{ to: '/sales/archive', group: 'sales', label: 'Eski savdolar', keywords: 'arxiv oldingi dastur eski chek kochirilgan', icon: Archive }]
+            : []),
           {
             to: '/debts', group: 'sales',
             label: 'Mijoz nasiyalari',

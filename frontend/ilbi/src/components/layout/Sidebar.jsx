@@ -16,7 +16,7 @@ import { useSearchContext, usePlaceResults, useRecordResults } from '../../hooks
 import { normalizeSearchText, scorePlace } from '../../utils/platformSearch';
 
 // Inside a section the everyday pages come first.
-const SECTION_ORDER = ['/sales', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
+const SECTION_ORDER = ['/sales', '/sales/archive', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
 const sortSection = (items) => [...items].sort((a, b) => {
   const rank = (item) => (SECTION_ORDER.includes(item.to) ? SECTION_ORDER.indexOf(item.to) : SECTION_ORDER.length);
   return rank(a) - rank(b);
@@ -375,7 +375,7 @@ export default function Sidebar({
                     <NavLink
                       key={item.to}
                       to={item.to}
-                      end={item.to === '/dashboard' || item.to === '/inventory' || item.to === '/catalog'}
+                      end={item.to === '/dashboard' || item.to === '/inventory' || item.to === '/catalog' || item.to === '/sales'}
                       onClick={searching ? finishSearch : handleNavClick}
                       className={({ isActive }) => `item ${isActive ? 'active' : ''}`}
                       title={isEffectiveCollapsed ? item.label : undefined}
