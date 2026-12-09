@@ -41,7 +41,7 @@ export function installLegacySalesFixture() {
       const sum = key => own.reduce((total, sale) => total + Number(sale[key]), 0).toFixed(2);
       return { currency, count: own.length, total: sum('total'), returned: sum('returned_amount'), returns_count: own.filter(sale => Number(sale.returned_amount) > 0).length };
     }).filter(Boolean);
-    const results = found.map(({ items, payments, source_id, note, ...row }) => ({ ...row, items_count: items.length }));
+    const results = found.map(({ items, payments: _payments, source_id: _sourceId, note: _note, ...row }) => ({ ...row, items_count: items.length }));
     return json({ count: found.length, results, summary: { count: found.length, totals, first: found.at(-1)?.sold_at ?? null, last: found[0]?.sold_at ?? null } });
   };
 }
