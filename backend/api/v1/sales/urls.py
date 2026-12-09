@@ -23,6 +23,12 @@ from api.v1.sales.views.counterparty_views import (
 from api.v1.sales.views.debt_adjustment_views import DebtAdjustmentCommitView, DebtAdjustmentQuoteView
 from api.v1.sales.views.debt_journal_views import DebtPaymentJournalExportView, DebtPaymentJournalView
 from api.v1.sales.views.debt_limit_views import CounterpartyDebtLimitView
+from api.v1.sales.views.legacy_sale_views import (
+    LegacySaleDetailView,
+    LegacySaleExportView,
+    LegacySaleImportView,
+    LegacySaleListView,
+)
 from api.v1.sales.views.bonus_views import (
     BonusCustomerView,
     BonusReportExportView,
@@ -61,6 +67,10 @@ from api.v1.sales.views.sale_views import (
 )
 
 urlpatterns = [
+    path("legacy-sales/", LegacySaleListView.as_view(), name="legacy-sale-list"),
+    path("legacy-sales/import/", LegacySaleImportView.as_view(), name="legacy-sale-import"),
+    path("legacy-sales/export/", LegacySaleExportView.as_view(), name="legacy-sale-export"),
+    path("legacy-sales/<int:pk>/", LegacySaleDetailView.as_view(), name="legacy-sale-detail"),
     path("export/", SalesExportView.as_view(), name="sales-export"),
     path("counterparties/export/", CounterpartyExportView.as_view(), name="counterparties-export"),
     path("counterparties/import/template/", CounterpartyImportTemplateView.as_view(),

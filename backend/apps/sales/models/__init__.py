@@ -3,6 +3,7 @@ from .bonus_model import BonusAccount, BonusEntry, BonusRule
 from .counterparty_model import Counterparty
 from .debt_limit_model import CounterpartyDebtLimit
 from .import_model import CounterpartyImportJob
+from .legacy_sale_model import LegacySale
 from .debt_payment_model import DebtPayment
 from .sale_model import Sale, SaleRefund
 from .sale_item_model import SaleItem
@@ -26,6 +27,7 @@ __all__ = [
     'Counterparty',
     'CounterpartyDebtLimit',
     'CounterpartyImportJob',
+    'LegacySale',
     'DebtPayment',
     'Sale',
     'SaleRefund',

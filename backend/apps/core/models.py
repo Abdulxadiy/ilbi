@@ -96,6 +96,7 @@ class AuditAction(models.TextChoices):
     DEPUTY_REVOKE = "deputy_revoke", "O‘rinbosarlik tugatildi"
     TENANT_DELETE = "tenant_delete", "Do‘kon butunlay o‘chirildi"
     USER_DELETE = "user_delete", "Hisob butunlay o‘chirildi"
+    LEGACY_SALE_IMPORT = "legacy_sale_import", "Eski savdolar yuklandi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):
