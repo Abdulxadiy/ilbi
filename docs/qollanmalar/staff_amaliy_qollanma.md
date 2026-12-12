@@ -62,4 +62,6 @@ Xabar va javob shu chatda saqlanadi. Telefon: **+998 77 021 21 49**; Telegram: *
 
 ## 7. Kerakli joyni tez topish
 
+Yon menyu tepasidagi belgilar bo‘limlar guruhini almashtiradi (masalan, **Savdo** — kassa va savdolar, **Ombor va katalog** — tovarlar va ombor). Ochiq sahifaning guruhi o‘zi tanlanadi.
+
 Yon menyudagi qidiruv oynasiga (yoki **Ctrl + K**) so‘z yozing: **smena**, **qarz**, **kirim**, tovar nomi, mijoz telefoni yoki chek raqami. Bo‘limlar, ularning ichidagi amallar va do‘kon yozuvlari chiqadi; faqat sizga ruxsat berilgan joylar ko‘rinadi. Natijani bosing yoki **Enter**ni bosing.

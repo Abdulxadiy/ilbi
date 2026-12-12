@@ -35,6 +35,7 @@ import ExcelExportButton from '../components/common/ExcelExportButton';
 import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 import { formatNumber, formatUSD, formatDate, formatDateTime, shopDayKey } from '../utils/displayFormat';
 import { useSearchTab } from '../hooks/useSearchTarget';
+import { useWorkspaceAction } from '../hooks/useWorkspaceAction';
 
 const expenseStorageKey = (tenantId) => `ilbi_custom_expense_categories:${tenantId || 'pending'}`;
 const incomeStorageKey = (tenantId) => `ilbi_custom_income_sources:${tenantId || 'pending'}`;
@@ -356,6 +357,11 @@ export default function Shifts() {
       setReportDetailModalOpen(true);
     }
   };
+
+  // A Z-report notification opens that report.
+  useWorkspaceAction(({ action, id }) => {
+    if (action === 'z_report' && id) { setActiveTab('reports'); handleOpenReportDetail({ id }); }
+  });
 
   const expectedUzs = Number(shiftStatus?.expected_cash_uzs || 0);
   const expectedUsd = Number(shiftStatus?.expected_cash_usd || 0);

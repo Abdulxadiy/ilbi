@@ -9,14 +9,14 @@ import { useTheme } from '../../context/ThemeContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { resolveAvatarUrl } from '../../api/client';
 import IlbiLogo from '../common/IlbiLogo';
-import { NAV_GROUPS } from './navigation';
+import { NAV_GROUPS, NAV_TABS, tabOfGroup } from './navigation';
 import WorkspaceSwitch from './WorkspaceSwitch';
 import SidebarSearchResults from './SidebarSearchResults';
 import { useSearchContext, usePlaceResults, useRecordResults } from '../../hooks/usePlatformSearch';
 import { normalizeSearchText, scorePlace } from '../../utils/platformSearch';
 
 // Inside a section the everyday pages come first.
-const SECTION_ORDER = ['/sales', '/sales/archive', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
+const SECTION_ORDER = ['/pos', '/sales', '/sales/archive', '/debts', '/shifts', '/sales/promotions', '/sales/bonus', '/b2b'];
 const sortSection = (items) => [...items].sort((a, b) => {
   const rank = (item) => (SECTION_ORDER.includes(item.to) ? SECTION_ORDER.indexOf(item.to) : SECTION_ORDER.length);
   return rank(a) - rank(b);
@@ -141,6 +141,40 @@ export default function Sidebar({
   };
   const { pathname } = useLocation();
   const searching = filterQuery.trim() !== '';
+
+  // Tabs above the menu (Savdo, Ombor va katalog, Hisobot, Boshqaruv): one tab's sections show
+  // at a time. The open page selects its own tab; otherwise the last chosen tab stays. Every
+  // link stays in the page (a hidden tab only hides its rows) and the search spans all tabs.
+  const tabs = NAV_TABS.filter((tab) => navItems.some((item) => tab.groups.includes(item.group || 'main')));
+  const pageItem = navItems
+    .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  const pageTab = pageItem ? tabOfGroup(pageItem.group) : null;
+  const [chosenTab, setChosenTab] = useState(() => {
+    try { return localStorage.getItem('ilbi_nav_tab') || ''; } catch { return ''; }
+  });
+  const chooseTab = (id) => setChosenTab(id);
+  // Opening a page of another tab moves the menu to that tab.
+  const [seenPageTab, setSeenPageTab] = useState(pageTab);
+  if (pageTab !== seenPageTab) {
+    setSeenPageTab(pageTab);
+    if (pageTab) setChosenTab(pageTab);
+  }
+  const activeTab = (tabs.find((tab) => tab.id === chosenTab) || tabs.find((tab) => tab.id === pageTab) || tabs[0])?.id;
+  useEffect(() => {
+    if (!activeTab) return;
+    try { localStorage.setItem('ilbi_nav_tab', activeTab); } catch { /* private mode */ }
+  }, [activeTab]);
+  const useTabs = tabs.length > 1 && !searching;
+  const handleTabKeys = (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const at = tabs.findIndex((tab) => tab.id === activeTab);
+    const next = tabs[(at + step + tabs.length) % tabs.length];
+    chooseTab(next.id);
+    event.currentTarget.querySelector(`[data-nav-tab="${next.id}"]`)?.focus();
+  };
   const sections = searching
     ? [{ id: 'search', items: filteredItems }]
     : NAV_GROUPS.map((group) => ({ ...group, items: sortSection(filteredItems.filter((item) => (item.group || 'main') === group.id)) }))
@@ -195,6 +229,36 @@ export default function Sidebar({
       }
     }
   };
+
+  // A tab of two sections (Katalog, Ombor) shows their headings; any other tab is named under the icons.
+  const tabHeadings = (NAV_TABS.find((tab) => tab.id === activeTab)?.groups || [])
+    .filter((group) => sections.some((section) => section.id === group)).length > 1;
+  const tabStrip = useTabs ? (
+    <div className="nav-tabs" role="group" aria-label="Menyu bo‘limlari" onKeyDown={handleTabKeys}>
+      <div className="nav-tab-row">
+        {tabs.map((tab) => {
+          const TabIcon = tab.icon;
+          const selected = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              data-nav-tab={tab.id}
+              className={`nav-tab${selected ? ' active' : ''}`}
+              aria-pressed={selected}
+              aria-label={tab.label}
+              title={tab.label}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => chooseTab(tab.id)}
+            >
+              <TabIcon size={18} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+      {!isEffectiveCollapsed && !tabHeadings && <span className="nav-tab-caption">{tabs.find((tab) => tab.id === activeTab)?.label}</span>}
+    </div>
+  ) : null;
 
   return (
     <aside
@@ -326,14 +390,21 @@ export default function Sidebar({
 
       {/* Nav List with Capsule Pill Highlighting */}
       <nav ref={navList} onKeyDown={handleResultKeys} className={searching ? 'is-searching' : undefined}>
+        {!sections.some((section) => section.id === 'main') && tabStrip}
         {sections.map((section) => {
           // The section of the open page never folds away: the person always sees where they are.
           const holdsActive = section.items.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
-          const folded = !searching && section.label && !holdsActive && foldedGroups.includes(section.id);
+          const sectionTab = tabOfGroup(section.id);
+          const offTab = useTabs && sectionTab && sectionTab !== activeTab;
+          // In a tab of one section the tab names it; a tab of two (Katalog, Ombor) keeps the headings.
+          const ownHeading = !useTabs || !sectionTab || NAV_TABS.find((tab) => tab.id === sectionTab).groups
+            .filter((group) => sections.some((other) => other.id === group)).length > 1;
+          const folded = !searching && section.label && ownHeading && !holdsActive && foldedGroups.includes(section.id);
           return (
-            <div key={section.id} className={`nav-section nav-section-${section.id}${folded ? ' is-folded' : ''}`}>
+            <React.Fragment key={section.id}>
+            <div className={`nav-section nav-section-${section.id}${folded ? ' is-folded' : ''}`} hidden={offTab || undefined}>
               {section.id === 'search' && section.items.length > 0 && <span className="search-group-label">Bo‘limlar</span>}
-              {section.label && (isEffectiveCollapsed ? (
+              {section.label && ownHeading && (isEffectiveCollapsed ? (
                 <span className="nav-section-rule" aria-hidden="true" />
               ) : (
                 <button
@@ -390,6 +461,8 @@ export default function Sidebar({
         })}
               </div>
             </div>
+            {section.id === 'main' && tabStrip}
+            </React.Fragment>
           );
         })}
         {searching && (

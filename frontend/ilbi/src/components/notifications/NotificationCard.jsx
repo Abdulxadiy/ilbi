@@ -13,6 +13,7 @@ import { parseZReport, formatMarkdownLine } from './NotificationParser';
 import IlbiLogo from '../common/IlbiLogo';
 import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '../../utils/displayFormat';
+import { notificationTarget, openNotification } from '../../utils/notificationTarget.js';
 
 /**
  * Minimalist, authentic fiscal receipt layout matching the Shifts section receipt
@@ -383,11 +384,11 @@ export default function NotificationCard({ notification, onMarkRead, onDelete, o
     return <Bell size={16} color="var(--primary)" />;
   };
 
+  // The page, record or panel this notification is about (older saved addresses are read too).
+  const target = notificationTarget(n);
   const handleLinkClick = () => {
-    if (n.link) {
-      onNavigate?.();
-      navigate(n.link);
-    }
+    onNavigate?.();
+    openNotification(n, navigate);
   };
 
   return (
@@ -479,7 +480,7 @@ export default function NotificationCard({ notification, onMarkRead, onDelete, o
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {n.link && (
+          {target && (
             <button
               onClick={handleLinkClick}
               className="btn btn-secondary"

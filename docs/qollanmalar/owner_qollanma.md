@@ -116,6 +116,8 @@ Mavjud sotuv va ombor yozuvlari ham ko‘rinadi. Katalog qo‘shish/tahrirlash/a
 
 Oldingi dasturingizdan ko‘chirilgan cheklar **Savdo → Eski savdolar** bo‘limida saqlanadi. Har chekda sana, raqam, kassir, mijoz, tovar qatorlari (shtrix kod, miqdor, narx, chegirma, qaytarilgan miqdor) va to‘lovlar ko‘rinadi. Chek raqami, tovar nomi, shtrix kod, mijoz yoki kassir bo‘yicha qidirish, valyuta, qaytarish va sana bo‘yicha saralash mumkin.
 
+Mijozning eski cheklari **Mijoz nasiyalari → Xaridlar** oynasining **Eski cheklar** tabida ham chiqadi (oldingi dastur chekka faqat mijoz ismini yozgani uchun ular ism bo‘yicha topiladi); u yerdagi havola bo‘limni shu mijoz bilan ochadi.
+
 Bu arxiv **faqat ko‘rish uchun**: eski cheklar omborga, kassaga, smenaga, nasiyalarga va hisobotlarga qo‘shilmaydi, ularni tahrirlab yoki o‘chirib bo‘lmaydi. Ko‘rish uchun savdolar tarixini ko‘rish ruxsati yetadi. Excelga yuklash va **Fayldan yuklash** (.json) faqat egasi yoki o‘rinbosarga ochiq; bir fayl qayta yuklansa, avval yuklangan cheklar takrorlanmaydi. Bu bo‘lim internet orqali ishlaydi.
 
 ## 7. Yordam

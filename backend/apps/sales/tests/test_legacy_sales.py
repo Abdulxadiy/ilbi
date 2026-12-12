@@ -130,6 +130,21 @@ def test_list_filters_search_dates_and_totals(client, tenant):
     assert client.get(f"{LIST}{stranger.pk}/").status_code == 404
 
 
+def test_a_customer_card_lists_only_that_customers_receipts(client, tenant):
+    client.post(IMPORT, {"receipts": [
+        receipt("1", "2026-11-03T12:00:00", customer="Nosirjon "),
+        receipt("2", "2026-11-04T12:00:00", customer="NOSIRJON"),
+        receipt("3", "2026-11-05T12:00:00", customer="Nosirjon aka 17"),
+        receipt("4", "2026-11-06T12:00:00"),
+    ]}, format="json")
+
+    mine = client.get(LIST, {"customer": " nosirjon"})
+    assert mine.status_code == 200, mine.data
+    assert sorted(row["number"] for row in mine.data["results"]) == ["N1", "N2"]
+    assert mine.data["summary"]["count"] == 2
+    assert client.get(LIST, {"customer": ""}).data["count"] == 4
+
+
 def test_export_has_one_row_per_line(client, tenant):
     client.post(IMPORT, {"receipts": [receipt("1", "2026-11-03T12:00:00", customer="Dilnoza")]}, format="json")
 

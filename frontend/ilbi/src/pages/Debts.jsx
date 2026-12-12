@@ -17,6 +17,7 @@ import {
   Clock,
   FileText,
   Upload,
+  Archive,
 } from 'lucide-react';
 import { getAuthenticationGeneration, salesApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
@@ -33,13 +34,14 @@ import PhoneInput from '../components/common/PhoneInput';
 import DebtDueDateField from '../components/common/DebtDueDateField';
 import DebtLimitCard from '../components/sales/DebtLimitCard';
 import DebtPaymentJournal from '../components/debts/DebtPaymentJournal';
+import CustomerLegacyReceipts from '../components/debts/CustomerLegacyReceipts';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { showFormErrors } from '../utils/formValidation.js';
 import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
-import { debtPart, saleHasDebt } from '../utils/paymentLabels';
+import { debtPart, debtPaymentText, saleHasDebt } from '../utils/paymentLabels';
 
 export default function Debts() {
   const { activeTenant, tenants } = useTenant();
@@ -98,7 +100,7 @@ export default function Debts() {
   // Customer Purchases & Debts Detail Modal
   const [cpDetailModalOpen, setCpDetailModalOpen] = useState(false);
   const [selectedCpDetail, setSelectedCpDetail] = useState(null);
-  const [cpDetailTab, setCpDetailTab] = useState('debt_sales'); // 'debt_sales' | 'all_sales' | 'payments'
+  const [cpDetailTab, setCpDetailTab] = useState('debt_sales'); // 'debt_sales' | 'all_sales' | 'payments' | 'legacy'
   // Invoice A4 Modal
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [selectedInvoiceSale, setSelectedInvoiceSale] = useState(null);
@@ -125,6 +127,10 @@ export default function Debts() {
     { tenantId: activeTenant?.id, enabled: cpDetailModalOpen && Boolean(selectedCpDetail) });
   const detailPayments = usePaginatedList(fetchDetailPayments, { counterparty_id: selectedCpDetail?.id },
     { tenantId: activeTenant?.id, enabled: cpDetailModalOpen && cpDetailTab === 'payments' && Boolean(selectedCpDetail) });
+  // The customer's receipts from the old program ("Eski savdolar"), found by their name.
+  const legacyCustomer = String(selectedCpDetail?.name || '').trim();
+  const legacyReceipts = usePaginatedList(salesApi.getLegacySales, { customer: legacyCustomer },
+    { tenantId: activeTenant?.id, enabled: cpDetailModalOpen && Boolean(legacyCustomer) });
   const cpDetailSales = detailSales.items;
   const cpDetailPayments = detailPayments.items;
   const loadingCpDetailSales = detailSales.loading;
@@ -671,8 +677,8 @@ export default function Debts() {
                         {cp.last_payment ? (
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 800, color: 'var(--accent-emerald)', fontSize: 13.5 }}>
-                                {cp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(cp.last_payment.amount))} {cp.last_payment.currency}
+                              <span style={{ fontWeight: 800, color: cp.last_payment.is_correction ? 'var(--accent-amber)' : 'var(--accent-emerald)', fontSize: 13.5 }}>
+                                {debtPaymentText(cp.last_payment, formatNumber)}
                               </span>
                               {cp.last_payment.currency === 'USD' && (
                                 <span
@@ -947,8 +953,8 @@ export default function Debts() {
                 <span>Oxirgi To‘lov Ma’lumoti</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-emerald)' }}>
-                  {selectedCp.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(selectedCp.last_payment.amount))} {selectedCp.last_payment.currency}
+                <div style={{ fontSize: 16, fontWeight: 800, color: selectedCp.last_payment.is_correction ? 'var(--accent-amber)' : 'var(--accent-emerald)' }}>
+                  {debtPaymentText(selectedCp.last_payment, formatNumber)}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                   {formatDateTime(selectedCp.last_payment.paid_at)}
@@ -1219,8 +1225,8 @@ export default function Debts() {
               </div>
               {selectedCpDetail?.last_payment ? (
                 <>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent-emerald)', marginTop: 3 }}>
-                    {selectedCpDetail.last_payment.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(selectedCpDetail.last_payment.amount))} {selectedCpDetail.last_payment.currency}
+                  <div style={{ fontSize: 16, fontWeight: 800, color: selectedCpDetail.last_payment.is_correction ? 'var(--accent-amber)' : 'var(--accent-emerald)', marginTop: 3 }}>
+                    {debtPaymentText(selectedCpDetail.last_payment, formatNumber)}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                     {formatDate(selectedCpDetail.last_payment.paid_at)}
@@ -1400,7 +1406,43 @@ export default function Debts() {
                 {cpSalesSummary.payments_count ?? detailPayments.total}
               </span>
             </button>
+
+            {legacyReceipts.total > 0 && (
+              <button
+                type="button"
+                data-testid="customer-legacy-tab"
+                onClick={() => setCpDetailTab('legacy')}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: 'var(--radius-xs)',
+                  border: 'none',
+                  background: cpDetailTab === 'legacy' ? 'var(--primary)' : 'var(--bg-chip)',
+                  color: cpDetailTab === 'legacy' ? 'var(--primary-foreground)' : 'var(--text-secondary)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Archive size={13} />
+                <span>Eski cheklar</span>
+                <span
+                  style={{
+                    padding: '1px 6px',
+                    borderRadius: 'var(--radius-full)',
+                    background: cpDetailTab === 'legacy' ? 'rgba(255,255,255,0.25)' : 'var(--bg-card)',
+                    fontSize: 11,
+                  }}
+                >
+                  {legacyReceipts.total}
+                </span>
+              </button>
+            )}
           </div>
+
+          {cpDetailTab === 'legacy' && <CustomerLegacyReceipts list={legacyReceipts} customerName={legacyCustomer} />}
 
           {/* Tab 1 & 2: Sales List */}
           {(cpDetailTab === 'debt_sales' || cpDetailTab === 'all_sales') && (
@@ -1543,8 +1585,8 @@ export default function Debts() {
                             {p.recorded_by_name || 'Kassir'}
                           </td>
                           <td style={{ padding: '10px 14px', color: 'var(--text-muted)' }}>{p.note || '—'}</td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: 'var(--accent-emerald)', whiteSpace: 'nowrap' }}>
-                            {p.is_correction ? 'Tuzatish: ' : '+'}{formatNumber(Number(p.amount))} {p.currency}
+                          <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: p.is_correction ? 'var(--accent-amber)' : 'var(--accent-emerald)', whiteSpace: 'nowrap' }}>
+                            {debtPaymentText(p, formatNumber)}
                           </td>
                         </tr>
                       ))}

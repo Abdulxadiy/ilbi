@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "2.1.5",
+  "version": "2.1.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,7 @@
     "test:currency": "node tests/currencySettings.browser.mjs",
     "test:history": "node tests/history.browser.mjs",
     "test:platform-search": "node tests/platformSearch.browser.mjs",
+    "test:sidebar-tabs": "node tests/sidebarTabs.browser.mjs",
     "test:my-tenants": "node tests/myTenants.browser.mjs",
     "test:tables": "node tests/tableActions.browser.mjs",
     "test:phone-strips": "node tests/phoneStrips.browser.mjs",

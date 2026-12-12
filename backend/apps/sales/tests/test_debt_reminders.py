@@ -192,3 +192,11 @@ def test_checkout_protects_an_explicit_unchanged_deadline(client, tenant, owner,
     assert result.status_code == 201
     condition = next(row for row in preconditions(changes) if row['model'] == 'sales.counterparty')
     assert condition == {'model': 'sales.counterparty', 'id': cp.pk, 'fields': {'debt_due_date': expected}}
+
+
+def test_debt_limit_warning_opens_the_customer_on_the_debts_page(tenant, monkeypatch):
+    monkeypatch.setattr(DebtService, '_notify_owner_telegram', classmethod(lambda cls, *args, **kwargs: None))
+    customer = CounterpartyFactory(tenant=tenant, debt_balance_uzs=DebtService.THRESHOLD_UZS * 2, debt_balance_usd=DebtService.THRESHOLD_USD)
+    DebtService.check_threshold_and_notify(customer)
+    links = set(Notification.objects.filter(type=Notification.TYPE_DEBT_WARNING).values_list('link', flat=True))
+    assert links == {f'/debts?workspace_id={customer.pk}'}

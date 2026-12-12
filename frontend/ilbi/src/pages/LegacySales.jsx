@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, Search, Upload } from 'lucide-react';
+import { Archive, Search, Upload, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { salesApi } from '../api/client';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../context/ToastContext';
@@ -145,6 +146,14 @@ export default function LegacySales() {
   const closeDetail = useCallback(() => setOpenId(null), []);
   const [importing, setImporting] = useState(null);
   const settledSearch = useDebouncedValue(search.trim());
+  // A customer's card opens the archive on that customer's receipts (?customer=name).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const customer = (searchParams.get('customer') || '').trim().slice(0, 150);
+  const clearCustomer = () => setSearchParams(previous => {
+    const next = new URLSearchParams(previous);
+    next.delete('customer');
+    return next;
+  }, { replace: true });
   const allowed = can('sales.view_sale');
   const range = rangeOfChoice(filters.datePreset, filters.startDate, filters.endDate, shopDayKey());
   const chooseRange = (picked, { preset = 'custom' } = {}) => setFilters({
@@ -155,6 +164,7 @@ export default function LegacySales() {
   });
   const params = {
     search: settledSearch || undefined,
+    customer: customer || undefined,
     currency: chosen(filters.currency),
     returned: filters.returned === 'returned' ? 'true' : undefined,
     date_from: range.dateFrom || undefined,
@@ -251,6 +261,12 @@ export default function LegacySales() {
             <input className="input-field" aria-label="Eski cheklardan qidirish" placeholder="Chek raqami, tovar, shtrix kod, mijoz yoki kassir..."
               value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', paddingLeft: 34 }} />
           </div>
+          {customer && (
+            <button type="button" className="btn btn-secondary" data-testid="legacy-customer-filter" onClick={clearCustomer}
+              title="Barcha mijozlarning cheklarini ko‘rsatish" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              Mijoz: {customer} <X size={14} aria-hidden="true" />
+            </button>
+          )}
           <CustomSelect aria-label="Valyuta" value={filters.currency} options={CURRENCY_OPTIONS} size="md"
             onChange={value => setFilters({ ...filters, currency: value })} style={{ minWidth: 160 }} />
           <CustomSelect aria-label="Qaytarish" value={filters.returned} options={RETURNED_OPTIONS} size="md"
