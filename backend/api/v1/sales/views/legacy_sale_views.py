@@ -1,11 +1,12 @@
 """Eski savdolar: the read-only archive of receipts brought over from the shop's previous till program.
 
 The list, its totals and its Excel file share one filter (search in receipt number, customer,
-cashier, line names and barcodes; currency; receipts with a return; the date_from–date_to
-Tashkent days of the sale). Only the shop's owner or deputy adds receipts to the archive.
+cashier, line names and barcodes; one customer by name; currency; receipts with a return; the
+date_from–date_to Tashkent days of the sale). Only the shop's owner or deputy adds receipts to the archive.
 """
 
 from django.db.models import Count, Max, Min, Q, Sum
+from django.db.models.functions import Lower, Trim
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -33,6 +34,8 @@ class LegacySaleQuerySerializer(serializers.Serializer):
     returned = serializers.BooleanField(required=False, help_text="true: only receipts with a return.")
     date_from = serializers.DateField(required=False, help_text="First Tashkent day of the sales (YYYY-MM-DD).")
     date_to = serializers.DateField(required=False, help_text="Last Tashkent day of the sales (YYYY-MM-DD).")
+    customer = serializers.CharField(required=False, allow_blank=True, max_length=150,
+                                     help_text="Only this customer's receipts: the name as the old program wrote it.")
 
 
 class LegacySaleListSerializer(serializers.ModelSerializer):
@@ -65,6 +68,10 @@ def filtered_legacy_sales(tenant, params):
     search = (params.get("search") or "").strip().lower()
     for word in search.split()[:5]:
         sales = sales.filter(search_text__contains=word)
+    customer = (params.get("customer") or "").strip()
+    if customer:
+        # The old program kept the customer's name only; a customer card opens their receipts by it.
+        sales = sales.annotate(customer_name=Lower(Trim("customer"))).filter(customer_name=customer.lower())
     if params.get("currency") in CURRENCIES:
         sales = sales.filter(currency=params["currency"])
     if str(params.get("returned", "")).lower() in ("true", "1"):

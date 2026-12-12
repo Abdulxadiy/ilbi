@@ -406,6 +406,7 @@ class CashboxService:
                     type="daily_z_report",
                     title=f"Kunlik Z-Hisobot (#{report.id})",
                     message=notif_msg,
+                    link=f"/shifts?workspace_action=z_report&workspace_id={report.id}",
                 )
 
             # Send Telegram if enabled and configured

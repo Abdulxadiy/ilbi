@@ -304,7 +304,7 @@ class DebtService:
                     type=Notification.TYPE_DEBT_WARNING,
                     title="Qarz chegarasi ogohlantirishi (UZS)",
                     message=f"{counterparty.name} ning qarzi {format_money(counterparty.debt_balance_uzs, 'UZS')} ga yetdi!",
-                    link=f"/sales/counterparties/{counterparty.id}/",
+                    link=f"/debts?workspace_id={counterparty.id}",
                 )
                 cls._notify_owner_telegram(counterparty, currency="UZS", balance=counterparty.debt_balance_uzs)
                 counterparty.last_notified_debt_step_uzs = step_uzs
@@ -323,7 +323,7 @@ class DebtService:
                     type=Notification.TYPE_DEBT_WARNING,
                     title="Qarz chegarasi ogohlantirishi (USD)",
                     message=f"{counterparty.name} ning qarzi {format_usd(counterparty.debt_balance_usd)} ga yetdi!",
-                    link=f"/sales/counterparties/{counterparty.id}/",
+                    link=f"/debts?workspace_id={counterparty.id}",
                 )
                 cls._notify_owner_telegram(counterparty, currency="USD", balance=counterparty.debt_balance_usd)
                 counterparty.last_notified_debt_step_usd = step_usd

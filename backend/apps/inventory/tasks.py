@@ -57,7 +57,7 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
                 f"≤5 qolgan): {first_names}. Ombor bo‘limida kamchiliklarni, “Ombor tahlili”da buyurtma "
                 f"tavsiyasini ko‘rishingiz mumkin."
             ),
-            link="/inventory",
+            link="/inventory?workspace_action=low_stock",
         )
 
     # 3. Update timestamp
