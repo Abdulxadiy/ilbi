@@ -20,6 +20,8 @@ import { installDocumentsFixture } from './browser/documentsFixture.js';
 import { presetRange } from '../src/utils/dateRange.js';
 import { shopDayKey } from '../src/utils/displayFormat.js';
 
+// The fixture dates its documents today (UTC), shown as DD.MM.YYYY.
+const FIXTURE_DAY = new Date().toISOString().slice(0, 10).split('-').reverse().join('.');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SEARCH = '[data-testid="document-variant-search"]';
 const NUMBERS = `[...document.querySelectorAll('[data-testid="warehouse-documents"] tbody tr strong')].map(node => node.textContent).join(',')`;
@@ -280,7 +282,7 @@ try {
 
   // A cash payment whose answer is lost: sent again, it keeps its key and is written once.
   await browser.evaluate(`document.querySelector('button[aria-label="Asl Ta’minot MCHJ: to‘lash"]').click()`);
-  await wait(`[...document.querySelectorAll('[data-testid="supplier-payment-form"] option')].some(node => node.textContent.replace(/\\u00a0/g, ' ').includes('KR-00001 · 05.12.2026 · qoldi 1 500 000 UZS'))`);
+  await wait(`[...document.querySelectorAll('[data-testid="supplier-payment-form"] option')].some(node => node.textContent.replace(/\\u00a0/g, ' ').includes('KR-00001 · ${FIXTURE_DAY} · qoldi 1 500 000 UZS'))`);
   assert.equal(await browser.evaluate(`document.querySelector('[data-testid="supplier-payment-form"] select[aria-label="To‘lov usuli"]').value`), 'cash');
   assert.match(await text('[data-testid="supplier-payment-form"]'), /ochiq kassa smenasidan “Ta’minotchiga to‘lov” xarajati/);
   await setValue(`document.querySelector('[data-testid="supplier-payment-form"] input[aria-label="Summa"]')`, '500 000');

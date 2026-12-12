@@ -17,7 +17,9 @@ export function installDocumentsFixture() {
   }
   const showCost = !clerk;
   const showSupplier = !clerk;
-  const now = '2026-12-05T09:30:00Z';
+  // Today's date (UTC), so the "7 kun" filter and other day ranges always hold the documents.
+  const day = new Date().toISOString().slice(0, 10);
+  const now = `${day}T09:30:00Z`;
   const variants = [
     { id: 51, product: 51, product_name: 'Qoralama mahsuloti', name: 'Standart', sku: 'SKU-51', barcode: '00051', unit: 'dona', currency: 'UZS', stock_quantity: '4.000', price_recommended: '10000.00', price_min: '9000.00', price_partner: '8500.00', expired_batches: [] },
     { id: 52, product: 52, product_name: 'Guruch', name: 'Lazer', sku: 'SKU-52', barcode: '00052', unit: 'kg', currency: 'UZS', stock_quantity: '12.500', price_recommended: '18000.00', price_min: '17000.00', price_partner: '16500.00', expired_batches: [] },
@@ -79,7 +81,7 @@ export function installDocumentsFixture() {
   const displayNumber = row => `${kinds[row.kind][0]}-${String(row.number).padStart(5, '0')}`;
   const cents = value => Math.round(Number(value) * 100);
   const addEntry = fields => {
-    const entry = { id: nextEntry++, method: '', document: null, note: '', occurred_at: '2026-12-05T10:00:00Z', created_by_name: 'Sessiya Sinov', ...fields };
+    const entry = { id: nextEntry++, method: '', document: null, note: '', occurred_at: `${day}T10:00:00Z`, created_by_name: 'Sessiya Sinov', ...fields };
     qa.ledger.push(entry);
     return entry;
   };
@@ -380,7 +382,7 @@ export function installDocumentsFixture() {
         priced.add(line.product_variant);
         prices.forEach(field => { variantOf(line.product_variant)[field] = line[`new_${field}`]; });
       }
-      Object.assign(row, { status: 'completed', completed_by_name: 'Sessiya Sinov', completed_at: '2026-12-05T09:45:00Z' });
+      Object.assign(row, { status: 'completed', completed_by_name: 'Sessiya Sinov', completed_at: `${day}T09:45:00Z` });
       row.lines.forEach((line, index) => { line.movement = 700 + index; });
       recordDocument(row);
       return json(detail(row));
