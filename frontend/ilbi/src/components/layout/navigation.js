@@ -41,6 +41,22 @@ export const NAV_GROUPS = [
   { id: 'help' },
 ];
 
+/**
+ * The tabs above the side menu: each shows its own sections, so the menu stays short however
+ * many pages a shop has. "main" (Ish stoli) and "help" are not in a tab and always show.
+ * A tab with no page for this person is not shown.
+ */
+export const NAV_TABS = [
+  { id: 'platform', label: 'Platforma', icon: ShieldCheck, groups: ['platform'] },
+  { id: 'sales', label: 'Savdo', icon: Store, groups: ['sales'] },
+  { id: 'stock', label: 'Ombor va katalog', icon: Boxes, groups: ['catalog', 'stock'] },
+  { id: 'reports', label: 'Hisobot va nazorat', icon: ChartNoAxesCombined, groups: ['reports'] },
+  { id: 'manage', label: 'Boshqaruv', icon: Sliders, groups: ['manage'] },
+];
+
+/** The tab a menu group sits in, or null for the groups that always show. */
+export const tabOfGroup = group => NAV_TABS.find(tab => tab.groups.includes(group || 'main'))?.id || null;
+
 /** `isOwner` is true for the owner and for the owner's deputy (o‘rinbosar) in the open shop;
  * `isDeputy` keeps the owner's own account pages (their list of shops) for the owner. */
 export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
@@ -102,7 +118,7 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
     ...(!isAdmin
       ? [
           {
-            to: '/pos', group: 'main',
+            to: '/pos', group: 'sales',
             label: 'Kassa (POS)',
             icon: ShoppingCart,
           },
