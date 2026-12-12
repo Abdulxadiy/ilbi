@@ -49,3 +49,21 @@ const SELLER_PROFILE_STATUS = {
 export function sellerProfileStatusLabel(profile) {
   return profile?.status_display || SELLER_PROFILE_STATUS[profile?.status] || '';
 }
+
+const OPENING_DEBT_NOTE = /boshlang[‘’'`ʻ]?ich nasiya/i;
+
+/**
+ * The words for one debt payment in the customer lists. A payment lowers the debt and is shown
+ * as "+amount". A correction carries a sign (below zero adds to the debt), which read as a
+ * strange "Tuzatish: -3 416 000"; it now says what happened, and the debt a customer brought
+ * from a file or the old program is called their opening debt.
+ */
+export function debtPaymentText(payment, format = value => String(value)) {
+  const amount = Number(payment?.amount) || 0;
+  const money = `${format(Math.abs(amount))} ${payment?.currency || ''}`.trim();
+  if (!payment?.is_correction) return `+${format(amount)} ${payment?.currency || ''}`.trim();
+  if (OPENING_DEBT_NOTE.test(String(payment.note || ''))) {
+    return amount <= 0 ? `Boshlang‘ich qarz: ${money}` : `Boshlang‘ich haq: ${money}`;
+  }
+  return amount < 0 ? `Qarz qo‘shildi: ${money}` : `Qarz kamaytirildi: ${money}`;
+}

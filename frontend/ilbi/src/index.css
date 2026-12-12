@@ -540,6 +540,12 @@ input[type="number"] {
   margin-top: 6px;
 }
 
+/* A display rule of our own (the side menu's sections are flex) showed what the hidden
+   attribute hides, so a folded menu section stayed open. Hidden stays hidden everywhere. */
+[hidden] {
+  display: none !important;
+}
+
 .sidebar .nav-section-items {
   display: flex;
   flex-direction: column;
