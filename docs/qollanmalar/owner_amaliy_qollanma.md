@@ -92,6 +92,8 @@ Offline chek havolasi serverga sinxronlangandan keyin ishlaydi. Hali yuborilmaga
 1. Haqiqiy olingan summani kiriting; valyuta, naqd/karta va pul tushgan do‘konni tekshiring.
 2. **To‘lovni Saqlash**ni bosing va tarixga yozilganini tekshiring. Bu amal ruxsatli xodimga ham berilishi mumkin; tuzatish egaga tegishli.
 
+Fayldan yoki oldingi dasturdan kelgan qarz **Boshlang‘ich qarz** deb yoziladi; boshqa tuzatishlar qarz qo‘shilganini yoki kamaytirilganini aytadi. Qarz chegarasi haqidagi bildirishnomaning **Ochish** tugmasi shu mijozni ochadi.
+
 ## 8. Smenani yopish
 
 **Kassa va smena → Smenani Yopish (Z-Report)**ni oching.
@@ -126,7 +128,9 @@ shu jumladan sozlangan hisobotlarni qo‘lda jo‘natishga ham amal qiladi; bosh
 
 **Yordam markazi** orqali o‘zbekcha, ruscha yoki inglizcha murojaat yozishingiz va zarur skrinshotni yuborishingiz mumkin. Operator: **+998 77 021 21 49**, **@abdulxadiy_0**. AI hozircha ulanmagan.
 
-## 10. Platforma ichidan qidirish
+## 10. Yon menyu va platforma ichidan qidirish
+
+Yon menyu tepasidagi belgilar bo‘limlar guruhini tanlaydi: **Savdo** (kassa, savdolar, nasiyalar, smena), **Ombor va katalog**, **Hisobot va nazorat**, **Boshqaruv**. Ochiq sahifa qaysi guruhda bo‘lsa, o‘sha belgi o‘zi tanlanadi; tanlov shu kompyuterda eslab qolinadi. **Ish stoli** belgilar ustida, yordam va profil pastda doim ko‘rinadi.
 
 Yon menyudagi qidiruv oynasi (yoki **Ctrl + K**) bo‘limlar bilan birga ularning ichidagi kartalar, tablar, sozlamalar va amallarni topadi. Masalan, **chegirma** deb yozsangiz **Kassadagi chegirma chegarasi** (Xizmatlar va sozlamalar → Chek va soliqlar) chiqadi; **kurs**, **telegram**, **z-hisobot**, **kirim** kabi so‘zlar ham ishlaydi. Natijani bosganda sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi.
 
