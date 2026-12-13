@@ -30,6 +30,7 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | Tarozi sozlamalari (prefiks, PLU uzunligi) | Do‘kon sozlamalarini boshqarish ruxsati (tarozi ro‘yxati fayli do‘kon egasiga) |
 | Yorliq chop etish, ko‘p mahsulotga ham | Mahsulotlarni ko‘rish; yangi shtrix-kod yaratish uchun Mahsulotni tahrirlash |
 | Kassada bonus ball bilan to‘lash | Bonus ball bilan to‘lash ruxsati |
+| Kassada USD savdo | «USD’da sotish» ruxsati va do‘kon kursi |
 | Bonus qoidalari va mijozlar hisoboti | Bonus qoidalarini boshqarish ruxsati |
 | POS’da savdo | Savdo ruxsati, ochiq smena va do‘konning sotuvchi profili |
 | Eski savdolar (oldingi dastur cheklari, faqat ko‘rish) | Savdolar tarixini ko‘rish ruxsati |
@@ -51,7 +52,7 @@ Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga t
 8. To‘plamni yig‘ish yoki ajratish ombor hujjati bilan bo‘ladi, kassada emas. Hujjatda bitta qator: to‘plam va soni; qolganini tarkib aytadi. Tarkib o‘zgargan qoralamani yakunlash uchun avval uni ochib, yangi tarkibni ko‘rib, qaytadan saqlaysiz.
 9. Tarozi kodini kassada oddiy shtrix-kod kabi skanerlang: tovar va og‘irlik savatga o‘zi tushadi, miqdorni qo‘lda o‘zgartirmang. Tovar topilmasa, kartasida PLU yozilganini va tarozi sozlamasini tekshiring. O‘tkazma narxini faqat bank o‘tkazmasi bilan sotishda yoqing.
 
-Chakana POS hozir UZS bilan ishlaydi; USD kalkulyatori to‘lov emas. Production POS fiskal integratsiya tayyor bo‘lguncha yopilgan. Qo‘llanmadagi POS misollari demo muhitidan olingan.
+Chakana POS so‘mda ishlaydi; USD kalkulyatori to‘lov emas. Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing: shu chekdagi narxlar do‘kon kursida dollarga aylanadi, chek, to‘lov va nasiya dollarda yoziladi, savdo tugagach kassa o‘zi so‘mga qaytadi. USD savdoda bonus ball va aksiya ishlamaydi. Production POS fiskal integratsiya tayyor bo‘lguncha yopilgan. Qo‘llanmadagi POS misollari demo muhitidan olingan.
 
 Kirimda miqdor va tannarxni fakturaga solishtiring. Partiya va yaroqlilik sanasini kerak bo‘lsa kiriting. Ombordagi tuzatish, cheksiz qaytarish va chek bo‘yicha qaytarish — turli amallar; birini ikkinchisi o‘rniga ishlatmang.
 
