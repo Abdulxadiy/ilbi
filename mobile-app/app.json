@@ -2,14 +2,14 @@
   "expo": {
     "name": "ILBI",
     "slug": "ilbi-mobile",
-    "version": "2.1.6",
+    "version": "2.1.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "uz.ilbi.mobile",
-      "buildNumber": "8"
+      "buildNumber": "9"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +21,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "uz.ilbi.mobile",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 12,
+      "versionCode": 13,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]

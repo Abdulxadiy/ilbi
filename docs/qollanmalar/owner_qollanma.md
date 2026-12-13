@@ -13,6 +13,8 @@ Yangilangan: **2026-12-07**. Tugmalar va rasmli qadamlar uchun **Owner: Amaliy Y
 
 Kategoriyalar ikki darajali: asosiy kategoriya va quyi kategoriya. Quyi kategoriya valyutani asosiy kategoriyadan oladi. Qoldiq yoki harakat tarixi mavjud bo‘lsa, kategoriya valyutasini almashtirish cheklanadi.
 
+**Valyutani kurs bilan almashtirish.** Qoldig‘i bor dollar kategoriyasini so‘mga (yoki aksincha) o‘tkazish uchun **Kategoriyalarni boshqarish → Tahrirlash** (asosiy kategoriya) → **Valyutani almashtirish** panelida kursni yozing (1 USD = ? UZS) va **Hisoblab ko‘rish**ni bosing. Tovarlar soni, ombor qiymati oldin va keyin, bir nechta narx misoli chiqadi. Tasdiqlasangiz sotuv, minimal va hamkor narxlari, partiya va ombor tannarxi, harakatlar va narx tarixi shu kurs bilan qayta hisoblanadi; quyi kategoriyalar ham o‘tadi, amal audit jurnaliga yoziladi. Faqat egasi yoki o‘rinbosar qila oladi, Windows dasturida internet kerak. Kategoriyadagi biror tovar sotilgan, do‘konlar orasida ko‘chirilgan, ombor hujjatida, to‘plamda yoki aksiyada bo‘lsa, o‘tkazish rad etiladi va sababi ko‘rsatiladi.
+
 Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx ombor kirimidan olinadi; sotuv narxi tannarxning o‘rnini bosmaydi. USD katalogi mavjudligi USD’da chakana chek chiqarish mumkinligini anglatmaydi.
 
 **Fayldan yuklash:** Excel/CSV, 1 000 qatorgacha, 8 MB gacha. Majburiy ustunlar: `mahsulot`, `kategoriya`, `sotuv_narxi`. Shtrix-kodni matn, sanani `YYYY-MM-DD` sifatida kiriting. Avval tekshiring, keyin tasdiqlang. Xato qator bo‘lsa import saqlanmaydi. Tekshiruv natijasi bir soat amal qiladi; mavjud variantlar ustiga yozilmaydi.

@@ -1,6 +1,7 @@
 from django.urls import path
 from .views.import_views import CatalogImportTemplateView, CatalogImportPreviewView, CatalogImportCommitView
 from .views.bundle_views import BundleDetailView, BundleListCreateView
+from .views.currency_conversion_views import CategoryCurrencyConversionView
 from .views.card_views import ScaleExportView, ScaleView, VariantCardView
 from .views.label_views import GenerateVariantBarcodeView
 from .views.price_views import PriceHistoryExportView, PriceHistoryView, PriceRevalueView, PriceTableView
@@ -39,6 +40,7 @@ urlpatterns = [
     path("categories/", CategoryListCreateView.as_view(), name="category-list-create"),
     path("categories/<int:pk>/", CategoryDetailView.as_view(), name="category-detail"),
     path("categories/<int:pk>/archive/", CategoryArchiveView.as_view(), name="category-archive"),
+    path("currency-conversion/<int:pk>/", CategoryCurrencyConversionView.as_view(), name="category-currency-conversion"),
 
     path("products/", ProductListCreateView.as_view(), name="product-list-create"),
     path("products/<int:pk>/", ProductDetailView.as_view(), name="product-detail"),
