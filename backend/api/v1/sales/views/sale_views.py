@@ -143,6 +143,8 @@ class SaleListCreateView(SalesAPIView):
                 discount=data.get('discount'),
                 payment_parts=data.get('payments'),
                 promotions=data.get('promotions'),
+                sale_currency=data.get('currency', 'UZS'),
+                usd_rate=data.get('usd_rate'),
             )
         except PromotionsChanged as exc:
             return Response(

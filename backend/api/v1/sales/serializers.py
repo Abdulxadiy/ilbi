@@ -449,8 +449,13 @@ class SaleCreateInputSerializer(serializers.Serializer):
     # F-11: the till's promotion quote, sent back as it was shown ([] when none applied).
     # Left out, the sale gets no promotions (apps that predate them).
     promotions = PromotionClaimSerializer(many=True, required=False, allow_null=True, max_length=200)
+    # The till's USD sale: the receipt in dollars at the shop's rate the till showed.
+    currency = serializers.ChoiceField(choices=["UZS", "USD"], default="UZS")
+    usd_rate = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True)
 
     def validate(self, attrs):
+        if attrs.get('currency') == 'USD' and not attrs.get('usd_rate'):
+            raise serializers.ValidationError({'usd_rate': 'USD savdo uchun kurs (1 USD = ? UZS) kerak.'})
         mixed = attrs['payment_type'] == 'mixed'
         parts = attrs.get('payments') or {}
         if mixed and not any(parts.values()):
@@ -715,6 +720,7 @@ class PosSettingsOutputSerializer(serializers.Serializer):
     # Bonus points (F-10): whether this user may pay with them, how many tiers earn them
     # today, and how much of a receipt they may cover.
     can_use_bonus = serializers.BooleanField()
+    can_sell_in_usd = serializers.BooleanField()
     bonus_rules_running = serializers.IntegerField()
     bonus_max_spend_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
 
