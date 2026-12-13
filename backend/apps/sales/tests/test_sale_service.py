@@ -198,22 +198,24 @@ class TestSaleServiceCreation:
         uzs_variant.stock.refresh_from_db()
         assert uzs_variant.stock.quantity == Decimal("48.000")
 
-    def test_usd_category_cannot_be_sold_at_pos(self, tenant, staff, uzs_variant, usd_variant):
-        with pytest.raises(SaleServiceError, match="POS savdosi faqat UZS"):
-            SaleService.create_sale(
-                tenant=tenant,
-                user=staff,
-                items_data=[
-                    {"product_variant_id": uzs_variant.id, "quantity": "3", "unit_price": "12000.00"},
-                    {"product_variant_id": usd_variant.id, "quantity": "1", "unit_price": "20.00"},
-                ],
-                payment_type="cash",
-            )
-        assert not Sale.objects.filter(tenant=tenant).exists()
+    def test_usd_category_goods_sell_on_their_own_dollar_receipt(self, tenant, staff, uzs_variant, usd_variant):
+        sales = SaleService.create_sale(
+            tenant=tenant,
+            user=staff,
+            items_data=[
+                {"product_variant_id": uzs_variant.id, "quantity": "3", "unit_price": "12000.00"},
+                {"product_variant_id": usd_variant.id, "quantity": "1", "unit_price": "20.00"},
+            ],
+            payment_type="cash",
+        )
+        assert sorted((sale.currency, sale.total_amount) for sale in sales) == [
+            ("USD", Decimal("20.00")), ("UZS", Decimal("36000.00")),
+        ]
+        assert not any("usd_sale" in sale.receipt_snapshot for sale in sales)
         uzs_variant.stock.refresh_from_db()
         usd_variant.stock.refresh_from_db()
-        assert uzs_variant.stock.quantity == Decimal("50.000")
-        assert usd_variant.stock.quantity == Decimal("30.000")
+        assert uzs_variant.stock.quantity == Decimal("47.000")
+        assert usd_variant.stock.quantity == Decimal("29.000")
 
     def test_empty_cart_fails(self, tenant, staff):
         with pytest.raises(SaleServiceError, match="kamida bitta tovar"):

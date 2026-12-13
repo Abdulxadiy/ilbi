@@ -67,7 +67,7 @@ class PromotionService:
         if variant is None or variant.tenant_id != tenant.pk or not variant.is_active:
             raise PromotionServiceError(f"{what} topilmadi yoki arxivda.")
         if variant.currency != Sale.CURRENCY_UZS:
-            raise PromotionServiceError(f"{what} so‘mda sotiladigan tovar bo‘lishi kerak: kassa faqat so‘mda ishlaydi.")
+            raise PromotionServiceError(f"{what} so‘mda sotiladigan tovar bo‘lishi kerak: aksiyalar faqat so‘mdagi chekka beriladi.")
         return variant
 
     @classmethod

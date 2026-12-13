@@ -29,7 +29,7 @@ const inputStyle = {
  * points add up to the total. "Qolgani" puts whatever the others leave into that part,
  * and the bonus part never goes above what the customer may spend here (`maxBonus`).
  */
-export default function MixedPaymentFields({ parts, onChange, total, plan, maxBonus = 0 }) {
+export default function MixedPaymentFields({ parts, onChange, total, plan, maxBonus = 0, currency = 'UZS' }) {
   const balanced = !plan.problem;
   const shown = PARTS.filter((part) => !part.needsBonus || maxBonus > 0 || Number(parts[part.kind]) > 0);
   return (
@@ -41,7 +41,7 @@ export default function MixedPaymentFields({ parts, onChange, total, plan, maxBo
               htmlFor={`pos-mixed-${kind}`}
               style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}
             >
-              <Icon size={14} aria-hidden="true" /> {label} (UZS)
+              <Icon size={14} aria-hidden="true" /> {label} ({currency})
             </label>
             <PriceInput
               id={`pos-mixed-${kind}`}
@@ -78,7 +78,7 @@ export default function MixedPaymentFields({ parts, onChange, total, plan, maxBo
           fontSize: 13, fontWeight: 600,
         }}
       >
-        <span>Taqsimlandi: {formatNumber(plan.paid)} / {formatNumber(total)} UZS</span>
+        <span>Taqsimlandi: {formatNumber(plan.paid)} / {formatNumber(total)} {currency}</span>
         <span>{balanced ? 'Tayyor' : plan.problem}</span>
       </div>
     </div>

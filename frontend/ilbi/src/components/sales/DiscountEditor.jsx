@@ -3,7 +3,7 @@ import { Percent, X } from 'lucide-react';
 
 import PriceInput from '../common/PriceInput';
 import { DISCOUNT_KINDS } from '../../utils/discounts.js';
-import { formatNumber } from '../../utils/displayFormat';
+import { formatNumber, formatUSD } from '../../utils/displayFormat';
 
 const chip = (active) => ({
   padding: '3px 8px',
@@ -49,7 +49,7 @@ export function AddDiscountButton({ label, onClick, text = 'Chegirma' }) {
  * One discount being typed: a percent or an amount, what it takes off, and the server's
  * words when it cannot be given. `discount` is `{ kind, value }`.
  */
-export default function DiscountEditor({ id, label, title = 'Chegirma', discount, onChange, onRemove, saved = 0, problem = null, autoFocus = false }) {
+export default function DiscountEditor({ id, label, title = 'Chegirma', discount, onChange, onRemove, saved = 0, problem = null, autoFocus = false, currency = 'UZS' }) {
   return (
     <div data-discount-editor={id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
@@ -84,13 +84,13 @@ export default function DiscountEditor({ id, label, title = 'Chegirma', discount
               onClick={() => onChange({ ...discount, kind: kind.id })}
               style={chip(discount.kind === kind.id)}
             >
-              {kind.label}
+              {kind.id === 'amount' && currency === 'USD' ? '$' : kind.label}
             </button>
           ))}
         </div>
         {saved > 0 && (
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-emerald)', whiteSpace: 'nowrap' }}>
-            −{formatNumber(saved)} UZS
+            −{currency === 'USD' ? formatUSD(saved) : `${formatNumber(saved)} UZS`}
           </span>
         )}
         <button

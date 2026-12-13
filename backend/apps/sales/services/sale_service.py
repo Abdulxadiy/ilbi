@@ -3,7 +3,7 @@ import json
 import logging
 from collections import defaultdict
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import transaction
@@ -26,6 +26,8 @@ from apps.tenants.models import SellerProfile
 from apps.tenants.receipt_settings import receipt_settings
 
 logger = logging.getLogger(__name__)
+# The till's USD sale (see SaleService.create_sale).
+USD_SALE_PERMISSION = "sales.sell_in_usd"
 
 
 class SaleServiceError(Exception):
@@ -132,6 +134,8 @@ class SaleService:
                 for item in items
             ]
             for currency, items in items_by_currency.items()
+            # Promotions are in so'm: a dollar receipt gets none.
+            if currency == Sale.CURRENCY_UZS
         }
         plans = {}
         try:
@@ -160,6 +164,37 @@ class SaleService:
             raise SaleServiceError(str(exc)) from exc
         return plans
 
+    @staticmethod
+    def _to_usd(value, rate):
+        if value is None:
+            return None
+        return (Decimal(str(value)) / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @staticmethod
+    def _usd_sale_rate(tenant, user, usd_rate) -> Decimal:
+        """The rate of a USD sale: the one the till showed, if it is still the shop's rate.
+
+        A queued desktop sale keeps the rate it was rung up at, and the offline app trusts
+        the rate its till read; both were checked where the sale was made."""
+        from apps.accounts.services.permission_service import PermissionService
+
+        try:
+            rate = Decimal(str(usd_rate)).quantize(Decimal("0.01"))
+        except (ArithmeticError, TypeError, ValueError):
+            rate = None
+        if rate is None or not rate.is_finite() or rate <= 0:
+            raise SaleServiceError("USD savdo uchun kurs (1 USD = ? UZS) kerak.")
+        if replaying.get():
+            return rate
+        if not PermissionService.has_permission(user, USD_SALE_PERMISSION, tenant=tenant):
+            raise SaleServiceError("USD savdo qilishga ruxsatingiz yo‘q. Do‘kon egasidan «USD’da sotish» ruxsatini so‘rang.")
+        if not getattr(settings, "DESKTOP_MODE", False):
+            current = tenant.effective_usd_rate
+            if current is None or Decimal(current).quantize(Decimal("0.01")) != rate:
+                shown = format_money(current, "UZS") if current is not None else "olinmagan"
+                raise SaleServiceError(f"Do‘kon kursi o‘zgardi (hozir 1 USD = {shown}). Kassani yangilab, qayta urinib ko‘ring.")
+        return rate
+
     @classmethod
     @transaction.atomic
     def create_sale(
@@ -178,9 +213,12 @@ class SaleService:
         discount: dict = None,
         payment_parts: dict = None,
         promotions: list = None,
+        sale_currency: str = Sale.CURRENCY_UZS,
+        usd_rate=None,
     ) -> list[Sale]:
         """
-        Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
+        Creates a POS sale. Goods of a dollar category are always sold in dollars: a cart
+        with so'm and dollar goods makes a so'm receipt and a dollar receipt.
 
         A credit sale past the customer's debt limit is refused unless ``allow_over_limit``
         comes from a user who may confirm it. The flag is a confirmation, not part of the
@@ -203,6 +241,13 @@ class SaleService:
         apps.sales.bonus); a receipt with one stays "mixed" even when bonus covers all of
         it. What the receipt earns is worked out from the shop's tiers once its total is
         known, and both are kept in ``receipt_snapshot["bonus"]``.
+
+        ``sale_currency="USD"`` is the till's USD sale: one receipt in dollars, whatever the
+        goods' own currency. So'm prices are divided by ``usd_rate`` (the shop's rate the till
+        showed, which must still be the shop's rate), and the receipt, its payments, the
+        customer's debt and the cash drawer count dollars. The rate is kept in
+        ``receipt_snapshot["usd_sale"]``. It needs ``sales.sell_in_usd``; bonus points,
+        promotions and sales to another shop stay in so'm.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -221,6 +266,13 @@ class SaleService:
         }
         if discount:
             canonical["discount"] = discounts.canonical(discount)
+        if sale_currency not in (Sale.CURRENCY_UZS, Sale.CURRENCY_USD):
+            raise SaleServiceError("Savdo valyutasi UZS yoki USD bo‘lishi kerak.")
+        usd_sale = sale_currency == Sale.CURRENCY_USD
+        if usd_sale:
+            # Only a USD sale adds to the fingerprint: a so'm sale hashes as it always did.
+            canonical["sale_currency"] = Sale.CURRENCY_USD
+            canonical["usd_rate"] = str(Decimal(str(usd_rate or 0)).normalize())
         if promotions is not None:
             try:
                 canonical["promotions"] = promos.canonical(promotions)
@@ -288,6 +340,13 @@ class SaleService:
             raise SaleServiceError("Hamkor savdosida bonus ball ishlatilmaydi: u chakana mijozlar uchun.")
         if bonus_part and not counterparty:
             raise SaleServiceError("Bonus bilan to‘lash uchun mijozni tanlang: ballar mijoz kartasida turadi.")
+        rate = cls._usd_sale_rate(tenant, user, usd_rate) if usd_sale else None
+        if usd_sale and is_b2b_sale:
+            raise SaleServiceError("Boshqa do‘konga (B2B) savdo USD rejimida qilinmaydi.")
+        if usd_sale and bonus_part:
+            raise SaleServiceError("USD savdoda bonus ball bilan to‘lanmaydi: ballar so‘mda.")
+        if usd_sale and promotions:
+            raise SaleServiceError("USD savdoda aksiyalar qo‘llanmaydi. Aksiyani so‘mdagi savdoda bering.")
         if len({item["product_variant_id"] for item in items_data}) != len(items_data):
             raise SaleServiceError("Bir variant savatda takrorlanmasligi kerak; miqdorlarini birlashtiring.")
 
@@ -331,30 +390,34 @@ class SaleService:
                 raise SaleServiceError(f"{variant.name} uchun miqdor 0 dan katta bo'lishi shart.")
             if message := whole_pieces_error(variant, qty):
                 raise SaleServiceError(message)
-            if variant.currency != Sale.CURRENCY_UZS:
-                raise SaleServiceError("POS savdosi faqat UZS’da rasmiylashtiriladi. USD kurs kalkulyatori savdoga qo‘shilmaydi.")
+            # A so'm-priced line of a USD sale: its catalog prices and cost in dollars.
+            converts = usd_sale and variant.currency == Sale.CURRENCY_UZS
+
+            def priced(value, converts=converts):
+                return cls._to_usd(value, rate) if converts else value
 
             # One stock and one catalog price per variant per tenant.
             from apps.inventory.models import Stock
             stock_rec = Stock.objects.select_for_update().filter(tenant=tenant, product_variant=variant).first()
 
             if is_partner_sale:
-                effective_partner = variant.price_partner
+                effective_partner = priced(variant.price_partner)
                 if effective_partner is None or effective_partner <= 0:
                     raise SaleServiceError(
                         f"{variant.product.name} ({variant.name}) uchun 1-narx belgilanmagan. To'ldirish majburiy."
                     )
                 unit_price = Decimal(str(item.get('unit_price', effective_partner)))
             else:
-                effective_rec = variant.price_recommended
-                effective_min = variant.price_min
+                effective_rec = priced(variant.price_recommended)
+                effective_min = priced(variant.price_min)
                 unit_price = Decimal(str(item.get('unit_price', effective_rec or effective_min)))
 
             if unit_price <= 0:
                 raise SaleServiceError(f"{variant.name} narxi 0 dan katta bo'lishi shart.")
 
-            items_by_currency[variant.currency].append({
+            items_by_currency[Sale.CURRENCY_USD if usd_sale else variant.currency].append({
                 'variant': variant,
+                'converts': converts,
                 'quantity': qty,
                 'unit_price': unit_price,
                 'stock_rec': stock_rec,
@@ -365,6 +428,12 @@ class SaleService:
 
         if parts is not None and len(items_by_currency) > 1:
             raise SaleServiceError("Aralash to‘lov bitta valyutadagi chek uchun.")
+        if bonus_part and set(items_by_currency) != {Sale.CURRENCY_UZS}:
+            raise SaleServiceError("Bonus ball faqat so‘mdagi chekni to‘laydi: ballar so‘mda.")
+        if discount and len(items_by_currency) > 1:
+            raise SaleServiceError(
+                "Chek chegirmasi bitta valyutadagi chek uchun: dollar va so‘mdagi tovarlar alohida chek bo‘ladi."
+            )
         promotion_plans = (
             cls._plan_promotions(tenant, items_by_currency, promotions, excluded=is_partner_sale or is_b2b_sale)
             if promotions is not None else {}
@@ -415,6 +484,8 @@ class SaleService:
                 )
             if parts is not None:
                 snapshot["payment"] = payments.snapshot(parts)
+            if usd_sale:
+                snapshot["usd_sale"] = {"rate": str(rate)}
 
             sale = Sale.objects.create(
                 tenant=tenant,
@@ -476,6 +547,9 @@ class SaleService:
                 last_cost = (st_rec.last_cost_price if st_rec else None) or (variant.stock.last_cost_price if variant.stock else None) or Decimal('0.00')
                 # Profit counts what was sold: the batches this line took, not the latest intake price.
                 cost_price = BatchService.consumed_cost(movement, fallback=last_cost)
+                if item['converts']:
+                    # Profit is counted in the receipt's currency.
+                    cost_price = cls._to_usd(cost_price, rate)
 
                 SaleItem.objects.create(
                     tenant=tenant,
@@ -489,7 +563,7 @@ class SaleService:
                         **({"discount": line_discount} if line_discount else {}),
                     },
                     cost_price=cost_price,
-                    original_partner_price=variant.price_partner,
+                    original_partner_price=cls._to_usd(variant.price_partner, rate) if item['converts'] else variant.price_partner,
                     total_price=line_total,
                     net_amount=line_net,
                     tax_amount=line_tax,
@@ -515,7 +589,7 @@ class SaleService:
             # and what it earns from the shop's tiers. A queued desktop sale is recorded as
             # it was: it was rung up live if it used points, and the cloud works out what it
             # earned at replay, since the replica carries no tiers and no balances.
-            if counterparty is not None and not is_partner_sale and not is_b2b_sale:
+            if counterparty is not None and not is_partner_sale and not is_b2b_sale and currency == Sale.CURRENCY_UZS:
                 if bonus_part and not replaying.get():
                     try:
                         bonus.check_spend(counterparty, bonus_part, total_amount, tenant=tenant)

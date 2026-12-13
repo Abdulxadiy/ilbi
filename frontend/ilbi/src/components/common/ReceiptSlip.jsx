@@ -697,6 +697,11 @@ export default function ReceiptSlip({
                   {formatMoney(totalAmount, cur)}
                 </span>
               </div>
+              {config.usd_sale?.rate && (
+                <div data-testid="receipt-usd-rate" style={{ fontSize: is58mm ? 9.5 : 10 }}>
+                  USD savdo, kurs: 1 USD = {formatNumber(config.usd_sale.rate)} UZS
+                </div>
+              )}
 
               {Number(sale?.refunded_amount || 0) > 0 && <>
                 <div>Qaytarilgan: {formatMoney(sale.refunded_amount, cur)}</div>
