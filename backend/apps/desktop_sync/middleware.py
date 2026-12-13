@@ -39,6 +39,8 @@ LIVE_ONLY_PREFIXES = (
     "inventory/deficits/",
     # Price history and revaluation (F-13): the history lives on the server only.
     "catalog/prices/",
+    # Moving a category to the other currency rewrites history: the live server does it.
+    "catalog/currency-conversion/",
     # Bundle recipes (F-12) live on the server only, like the documents that assemble them.
     "catalog/bundles/",
     # Product cards and scale settings (F-28, F-07); the till gets barcodes and PLUs in pos_policy.

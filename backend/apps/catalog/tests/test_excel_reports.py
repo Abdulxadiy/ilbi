@@ -53,7 +53,9 @@ def inventory(tenant):
         ("UZS", "dona", "2", "500", None),
     ]:
         category = CategoryFactory(tenant=tenant, currency=currency)
-        product = ProductFactory(tenant=tenant, category=category)
+        # Fixed names: the export sorts by name, and factory numbers ("Product 99", "Product 100")
+        # sort differently depending on how many tests ran before this one.
+        product = ProductFactory(tenant=tenant, category=category, name=f"Mahsulot {len(records) + 1}")
         variant = ProductVariantFactory(
             tenant=tenant,
             product=product,
