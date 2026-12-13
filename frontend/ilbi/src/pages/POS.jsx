@@ -48,6 +48,7 @@ import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
 import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
 import { useBonusCustomer } from '../hooks/useBonusCustomer';
 import { addQuantity, scaleQuantityOf, transferPriceOf } from '../utils/variantCard';
+import { switchCart, switchReceiptDiscount, usdVariant } from '../utils/usdSale';
 import { tileHue, tileInitials } from '../utils/productTile';
 import { saleHasDebt } from '../utils/paymentLabels';
 import { usePermission } from '../components/inventory/documents/usePermission';
@@ -126,6 +127,12 @@ export default function POS() {
 
   // A discount on the whole receipt (F-03); each line keeps its own on the cart item.
   const [receiptDiscount, setReceiptDiscount, resetReceiptDiscount] = useAccountDraft('pos_receipt_discount', null);
+  // The USD sale ({ rate }): this receipt only, in dollars at the rate it was turned on with.
+  // The cart's lines carry dollar copies of their variants while it is on.
+  const [usdSale, setUsdSale, resetUsdSale] = useAccountDraft('pos_usd_sale', null);
+  const usdSaleRate = Number(usdSale?.rate || 0);
+  const usdMode = usdSaleRate > 0;
+  const mainCurrency = usdMode ? 'USD' : 'UZS';
   const can = usePermission();
   const [posPolicy, setPosPolicy] = useState({ tenantId: null, data: null });
 
@@ -195,6 +202,8 @@ export default function POS() {
     }
     return `${formatNumber(num)} UZS`;
   };
+  // The receipt's own currency: so'm, or dollars in a USD sale.
+  const money = (val) => formatPrice(val, mainCurrency);
 
   const getDefaultPrice = useCallback((variant, partner = isPartnerSale, transfer = isTransferPrice) => {
     if (partner) {
@@ -290,6 +299,7 @@ export default function POS() {
     ? posPolicy.data : null;
   const canDiscount = policy ? Boolean(policy.can_give_discount) : can('sales.give_discount');
   const discountLimit = policy?.discount_limit_percent ?? null;
+  const canSellUsd = policy && 'can_sell_in_usd' in policy ? Boolean(policy.can_sell_in_usd) : can('sales.sell_in_usd');
 
   useEffect(() => {
     if (productError) toast.error(productError.message || 'Tovarlarni yuklab bo‘lmadi.');
@@ -305,8 +315,9 @@ export default function POS() {
     setSearchQuery(e.target.value);
   };
 
-  const addToCart = useCallback((variant, amount = 1) => {
-    if (variant.currency && variant.currency !== 'UZS') {
+  const addToCart = useCallback((shown, amount = 1) => {
+    const variant = usdMode ? usdVariant(shown, usdSaleRate) : shown;
+    if (!usdMode && variant.currency && variant.currency !== 'UZS') {
       toast.warning('POS faqat UZS’da ishlaydi. USD kalkulyator alohida va savdoga yozilmaydi.');
       return false;
     }
@@ -340,7 +351,7 @@ export default function POS() {
       return [...prev, { variant, quantity: amount, customPrice: initialPrice }];
     });
     return success;
-  }, [changeCart, getDefaultPrice, isPartnerSale, isTransferPrice, toast]);
+  }, [changeCart, getDefaultPrice, isPartnerSale, isTransferPrice, toast, usdMode, usdSaleRate]);
 
   const updateQuantity = (variantId, delta) => {
     changeCart((prev) =>
@@ -442,6 +453,29 @@ export default function POS() {
     );
   };
   const togglePartnerSale = () => switchPriceMode(!isPartnerSale, false);
+
+  // The USD sale: the cart's prices go to dollars at the shop's rate, and back when it is
+  // turned off. It ends by itself with the sale or a cleared cart.
+  const toggleUsdSale = () => {
+    if (!usdMode) {
+      if (!canSellUsd) {
+        toast.warning('USD savdo qilishga ruxsatingiz yo‘q. Do‘kon egasidan «USD’da sotish» ruxsatini so‘rang.');
+        return;
+      }
+      if (!(usdRate > 0)) {
+        toast.warning('Do‘kon kursi belgilanmagan: Xizmatlar va sozlamalar → Valyuta kursi.');
+        return;
+      }
+    }
+    const rate = usdMode ? usdSaleRate : usdRate;
+    const on = !usdMode;
+    setCart((prev) => switchCart(prev, { on, rate, defaultPrice: (variant) => getDefaultPrice(variant) }));
+    setReceiptDiscount((prev) => switchReceiptDiscount(prev, { on, rate }));
+    resetPaidUZS();
+    resetMixedParts();
+    if (on) setUsdSale({ rate });
+    else resetUsdSale();
+  };
   const toggleTransferPrice = () => switchPriceMode(false, !isTransferPrice);
 
   const removeFromCart = (variantId) => {
@@ -462,6 +496,7 @@ export default function POS() {
       writeCartWatch(accountId, tenantId, []);
       resetCart();
       resetReceiptDiscount();
+      resetUsdSale();
       reportEmptiedCart('cleared', cleared);
       resetPaymentMethod();
       resetMixedParts();
@@ -474,13 +509,14 @@ export default function POS() {
     }
   };
 
+  // The receipt's lines: every line in a USD sale (all priced in dollars), else the so'm ones.
   const cartUZS = useMemo(
-    () => cart.filter((item) => item.variant.currency === 'UZS' || !item.variant.currency),
-    [cart]
+    () => (usdMode ? cart : cart.filter((item) => item.variant.currency === 'UZS' || !item.variant.currency)),
+    [cart, usdMode]
   );
   const cartUSD = useMemo(
-    () => cart.filter((item) => item.variant.currency === 'USD'),
-    [cart]
+    () => (usdMode ? [] : cart.filter((item) => item.variant.currency === 'USD')),
+    [cart, usdMode]
   );
   const hasUZS = cartUZS.length > 0;
   const hasUSD = cartUSD.length > 0;
@@ -490,7 +526,7 @@ export default function POS() {
   // promotion runs (or after the server said they changed), never for a partner or B2B sale.
   const [promotionsSeen, setPromotionsSeen] = useState(false);
   const isB2BCustomer = Boolean(selectedCounterpartyRow?.target_tenant || selectedCounterpartyRow?.target_tenant_name);
-  const promotionsOn = (Number(policy?.promotions_running) > 0 || promotionsSeen) && !isPartnerSale && !isB2BCustomer;
+  const promotionsOn = (Number(policy?.promotions_running) > 0 || promotionsSeen) && !isPartnerSale && !isB2BCustomer && !usdMode;
   const promotionCart = useMemo(
     () => cartQuery(cartUZS.map((item) => ({
       key: item.variant.id, quantity: item.quantity === '' ? '0' : item.quantity, price: getItemEffectivePrice(item),
@@ -529,7 +565,7 @@ export default function POS() {
   // Asked only while some tier runs or they already have points, never for a partner or
   // B2B sale, and never without the "Bonus ball bilan to‘lash" permission.
   const bonusAllowed = Boolean(policy ? policy.can_use_bonus : can('sales.use_bonus'))
-    && !isPartnerSale && !isB2BCustomer;
+    && !isPartnerSale && !isB2BCustomer && !usdMode;
   const bonusCustomerId = selectedCounterparty ? parseInt(selectedCounterparty, 10) : null;
   const bonusCard = useBonusCustomer(bonusCustomerId, cartTotalUZS, bonusAllowed && checkoutOpen);
   const maxBonus = bonusAllowed ? bonusCard.card.spendable : 0;
@@ -588,8 +624,12 @@ export default function POS() {
       return;
     }
 
-    if (cart.some((item) => item.variant.currency && item.variant.currency !== 'UZS')) {
+    if (!usdMode && cart.some((item) => item.variant.currency && item.variant.currency !== 'UZS')) {
       toast.error('Savatda USD narxli tovar bor. POS savdosi faqat UZS’da rasmiylashtiriladi; USD tovarini katalogda UZS narxiga o‘tkazing.');
+      return;
+    }
+    if (usdMode && usdRate > 0 && usdRate !== usdSaleRate) {
+      toast.error(`Do‘kon kursi o‘zgardi (1 USD = ${formatNumber(usdRate)} UZS). «USD savdo»ni o‘chirib, qayta yoqing.`);
       return;
     }
 
@@ -711,8 +751,12 @@ export default function POS() {
   // Complete Sale
   const handleConfirmSale = async (e) => {
     e.preventDefault();
-    if (cart.some((item) => item.variant.currency && item.variant.currency !== 'UZS')) {
+    if (!usdMode && cart.some((item) => item.variant.currency && item.variant.currency !== 'UZS')) {
       toast.error('USD narxli mahsulotni POS savdosiga qo‘shib bo‘lmaydi.');
+      return;
+    }
+    if (usdMode && isB2BCustomer) {
+      toast.error('Boshqa do‘konga (B2B) savdo USD rejimida qilinmaydi.');
       return;
     }
     if (isMixed && mixedPlan.problem) {
@@ -769,6 +813,7 @@ export default function POS() {
         payment_type: paymentMethod.toLowerCase(), // 'cash' | 'card' | 'debt' | 'mixed'
         ...(isMixed ? { payments: mixedPlan.payload } : {}),
         is_partner_sale: isPartnerSale,
+        ...(usdMode ? { currency: 'USD', usd_rate: String(usdSaleRate) } : {}),
         counterparty_id: selectedCounterparty ? parseInt(selectedCounterparty, 10) : null,
         ...(creditAmount > 0 ? { debt_due_date: debtDueDate || null } : {}),
         items: cart.map((i) => {
@@ -810,6 +855,7 @@ export default function POS() {
       setCompletedSales(salesList);
       resetCart();
       resetReceiptDiscount();
+      resetUsdSale();
       writeCartWatch(accountId, tenantId, []);
       resetPaymentMethod();
       resetMixedParts();
@@ -1043,6 +1089,32 @@ export default function POS() {
                 <span>O‘tkazma narxi</span>
               </button>
 
+              {/* The USD sale: this receipt in dollars at the shop's rate, until the sale ends. */}
+              {(canSellUsd || usdMode) && (
+                <button
+                  type="button"
+                  onClick={toggleUsdSale}
+                  data-testid="pos-usd-sale"
+                  aria-pressed={usdMode}
+                  title={`Shu savdo dollarda: narxlar do‘kon kursida (1 USD = ${usdRate > 0 ? formatNumber(usdRate) : '—'} UZS) dollarga aylanadi; chek, to‘lov va nasiya dollarda yoziladi. Savdo tugagach kassa so‘mga qaytadi.`}
+                  className="btn btn-secondary"
+                  style={{
+                    borderColor: usdMode ? 'var(--accent-emerald)' : undefined,
+                    color: usdMode ? 'var(--accent-emerald)' : undefined,
+                    fontWeight: 700,
+                    flex: isMobile ? 1 : 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <DollarSign size={16} />
+                  <span>USD savdo</span>
+                </button>
+              )}
+
               {/* USD Calculator Button */}
               <button
                 type="button"
@@ -1147,7 +1219,7 @@ export default function POS() {
                           cursor: 'pointer',
                         }}
                       >
-                        Savatdan olish ({formatNumber(cartTotalUZS)} UZS)
+                        Savatdan olish ({money(cartTotalUZS)})
                       </button>
                     )}
                   </div>
@@ -1310,10 +1382,11 @@ export default function POS() {
               <IlbiLoader label="Tovarlar yuklanmoqda..." />
             </div>
           ) : variants.length > 0 ? (
-            paginatedVariants.map((v) => {
+            paginatedVariants.map((row) => {
+              const v = usdMode ? usdVariant(row, usdSaleRate) : row;
               const activePrice = getDefaultPrice(v);
               const inStock = Number(v.stock_quantity || 0) > 0;
-              const sellableAtPos = !v.currency || v.currency === 'UZS';
+              const sellableAtPos = usdMode || !v.currency || v.currency === 'UZS';
               const available = inStock && sellableAtPos;
               const title = v.product_name || v.name;
               const variantName = v.name && v.name !== v.product_name && v.name.toLowerCase() !== 'standart' ? v.name : '';
@@ -1436,7 +1509,7 @@ export default function POS() {
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800 }}>{totalCartQty} ta tovar savatda</div>
-                <div style={{ fontSize: 12, opacity: 0.9 }}>{formatNumber(cartTotalUZS)} UZS</div>
+                <div style={{ fontSize: 12, opacity: 0.9 }}>{money(cartTotalUZS)}</div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 800, fontSize: 13 }}>
@@ -1527,6 +1600,26 @@ export default function POS() {
           )}
         </div>
 
+        {usdMode && (
+          <div
+            role="status"
+            data-testid="pos-usd-banner"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 10,
+              borderRadius: 'var(--radius-sm)', border: '1px solid var(--accent-emerald)',
+              background: 'rgba(var(--success-rgb), 0.1)', color: 'var(--accent-emerald)', fontSize: 12, fontWeight: 600,
+            }}
+          >
+            <DollarSign size={15} style={{ flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>
+              USD savdo: 1 USD = {formatNumber(usdSaleRate)} UZS. Chek, to‘lov va nasiya dollarda yoziladi; savdo tugagach kassa so‘mga qaytadi.
+            </span>
+            <button type="button" className="btn btn-secondary" onClick={toggleUsdSale} style={{ fontSize: 11, padding: '3px 8px' }}>
+              O‘chirish
+            </button>
+          </div>
+        )}
+
         {/* Cart Items List */}
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {cart.length > 0 ? (
@@ -1554,7 +1647,8 @@ export default function POS() {
                 }
               }
               const isBelowMin = !!priceWarning;
-              const isUSD = item.variant.currency === 'USD';
+              // A dollar line outside a USD sale (the till refuses it); in a USD sale every line is the receipt's.
+              const isUSD = !usdMode && item.variant.currency === 'USD';
               const lineMoney = discountPlan.lines.get(item.variant.id);
               const availableStock = Number(item.variant.stock_quantity ?? 0);
               const isOutOfStock = availableStock <= 0;
@@ -1707,7 +1801,7 @@ export default function POS() {
                   {/* Editable Price Row */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 6, borderTop: '1px dashed var(--border-subtle)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Narx ({isUSD ? '$' : 'UZS'}{receiptSettings?.is_vat_payer && !receiptSettings.price_includes_vat ? ', QQSsiz' : ''}):</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Narx ({isUSD || usdMode ? '$' : 'UZS'}{receiptSettings?.is_vat_payer && !receiptSettings.price_includes_vat ? ', QQSsiz' : ''}):</span>
                       <PriceInput data-api-field="customPrice"
                         value={item.customPrice ?? ''}
                         onChange={(e) => updateItemPrice(item.variant.id, e.target.value)}
@@ -1737,13 +1831,13 @@ export default function POS() {
                         : lineMoney && (lineMoney.saved.line > 0 || lineMoney.promoOff > 0) ? (
                           <>
                             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'line-through' }}>
-                              {formatNumber(lineMoney.full)} UZS
+                              {money(lineMoney.full)}
                             </div>
-                            <div data-testid={`line-total-${item.variant.id}`}>{formatNumber(lineMoney.gross - lineMoney.saved.line)} UZS</div>
+                            <div data-testid={`line-total-${item.variant.id}`}>{money(lineMoney.gross - lineMoney.saved.line)}</div>
                           </>
                         ) : (
                           <span data-testid={`line-total-${item.variant.id}`}>
-                            {formatNumber(lineMoney ? lineMoney.gross : calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount)} UZS
+                            {money(lineMoney ? lineMoney.gross : calculateTaxLine(qty, numPrice, receiptSettings || {}).totalAmount)}
                           </span>
                         )}
                     </div>
@@ -1768,6 +1862,7 @@ export default function POS() {
                       onChange={(next) => setItemDiscount(item.variant.id, next)}
                       onRemove={() => setItemDiscount(item.variant.id, null)}
                       saved={lineMoney?.saved.line || 0}
+                      currency={mainCurrency}
                       problem={discountPlan.problem?.key === item.variant.id ? discountPlan.problem.message : null}
                       autoFocus={item.discount.value === ''}
                     />
@@ -1843,6 +1938,7 @@ export default function POS() {
                   onChange={setReceiptDiscount}
                   onRemove={resetReceiptDiscount}
                   saved={discountPlan.saved.receipt}
+                  currency={mainCurrency}
                   problem={discountPlan.problem?.key === 'receipt' ? discountPlan.problem.message : null}
                   autoFocus={receiptDiscount.value === ''}
                 />
@@ -1860,18 +1956,18 @@ export default function POS() {
             <div data-testid="cart-discount-summary" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6, fontSize: 13 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>{deductionsLabel}:</span>
-                <span style={{ color: 'var(--text-secondary)' }}>{formatNumber(beforeDeductions)} UZS</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{money(beforeDeductions)}</span>
               </div>
               {promotionAmount > 0 && (
                 <div data-testid="cart-promotion-total" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
                   <span>Aksiyalar:</span>
-                  <span>−{formatNumber(promotionAmount)} UZS</span>
+                  <span>−{money(promotionAmount)}</span>
                 </div>
               )}
               {discountPlan.saved.amount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--accent-emerald)' }}>
                   <span>Chegirma:</span>
-                  <span>−{formatNumber(discountPlan.saved.amount)} UZS</span>
+                  <span>−{money(discountPlan.saved.amount)}</span>
                 </div>
               )}
             </div>
@@ -1889,7 +1985,7 @@ export default function POS() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
             <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Jami Summa:</span>
             <span data-testid="cart-total" style={{ fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
-              {formatNumber(cartTotalUZS)} UZS
+              {money(cartTotalUZS)}
             </span>
           </div>
 
@@ -1948,7 +2044,7 @@ export default function POS() {
       <Modal
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
-        title="To‘lovni qabul qilish"
+        title={usdMode ? `To‘lovni qabul qilish (USD, 1 USD = ${formatNumber(usdSaleRate)} UZS)` : 'To‘lovni qabul qilish'}
         maxWidth={isSplitCheckout ? 840 : 540}
       >
         <form onSubmit={handleConfirmSale} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2212,6 +2308,7 @@ export default function POS() {
               total={cartTotalUZS}
               plan={mixedPlan}
               maxBonus={maxBonus}
+              currency={mainCurrency}
             />
           )}
           {bonusAllowed && (
@@ -2412,7 +2509,7 @@ export default function POS() {
                     <span>UZS Tovarlar ({cartUZS.length})</span>
                   </span>
                   <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)' }}>
-                    {formatNumber(cartTotalUZS)} UZS
+                    {money(cartTotalUZS)}
                   </span>
                 </div>
 
@@ -2472,7 +2569,7 @@ export default function POS() {
                     }}
                   >
                     <label htmlFor="pos-mijozdan-qabul-qilingan-summa-2" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                      Mijozdan qabul qilingan summa (UZS)
+                      Mijozdan qabul qilingan summa ({mainCurrency})
                     </label>
                     <PriceInput
                       id="pos-mijozdan-qabul-qilingan-summa-2"
@@ -2504,7 +2601,7 @@ export default function POS() {
                     >
                       <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Qaytim (UZS):</span>
                       <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--primary)' }}>
-                        {formatNumber(changeDueUZS)} UZS
+                        {money(changeDueUZS)}
                       </span>
                     </div>
                   </div>
@@ -2568,24 +2665,24 @@ export default function POS() {
                     <div data-testid="checkout-discount" style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 13 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                         <span>{deductionsLabel}:</span>
-                        <span>{formatNumber(beforeDeductions)} UZS</span>
+                        <span>{money(beforeDeductions)}</span>
                       </div>
                       {promotionAmount > 0 && (
                         <div data-testid="checkout-promotion" style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
                           <span>Aksiyalar:</span>
-                          <span>−{formatNumber(promotionAmount)} UZS</span>
+                          <span>−{money(promotionAmount)}</span>
                         </div>
                       )}
                       {discountPlan.saved.lines > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
                           <span>Tovar chegirmalari:</span>
-                          <span>−{formatNumber(discountPlan.saved.lines)} UZS</span>
+                          <span>−{money(discountPlan.saved.lines)}</span>
                         </div>
                       )}
                       {discountPlan.saved.receipt > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-emerald)' }}>
                           <span>Chek chegirmasi:</span>
-                          <span>−{formatNumber(discountPlan.saved.receipt)} UZS</span>
+                          <span>−{money(discountPlan.saved.receipt)}</span>
                         </div>
                       )}
                     </div>
@@ -2593,13 +2690,13 @@ export default function POS() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Jami to‘lov summasi:</span>
                     <span data-testid="checkout-total" style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>
-                      {formatNumber(cartTotalUZS)} UZS
+                      {money(cartTotalUZS)}
                     </span>
                   </div>
                   {paymentMethod === 'CASH' && (
                     <div>
                       <label htmlFor="pos-mijozdan-qabul-qilingan-summa-4" style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                        Mijozdan qabul qilingan summa (UZS)
+                        Mijozdan qabul qilingan summa ({mainCurrency})
                       </label>
                       <PriceInput
                         id="pos-mijozdan-qabul-qilingan-summa-4"
@@ -2630,7 +2727,7 @@ export default function POS() {
                       >
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Qaytim:</span>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                          {formatNumber(changeDueUZS)} UZS
+                          {money(changeDueUZS)}
                         </span>
                       </div>
                     </div>

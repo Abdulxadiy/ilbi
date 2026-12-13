@@ -45,6 +45,7 @@ export function installDiscountFixture() {
   const settings = () => ({
     cart_alert_target: 'none', can_manage: role === 'owner', owner_telegram_linked: false, telegram_group_set: false,
     max_discount_percent: qa.limit, can_give_discount: role !== 'cashier', discount_limit_percent: role === 'owner' ? null : qa.limit,
+    can_sell_in_usd: role === 'owner',
   });
 
   // The server's plan: line discounts, then the receipt discount shared by what is left.
@@ -104,7 +105,7 @@ export function installDiscountFixture() {
     const labels = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
     const sale = {
       id, receipt_number: `REC-${id}`, public_token: `${'Q'.repeat(40)}${id}`, created_at: '2026-12-06T09:20:00Z',
-      counterparty: buyer?.id ?? null, counterparty_name: buyer?.name ?? null, currency: 'UZS', payment_type: body.payment_type, status: 'completed',
+      counterparty: buyer?.id ?? null, counterparty_name: buyer?.name ?? null, currency: body.currency || 'UZS', payment_type: body.payment_type, status: 'completed',
       payment_parts: parts,
       payment_type_display: body.payment_type === 'mixed'
         ? 'Aralash: ' + Object.entries(parts).map(([kind, value]) => `${labels[kind].toLowerCase()} ${Number(value).toLocaleString('ru-RU').replace(/\s/g, ' ')}`).join(', ')
@@ -120,6 +121,7 @@ export function installDiscountFixture() {
         version: 1, document_parties: { version: 1, cashier_name: 'Sessiya Sinov', customer_name: buyer?.name ?? '', customer_phone: buyer?.phone_number ?? '', recipient_store_name: null },
         store_name: 'Birinchi do‘kon', seller_name: 'Sinov MChJ', seller_tax_identifier: '123456789', tax_regime: 'aos',
         is_vat_payer: false, vat_rate: '0', price_includes_vat: true, receipt_show_cashier: true, receipt_show_customer: true,
+        ...(body.currency === 'USD' ? { usd_sale: { rate: Number(body.usd_rate).toFixed(2) } } : {}),
       },
       items: lines.map((line, index) => {
         const item = body.items.find(row => row.product_variant_id === line.id);
