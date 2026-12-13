@@ -2,7 +2,9 @@
 // goods in the cart, turns on "USD savdo", the grid, the lines and the total turn to dollars at
 // the shop's rate (12 800), a price typed by hand converts, the sale goes out in dollars with the
 // rate, the receipt names the rate, and the till is back in so'm for the next sale. Turning the
-// mode off by hand gives back the so'm prices. Set USD_SALE_SHOTS to a folder for screenshots.
+// mode off by hand gives back the so'm prices. Goods of a dollar category sell in dollars with
+// the mode off too: alone as a dollar receipt, next to so'm goods as a second, dollar receipt.
+// Set USD_SALE_SHOTS to a folder for screenshots.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -104,6 +106,47 @@ try {
   await product('Olma 1 kg');
   await wait(`${plain(`document.querySelector('[data-testid="cart-total"]')?.textContent`)} === '10 000 UZS'`);
   console.log('PASS the sale goes out in dollars with the rate and the till returns to so‘m');
+
+  // 4. Goods of a dollar category always sell in dollars, the mode off: alone they are a dollar receipt.
+  await browser.evaluate(`(() => {
+    Object.keys(localStorage).filter(key => key.startsWith('ilbi_account_draft:41:7:') || key.startsWith('ilbi_checkout:')).forEach(key => localStorage.removeItem(key));
+    sessionStorage.setItem('discountQA.dollarGoods', '1');
+  })()`);
+  await browser.call('Page.navigate', { url: `${base}/pos` });
+  await wait(`document.querySelectorAll('.glass-card.interactive').length === 3`);
+  assert.ok(!(await text('.pos-product-grid')).includes('UZS narxi kerak'), 'dollar goods are on sale');
+  await product('Kamera');
+  await wait(`${plain(`document.querySelector('[data-testid="cart-total"]')?.textContent`)} === '$48.00'`);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-testid="pos-usd-sale"]').getAttribute('aria-pressed')`), 'false');
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(node => node.textContent.includes('To‘lovga O‘tish')).click()`);
+  await wait(`Boolean(document.querySelector('dialog[open]'))`);
+  assert.ok((await text('dialog[open]')).includes('To‘lovni qabul qilish (USD)'));
+  await browser.evaluate(`document.querySelector('dialog[open] form button[type="submit"]').click()`);
+  await wait(`discountQA.sales.length === 2`);
+  const alone = (await posted()).at(-1);
+  assert.equal(alone.currency, undefined, 'no USD sale asked: the goods are in dollars themselves');
+  assert.deepEqual(alone.items.map(item => [item.product_variant_id, item.unit_price]), [[63, 48]]);
+  assert.deepEqual(await browser.evaluate(`discountQA.sales.slice(1).map(sale => [sale.currency, sale.total_amount, Boolean(sale.receipt_snapshot.usd_sale)])`), [['USD', '48.00', false]]);
+  await browser.evaluate(`[...document.querySelectorAll('dialog[open] button')].find(node => node.textContent.trim() === 'Yopish').click()`);
+  await wait(`!document.querySelector('dialog[open]')`);
+  console.log('PASS dollar goods alone make a dollar receipt without «USD savdo»');
+
+  // 5. Next to so'm goods: two receipts, one in each currency; a receipt discount waits for one currency.
+  await product('Kamera');
+  await product('Olma 1 kg');
+  await wait(`${plain(`document.querySelector('[data-testid="cart-total"]')?.textContent`)} === '10 000 UZS'`);
+  assert.match(await text('body'), /Valyuta \(USD\): \$48\.00/);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(node => node.textContent.includes('To‘lovga O‘tish')).click()`);
+  await wait(`Boolean(document.querySelector('dialog[open]'))`);
+  assert.ok((await text('dialog[open]')).includes('USD Tovarlar (1)'));
+  await browser.evaluate(`document.querySelector('dialog[open] form button[type="submit"]').click()`);
+  await wait(`discountQA.sales.length === 4`);
+  const both = (await posted()).at(-1);
+  assert.equal(both.discount, undefined);
+  assert.deepEqual(await browser.evaluate(`discountQA.sales.slice(2).map(sale => [sale.currency, sale.total_amount])`), [['USD', '48.00'], ['UZS', '10000.00']]);
+  await wait(`(document.querySelector('dialog[open]')?.innerText || '').includes('2 ta chek')`);
+  await screenshot('03-dollar-va-som-cheklari.png');
+  console.log('PASS dollar and so‘m goods together make a dollar receipt and a so‘m receipt');
 
   assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
   console.log('usd sale: the till sells one receipt in dollars and comes back to so‘m');

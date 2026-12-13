@@ -134,6 +134,8 @@ class SaleService:
                 for item in items
             ]
             for currency, items in items_by_currency.items()
+            # Promotions are in so'm: a dollar receipt gets none.
+            if currency == Sale.CURRENCY_UZS
         }
         plans = {}
         try:
@@ -215,7 +217,8 @@ class SaleService:
         usd_rate=None,
     ) -> list[Sale]:
         """
-        Creates a POS sale in UZS. USD catalog values remain outside retail checkout.
+        Creates a POS sale. Goods of a dollar category are always sold in dollars: a cart
+        with so'm and dollar goods makes a so'm receipt and a dollar receipt.
 
         A credit sale past the customer's debt limit is refused unless ``allow_over_limit``
         comes from a user who may confirm it. The flag is a confirmation, not part of the
@@ -387,8 +390,6 @@ class SaleService:
                 raise SaleServiceError(f"{variant.name} uchun miqdor 0 dan katta bo'lishi shart.")
             if message := whole_pieces_error(variant, qty):
                 raise SaleServiceError(message)
-            if variant.currency != Sale.CURRENCY_UZS and not usd_sale:
-                raise SaleServiceError("POS savdosi faqat UZS’da rasmiylashtiriladi. USD kurs kalkulyatori savdoga qo‘shilmaydi.")
             # A so'm-priced line of a USD sale: its catalog prices and cost in dollars.
             converts = usd_sale and variant.currency == Sale.CURRENCY_UZS
 
@@ -427,6 +428,12 @@ class SaleService:
 
         if parts is not None and len(items_by_currency) > 1:
             raise SaleServiceError("Aralash to‘lov bitta valyutadagi chek uchun.")
+        if bonus_part and set(items_by_currency) != {Sale.CURRENCY_UZS}:
+            raise SaleServiceError("Bonus ball faqat so‘mdagi chekni to‘laydi: ballar so‘mda.")
+        if discount and len(items_by_currency) > 1:
+            raise SaleServiceError(
+                "Chek chegirmasi bitta valyutadagi chek uchun: dollar va so‘mdagi tovarlar alohida chek bo‘ladi."
+            )
         promotion_plans = (
             cls._plan_promotions(tenant, items_by_currency, promotions, excluded=is_partner_sale or is_b2b_sale)
             if promotions is not None else {}
@@ -582,7 +589,7 @@ class SaleService:
             # and what it earns from the shop's tiers. A queued desktop sale is recorded as
             # it was: it was rung up live if it used points, and the cloud works out what it
             # earned at replay, since the replica carries no tiers and no balances.
-            if counterparty is not None and not is_partner_sale and not is_b2b_sale and not usd_sale:
+            if counterparty is not None and not is_partner_sale and not is_b2b_sale and currency == Sale.CURRENCY_UZS:
                 if bonus_part and not replaying.get():
                     try:
                         bonus.check_spend(counterparty, bonus_part, total_amount, tenant=tenant)

@@ -145,20 +145,53 @@ def test_points_promotions_and_shop_to_shop_stay_in_soum(tenant, owner, shop):
     assert not Sale.objects.exists()
 
 
-def test_dollar_goods_sell_as_they_are_in_a_usd_sale_only(tenant, owner, shop):
+def test_dollar_goods_always_sell_in_dollars_with_or_without_the_mode(tenant, owner, shop):
     dollars = CategoryFactory(tenant=tenant, currency="USD")
     camera = ProductVariantFactory(tenant=tenant, product__tenant=tenant, product__category=dollars, price_recommended=Decimal("48.00"))
-    StockService.intake(tenant=tenant, product_variant=camera, quantity=Decimal("2"), cost_price=Decimal("30"), created_by=owner)
-    with pytest.raises(SaleServiceError, match="faqat UZS"):
-        SaleService.create_sale(tenant=tenant, user=owner, items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}])
+    StockService.intake(tenant=tenant, product_variant=camera, quantity=Decimal("4"), cost_price=Decimal("30"), created_by=owner)
+    # Without the mode and without its permission: the dollar goods make a dollar receipt.
+    cashier = staff_with(tenant, "sales.add_sale")
+    alone = SaleService.create_sale(tenant=tenant, user=cashier, items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}])
+    assert [(sale.currency, sale.total_amount) for sale in alone] == [("USD", Decimal("48.00"))]
+    assert "usd_sale" not in alone[0].receipt_snapshot
+    both = SaleService.create_sale(
+        tenant=tenant, user=cashier,
+        items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}, {"product_variant_id": shop.pk, "quantity": Decimal("1")}],
+    )
+    assert sorted((sale.currency, sale.total_amount) for sale in both) == [("USD", Decimal("48.00")), ("UZS", Decimal("100000.00"))]
+    with pytest.raises(SaleServiceError, match="Aralash to‘lov bitta valyutadagi"):
+        SaleService.create_sale(
+            tenant=tenant, user=owner, payment_type="mixed", payment_parts={"cash": "50000", "card": "50000"},
+            items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}, {"product_variant_id": shop.pk, "quantity": Decimal("1")}],
+        )
+    with pytest.raises(SaleServiceError, match="Chek chegirmasi bitta valyutadagi"):
+        SaleService.create_sale(
+            tenant=tenant, user=owner, discount={"kind": "percent", "value": "10"},
+            items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}, {"product_variant_id": shop.pk, "quantity": Decimal("1")}],
+        )
+    discounted = SaleService.create_sale(
+        tenant=tenant, user=owner,
+        items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1"), "discount": {"kind": "amount", "value": "3"}},
+                    {"product_variant_id": shop.pk, "quantity": Decimal("1")}],
+    )
+    assert sorted((sale.currency, sale.total_amount) for sale in discounted) == [("USD", Decimal("45.00")), ("UZS", Decimal("100000.00"))]
+    customer = CounterpartyFactory(tenant=tenant, name="Ballari bor")
+    with pytest.raises(SaleServiceError, match="Bonus ball faqat so‘mdagi"):
+        SaleService.create_sale(
+            tenant=tenant, user=owner, counterparty=customer, payment_type="mixed", payment_parts={"cash": "40.00", "bonus": "8.00"},
+            items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")}],
+        )
+    # With the mode on: one dollar receipt; the dollar goods keep their price, the so'm goods convert.
     sales = SaleService.create_sale(
         tenant=tenant, user=owner, sale_currency="USD", usd_rate=Decimal("12500"),
         items_data=[{"product_variant_id": camera.pk, "quantity": Decimal("1")},
                     {"product_variant_id": shop.pk, "quantity": Decimal("1")}],
     )
     assert len(sales) == 1 and sales[0].total_amount == Decimal("56.00")
-    costs = dict(SaleItem.objects.values_list("product_variant_id", "cost_price"))
+    costs = {variant: cost for variant, cost in SaleItem.objects.filter(sale=sales[0]).values_list("product_variant_id", "cost_price")}
     assert costs == {camera.pk: Decimal("30.00"), shop.pk: Decimal("4.00")}
+    camera.refresh_from_db()
+    assert camera.currency == "USD" and camera.price_recommended == Decimal("48.00")
 
 
 def test_a_queued_desktop_sale_keeps_the_rate_it_was_rung_up_at(tenant, owner, shop):

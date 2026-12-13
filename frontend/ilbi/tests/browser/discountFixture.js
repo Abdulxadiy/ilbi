@@ -26,6 +26,10 @@ export function installDiscountFixture() {
   const variants = [
     { id: 61, product: 61, product_name: 'Olma 1 kg', name: 'Standart', price_recommended: '10000', price_min: '9000', barcode: '00061' },
     { id: 62, product: 62, product_name: 'Asal 0.5 kg', name: 'Standart', price_recommended: '25000', price_min: '24000', barcode: '00062' },
+    // A dollar category's goods, for the tests that ask for them (sessionStorage discountQA.dollarGoods).
+    ...(sessionStorage.getItem('discountQA.dollarGoods') === '1'
+      ? [{ id: 63, product: 63, product_name: 'Kamera', name: 'Standart', price_recommended: '48', price_min: '45', barcode: '00063', currency: 'USD', cost_price: '30', category: 2 }]
+      : []),
   ].map(row => ({ stock_quantity: '100', cost_price: '5000', currency: 'UZS', unit: 'dona', category: 1, expired_batches: [], ...row }));
   const tenant = {
     id: 7, name: 'Birinchi do‘kon', description: '', address: 'Toshkent', phone_number: '+998901234567', usd_rate: '12800', manual_usd_rate: '12800',
@@ -72,7 +76,28 @@ export function installDiscountFixture() {
   };
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
   const name = id => variants.find(row => row.id === id)?.product_name || 'Tovar';
+  // As the server does: dollar goods go on their own dollar receipt, unless the whole sale is in dollars.
   const sell = body => {
+    const known = qa.sales.filter(sale => sale.idempotency_key === body.idempotency_key);
+    if (known.length) return json(known, 201);
+    const groups = {};
+    for (const item of body.items) {
+      const currency = body.usd_rate ? 'USD' : variants.find(row => row.id === item.product_variant_id)?.currency || 'UZS';
+      (groups[currency] ||= []).push(item);
+    }
+    const split = Object.keys(groups).length > 1;
+    if (split && body.payment_type === 'mixed') return json({ detail: 'Aralash to‘lov bitta valyutadagi chek uchun.' }, 400);
+    if (split && body.discount) return json({ detail: 'Chek chegirmasi bitta valyutadagi chek uchun: dollar va so‘mdagi tovarlar alohida chek bo‘ladi.' }, 400);
+    const made = [];
+    for (const [currency, items] of Object.entries(groups)) {
+      const sale = sellOne({ ...body, currency, items }, made.length);
+      if (sale instanceof Response) return sale;
+      made.push(sale);
+    }
+    keep('discountQA.sales', [...qa.sales, ...made]);
+    return json(made, 201);
+  };
+  const sellOne = (body, made) => {
     const asked = Boolean(body.discount) || body.items.some(item => item.discount);
     if (asked && role === 'cashier') return json({ detail: 'Chegirma berishga ruxsatingiz yo‘q. Do‘kon egasidan “Chegirma berish” ruxsatini so‘rang.' }, 400);
     const { lines, receipt, receiptOff } = plan(body);
@@ -86,9 +111,7 @@ export function installDiscountFixture() {
         }
       }
     }
-    const known = qa.sales.find(sale => sale.idempotency_key === body.idempotency_key);
-    if (known) return json([known], 201);
-    const id = 801 + qa.sales.length;
+    const id = 801 + qa.sales.length + made;
     const total = lines.reduce((sum, line) => sum + line.total, 0);
     const linesOff = lines.reduce((sum, line) => sum + line.lineOff, 0);
     const before = lines.reduce((sum, line) => sum + line.base, 0);
@@ -121,7 +144,7 @@ export function installDiscountFixture() {
         version: 1, document_parties: { version: 1, cashier_name: 'Sessiya Sinov', customer_name: buyer?.name ?? '', customer_phone: buyer?.phone_number ?? '', recipient_store_name: null },
         store_name: 'Birinchi do‘kon', seller_name: 'Sinov MChJ', seller_tax_identifier: '123456789', tax_regime: 'aos',
         is_vat_payer: false, vat_rate: '0', price_includes_vat: true, receipt_show_cashier: true, receipt_show_customer: true,
-        ...(body.currency === 'USD' ? { usd_sale: { rate: Number(body.usd_rate).toFixed(2) } } : {}),
+        ...(body.usd_rate ? { usd_sale: { rate: Number(body.usd_rate).toFixed(2) } } : {}),
       },
       items: lines.map((line, index) => {
         const item = body.items.find(row => row.product_variant_id === line.id);
@@ -137,8 +160,7 @@ export function installDiscountFixture() {
         };
       }),
     };
-    keep('discountQA.sales', [...qa.sales, sale]);
-    return json([sale], 201);
+    return sale;
   };
 
   // The open shift and one Z-report, both carrying what discounts took off their sales.
