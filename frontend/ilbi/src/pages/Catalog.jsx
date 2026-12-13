@@ -46,6 +46,8 @@ import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useAccountDraftFile } from '../hooks/useAccountDraftFile';
 import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
+import { useOwnerRights } from '../hooks/useOwnerRights';
+import CategoryCurrencyConversion from '../components/catalog/CategoryCurrencyConversion';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 import { useSearchTab } from '../hooks/useSearchTarget';
 
@@ -331,6 +333,7 @@ function ProductCardImageCarousel({ variant, isOutOfStock, stockQty }) {
 
 export default function Catalog() {
   const { user, isOwner, isAdmin } = useAuth();
+  const { actsAsOwner } = useOwnerRights();
   const { activeTenant } = useTenant();
   const toast = useToast();
   const confirm = useConfirm();
@@ -2415,6 +2418,18 @@ export default function Catalog() {
                   </button>
                 </div>
               </form>
+
+              {actsAsOwner && !editingCategory.parent && (
+                <CategoryCurrencyConversion
+                  key={`${editingCategory.id}-${editingCategory.currency}`}
+                  category={editingCategory}
+                  onDone={async () => {
+                    setEditingCategory(null);
+                    await loadCategories();
+                    loadVariants();
+                  }}
+                />
+              )}
             </div>
           )}
 

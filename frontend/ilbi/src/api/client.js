@@ -776,6 +776,14 @@ export const catalogApi = {
     request(`/catalog/categories/${id}/`, {
       method: 'DELETE',
     }),
+  // Moving a whole category to the other currency at a rate (owner or deputy, live server only).
+  previewCurrencyConversion: (id, params) =>
+    request(`/catalog/currency-conversion/${id}/?${queryString(params)}`),
+  convertCategoryCurrency: (id, data) =>
+    request(`/catalog/currency-conversion/${id}/`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   createProduct: (data) =>
     request('/catalog/products/', {
       method: 'POST',
