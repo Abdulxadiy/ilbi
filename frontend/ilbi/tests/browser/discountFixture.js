@@ -76,27 +76,6 @@ export function installDiscountFixture() {
   };
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
   const name = id => variants.find(row => row.id === id)?.product_name || 'Tovar';
-  // As the server does: dollar goods go on their own dollar receipt, unless the whole sale is in dollars.
-  const sell = body => {
-    const known = qa.sales.filter(sale => sale.idempotency_key === body.idempotency_key);
-    if (known.length) return json(known, 201);
-    const groups = {};
-    for (const item of body.items) {
-      const currency = body.usd_rate ? 'USD' : variants.find(row => row.id === item.product_variant_id)?.currency || 'UZS';
-      (groups[currency] ||= []).push(item);
-    }
-    const split = Object.keys(groups).length > 1;
-    if (split && body.payment_type === 'mixed') return json({ detail: 'Aralash to‘lov bitta valyutadagi chek uchun.' }, 400);
-    if (split && body.discount) return json({ detail: 'Chek chegirmasi bitta valyutadagi chek uchun: dollar va so‘mdagi tovarlar alohida chek bo‘ladi.' }, 400);
-    const made = [];
-    for (const [currency, items] of Object.entries(groups)) {
-      const sale = sellOne({ ...body, currency, items }, made.length);
-      if (sale instanceof Response) return sale;
-      made.push(sale);
-    }
-    keep('discountQA.sales', [...qa.sales, ...made]);
-    return json(made, 201);
-  };
   const sellOne = (body, made) => {
     const asked = Boolean(body.discount) || body.items.some(item => item.discount);
     if (asked && role === 'cashier') return json({ detail: 'Chegirma berishga ruxsatingiz yo‘q. Do‘kon egasidan “Chegirma berish” ruxsatini so‘rang.' }, 400);
@@ -161,6 +140,27 @@ export function installDiscountFixture() {
       }),
     };
     return sale;
+  };
+  // As the server does: dollar goods go on their own dollar receipt, unless the whole sale is in dollars.
+  const sell = body => {
+    const known = qa.sales.filter(sale => sale.idempotency_key === body.idempotency_key);
+    if (known.length) return json(known, 201);
+    const groups = {};
+    for (const item of body.items) {
+      const currency = body.usd_rate ? 'USD' : variants.find(row => row.id === item.product_variant_id)?.currency || 'UZS';
+      (groups[currency] ||= []).push(item);
+    }
+    const split = Object.keys(groups).length > 1;
+    if (split && body.payment_type === 'mixed') return json({ detail: 'Aralash to‘lov bitta valyutadagi chek uchun.' }, 400);
+    if (split && body.discount) return json({ detail: 'Chek chegirmasi bitta valyutadagi chek uchun: dollar va so‘mdagi tovarlar alohida chek bo‘ladi.' }, 400);
+    const made = [];
+    for (const [currency, items] of Object.entries(groups)) {
+      const sale = sellOne({ ...body, currency, items }, made.length);
+      if (sale instanceof Response) return sale;
+      made.push(sale);
+    }
+    keep('discountQA.sales', [...qa.sales, ...made]);
+    return json(made, 201);
   };
 
   // The open shift and one Z-report, both carrying what discounts took off their sales.
