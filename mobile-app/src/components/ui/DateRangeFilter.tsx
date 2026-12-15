@@ -23,18 +23,43 @@ type Props = {
   /** The shop's today; tests pass a fixed one. */
   today?: string;
   testID?: string;
+  /** One scrolling row instead of a heading, a field and the presets: the calendar is its first chip. */
+  compact?: boolean;
 };
 
 /** The phone's date filter: one tap on a ready period, or any days from the calendar. Same rules as the web's. */
-export function DateRangeFilter({ value, choice, onChange, label = 'Davr', allowAll = false, maxDays = 0, allowFuture = false, today: fixedToday, testID }: Props) {
-  const { colors } = useTheme();
+export function DateRangeFilter({ value, choice, onChange, label = 'Davr', allowAll = false, maxDays = 0, allowFuture = false, today: fixedToday, testID, compact = false }: Props) {
+  const { colors, isDark } = useTheme();
   const [today] = useState(() => fixedToday || shopToday());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const chips: { value: RangeChoice; label: string }[] = [...(allowAll ? [{ value: 'all' as const, label: ALL_TIME }] : []), ...RANGE_PRESETS];
   const complete = Boolean(value.dateFrom && value.dateTo);
   const summary = complete ? rangeLabel(value) + ' · ' + rangeDays(value) + ' kun' : rangeLabel(value);
-  const chipStyle = (selected: boolean) => [styles.chip, { backgroundColor: selected ? colors.text : colors.surface, borderColor: selected ? colors.text : colors.border }];
+  // The compact row marks its choice with the brand colour, softly, beside the screen's own buttons.
+  const tint = isDark ? 'rgba(194, 155, 255, 0.16)' : 'rgba(142, 59, 235, 0.10)';
+  const chipStyle = (selected: boolean) => [styles.chip, compact ? styles.compactChip : null, compact
+    ? { backgroundColor: selected ? tint : colors.surface, borderColor: selected ? colors.primaryAction : colors.border }
+    : { backgroundColor: selected ? colors.text : colors.surface, borderColor: selected ? colors.text : colors.border }];
+  const chipText = (selected: boolean) => ({ color: compact ? selected ? colors.primaryAction : colors.text : selected ? colors.surface : colors.text, fontWeight: (compact && selected ? '700' : '600') as '600' | '700' });
   const custom = choice === 'custom';
+  const presetChips = chips.map(chip => <TouchableOpacity key={chip.value} accessibilityRole="radio" accessibilityLabel={label + ': ' + chip.label} accessibilityState={{ checked: choice === chip.value }}
+    onPress={() => onChange(chip.value === 'all' ? { dateFrom: '', dateTo: '' } : presetRange(chip.value as Exclude<RangeChoice, 'all' | 'custom'>, today), chip.value)}
+    style={chipStyle(choice === chip.value)}>
+    <Text style={chipText(choice === chip.value)}>{chip.label}</Text>
+  </TouchableOpacity>);
+  const calendar = calendarOpen && <CalendarSheet initial={value} today={today} maxDays={maxDays} allowFuture={allowFuture} onClose={() => setCalendarOpen(false)}
+    onApply={range => { setCalendarOpen(false); onChange(range, choiceOf(range, today)); }} />;
+  if (compact) return <View testID={testID}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label + ': kalendardan tanlash'} accessibilityValue={{ text: summary }} accessibilityState={{ selected: custom }}
+        onPress={() => setCalendarOpen(true)} testID={testID ? testID + '-calendar' : undefined} style={[chipStyle(custom), styles.calendarChip]}>
+        <CalendarDays size={16} color={custom ? colors.primaryAction : colors.text} />
+        {custom ? <Text style={chipText(true)} numberOfLines={1}>{rangeLabel(value)}</Text> : null}
+      </TouchableOpacity>
+      {presetChips}
+    </ScrollView>
+    {calendar}
+  </View>;
   return <View style={styles.root} testID={testID}>
     <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
     {/* The days in force, and the way to any other days. */}
@@ -46,14 +71,9 @@ export function DateRangeFilter({ value, choice, onChange, label = 'Davr', allow
       <ChevronDown size={18} color={colors.textSecondary} />
     </TouchableOpacity>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-      {chips.map(chip => <TouchableOpacity key={chip.value} accessibilityRole="radio" accessibilityLabel={label + ': ' + chip.label} accessibilityState={{ checked: choice === chip.value }}
-        onPress={() => onChange(chip.value === 'all' ? { dateFrom: '', dateTo: '' } : presetRange(chip.value as Exclude<RangeChoice, 'all' | 'custom'>, today), chip.value)}
-        style={chipStyle(choice === chip.value)}>
-        <Text style={{ color: choice === chip.value ? colors.surface : colors.text, fontWeight: '600' }}>{chip.label}</Text>
-      </TouchableOpacity>)}
+      {presetChips}
     </ScrollView>
-    {calendarOpen && <CalendarSheet initial={value} today={today} maxDays={maxDays} allowFuture={allowFuture} onClose={() => setCalendarOpen(false)}
-      onApply={range => { setCalendarOpen(false); onChange(range, choiceOf(range, today)); }} />}
+    {calendar}
   </View>;
 }
 
@@ -116,6 +136,8 @@ const styles = StyleSheet.create({
   summary: { flex: 1, fontSize: 15, fontWeight: '600' },
   chips: { gap: 8, paddingRight: 4 },
   chip: { minHeight: 40, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderRadius: 12 },
+  compactChip: { minHeight: 36, paddingHorizontal: 13, borderRadius: 999 },
+  calendarChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11 },
   sheet: { gap: 10 },
   monthBar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   month: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700' },
