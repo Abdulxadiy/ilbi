@@ -1,5 +1,6 @@
 """A paginated timeline of existing business records and immutable edits."""
 
+import re
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
@@ -9,7 +10,7 @@ from apps.cashbox.models import CashExpense, CashIncome, CashShift, DailyCashRep
 from apps.core.audit_privacy import safe_audit_data, safe_audit_text
 from apps.core.formatting import format_money, format_quantity
 from apps.core.models import AuditAction, AuditLog
-from apps.inventory.models import StockMovement
+from apps.inventory.models import StockMovement, WarehouseDocument
 from apps.sales.models import DebtPayment, Sale
 
 TASHKENT = ZoneInfo("Asia/Tashkent")
@@ -17,7 +18,19 @@ CATALOG = Q(target_model__in=["Product", "ProductVariant", "Category", "ProductI
     action__in=[AuditAction.CATALOG_IMPORT, AuditAction.BARCODE_GENERATE, AuditAction.PRICE_CHANGE],
 )
 SALES = Q(target_model__in=["Sale", "SaleItem"]) | Q(action__startswith="b2b_")
-INVENTORY = Q(target_model__in=["StockMovement", "Stock", "TenantTransfer"]) | Q(action__startswith="tenant_transfer_")
+INVENTORY = Q(target_model__in=["StockMovement", "Stock", "TenantTransfer", "WarehouseDocument"]) | Q(
+    action__startswith="tenant_transfer_"
+)
+GROUPED_STOCK_TYPES = [
+    StockMovement.TYPE_TENANT_TRANSFER_OUT,
+    StockMovement.TYPE_TENANT_TRANSFER_IN,
+    StockMovement.TYPE_TENANT_TRANSFER_RETURN_OUT,
+    StockMovement.TYPE_TENANT_TRANSFER_RETURN_IN,
+    StockMovement.TYPE_BUNDLE_OUT,
+    StockMovement.TYPE_BUNDLE_IN,
+]
+IMPORT_NOTE_PREFIX = "Fayldan import #"
+OLD_TRANSFER_TEXT = re.compile(r"^(?:Tenant transfer|Physical return transfer|Transfer discrepancy) (\d+) (\w+)")
 TEAM = Q(action__startswith="employee_") | Q(action__startswith="deputy_") | Q(action=AuditAction.OWNER_TRANSFER)
 FINANCE = Q(action__in=[AuditAction.CASH_DISCREPANCY, AuditAction.COUNTERPARTY_IMPORT]) | Q(
     target_model__in=["CashShift", "DailyCashReport", "CashIncome", "CashExpense", "DebtPayment"],
@@ -30,6 +43,8 @@ AUDIT_GROUPS = {
     "finance": FINANCE,
     "settings": ~(CATALOG | SALES | INVENTORY | TEAM | FINANCE),
 }
+
+DOCUMENT_KINDS = dict(WarehouseDocument.KIND_CHOICES)
 
 ACTION_LABELS = {
     "catalog_create": "Tovar qo‘shildi",
@@ -63,10 +78,10 @@ ACTION_LABELS = {
     "seller_profile_submit": "Sotuvchi profili yuborildi",
     "seller_profile_review": "Sotuvchi profili tekshirildi",
     "seller_profile_binding": "Sotuvchi profili bog‘landi",
-    "tenant_transfer_dispatch": "Tovar transferi jo‘natildi",
-    "tenant_transfer_receive": "Tovar transferi qabul qilindi",
-    "tenant_transfer_discrepancy": "Transfer tafovuti qayd etildi",
-    "tenant_transfer_return": "Tovar transferi qaytdi",
+    "tenant_transfer_dispatch": "Tovar boshqa do‘konga o‘tkazildi",
+    "tenant_transfer_receive": "O‘tkazilgan tovar qabul qilindi",
+    "tenant_transfer_discrepancy": "O‘tkazmada tafovut qayd etildi",
+    "tenant_transfer_return": "O‘tkazilgan tovar qaytarildi",
     "b2b_return_pending": "B2B qaytarish kutilmoqda",
     "b2b_return_receive": "B2B qaytarish qabul qilindi",
     "b2b_return_discrepancy_close": "B2B tafovuti yopildi",
@@ -91,11 +106,17 @@ def history_sources(tenant_id=None, filters=None):
                 "items__product_variant__product__name",
             ],
         ),
+        # One action is one row: stock rows written by a sale, a warehouse document, a transfer,
+        # a bundle or a file import are shown by that sale, document, transfer or import row.
         "stock": (
             StockMovement.objects.exclude(
                 sale__isnull=False,
                 type__in=[StockMovement.TYPE_SOTUV, StockMovement.TYPE_SALE_RESTORE, StockMovement.TYPE_MIJOZ_QAYTARDI],
-            ).select_related("tenant", "created_by", "product_variant__product__category"),
+            )
+            .exclude(document_line__isnull=False)
+            .exclude(type__in=GROUPED_STOCK_TYPES)
+            .exclude(type=StockMovement.TYPE_KIRIM, note__startswith=IMPORT_NOTE_PREFIX)
+            .select_related("tenant", "created_by", "product_variant__product__category"),
             "created_at",
             "created_by",
             "inventory",
@@ -198,7 +219,9 @@ def _audit_category(obj):
         return "catalog"
     if obj.target_model in ("Sale", "SaleItem") or obj.action.startswith("b2b_"):
         return "sales"
-    if obj.target_model in ("StockMovement", "Stock", "TenantTransfer") or obj.action.startswith("tenant_transfer_"):
+    if obj.target_model in ("StockMovement", "Stock", "TenantTransfer", "WarehouseDocument") or obj.action.startswith(
+        "tenant_transfer_"
+    ):
         return "inventory"
     if obj.action.startswith(("employee_", "deputy_")) or obj.action == AuditAction.OWNER_TRANSFER:
         return "team"
@@ -211,6 +234,48 @@ def _audit_category(obj):
     ):
         return "finance"
     return "settings"
+
+
+# Rows written before the texts were Uzbek: shown in Uzbek, as they would be written today.
+OLD_TEXTS = [
+    (re.compile(r"^Cash discrepancy on shift close: UZS (\S+), USD (\S+)\. Reason: (.*)$", re.S),
+     lambda m: f"Smena yopilishida kassa farqi: {m[1]} so‘m, {m[2]} $. Sabab: {m[3] or '—'}"),
+    (re.compile(r"^Sale item \d+ from (\S+) voided \((\S+) qty\): (.*)$", re.S),
+     lambda m: f"{m[1]} chekidan tovar qaytarildi ({m[2]}): {m[3]}"),
+    (re.compile(r"^Public receipt link rotated for sale (\d+)$"), lambda m: f"Savdo #{m[1]} chek havolasi yangilandi"),
+    (re.compile(r"^Stock write-off \(spoilage\): (\S+) for variant (\d+)$"),
+     lambda m: f"Hisobdan chiqarildi (buzilgan): {m[1]}, tovar #{m[2]}"),
+    (re.compile(r"^Stock adjustment \((in|out)\): (\S+) for variant (\d+)$"),
+     lambda m: f"Qoldiq tuzatildi ({'kirim' if m[1] == 'in' else 'chiqim'}): {m[2]}, tovar #{m[3]}"),
+    (re.compile(r"^Seller profile binding changed for tenant (\d+)$"), lambda m: f"Do‘kon #{m[1]} sotuvchi profiliga bog‘lanishi o‘zgardi"),
+    (re.compile(r"^Seller profile (submitted|reviewed): (\d+)$"),
+     lambda m: f"Sotuvchi profili #{m[2]} {'yuborildi' if m[1] == 'submitted' else 'tekshirildi'}"),
+    (re.compile(r"^Tenant (paused|resumed): (\d+)$"),
+     lambda m: f"Do‘kon #{m[2]} {'to‘xtatildi' if m[1] == 'paused' else 'qayta ishga tushdi'}"),
+    (re.compile(r"^Tenant pause taken over by the platform: (\d+)$"), lambda m: f"Do‘kon #{m[1]} to‘xtatilishini platforma oldi"),
+    (re.compile(r"^Employee directory action: (\d+)$"), lambda m: f"Xodim #{m[1]} ma’lumotlari o‘zgardi"),
+    (re.compile(r"^Password reset for user (.+)$"), lambda m: f"Parol yangilandi: {m[1]}"),
+]
+
+
+def _audit_subtitle(obj):
+    """Audit text, with the English words of old rows put into Uzbek."""
+    text = safe_audit_text(obj.description) or ""
+    match = OLD_TRANSFER_TEXT.match(text)
+    if obj.target_model == "TenantTransfer" and match:
+        number, verb = match.groups()
+        words = {
+            "dispatched": "jo‘natildi",
+            "received": "qabul qilindi",
+            "started": "qaytarilmoqda",
+            "closed": "tafovuti yopildi",
+        }
+        return f"Transfer #{number} {words.get(verb, 'yangilandi')}."
+    for pattern, uzbek in OLD_TEXTS:
+        found = pattern.match(text)
+        if found:
+            return uzbek(found)
+    return text
 
 
 def _actor_name(source, obj, actor, when):
@@ -273,9 +338,13 @@ def history_event(source, obj, spec):
         title = ACTION_LABELS.get(obj.action, obj.get_action_display())
         if obj.target_model == "Category" and obj.action.startswith("catalog_"):
             title = title.replace("Tovar", "Kategoriya")
+        if obj.target_model == "WarehouseDocument":
+            kind = DOCUMENT_KINDS.get((obj.changes or {}).get("kind"))
+            if kind:
+                title = f"{kind} {'yakunlandi' if obj.action == AuditAction.WAREHOUSE_DOCUMENT_COMPLETE else 'bekor qilindi'}"
         data.update(
             title=title,
-            subtitle=safe_audit_text(obj.description),
+            subtitle=_audit_subtitle(obj),
             category=_audit_category(obj),
             reference=f"#{obj.target_id}" if obj.target_id else f"#{obj.pk}",
             action=obj.action,

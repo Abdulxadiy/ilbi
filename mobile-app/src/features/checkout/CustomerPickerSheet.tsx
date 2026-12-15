@@ -1,7 +1,8 @@
 import { useDebounced, usePagedResource } from '../../hooks/usePagedResource';
 import { ListState } from '../../components/ui/ListState';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { usePermissions } from '../auth/usePermissions';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Check, ChevronRight, Plus, Search } from 'lucide-react-native';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -24,6 +25,8 @@ interface CustomerPickerSheetProps {
   onClose: () => void;
   selectedCustomerId?: number;
   onSelectCustomer: (customer: SelectedCustomer) => void;
+  /** Offered while a customer is chosen: the sale goes on without one. */
+  onClearCustomer?: () => void;
 }
 
 const parseCustomer = customerSelection;
@@ -37,25 +40,20 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
   onClose,
   selectedCustomerId,
   onSelectCustomer,
+  onClearCustomer,
 }) => {
   const { colors } = useTheme();
   const { can } = usePermissions(), { user, activeTenant } = useAuth();
   const create = useApiAction('sales.manage_counterparty');
   const [search, setSearch] = useState('');
+  const searchFocus = useFieldFocus();
   const query = useDebounced(search.trim());
-  const resource = usePagedResource<SelectedCustomer>(visible ? '/sales/counterparties/?search=' + encodeURIComponent(query) : null, parseCustomer);
+  const resource = usePagedResource<SelectedCustomer>(visible ? '/sales/counterparties/?ordering=recent&search=' + encodeURIComponent(query) : null, parseCustomer);
   const customers = resource.rows;
-  const [selectedId, setSelectedId] = useState<number | undefined>(selectedCustomerId);
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const createLoading = create.busy, createError = create.error;
-
-  useEffect(() => {
-    // Reset the draft selection when its externally controlled value changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedId(selectedCustomerId);
-  }, [selectedCustomerId]);
 
   const getInitials = (name: string) => {
     return name
@@ -81,19 +79,12 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
     }
   };
 
-  const handleConfirmSelection = () => {
-    const found = customers.find((c) => c.id === selectedId);
-    if (found) {
-      onSelectCustomer(found);
-    }
-  };
-
   return (
     <BottomSheet scrollable={isCreating} visible={visible} onClose={() => { if (!createLoading) onClose(); }} title="Mijoz tanlash">
       <View style={styles.content}>
         {createError ? <Text style={{ color: colors.danger }}>{createError}</Text> : null}
         {/* Search input */}
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }, searchFocus.ring]}>
           <Search size={16} color={colors.textMuted} />
           <TextInput
             accessibilityLabel="Mijoz qidirish"
@@ -101,7 +92,9 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
             placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
-            style={[styles.searchInput, { color: colors.text }]}
+            onFocus={searchFocus.onFocus}
+            onBlur={searchFocus.onBlur}
+            style={[styles.searchInput, { color: colors.text }, noOutline]}
           />
         </View>
 
@@ -157,14 +150,18 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
           data={customers}
           keyExtractor={(item) => String(item.id)}
           style={styles.list}
+          // A tap on a customer chooses them at once, even while the search keyboard is open.
+          keyboardShouldPersistTaps="handled"
           onEndReached={() => { void resource.loadMore(); }}
           ListEmptyComponent={<ListState loading={resource.loading} error={resource.error} empty onRetry={resource.retry} />}
           ListFooterComponent={customers.length ? <><ListState loading={resource.loadingMore} error={resource.error} onRetry={resource.retry} />{resource.hasMore && <Button title="Yana mijozlar" variant="secondary" onPress={() => { void resource.loadMore(); }} />}</> : undefined}
           renderItem={({ item }) => {
-            const isSelected = selectedId === item.id;
+            const isSelected = selectedCustomerId === item.id;
+            const debt = Number(item.debtBalanceUzs || 0);
             return (
               <TouchableOpacity accessibilityRole="button"
-                onPress={() => setSelectedId(item.id)}
+                accessibilityLabel={item.name + ': tanlash'}
+                onPress={() => onSelectCustomer(item)}
                 style={[
                   styles.customerRow,
                   { borderBottomColor: colors.borderSubtle },
@@ -197,6 +194,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
                   </Text>
                   {item.targetTenantId ? <Text style={{ color: colors.textSecondary, fontSize: 12 }}>B2B: {item.targetTenantName || 'Bog‘langan do‘kon'}</Text> : null}
                 </View>
+                {debt > 0 ? <Text style={[styles.debt, { color: colors.danger }]}>{debt.toLocaleString('ru-RU')} so‘m qarz</Text> : null}
 
                 {isSelected ? (
                   <Check size={18} color={colors.text} strokeWidth={2.5} />
@@ -208,14 +206,15 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
           }}
         />}
 
-        {/* Confirm Selection Button */}
-        <Button
-          title="Tanlash"
-          size="lg"
-          fullWidth
-          onPress={handleConfirmSelection}
-          style={styles.selectBtn}
-        />
+        {selectedCustomerId && onClearCustomer && !isCreating ? (
+          <Button
+            title="Mijozsiz davom etish"
+            variant="secondary"
+            fullWidth
+            onPress={onClearCustomer}
+            style={styles.selectBtn}
+          />
+        ) : null}
       </View>
     </BottomSheet>
   );
@@ -303,6 +302,11 @@ const styles = StyleSheet.create({
   custPhone: {
     fontSize: typography.size.xs,
     marginTop: 2,
+  },
+  debt: {
+    fontSize: typography.size.xs,
+    fontWeight: typography.weight.semibold,
+    marginRight: spacing.sm,
   },
   selectBtn: {
     marginTop: spacing.md,

@@ -61,7 +61,6 @@ function CustomersBody() {
   return <Page title="Mijozlar" onBack={navigation.goBack} insetBottom={false} scroll={false}>
     <View style={{ padding: 16, gap: 12 }}>
       {can('sales.manage_counterparty') && <Button title="Yangi mijoz" onPress={() => open('new')} />}
-      {can('sales.manage_counterparty') && <Button title="Excel / CSV orqali mijozlarni yuklash" variant="secondary" onPress={() => navigation.navigate('CustomerImport')} />}
       <Input label="Mijoz qidirish" value={search} onChangeText={setSearch} placeholder="Ism yoki telefon" />
       <ChoiceField label="Mijoz balansi" value={balance} options={[{ value: '', label: 'Barchasi' }, { value: 'debtors', label: 'Qarzdorlar' }, { value: 'credit', label: 'Mijoz haqqi' }, { value: 'settled', label: 'Hisobi yopilgan' }]} onChange={setBalance} />
       <Button title={includeArchived ? 'Arxiv ham ko‘rsatilmoqda' : 'Arxivdagilarni ham ko‘rsatish'} variant="ghost" onPress={() => setIncludeArchived(value => !value)} />
@@ -69,7 +68,7 @@ function CustomersBody() {
       {customers.summary && <Notice>Jami mijozlar: {customers.summary.total_count ?? '—'} · Nasiya: {formatAmount(customers.summary.total_debt_uzs)} UZS / {formatAmount(customers.summary.total_debt_usd)} USD</Notice>}
       {!allowed && <Notice error>Mijozlar ro‘yxati uchun vakolat berilmagan.</Notice>}
     </View>
-    <FlatList data={customers.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={customers.loading} onRefresh={customers.reload}
+    <FlatList keyboardShouldPersistTaps="handled" data={customers.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={customers.loading} onRefresh={customers.reload}
       ListEmptyComponent={<ListState loading={customers.loading} error={customers.error} empty onRetry={customers.retry} emptyLabel="Mijoz topilmadi." />}
       ListFooterComponent={<>{customers.rows.length > 0 && customers.error && <ListState error={customers.error} onRetry={customers.retry} />}{customers.hasMore && <Button title="Yana mijozlar" variant="secondary" loading={customers.loadingMore} onPress={customers.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 8 }}>

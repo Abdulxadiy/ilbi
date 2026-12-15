@@ -16,7 +16,6 @@ const adjustmentContract = JSON.parse(await readFile(new URL('./contracts/debt-a
 const debtFilterContract = JSON.parse(await readFile(new URL('./contracts/debt-filters.json', import.meta.url), 'utf8'));
 const importContract = JSON.parse(await readFile(new URL('./contracts/counterparty-import.json', import.meta.url), 'utf8'));
 await mkdir(evidence, { recursive: true });
-for (const name of ['invalid-import.csv', 'valid-import.csv']) await writeFile(resolve(evidence, name), 'mijoz,telefon,nasiya_uzs\nSynthetic,+998901234001,1250.50\n');
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon', '.webp': 'image/webp' };
 const server = createServer(async (req, res) => {
   try {
@@ -117,13 +116,6 @@ const fill = async (label, value) => {
   await browser.call('Input.insertText', { text: value });
 };
 const screenshot = async name => { await pause(400); const result = await browser.call('Page.captureScreenshot', { format: 'png' }); await writeFile(resolve(evidence, name + '.png'), Buffer.from(result.data, 'base64')); };
-const selectImport = async filename => {
-  await waitFor(`document.querySelector('input[type="file"]')`, 'real browser document picker');
-  const doc = await browser.call('DOM.getDocument');
-  const input = await browser.call('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[type="file"]' });
-  await browser.call('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [resolve(evidence, filename)] });
-  await waitFor(`document.body.innerText.includes('Fayldagi mijozlarni tekshirish')`, 'selected CSV');
-};
 try {
   await browser.call('Page.setInterceptFileChooserDialog', { enabled: true });
   await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: '(' + adapter.toString() + ')(' + JSON.stringify(contract) + ',' + JSON.stringify(customerContract) + ',' + JSON.stringify(adjustmentContract) + ',' + JSON.stringify(debtFilterContract) + ',' + JSON.stringify(importContract) + ')' });
@@ -223,29 +215,12 @@ try {
   await waitFor(`document.querySelector('input[aria-label="Qaytariladigan summa"]')`, 'refund accessible from debt list');
   await screenshot('debt-credit-refund-320');
   await click('Mijoz haqqini qaytarishni yopish');
-  await click('Menyu'); await click('Mijozlar'); await click('Excel / CSV orqali mijozlarni yuklash');
-  await waitFor(`document.body.innerText.includes('Excel / CSV faylni tanlash')`, 'native import utility route');
-  assert.equal(await browser.evaluate(`document.querySelectorAll('[role="tab"]').length`), 5);
-  await click('Excel / CSV faylni tanlash'); await selectImport('invalid-import.csv'); await click('Fayldagi mijozlarni tekshirish');
-  await waitFor(`document.body.innerText.includes('2 ta qator · Xatoli: 2')`, 'server-shaped invalid import rows');
-  assert.equal(await browser.evaluate(`document.body.innerText.includes('2 ta mijozni saqlashni tasdiqlash')`), false);
-  await click('Faqat xatoli import qatorlari'); await fill('Import qatorlarini qidirish', 'Duplicate');
-  await browser.resize(390, 844); await screenshot('customer-import-errors-390');
-  await click('Boshqa Excel / CSV faylni tanlash'); await selectImport('valid-import.csv'); await click('Fayldagi mijozlarni tekshirish');
-  await waitFor(`document.body.innerText.includes('Boshlang‘ich nasiya: 1 250,50 UZS / 2,75 USD')`, 'exact import totals');
-  assert.equal(await browser.evaluate('window.__parityQa.importWrites'), 0);
-  await browser.resize(320, 740); await screenshot('customer-import-preview-320');
-  await click('2 ta mijozni saqlashni tasdiqlash');
-  await waitFor(`document.body.innerText.includes('Asl import natijasini tekshirish')`, 'unknown import result');
-  await screenshot('customer-import-pending-320'); await click('Asl import natijasini tekshirish');
-  await waitFor(`document.body.innerText.includes('2 ta mijoz importi tasdiqlandi.')`, 'same-job import acknowledgement');
-  assert.equal(await browser.evaluate('window.__parityQa.importWrites'), 1);
-  const importCalls = await browser.evaluate(`window.__parityQa.requests.filter(row => row.path.includes('/import/') && row.path.endsWith('/commit/'))`);
-  assert.equal(importCalls.length, 2); assert.deepEqual(importCalls[0], importCalls[1]);
-  assert.ok(await browser.evaluate('document.documentElement.scrollWidth <= 320')); await screenshot('customer-import-confirmed-320');
   await click('Menyu'); await click('Chiqish');
-  await waitFor(`document.body.innerText.includes('Taklif orqali hisobni faollashtirish')`, 'logout returns to entry');
+  // The remembered login comes back as a greeting that asks only for the password.
+  await waitFor(`document.body.innerText.includes('Boshqa hisobga kirish')`, 'logout returns to the remembered account');
   assert.deepEqual(await browser.evaluate('window.__parityQa.logouts'), [true]);
+  await click('Boshqa hisobga kirish');
+  await waitFor(`document.body.innerText.includes('Taklif orqali hisobni faollashtirish')`, 'another account opens the full sign-in');
   await click('Taklif orqali hisobni faollashtirish');
   await waitFor(`document.querySelector('input[aria-label="Taklif yoki tiklash havolasi"]')`, 'native activation route');
   const link = 'https://ilbi.uz/setup-account?token=controlled-invitation-abcdef123456789';

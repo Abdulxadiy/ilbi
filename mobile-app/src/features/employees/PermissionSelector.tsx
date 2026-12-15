@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/ui/Button';
+import { CheckMark } from '../../components/ui/CheckMark';
 import { Input } from '../../components/ui/Input';
 import { Notice } from '../../components/ui/Page';
 import { teamPresets } from './presets';
@@ -25,7 +26,7 @@ export function PermissionSelector({ choices, selected, onChange, disabled, erro
     {categories.map(category => <View key={category} style={{ gap: 4 }}>
       <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>{category}</Text>
       {matching.filter(row => row.category === category).map(row => <TouchableOpacity key={row.id} accessibilityRole="checkbox" accessibilityLabel={row.name} accessibilityState={{ checked: selected.includes(row.id), disabled }} disabled={disabled} onPress={() => onChange(selected.includes(row.id) ? selected.filter(id => id !== row.id) : [...selected, row.id])} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44, paddingVertical: 8 }}>
-        <Text style={{ color: colors.text, fontWeight: '700' }}>{selected.includes(row.id) ? '☑' : '☐'}</Text><Text style={{ color: colors.text, flex: 1 }}>{row.name}</Text>
+        <CheckMark checked={selected.includes(row.id)} /><Text style={{ color: colors.text, flex: 1 }}>{row.name}</Text>
       </TouchableOpacity>)}
     </View>)}
     {error ? <Notice error>{error}</Notice> : null}

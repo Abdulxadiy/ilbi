@@ -57,7 +57,7 @@ function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
   };
   const selected = detail.data?.id === selectedId ? detail.data : null;
   return <>
-    <Page title={selectedId ? 'Savdo tafsilotlari' : 'Savdolar tarixi'} onBack={selectedId ? closeDetail : navigation.goBack} insetBottom={false} scroll={selectedId !== null}>
+    <Page title={selectedId ? 'Savdo tafsilotlari' : 'Cheklar'} {...(selectedId ? { onBack: closeDetail } : { onMenu: navigation.openDrawer })} insetBottom={false} scroll={selectedId !== null}>
       {selectedId ? <>
         <ListState loading={detail.loading} error={detail.error} onRetry={detail.reload} />
         {detail.data && !selected && <Notice error>Server boshqa savdo yozuvini qaytardi.</Notice>}
@@ -75,7 +75,7 @@ function SalesHistoryBody({ initialSaleId }: { initialSaleId?: string }) {
           <Notice>Jami: {sales.count} ta savdo · {rangeLabel(days.range)}</Notice>
           {initialSaleId && !parsedId ? <Notice error>Savdo raqami noto‘g‘ri.</Notice> : null}
         </View>
-        <FlatList data={sales.rows} keyExtractor={sale => String(sale.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={sales.loading} onRefresh={sales.reload}
+        <FlatList keyboardShouldPersistTaps="handled" data={sales.rows} keyExtractor={sale => String(sale.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={sales.loading} onRefresh={sales.reload}
           ListEmptyComponent={<ListState loading={sales.loading} error={sales.error} empty onRetry={sales.retry} emptyLabel="Savdo topilmadi." />}
           ListFooterComponent={<>{sales.rows.length > 0 && sales.error && <ListState error={sales.error} onRetry={sales.retry} />}{sales.hasMore && <Button title="Yana savdolar" variant="secondary" loading={sales.loadingMore} onPress={sales.loadMore} />}</>}
           renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Savdo #' + item.receipt_number + ': tafsilotlar'} onPress={() => setSelectedId(item.id)} style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 7 }}>

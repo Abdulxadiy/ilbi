@@ -16,7 +16,9 @@ describe('Authoritative stock and tax quote', () => {
     expect(() => buildRetailQuote([item], [{ ...variant, stock_quantity: '0.124' }], settings)).toThrow('qoldiq yetarli emas');
     expect(() => buildRetailQuote([item], [], settings)).toThrow('qayta tekshiring');
   });
-  test('non-UZS items are explicitly refused', () => expect(() => buildRetailQuote([item], [{ ...variant, currency: 'USD' }], settings)).toThrow('USD'));
+  test('a line whose currency changed since it was added is refused', () => expect(() => buildRetailQuote([item], [{ ...variant, currency: 'USD' }], settings)).toThrow('valyutasi o‘zgargan'));
+  test('a dollar cart is quoted in dollars', () => expect(buildRetailQuote([{ ...item, currency: 'USD' as const }], [{ ...variant, currency: 'USD' }], settings).totalAmount).toBe(Number(data.created_sales[0].total_amount)));
+  test('a cart mixing so‘m and dollar goods is refused', () => expect(() => buildRetailQuote([item, { ...item, variantId: item.variantId + 1, currency: 'USD' as const }], [variant, { ...variant, id: item.variantId + 1, currency: 'USD' }], settings)).toThrow('valyutasi o‘zgargan'));
   test('expired live batches appear in an explicit warning identity', () => {
     const quote = buildRetailQuote([item], [{ ...variant, expired_batches: [{ batch_code: 'OLD-1', expires_on: '2020-01-01', quantity: '1.000' }] }], settings);
     expect(quote.warnings[0]).toContain('OLD-1 — 2020-01-01'); expect(quote.warningKey).toContain('OLD-1');

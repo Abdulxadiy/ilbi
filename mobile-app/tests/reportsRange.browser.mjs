@@ -45,7 +45,7 @@ try {
   await waitFor(text('Excel: Z-hisobotlar') + ' && ' + text('oralig‘ida yopilgan smenalar'), 'Z-reports of the period');
   await screenshot('06-z-hisobotlar-davr-bilan');
 
-  await click('Menyu', 'tab'); await click('Savdolar tarixi');
+  await click('Cheklar', 'tab');
   await waitFor(text('Savdolardan qidirish') + ' && ' + text('Barcha vaqt'), 'sales history with dates');
   await click('Sana: Shu oy', 'radio');
   const monthStart = today.slice(0, 8) + '01';
@@ -59,9 +59,10 @@ try {
   await click('Savdolar Excelgani yopish');
 
   await click('Menyu', 'tab'); await click('Kassa va smena');
-  await waitFor(text('Yozuvlar sanasi') + ' && ' + text('Excel: kirimlar'), 'cash entries with dates and Excel');
+  await waitFor(text('Kassa yozuvlari') + ` && Boolean(${doc}.querySelector('[aria-label="Excel: kirimlar"]'))`, 'cash entries with dates and Excel');
   await click('Yozuvlar sanasi: 7 kun', 'radio');
-  await waitFor(text('Kirimlar: 0 ta · '), 'cash entries for seven days');
+  // The chosen chip takes the brand border (react-native-web does not pass its checked state on as aria-checked).
+  await waitFor(`getComputedStyle(${doc}.querySelector('[aria-label="Yozuvlar sanasi: 7 kun"]')).borderTopColor === 'rgb(142, 59, 235)' && ` + text('ta kirim'), 'cash entries for seven days');
   await screenshot('09-kassa-sana-va-excel');
   assert.deepEqual(browser.errors, []);
   console.log('PASS: one report period (presets and calendar days), period/monthly report and its Excel, day-by-day Excel, Z-reports of the period, sales and cash dates with the owner’s Excel. Synthetic design preview only.');

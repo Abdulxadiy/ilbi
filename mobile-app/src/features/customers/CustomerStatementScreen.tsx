@@ -64,7 +64,7 @@ function CustomerStatement({ customerId }: { customerId: number }) {
       </>}
     </View>;
   return <><Page title="Mijoz ko‘chirmasi" onBack={navigation.goBack} scroll={false} insetBottom={false}>
-    {tab === 'payments' ? <FlatList ListHeaderComponent={header} data={payments.rows} keyExtractor={row => String(row.id)} refreshing={payments.loading} onRefresh={async () => { await profile.reload(); await payments.reload(); }} contentContainerStyle={{ padding: 16, gap: 12 }}
+    {tab === 'payments' ? <FlatList keyboardShouldPersistTaps="handled" ListHeaderComponent={header} data={payments.rows} keyExtractor={row => String(row.id)} refreshing={payments.loading} onRefresh={async () => { await profile.reload(); await payments.reload(); }} contentContainerStyle={{ padding: 16, gap: 12 }}
       ListEmptyComponent={<ListState loading={payments.loading} error={payments.error} empty onRetry={payments.retry} emptyLabel="To‘lov yozuvlari topilmadi." />}
       ListFooterComponent={<>{payments.rows.length > 0 && payments.error && <ListState error={payments.error} onRetry={payments.retry} />}{payments.hasMore && <Button title="Yana to‘lovlar" loading={payments.loadingMore} variant="secondary" onPress={payments.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 }}>
@@ -73,7 +73,7 @@ function CustomerStatement({ customerId }: { customerId: number }) {
         <Notice>{item.branch_name || 'Filial ko‘rsatilmagan'} · {item.recorded_by_name || '—'}</Notice>
         {item.note ? <Notice>{item.note}</Notice> : null}
         {item.exchange_rate !== null && <Notice>Kurs: {formatAmount(item.exchange_rate)} UZS{item.converted_amount_uzs !== null ? ' · Konvertatsiya: ' + formatAmount(item.converted_amount_uzs) + ' UZS' : ''}</Notice>}
-      </View>} /> : <FlatList ListHeaderComponent={header} data={sales.rows} keyExtractor={row => String(row.id)} refreshing={sales.loading} onRefresh={async () => { await profile.reload(); await sales.reload(); }} contentContainerStyle={{ padding: 16, gap: 12 }}
+      </View>} /> : <FlatList keyboardShouldPersistTaps="handled" ListHeaderComponent={header} data={sales.rows} keyExtractor={row => String(row.id)} refreshing={sales.loading} onRefresh={async () => { await profile.reload(); await sales.reload(); }} contentContainerStyle={{ padding: 16, gap: 12 }}
         ListEmptyComponent={<ListState loading={sales.loading} error={sales.error} empty onRetry={sales.retry} emptyLabel="Xaridlar topilmadi." />}
         ListFooterComponent={<>{sales.rows.length > 0 && sales.error && <ListState error={sales.error} onRetry={sales.retry} />}{sales.hasMore && <Button title="Yana xaridlar" loading={sales.loadingMore} variant="secondary" onPress={sales.loadMore} />}</>}
         renderItem={({ item }) => <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 }}>

@@ -13,7 +13,7 @@ export type DiscountKind = 'percent' | 'amount';
 export interface DiscountRequest { kind: DiscountKind; value: string; }
 export const DISCOUNT_KINDS: { value: DiscountKind; label: string }[] = [
   { value: 'percent', label: 'Foiz (%)' },
-  { value: 'amount', label: 'Summa (so‘m)' },
+  { value: 'amount', label: 'Summa' },
 ];
 
 const roundDivide = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;

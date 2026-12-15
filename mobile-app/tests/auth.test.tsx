@@ -1,16 +1,20 @@
 import React from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider, useAuth } from '../src/features/auth/AuthContext';
 import { clearTokens, endServerSession, request, setSessionPersistence, setTokens } from '../src/api/client';
-import { saveRememberedLogin } from '../src/features/auth/rememberedLogin';
+import { saveRememberedLogin, saveRememberedProfile } from '../src/features/auth/rememberedLogin';
 import { markActive } from '../src/features/auth/appActivity';
 import { ApiError } from '../src/api/errors';
 let mockGeneration = 0, mockAccess: string | null = null, mockTenant: string | null = null;
 let mockCleared: (() => void) | undefined;
 let mockRefresh: string | null = null;
 jest.mock('../src/features/notifications/pushRegistration', () => ({ revokePushInstallation: jest.fn(async () => {}) }));
-jest.mock('../src/features/auth/rememberedLogin', () => ({ saveRememberedLogin: jest.fn(async () => {}) }));
+jest.mock('../src/features/auth/rememberedLogin', () => ({
+  saveRememberedLogin: jest.fn(async () => {}),
+  saveRememberedProfile: jest.fn(async () => {}),
+  readRememberedLogin: jest.fn(async () => ({ remember: true, username: '', name: '', shop: '' })),
+}));
 jest.mock('../src/features/auth/appActivity', () => ({ markActive: jest.fn() }));
 jest.mock('../src/api/client', () => ({
   request: jest.fn(), getAuthGeneration: () => mockGeneration,
@@ -187,15 +191,33 @@ describe('Verified authentication state machine', () => {
     expect(setSessionPersistence).toHaveBeenCalledWith(true);
     expect(saveRememberedLogin).toHaveBeenCalledWith(true, 'cashier');
     jest.mocked(markActive).mockClear();
+    expect(saveRememberedProfile).not.toHaveBeenCalled();
     await act(async () => { await hook.result.current.verifyOtp('123456'); });
     expect(markActive).toHaveBeenCalledWith({ save: true });
     expect(hook.result.current.isAuthenticated).toBe(true);
+    // The greeting on the next sign-in belongs to the login that was typed.
+    await waitFor(() => expect(saveRememberedProfile).toHaveBeenCalledWith('cashier', '', 'Store'));
+  });
+  test('after a sign-in the first name and shop are kept for the next greeting', async () => {
+    jest.mocked(request).mockImplementation(async path => path === '/auth/admin-login/' ? { access: 'a', refresh: 'r' } : { ...profile, first_name: 'Malika' });
+    const hook = await renderHook(useAuth, { wrapper });
+    await act(async () => { await hook.result.current.login('+998901234567', 'password', true); });
+    await waitFor(() => expect(saveRememberedProfile).toHaveBeenCalledWith('+998901234567', 'Malika', 'Store'));
+  });
+  test('a shop picked after the sign-in is the one the next greeting names', async () => {
+    const owner = { ...profile, first_name: 'Malika', tenants: [member, { ...member, id: 11, name: 'Filial' }] };
+    jest.mocked(request).mockImplementation(async path => path === '/auth/admin-login/' ? { access: 'a', refresh: 'r' } : owner);
+    const hook = await renderHook(useAuth, { wrapper });
+    await act(async () => { await hook.result.current.login('malika', 'password', true); });
+    await act(async () => { await hook.result.current.selectTenant(11); });
+    await waitFor(() => expect(saveRememberedProfile).toHaveBeenLastCalledWith('malika', 'Malika', 'Filial'));
   });
   test('a wrong password leaves the remembered name and the last use as they were', async () => {
     jest.mocked(request).mockRejectedValue(new ApiError('Login yoki parol noto‘g‘ri', 401, { code: 'invalid_credentials' }));
     const hook = await renderHook(useAuth, { wrapper });
     await act(async () => { await expect(hook.result.current.login('cashier', 'wrong', true)).rejects.toMatchObject({ status: 401 }); });
     expect(saveRememberedLogin).not.toHaveBeenCalled();
+    expect(saveRememberedProfile).not.toHaveBeenCalled();
     expect(markActive).not.toHaveBeenCalled();
   });
 });

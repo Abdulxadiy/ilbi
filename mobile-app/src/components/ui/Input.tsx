@@ -12,6 +12,7 @@ import { X } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { safeDisplayText } from '../../security/presentation';
+import { noOutline, useFieldFocus } from './fieldFocus';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -37,6 +38,7 @@ export const Input: React.FC<InputProps> = ({
   const { colors } = useTheme();
   const passwordField = props.secureTextEntry || /parol|password/i.test(label || accessibilityLabel || '');
   const shownError = error ? safeDisplayText(error, undefined, passwordField && value ? [value] : []) : undefined;
+  const focus = useFieldFocus({ error: Boolean(error), onFocus: props.onFocus, onBlur: props.onBlur });
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -50,6 +52,7 @@ export const Input: React.FC<InputProps> = ({
             backgroundColor: error ? colors.dangerSurface : colors.surface,
             borderColor: error ? colors.danger : colors.border,
           },
+          focus.ring,
         ]}
       >
         {prefix ? (
@@ -71,9 +74,12 @@ export const Input: React.FC<InputProps> = ({
               color: colors.text,
               fontSize: typography.size.md,
             },
+            noOutline,
             style,
           ]}
           {...props}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
           accessibilityHint={shownError || props.accessibilityHint}
         />
 

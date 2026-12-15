@@ -26,7 +26,10 @@ class TenantTransfer(models.Model):
     request_fingerprint = models.CharField(max_length=64)
     source_tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="outgoing_transfers")
     destination_tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="incoming_transfers")
-    seller_profile = models.ForeignKey("tenants.SellerProfile", on_delete=models.PROTECT, related_name="transfers")
+    # Null between one owner's own shops that have no seller profile (v2.1.9).
+    seller_profile = models.ForeignKey(
+        "tenants.SellerProfile", on_delete=models.PROTECT, related_name="transfers", null=True, blank=True,
+    )
     kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=KIND_INTERNAL)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="created_tenant_transfers")

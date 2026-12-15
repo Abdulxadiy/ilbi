@@ -8,7 +8,7 @@ This remains an implementation/evidence ledger, not a declaration that the whole
 
 ## Approved login, automatic OTP and field errors
 
-The owner-approved phone design is saved under `branding/mobile-concepts/login-3d/`. The actual screen uses a dedicated alpha-backed 3D checkout illustration (`assets/login-hero-3d.png`), not the phone mockup. Illustration and text enter once through opacity/translation; system reduced-motion preference bypasses movement. OTP/Telegram steps use a compact hero to keep the working form reachable.
+The owner-approved phone design is saved under `branding/mobile-concepts/login-3d/`. The actual screen uses a dedicated alpha-backed 3D checkout illustration (`assets/login-hero-3d.png`), not the phone mockup. Illustration and text enter once through opacity/translation; system reduced-motion preference bypasses movement. OTP/Telegram steps use a compact hero to keep the working form reachable. Update 2026-12-15 (phone 2.2.0): the sign-in was redesigned as a brand header over a white sheet, with a greeting that asks only for the password for a remembered login; the 3D illustration and `LoginHero` were removed.
 
 Entering six digits submits OTP verification automatically. Partial input never submits, duplicate change events/presses share submission guards, invalid codes get a red field and inline error, editing clears that error, and manual retry remains available after a network failure. Network failures do not declare the code invalid. The backend's 24-hour/OTP policy is unchanged. Pending verification/credential responses cannot restore a cancelled login; AuthContext deduplicates verification calls and checks the login ticket/epoch/auth generation before committing credentials.
 

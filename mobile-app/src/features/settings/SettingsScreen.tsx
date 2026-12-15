@@ -2,7 +2,7 @@ import { useFeedback } from '../../hooks/useFeedback';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Info, LogOut, Moon, Store, Sun, Trash2 } from 'lucide-react-native';
+import { Info, LogOut, Moon, Store, Sun } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -16,7 +16,6 @@ import { normalizeApiBaseUrl } from '../../api/environment';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { installedApp } from '../updates/installed';
 import appConfig from '../../../app.json';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { failureDetails } from '../../api/errors';
 
 export const SettingsScreen: React.FC = () => {
@@ -65,14 +64,6 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const handleClearCache = async () => {
-    try {
-      const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith('ilbi_cache:'));
-      if (keys.length) await AsyncStorage.multiRemove(keys);
-      setToastMessage('Vaqtinchalik kesh tozalandi. Savat va yuborilmagan amallar saqlandi.');
-    } catch { setToastMessage('Keshni tozalab bo‘lmadi'); }
-  };
-
   const handleLogout = async () => {
     await logout();
   };
@@ -84,7 +75,7 @@ export const SettingsScreen: React.FC = () => {
         onGoBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         {canOpen('StoreSettings') && <Button title="Do‘kon va chek sozlamalari" variant="secondary" onPress={() => navigation.navigate('StoreSettings')} />}
         {/* Active Store & Profile */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
@@ -176,30 +167,19 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>}
 
-        {/* Cache & Diagnostics */}
-        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Xotira va kesh</Text>
-          <Button
-            title="Vaqtinchalik keshni tozalash"
-            variant="secondary"
-            icon={<Trash2 size={16} color={colors.text} />}
-            onPress={handleClearCache}
-          />
-        </View>
-
         {/* App Info & Logout */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Ilova haqida</Text>
           <View style={styles.appInfoRow}>
-            <Text style={[styles.appInfoLabel, { color: colors.textSecondary }]}>Talqin (Version)</Text>
-            <Text style={[styles.appInfoValue, { color: colors.text }]}>{installed ? installed.version + ' (' + installed.buildNumber + ')' : appConfig.expo.version}</Text>
+            <Text style={[styles.appInfoLabel, { color: colors.textSecondary }]}>Ilova versiyasi</Text>
+            <Text style={[styles.appInfoValue, { color: colors.text }]}>{installed ? installed.version : appConfig.expo.version}</Text>
           </View>
           <View style={styles.appInfoRow}>
-            <Text style={[styles.appInfoLabel, { color: colors.textSecondary }]}>Yuklamalar</Text>
+            <Text style={[styles.appInfoLabel, { color: colors.textSecondary }]}>Yangilanish</Text>
             <Button title="Yangilanishlarni tekshirish" size="sm" variant="secondary" onPress={() => navigation.navigate('Downloads')} />
           </View>
 
-          <Button title="Amallar va sinxronlash" variant="secondary" onPress={() => navigation.navigate('Sync')} />
+          <Button title="Amallar jurnali" variant="secondary" onPress={() => navigation.navigate('Sync')} />
           <Button
             title="Hisobdan chiqish"
             variant="danger"
@@ -210,15 +190,15 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {toastMessage && (
+      {toastMessage ? (
         <Toast
-        type={toastType}
+          type={toastType}
           message={toastMessage}
           variant="info"
           visible
           onDismiss={() => setToastMessage(null)}
         />
-      )}
+      ) : null}
     </View>
   );
 };

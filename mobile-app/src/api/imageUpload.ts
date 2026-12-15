@@ -2,14 +2,18 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { appendLocalUpload } from './localMultipart';
 
-/** Keep the system picker and its eventual upload bound to the initiating account/store. */
-export async function pickImageUpload(field: 'avatar' | 'image', assertCurrent: () => void): Promise<FormData | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+export type ImageSource = 'library' | 'camera';
+
+/** Keep the system picker (or camera) and its eventual upload bound to the initiating account/store. */
+export async function pickImageUpload(field: 'avatar' | 'image', assertCurrent: () => void, source: ImageSource = 'library'): Promise<FormData | null> {
+  const permission = source === 'camera'
+    ? await ImagePicker.requestCameraPermissionsAsync()
+    : await ImagePicker.requestMediaLibraryPermissionsAsync();
   assertCurrent();
-  if (!permission.granted) throw Error('Galereyaga kirish ruxsati berilmadi.');
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8,
-  });
+  if (!permission.granted) throw Error(source === 'camera' ? 'Kameraga ruxsat berilmadi. Telefon sozlamalarida ILBI uchun kamerani yoqing.' : 'Galereyaga kirish ruxsati berilmadi.');
+  // A square, lightly compressed photo: the server shrinks it again for the gallery.
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 };
+  const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   assertCurrent();
   if (result.canceled) return null;
   const asset = result.assets?.[0];

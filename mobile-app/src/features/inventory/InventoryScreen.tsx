@@ -17,6 +17,15 @@ import { InventoryOperationSheet, inventoryLabels } from './InventoryOperationSh
 import { InventoryTransfers } from './InventoryTransfers';
 import { inventoryActions, type InventoryAction } from './commands';
 import { movementLabel } from './movements';
+import { Toast } from '../../components/ui/Toast';
+import { useFeedback } from '../../hooks/useFeedback';
+
+// What the shop sees once an inventory action is saved on the server.
+const doneLabels: Record<InventoryAction, string> = {
+  intake: 'Kirim saqlandi.', 'batch-intake': 'Kirim saqlandi.', adjust: 'Qoldiq tuzatildi.',
+  'customer-return': 'Mijozdan qaytgan tovar qabul qilindi.', 'supplier-return': 'Tovar yetkazib beruvchiga qaytarildi.', 'write-off': 'Tovar hisobdan chiqarildi.',
+  dispatch: 'Tovar boshqa do‘konga jo‘natildi.', receive: 'Transfer qabul qilindi.', return: 'Transfer qaytarildi.', 'close-discrepancy': 'Tafovut yopildi.',
+};
 
 type Stock = { id: number; product_variant: number; product_name: string; variant_name: string; quantity: string; unit: string; currency: string; last_cost_price?: string; supplier?: string; barcode?: string; sku?: string };
 function stockRow(value: any): Stock {
@@ -35,17 +44,18 @@ export const InventoryScreen: React.FC = () => {
   const stock = usePagedResource(allowed ? '/inventory/stock/?' + new URLSearchParams({ search: query, sort }).toString() : null, stockRow);
   const [selected, setSelected] = useState<Stock | null>(null), [tab, setTab] = useState<'movements' | 'batches'>('movements');
   const [expiry, setExpiry] = useState('all');
+  const feedback = useFeedback();
   const details = usePagedResource(allowed && selected ? '/inventory/' + tab + '/?product_variant_id=' + selected.product_variant + (tab === 'batches' ? '&status=' + expiry : '') : null, detailRow);
   return <Page title="Ombor" onBack={navigation.goBack} insetBottom={false} scroll={false}>
     <View style={{ padding: 16, gap: 12 }}>
       <Input label="Ombordan qidirish" value={search} onChangeText={setSearch} placeholder="Tovar, shtrix-kod yoki artikul" />
       <Button title={sort === 'qty_asc' ? 'Qoldiq: kamidan ko‘piga' : 'Qoldiq bo‘yicha saralash'} variant="secondary" onPress={() => setSort(value => value === 'name_asc' ? 'qty_asc' : 'name_asc')} />
-      <Notice>Serverdagi qoldiq yozuvlari: {stock.count}. Har bir tovar uchun harakatlar va partiyalarni oching.</Notice>
+      {stock.count ? <Notice>Jami: {stock.count} ta tovar. Harakatlari uchun tovarni bosing.</Notice> : null}
       {!allowed && <Notice error>Ombor uchun vakolat berilmagan.</Notice>}
       {(['inventory.add_stock_intake', 'inventory.adjust_stock', 'inventory.transfer_stock'].some(can)) && <Button title="Ombor amallari" variant="secondary" onPress={() => setActionsOpen(true)} />}
       {can('inventory.transfer_stock') && <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Qoldiqlar" variant={section === 'stock' ? 'primary' : 'secondary'} onPress={() => setSection('stock')} /><Button title="Do‘konlararo transferlar" variant={section === 'transfers' ? 'primary' : 'secondary'} onPress={() => setSection('transfers')} /></View>}
     </View>
-    {section === 'transfers' && can('inventory.transfer_stock') ? <ScrollView><InventoryTransfers revision={revision} onOperation={(kind, source) => setOperation({ kind, source })} /></ScrollView> : <FlatList data={stock.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={stock.loading} onRefresh={stock.reload}
+    {section === 'transfers' && can('inventory.transfer_stock') ? <ScrollView keyboardShouldPersistTaps="handled"><InventoryTransfers revision={revision} onOperation={(kind, source) => setOperation({ kind, source })} /></ScrollView> : <FlatList keyboardShouldPersistTaps="handled" data={stock.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={stock.loading} onRefresh={stock.reload}
       ListEmptyComponent={<ListState loading={stock.loading} error={stock.error} empty onRetry={stock.retry} emptyLabel="Ombor yozuvlari topilmadi." />}
       ListFooterComponent={<>{stock.rows.length > 0 && stock.error && <ListState error={stock.error} onRetry={stock.retry} />}{stock.hasMore && <Button title="Yana ombor qoldiqlari" variant="secondary" loading={stock.loadingMore} onPress={stock.loadMore} />}</>}
       renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': ombor tafsilotlari'} onPress={() => { setSelected(item); setTab('movements'); }} style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 7 }}>
@@ -60,7 +70,7 @@ export const InventoryScreen: React.FC = () => {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['intake', 'adjust', 'customer-return', 'supplier-return', 'write-off'] as InventoryAction[]).filter(kind => can(inventoryActions[kind][1])).map(kind => <Button key={kind} title={inventoryLabels[kind]} size="sm" variant="secondary" onPress={() => { const source = selected; setSelected(null); setOperation({ kind, source }); }} />)}</View>
         <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Harakatlar" variant={tab === 'movements' ? 'primary' : 'secondary'} onPress={() => setTab('movements')} /><Button title="Partiyalar" variant={tab === 'batches' ? 'primary' : 'secondary'} onPress={() => setTab('batches')} /></View>
         {tab === 'batches' && <ChoiceField label="Partiya muddati" value={expiry} options={[{ value: 'all', label: 'Barchasi' }, { value: 'expired', label: 'Muddati o‘tgan' }, { value: 'soon', label: '30 kun ichida' }, { value: 'unknown', label: 'Belgilanmagan' }, { value: 'valid', label: 'Yaroqli' }]} onChange={setExpiry} />}
-        <FlatList data={details.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ gap: 14 }} ListEmptyComponent={<ListState loading={details.loading} error={details.error} empty onRetry={details.retry} emptyLabel="Yozuvlar yo‘q." />} ListFooterComponent={details.hasMore ? <Button title="Yana ombor tafsilotlari" loading={details.loadingMore} onPress={details.loadMore} /> : undefined} renderItem={({ item }) => <View style={{ gap: 5, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border }}>
+        <FlatList keyboardShouldPersistTaps="handled" data={details.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ gap: 14 }} ListEmptyComponent={<ListState loading={details.loading} error={details.error} empty onRetry={details.retry} emptyLabel="Yozuvlar yo‘q." />} ListFooterComponent={details.hasMore ? <Button title="Yana ombor tafsilotlari" loading={details.loadingMore} onPress={details.loadMore} /> : undefined} renderItem={({ item }) => <View style={{ gap: 5, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border }}>
           <Text style={{ color: colors.text }}>{formatAmount(item.quantity, 3)} {item.unit || selected?.unit} · {tab === 'movements' ? movementLabel(item) : item.batch_code || '#' + item.id}</Text>
           <Notice>{tab === 'movements' ? item.created_at : item.received_on}</Notice>
           {tab === 'batches' && <Notice error={item.expiry_status === 'expired'}>Yaroqlilik: {item.expires_on || 'Ko‘rsatilmagan'}{item.expiry_status === 'expired' ? ' · Muddati o‘tgan' : ''}</Notice>}
@@ -72,6 +82,7 @@ export const InventoryScreen: React.FC = () => {
     <BottomSheet visible={actionsOpen} title="Ombor amallari" onClose={() => setActionsOpen(false)} scrollable>
       <View style={{ gap: 10 }}>{(['batch-intake', 'adjust', 'customer-return', 'supplier-return', 'write-off', 'dispatch'] as InventoryAction[]).filter(kind => can(inventoryActions[kind][1])).map(kind => <Button key={kind} title={inventoryLabels[kind]} variant="secondary" onPress={() => { setActionsOpen(false); setOperation({ kind }); }} />)}</View>
     </BottomSheet>
-    {operation && user && activeTenant && <InventoryOperationSheet key={[getServerScope(), user.id, activeTenant.id, operation.kind, operation.source?.id || 'new'].join(':')} kind={operation.kind} source={operation.source} onClose={() => setOperation(null)} onSaved={() => { stock.reload(); details.reload(); setRevision(value => value + 1); }} />}
+    {operation && user && activeTenant && <InventoryOperationSheet key={[getServerScope(), user.id, activeTenant.id, operation.kind, operation.source?.id || 'new'].join(':')} kind={operation.kind} source={operation.source} onClose={() => setOperation(null)} onSaved={() => { const done = doneLabels[operation.kind]; stock.reload(); details.reload(); setRevision(value => value + 1); feedback.show(done, 'success'); }} />}
+    <Toast type={feedback.type} visible={Boolean(feedback.message)} message={feedback.message || ''} onDismiss={() => feedback.show(null)} />
   </Page>;
 };

@@ -7,7 +7,7 @@ import { ApiError, failureDetails } from '../../api/errors';
 import { chooseTenant, validateProfile } from './profile';
 import { revokePushInstallation } from '../notifications/pushRegistration';
 import { parseSetupChallenge, type SetupChallenge } from './setupModel';
-import { saveRememberedLogin } from './rememberedLogin';
+import { readRememberedLogin, saveRememberedLogin, saveRememberedProfile } from './rememberedLogin';
 import { markActive } from './appActivity';
 
 /** `is_deputy`: this account is the owner's deputy (o‘rinbosar) here and acts with the owner's rights. */
@@ -36,6 +36,13 @@ const AuthContext = createContext<AuthContextType>({
   adoptSetupChallenge: () => {},
 });
 const selectionKey = (userId: number) => 'ilbi:' + encodeURIComponent(getServerScope()) + ':' + userId + ':active-store';
+// With "Meni eslab qol" on, the first name and shop are kept beside the login name,
+// so the next sign-in greets the person and asks only for the password.
+async function rememberProfile(login: string, profile: UserProfile, tenant: UserTenant | null, saving: Promise<unknown> | null) {
+  await saving;
+  const shop = tenant?.name || (profile.tenants.length === 1 ? profile.tenants[0].name : '');
+  await saveRememberedProfile(login, profile.first_name || '', shop);
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -51,6 +58,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const pendingOtp = useRef<{ ticket: string; promise: Promise<void> } | null>(null);
   const loginEpoch = useRef(0);
   const pendingVerification = useRef<{ ticket: string; promise: Promise<void> } | null>(null);
+  // The login typed for the sign-in under way, and the saving of the "Meni eslab qol" choice.
+  const signingInAs = useRef<string | null>(null);
+  const rememberSaving = useRef<Promise<unknown> | null>(null);
+  const profileSaving = useRef<Promise<unknown>>(Promise.resolve());
   const setTicket = (value: string | null) => { ticket.current = value; setLoginTicket(value); };
   const resetLogin = useCallback(() => { loginEpoch.current++; ticket.current = null; autoOtpSent.current = null; setLoginTicket(null); setLoginStep('credentials'); setPhoneHint(null); setOtpResendAt(0); }, []);
   const resetSession = useCallback(() => { sequence.current += 1; setUser(null); setActiveTenant(null); setSessionError(null); resetLogin(); }, [resetLogin]);
@@ -85,6 +96,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [loadProfile, resetSession]);
   useEffect(() => {
     let active = true;
+    // Read now, so the sign-in screen opens already knowing a remembered login.
+    void readRememberedLogin().catch(() => {});
     (async () => {
       try {
         if (isDesignPreview) {
@@ -99,6 +112,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })();
     return () => { active = false; sequence.current += 1; };
   }, [refreshProfile]);
+  // After a sign-in with a typed login, the first name and the shop in use (also one
+  // picked later) are kept for the next greeting, in order.
+  useEffect(() => {
+    const login = signingInAs.current, saving = rememberSaving.current;
+    if (!user || !login) return;
+    profileSaving.current = profileSaving.current.then(() => rememberProfile(login, user, activeTenant, saving)).catch(() => {});
+  }, [user, activeTenant]);
 
   const failTicket = (error: any) => {
     if (error.data?.error === 'invalid_or_expired_login_ticket') resetLogin();
@@ -109,6 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const adoptSetupChallenge = (value: SetupChallenge) => {
     if (user || getAccessToken()) throw new ApiError('Avval joriy hisobdan chiqing.', 403);
     const challenge = parseSetupChallenge(value);
+    signingInAs.current = null; rememberSaving.current = null;
     // Activating an account has no "Meni eslab qol" choice; its session is kept as before.
     void setSessionPersistence(true);
     resetLogin(); setTicket(challenge.login_ticket); setPhoneHint(challenge.phone_hint || null); setLoginStep('telegram');
@@ -135,7 +156,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const response = await request('/auth/admin-login/', { method: 'POST', body: { username, password } });
     if (epoch !== loginEpoch.current || generation !== getAuthGeneration()) throw new ApiError('Kirish seansi o‘zgardi.', 0, null, 0, 'SESSION_CHANGED');
     // The password was right, so the choice and the login name are kept now.
-    void saveRememberedLogin(remember, username).catch(() => {});
+    signingInAs.current = username;
+    rememberSaving.current = saveRememberedLogin(remember, username).catch(() => {});
     markActive({ save: true });
     if (response.access && response.refresh) {
       await setTokens(response.access, response.refresh);

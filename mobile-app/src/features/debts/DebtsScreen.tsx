@@ -91,8 +91,8 @@ function DebtsBody() {
       {message ? <Notice>{message}</Notice> : null}
       {!allowed && <Notice error>Qarzlarni ko‘rish uchun vakolat berilmagan.</Notice>}
     </View>;
-  return <Page title="Qarzlar" onMenu={navigation.openDrawer} scroll={false} insetBottom={false}>
-    <FlatList ListHeaderComponent={header} data={debts.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={debts.loading} onRefresh={debts.reload}
+  return <Page title="Qarzlar" onBack={navigation.goBack} scroll={false} insetBottom={false}>
+    <FlatList keyboardShouldPersistTaps="handled" ListHeaderComponent={header} data={debts.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={debts.loading} onRefresh={debts.reload}
       ListEmptyComponent={<ListState loading={debts.loading} error={debts.error} empty onRetry={debts.retry} emptyLabel={balance === 'debtors' ? 'Qarzdorlar topilmadi.' : 'Mijozlar topilmadi.'} />}
       ListFooterComponent={<>{debts.rows.length > 0 && debts.error && <ListState error={debts.error} onRetry={debts.retry} />}{debts.hasMore && <Button title={balance === 'debtors' ? 'Yana qarzdorlar' : 'Yana mijozlar'} variant="secondary" loading={debts.loadingMore} onPress={debts.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 8 }}>

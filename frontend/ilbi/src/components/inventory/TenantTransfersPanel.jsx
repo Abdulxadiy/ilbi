@@ -184,7 +184,7 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
     <div style={{ padding: 20, display: 'grid', gap: 20 }}>
       <section style={{ padding: 18, border: '1px solid var(--border-card)', borderRadius: 14, background: 'var(--bg-card)' }}>
         <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 0, color: 'var(--text-primary)' }}><Send size={17} /> Do‘konlararo ichki transfer</h3>
-        <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Faqat bir xil tasdiqlangan sotuvchi profiliga bog‘langan do‘konlar ko‘rinadi. Bu savdo yoki qarz yaratmaydi.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Faqat o‘zingizning boshqa faol do‘konlaringiz ko‘rinadi (ikki xil sotuvchi profiliga bog‘langanlari bundan mustasno). Bu savdo yoki qarz yaratmaydi.</p>
         {!loading && targets.length === 0 && (
           <div
             style={{
@@ -204,11 +204,10 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
             <AlertCircle size={20} style={{ color: 'var(--accent-amber)', flexShrink: 0, marginTop: 2 }} />
             <div>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-                Transfer uchun boshqa filial do‘kon topilmadi
+                Transfer uchun boshqa do‘kon topilmadi
               </div>
               <div style={{ color: 'var(--text-secondary)' }}>
-                O‘zbekiston soliq qonunchiligiga ko‘ra, do‘konlararo ichki transfer faqat bir xil tasdiqlangan yuridik shaxs yoki YTT (Sotuvchi profili)ga bog‘langan do‘konlar o‘rtasida amalga oshiriladi.
-                Boshqa filial do‘konlaringizni ayni profilga ulash orqali bu yerda chiqarishingiz mumkin.
+                Tovar faqat o‘zingizning boshqa faol do‘koningizga o‘tkaziladi. Ikki xil sotuvchi profiliga (yuridik shaxs yoki YTT) bog‘langan do‘konlar o‘rtasida tovar savdo orqali o‘tadi.
               </div>
               {isOwner && (
                 <div style={{ marginTop: 8 }}>

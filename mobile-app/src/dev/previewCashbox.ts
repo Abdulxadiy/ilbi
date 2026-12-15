@@ -6,9 +6,17 @@ export function createPreviewCashbox(actor: number, tenant: number) {
   const zeros = () => Object.fromEntries(fields.flatMap(field => ['uzs', 'usd'].map(code => [field + '_' + code, '0.00'])));
   const money = (minor: bigint) => `${minor < 0n ? '-' : ''}${(minor < 0n ? -minor : minor) / 100n}.${((minor < 0n ? -minor : minor) % 100n).toString().padStart(2, '0')}`;
   const clone = (value: any) => JSON.parse(JSON.stringify(value));
-  let values = zeros(), open = true, shift = 21, nextId = 100, started = new Date().toISOString();
-  values.opening_cash_uzs = values.expected_cash_uzs = '250000.00';
-  const income: any[] = [], expenses: any[] = [], receipts = new Map<string, { fingerprint: string; result: any }>();
+  let values = zeros(), open = true, shift = 21, nextId = 100, started = new Date(Date.now() - 200 * 60000).toISOString();
+  const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+  // A shift a few hours into the day, so the design shows every kind of line: sales, debt cash, refunds, entries.
+  Object.assign(values, { opening_cash_uzs: '250000.00', total_sale_cash_uzs: '1180000.00', total_sale_card_uzs: '640000.00', total_sale_debt_uzs: '95000.00',
+    collected_debt_cash_uzs: '50000.00', total_extra_income_uzs: '20000.00', refund_cash_uzs: '12000.00', total_expenses_uzs: '85000.00', discount_uzs: '15000.00', expected_cash_uzs: '1403000.00' });
+  const income: any[] = [{ id: 91, amount: '20000.00', currency: 'UZS', source: 'Yetkazib berish haqi', date: today, note: '', recorded_by: actor, recorded_by_name: 'Dilnoza Karimova', shift_report: null }];
+  const expenses: any[] = [
+    { id: 93, amount: '25000.00', currency: 'UZS', category: 'Xo‘jalik / Tozalik', date: today, note: 'Yuvish vositalari', recorded_by: actor, recorded_by_name: 'Jasur Rahimov', shift_report: null },
+    { id: 92, amount: '60000.00', currency: 'UZS', category: 'Kommunal to‘lovlar', date: today, note: '', recorded_by: actor, recorded_by_name: 'Dilnoza Karimova', shift_report: null },
+  ];
+  const receipts = new Map<string, { fingerprint: string; result: any }>();
   const reports: any[] = [{ ...zeros(), id: 71, shift: 20, date: '2026-10-27', is_closed: true, tenant_name: 'Demo do‘kon', closed_by_name: 'Demo', discount_uzs: '35000.00', opening_cash_uzs: '250000.00', expected_cash_uzs: '250000.00', actual_cash_uzs: '250000.00', actual_cash_usd: '0.00', discrepancy_uzs: '0.00', discrepancy_usd: '0.00' }];
   // A few closed days before today, so the report screen's days have Z-reports to show.
   const shopDay = (offset: number) => new Date(Date.now() + 5 * 3600000 - offset * 86400000).toISOString().slice(0, 10);

@@ -41,7 +41,7 @@ function readPart(raw: unknown): { tiyin: number } | { error: string } {
   return { tiyin: tiyin(value) };
 }
 
-export function mixedPaymentPlan(parts: Partial<PaymentParts> | undefined, total: number, maxBonus = 0): MixedPlan {
+export function mixedPaymentPlan(parts: Partial<PaymentParts> | undefined, total: number, maxBonus = 0, unit = 'so‘m'): MixedPlan {
   const totalTiyin = tiyin(total || 0);
   const read = {} as Record<PartKind, number>;
   for (const kind of PART_KINDS) {
@@ -61,8 +61,8 @@ export function mixedPaymentPlan(parts: Partial<PaymentParts> | undefined, total
     problem = allowed > 0
       ? `Bonus ko‘pi bilan ${text(allowed)} so‘m ishlatiladi.`
       : 'Bu chekda bonus ball ishlatilmaydi.';
-  } else if (left > 0) problem = `Yana ${text(left)} so‘m taqsimlanishi kerak.`;
-  else if (left < 0) problem = `Qismlar chekdan ${text(-left)} so‘m ko‘p.`;
+  } else if (left > 0) problem = `Yana ${text(left)} ${unit} taqsimlanishi kerak.`;
+  else if (left < 0) problem = `Qismlar chekdan ${text(-left)} ${unit} ko‘p.`;
   return {
     paid: paid / 100,
     left: left / 100,

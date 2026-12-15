@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Clock, Home, Menu, Package, ShoppingCart } from 'lucide-react-native';
+import { Home, Menu, Package, Receipt, ShoppingCart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../features/cart/CartContext';
 import { useTheme } from '../theme/ThemeContext';
@@ -16,14 +16,13 @@ export function BottomTabNavigator() {
     <Tabs.Screen name="index" options={{ title: 'Bosh', tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} /> }} />
     <Tabs.Protected guard={canOpen('Tovar')}><Tabs.Screen name="products" options={{ title: 'Tovar', tabBarIcon: ({ color, size }) => <Package size={size - 2} color={color} /> }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Savdo')}><Tabs.Screen name="cart" options={{ title: 'Savdo', tabBarAccessibilityLabel: 'Savdo', tabBarBadge: totalQuantity || undefined, tabBarBadgeStyle: { backgroundColor: colors.text, color: colors.surface }, tabBarIcon: ({ color, size }) => <ShoppingCart size={size - 2} color={color} /> }} /></Tabs.Protected>
-    <Tabs.Protected guard={canOpen('Qarz')}><Tabs.Screen name="debts" options={{ title: 'Qarz', tabBarIcon: ({ color, size }) => <Clock size={size - 2} color={color} /> }} /></Tabs.Protected>
+    {/* Receipts in the bar: the till's last sales, refunds and reprints one tap away. Debts live in the menu and on the home screen. */}
+    <Tabs.Protected guard={canOpen('SalesHistory')}><Tabs.Screen name="sales-history" options={{ title: 'Cheklar', tabBarIcon: ({ color, size }) => <Receipt size={size - 2} color={color} /> }} /></Tabs.Protected>
     <Tabs.Screen name="menu" listeners={{ tabPress: event => { event.preventDefault(); navigation.openDrawer(); } }} options={{ title: 'Menyu', tabBarIcon: ({ color, size }) => <Menu size={size - 2} color={color} /> }} />
-    <Tabs.Protected guard={canOpen('Documents')}><Tabs.Screen name="documents" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Inventory')}><Tabs.Screen name="inventory" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Stocktake')}><Tabs.Screen name="stocktake" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Customers')}><Tabs.Screen name="customers" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Customer')}><Tabs.Screen name="customer" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
-    <Tabs.Protected guard={canOpen('CustomerImport')}><Tabs.Screen name="customer-import" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Employees')}><Tabs.Screen name="employees" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Reports')}><Tabs.Screen name="reports" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Cashbox')}><Tabs.Screen name="cashbox" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
@@ -38,6 +37,6 @@ export function BottomTabNavigator() {
     <Tabs.Protected guard={canOpen('Notifications')}><Tabs.Screen name="notifications" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Profile')}><Tabs.Screen name="profile" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('History')}><Tabs.Screen name="history" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
-    <Tabs.Protected guard={canOpen('SalesHistory')}><Tabs.Screen name="sales-history" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
+    <Tabs.Protected guard={canOpen('Qarz')}><Tabs.Screen name="debts" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
   </Tabs>;
 }

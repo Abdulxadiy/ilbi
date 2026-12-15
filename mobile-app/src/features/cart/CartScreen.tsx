@@ -16,6 +16,7 @@ import { CartItem, useCart } from './CartContext';
 import { request } from '../../api/client';
 import { variantToCart, type CatalogVariant } from '../catalog/model';
 import { useTheme } from '../../theme/ThemeContext';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { CustomerPickerSheet } from '../checkout/CustomerPickerSheet';
 import { failureDetails } from '../../api/errors';
@@ -24,6 +25,8 @@ import { DiscountSheet, type DiscountTarget } from './DiscountSheet';
 import { useDiscountPolicy } from './useDiscountPolicy';
 import { lineLabels, quoteLines, quoteOffs } from './promotions';
 import { usePromotionQuote } from './usePromotionQuote';
+import { cartCurrency, currencySign, currencyWord } from './currency';
+import { QuickAdd } from './QuickAdd';
 
 // The row whose action menu is open is drawn above the rows after it, so its menu (four actions
 // since F-03) is not covered by the next row and every action can be pressed.
@@ -63,6 +66,7 @@ export const CartScreen: React.FC = () => {
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const [editedPriceStr, setEditedPriceStr] = useState('');
   const [priceError, setPriceError] = useState('');
+  const quantityFocus = useFieldFocus({ error: Boolean(quantityError) }), priceFocus = useFieldFocus({ error: Boolean(priceError) });
   const { message: toastMessage, type: toastType, show: setToastMessage } = useFeedback();
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [activeItemMenu, setActiveItemMenu] = useState<number | null>(null);
@@ -72,7 +76,7 @@ export const CartScreen: React.FC = () => {
   const [discountFor, setDiscountFor] = useState<{ variantId: number | null; target: DiscountTarget } | null>(null);
   // Promotions (F-11): the server says what the cart gets. The till asks only while one runs,
   // and never for a partner or B2B sale, where the price is agreed between the shops.
-  const promotionsOn = policy.promotionsRunning > 0 && !partner && !customer?.targetTenantId;
+  const promotionsOn = policy.promotionsRunning > 0 && !partner && !customer?.targetTenantId && cartCurrency(items) === 'UZS';
   const promotion = usePromotionQuote(items, promotionsOn);
   const promoOffs = quoteOffs(promotion.shown);
   const promoLines = quoteLines(promotion.shown);
@@ -117,6 +121,7 @@ export const CartScreen: React.FC = () => {
     setToastMessage(discount ? 'Chegirma qo‘llandi' : 'Chegirma olib tashlandi', 'success');
   };
   const money = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  const sign = currencySign(cartCurrency(items));
 
   // Open price edit sheet
   const handleOpenPriceSheet = (item: CartItem) => {
@@ -161,7 +166,7 @@ export const CartScreen: React.FC = () => {
       </BottomSheet>
       <BottomSheet scrollable visible={Boolean(quantityItem)} onClose={() => setQuantityItem(null)} title="Miqdorni o‘zgartirish">
         <Text style={{ color: colors.text, marginBottom: 10 }}>{quantityItem?.productName} · {quantityItem?.unit}</Text>
-        <TextInput accessibilityLabel="Yangi miqdor" value={quantityText} aria-invalid={Boolean(quantityError)} onChangeText={value => { setQuantityText(value); setQuantityError(''); }} keyboardType="decimal-pad" style={{ color: colors.text, backgroundColor: quantityError ? colors.dangerSurface : colors.surface, borderColor: quantityError ? colors.danger : colors.border, borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 20 }} />
+        <TextInput accessibilityLabel="Yangi miqdor" value={quantityText} aria-invalid={Boolean(quantityError)} onChangeText={value => { setQuantityText(value); setQuantityError(''); }} keyboardType="decimal-pad" onFocus={quantityFocus.onFocus} onBlur={quantityFocus.onBlur} style={[{ color: colors.text, backgroundColor: quantityError ? colors.dangerSurface : colors.surface, borderColor: quantityError ? colors.danger : colors.border, borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 20 }, noOutline, quantityFocus.ring]} />
         {quantityError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{quantityError}</Text> : null}
         <Text style={{ color: colors.textSecondary, marginVertical: 10 }}>Masalan: 0,125 kg. Ko‘pi bilan 3 kasr xonasi.</Text>
         <Button title="Miqdorni qo‘llash" onPress={() => { try { if (quantityItem) updateQuantity(quantityItem.variantId, parseQuantity(quantityText)); setQuantityItem(null); } catch (error) { setQuantityError(failureDetails(error).message); } }} />
@@ -237,27 +242,12 @@ export const CartScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Quick Add / Search Product Input Bar */}
-      <View style={[styles.searchAddBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <TextInput
-          accessibilityLabel="Savatga tovar qidirish"
-          placeholder="Tovar qo'shish (shtrix-kod, nom yoki kod)"
-          placeholderTextColor={colors.textMuted}
-          style={[styles.searchAddInput, { color: colors.text }]}
-          onFocus={() => navigation.navigate('Tovar')}
-        />
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Shtrix-kod skanerlash"
-          onPress={() => navigation.navigate('Tovar', { scan: '1' })}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.scanIconBtn}
-        >
-          <Scan size={18} color={colors.text} />
-        </TouchableOpacity>
-      </View>
+      {/* Goods are added right here: best sellers, search, scanner. */}
+      <QuickAdd onMessage={setToastMessage} />
 
       {items.length === 0 ? (
         /* Empty Cart State (Board 27C) */
-        <ScrollView contentContainerStyle={styles.emptyContainer} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.emptyContainer} showsVerticalScrollIndicator={false}>
           <View style={[styles.emptyBasketWrapper, { backgroundColor: colors.surfaceSecondary }]}>
             <ShoppingBag size={44} color={colors.textMuted} />
           </View>
@@ -313,7 +303,7 @@ export const CartScreen: React.FC = () => {
 
           {/* Items FlatList with 24-28pt thumbnails */}
           <OpenMenuRow.Provider value={activeItemMenu}>
-          <FlatList
+          <FlatList keyboardShouldPersistTaps="handled"
             data={items}
             keyExtractor={(item) => String(item.variantId)}
             contentContainerStyle={styles.listContent}
@@ -502,7 +492,7 @@ export const CartScreen: React.FC = () => {
         <View style={styles.totalWrapper}>
           <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>Jami:</Text>
           <Text testID="cart-total" style={[styles.totalAmountText, { color: colors.text }]}>
-            {(items.length ? plan.total : totalAmount).toLocaleString('ru-RU')} so&#39;m
+            {(items.length ? plan.total : totalAmount).toLocaleString('ru-RU')} {sign}
           </Text>
         </View>
 
@@ -548,6 +538,7 @@ export const CartScreen: React.FC = () => {
                   backgroundColor: priceError ? colors.dangerSurface : colors.surfaceSecondary,
                   borderColor: priceError ? colors.danger : colors.border,
                 },
+                priceFocus.ring,
               ]}
             >
               <TextInput
@@ -556,7 +547,9 @@ export const CartScreen: React.FC = () => {
                 onChangeText={value => { setEditedPriceStr(value); setPriceError(''); }}
                 aria-invalid={Boolean(priceError)}
                 keyboardType="decimal-pad"
-                style={[styles.sheetInputField, { color: colors.text }]}
+                onFocus={priceFocus.onFocus}
+                onBlur={priceFocus.onBlur}
+                style={[styles.sheetInputField, { color: colors.text }, noOutline]}
                 autoFocus
               />
               {editedPriceStr ? (
@@ -565,7 +558,7 @@ export const CartScreen: React.FC = () => {
                 </TouchableOpacity>
               ) : null}
               <Text style={[styles.sheetSuffix, { color: colors.textSecondary }]}>
-                so&#39;m / {editingItem.unit}
+                {sign} / {editingItem.unit}
               </Text>
             </View>
 
@@ -573,7 +566,7 @@ export const CartScreen: React.FC = () => {
             <Text style={[styles.previewFormula, { color: colors.text }]}>
               {editingItem.quantity} {editingItem.unit} × {previewPrice.toLocaleString('ru-RU')} ={' '}
               <Text style={{ fontWeight: typography.weight.bold }}>
-                {previewTotal.toLocaleString('ru-RU')} so&#39;m
+                {previewTotal.toLocaleString('ru-RU')} {sign}
               </Text>
             </Text>
 
@@ -600,6 +593,7 @@ export const CartScreen: React.FC = () => {
 
       {/* Discount Sheet (F-03): a line's own or the whole receipt's */}
       <DiscountSheet
+        sign={currencyWord(cartCurrency(items))}
         key={discountFor ? String(discountFor.variantId ?? 'receipt') : 'closed'}
         target={discountFor?.target ?? null}
         onClose={() => setDiscountFor(null)}
@@ -615,6 +609,10 @@ export const CartScreen: React.FC = () => {
         selectedCustomerId={customer?.id}
         onSelectCustomer={(cust) => {
           setCustomer(cust);
+          setShowCustomerPicker(false);
+        }}
+        onClearCustomer={() => {
+          setCustomer(null);
           setShowCustomerPicker(false);
         }}
       />

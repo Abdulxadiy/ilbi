@@ -28,6 +28,14 @@ function parseDetail(value: any) {
   if (!value || !value.details || !Array.isArray(value.details.fields)) throw Error('Tarix tafsilotlari tasdiqlanmadi.');
   return { event: parseEvent(value.event), details: redactSensitiveData(value.details), sale: value.sale || null };
 }
+// Rows are grouped by the shop's day (Tashkent): "Bugun", "Kecha", then the date.
+const dayOf = (iso: string) => iso ? new Date(iso).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+const timeOf = (iso: string) => iso ? new Date(iso).toLocaleTimeString('ru-RU', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit' }) : '—';
+function dayLabel(day: string) {
+  if (day === dayOf(new Date().toISOString())) return 'Bugun';
+  if (day === dayOf(new Date(Date.now() - 86_400_000).toISOString())) return 'Kecha';
+  return day || 'Sanasiz';
+}
 const categories = [['all', 'Barchasi'], ['sales', 'Savdolar'], ['inventory', 'Ombor'], ['catalog', 'Tovarlar'], ['finance', 'Moliya'], ['team', 'Jamoa'], ['settings', 'Sozlamalar']] as const;
 export const HistoryScreen: React.FC = () => {
   const navigation = useAppNavigation(), { colors } = useTheme(), { user, activeTenant } = useAuth();
@@ -43,16 +51,24 @@ export const HistoryScreen: React.FC = () => {
   return <Page title="Tarix" onBack={navigation.goBack} insetBottom={false}>
     {!allowed ? <Notice error>Tarixni faqat faol do‘kon egasi ko‘ra oladi.</Notice> : <>
       <Input label="Tarixdan qidirish" value={search} onChangeText={value => { setSearch(value); setPage(1); }} placeholder="Amal, mijoz yoki hujjat" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {categories.map(([value, label]) => <Button key={value} title={label} size="sm" variant={category === value ? 'primary' : 'secondary'} onPress={() => { setCategory(value); setPage(1); }} />)}
       </ScrollView>
       <ListState loading={history.loading} error={history.error} empty={!history.data?.rows.length} onRetry={history.reload} emptyLabel="Ushbu filtr bo‘yicha tarix topilmadi." />
-      {history.data?.rows.map(event => <TouchableOpacity key={event.id} accessibilityRole="button" accessibilityLabel={event.title + ': tafsilotlar'} onPress={() => setSelected(event)} style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 7 }}>
-        <Text style={{ color: colors.text, fontWeight: '600' }}>{event.title}</Text>
-        {event.subtitle ? <Text style={{ color: colors.textSecondary }}>{event.subtitle}</Text> : null}
-        <Text style={{ color: colors.textSecondary }}>{event.created_at ? new Date(event.created_at).toLocaleString('uz-UZ') : '—'} · {event.actor_name || 'Tizim'}</Text>
-        {event.amount != null && <Text style={{ color: colors.text }}>{formatAmount(event.amount)} {event.currency}</Text>}
-      </TouchableOpacity>)}
+      {history.data?.rows.map((event, index, rows) => {
+        const day = dayOf(event.created_at), heading = index === 0 || day !== dayOf(rows[index - 1].created_at);
+        return <React.Fragment key={event.id}>
+          {heading ? <Text accessibilityRole="header" style={{ color: colors.textSecondary, fontWeight: '700', marginTop: index ? 6 : 0 }}>{dayLabel(day)}</Text> : null}
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={event.title + ': tafsilotlar'} onPress={() => setSelected(event)} style={{ padding: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 5 }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <Text style={{ color: colors.text, fontWeight: '600', flex: 1 }}>{event.title}</Text>
+              {event.amount != null ? <Text style={{ color: colors.text, fontWeight: '600' }}>{formatAmount(event.amount)} {event.currency}</Text> : null}
+            </View>
+            {event.subtitle ? <Text style={{ color: colors.textSecondary }} numberOfLines={2}>{event.subtitle}</Text> : null}
+            <Text style={{ color: colors.textSecondary, fontSize: 12.5 }}>{timeOf(event.created_at)} · {event.actor_name || 'Tizim'}</Text>
+          </TouchableOpacity>
+        </React.Fragment>;
+      })}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <Button title="Oldingi sahifa" variant="secondary" disabled={page <= 1 || history.loading} onPress={() => setPage(value => value - 1)} />
         <Notice>{page}-sahifa</Notice>

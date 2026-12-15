@@ -392,7 +392,7 @@ class CashboxService:
                         "discrepancy_usd": str(discrepancy_usd),
                         "reason": final_reason,
                     },
-                    description=f"Cash discrepancy on shift close: UZS {discrepancy_uzs}, USD {discrepancy_usd}. Reason: {final_reason}",
+                    description=f"Smena yopilishida kassa farqi: {discrepancy_uzs} so‘m, {discrepancy_usd} $. Sabab: {final_reason or '—'}",
                 )
 
 

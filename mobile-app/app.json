@@ -2,14 +2,14 @@
   "expo": {
     "name": "ILBI",
     "slug": "ilbi-mobile",
-    "version": "2.1.8",
+    "version": "2.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "uz.ilbi.mobile",
-      "buildNumber": "10"
+      "buildNumber": "11"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +21,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "uz.ilbi.mobile",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 14,
+      "versionCode": 15,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
@@ -46,6 +46,7 @@
         "expo-image-picker",
         {
           "photosPermission": "ILBI profil va mahsulot rasmini tanlash uchun galereyadan foydalanadi.",
+          "cameraPermission": "ILBI tovar rasmini olish uchun kameradan foydalanadi.",
           "microphonePermission": false
         }
       ],

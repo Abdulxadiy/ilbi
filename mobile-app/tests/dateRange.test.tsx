@@ -71,13 +71,34 @@ describe('date ranges on the phone (the web’s rules)', () => {
   });
 });
 
-function Harness({ onChange, allowAll = false, maxDays = 0 }: { onChange: (range: DayRange, choice: RangeChoice) => void; allowAll?: boolean; maxDays?: number }) {
+function Harness({ onChange, allowAll = false, maxDays = 0, compact = false }: { onChange: (range: DayRange, choice: RangeChoice) => void; allowAll?: boolean; maxDays?: number; compact?: boolean }) {
   const [state, setState] = useState<{ range: DayRange; choice: RangeChoice }>({ range: presetRange('month', TODAY), choice: 'month' });
-  return <DateRangeFilter label="Davr" value={state.range} choice={state.choice} allowAll={allowAll} maxDays={maxDays} today={TODAY} testID="range"
+  return <DateRangeFilter label="Davr" value={state.range} choice={state.choice} allowAll={allowAll} maxDays={maxDays} today={TODAY} testID="range" compact={compact}
     onChange={(range, choice) => { setState({ range, choice }); onChange(range, choice); }} />;
 }
 
 describe('the phone’s date filter', () => {
+  test('the compact row is one line of chips: the calendar first, then the ready periods', async () => {
+    const onChange = jest.fn();
+    const screen = await render(<ThemeProvider><Harness onChange={onChange} allowAll compact /></ThemeProvider>);
+    // No heading and no wide field: the label lives on in what the chips announce.
+    expect(screen.queryByText('Davr')).toBeNull();
+    expect(screen.queryByText('01.12.2026 – 06.12.2026 · 6 kun')).toBeNull();
+    const calendar = () => screen.getByLabelText('Davr: kalendardan tanlash');
+    expect(calendar().props.accessibilityValue.text).toBe('01.12.2026 – 06.12.2026 · 6 kun');
+    expect(screen.getByLabelText('Davr: Shu oy').props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Davr: Bugun'));
+    expect(onChange).toHaveBeenLastCalledWith({ dateFrom: TODAY, dateTo: TODAY }, 'today');
+    await fireEvent.press(calendar());
+    await fireEvent.press(screen.getByLabelText('02.12.2026'));
+    await fireEvent.press(screen.getByLabelText('04.12.2026'));
+    await fireEvent.press(screen.getByLabelText('Tanlangan kunlarni qo‘llash'));
+    expect(onChange).toHaveBeenLastCalledWith({ dateFrom: '2026-12-02', dateTo: '2026-12-04' }, 'custom');
+    // Picked days show on the calendar chip itself.
+    expect(calendar().props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText('02.12.2026 – 04.12.2026')).toBeTruthy();
+  });
+
   test('a ready period is one tap, and the calendar picks any days', async () => {
     const onChange = jest.fn();
     const screen = await render(<ThemeProvider><Harness onChange={onChange} allowAll /></ThemeProvider>);

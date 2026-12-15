@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from './AuthContext';
 import { Page, Notice, Loading, Retry } from '../../components/ui/Page';
 import { Button } from '../../components/ui/Button';
+import { CheckMark } from '../../components/ui/CheckMark';
 import { useTheme } from '../../theme/ThemeContext';
 import { request } from '../../api/client';
 import { failureDetails } from '../../api/errors';
@@ -22,7 +23,7 @@ export function TermsScreen() {
   const accept = async () => { setBusy(true); try { await acceptTerms(); router.replace('/'); } catch (error) { setError(failureDetails(error).message); } finally { setBusy(false); } };
   return <Page title="Foydalanish shartlari"><Notice>Davom etishdan oldin amaldagi hujjatlarni o‘qing va roziligingizni tasdiqlang.</Notice>
     {[['ommaviy_oferta', 'Ommaviy oferta'], ['maxfiylik_siyosati', 'Maxfiylik siyosati'], ['foydalanish_qoidalari', 'Foydalanish qoidalari']].map(([doc, title]) => <Button key={doc} title={title} variant="secondary" onPress={() => router.push({ pathname: '/legal', params: { doc } })} />)}
-    <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => setChecked(value => !value)} style={{ paddingVertical: 16 }}><Text style={{ color: colors.text }}>{checked ? '☑' : '☐'} Hujjatlarni o‘qidim va shartlarga roziman</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => setChecked(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 }}><CheckMark checked={checked} /><Text style={{ color: colors.text, flex: 1 }}>Hujjatlarni o‘qidim va shartlarga roziman</Text></TouchableOpacity>
     {error ? <Notice error>{error}</Notice> : null}<Button title="Qabul qilish va davom etish" disabled={!checked} loading={busy} onPress={accept} /><Button title="Hisobdan chiqish" variant="ghost" onPress={() => logout().catch(error => setError(error.message))} />
   </Page>;
 }
@@ -130,7 +131,7 @@ export function LegalDocument() {
   }, [doc, version]);
   const current = state.key === doc ? state : null;
   return <Page title={current?.value?.title || 'Hujjat'} onBack={() => router.canGoBack() ? router.back() : router.replace('/')}>
-    {current?.error ? <Retry error={current.error} retry={() => { setState({ key: '' }); setVersion(value => value + 1); }} /> : current?.value ? <ScrollView><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 24 }}>{current.value.content}</Text></ScrollView> : <Loading />}
+    {current?.error ? <Retry error={current.error} retry={() => { setState({ key: '' }); setVersion(value => value + 1); }} /> : current?.value ? <ScrollView keyboardShouldPersistTaps="handled"><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 24 }}>{current.value.content}</Text></ScrollView> : <Loading />}
   </Page>;
 }
 

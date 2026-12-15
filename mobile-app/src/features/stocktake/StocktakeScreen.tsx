@@ -142,7 +142,7 @@ export const StocktakeScreen: React.FC = () => {
       <Notice>Ochiq inventarizatsiyani tanlang va tovarlarni kamera yoki skaner bilan sanang. Sanash qoldiqni o‘zgartirmaydi; inventarizatsiyani ochish va yakunlash veb yoki kompyuter ilovasida.</Notice>
       {!allowed && <Notice error>Inventarizatsiyada sanash uchun vakolat berilmagan.</Notice>}
     </View>
-    <FlatList data={open.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={open.loading} onRefresh={open.reload}
+    <FlatList keyboardShouldPersistTaps="handled" data={open.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={open.loading} onRefresh={open.reload}
       ListEmptyComponent={<ListState loading={open.loading} error={open.error} empty onRetry={open.retry} emptyLabel="Ochiq inventarizatsiya yo‘q. Rahbar yangisini ochganda shu yerda ko‘rinadi." />}
       renderItem={({ item }) => <View style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

@@ -42,4 +42,12 @@ def filtered_counterparties(tenant, params, *, today=None):
             qs = qs.filter(debt_due_date__gt=today + timedelta(days=DUE_SOON_DAYS))
         else:
             qs = qs.filter(debt_due_date__isnull=True)
+    if params.get('ordering') == 'recent':
+        # The till's customer picker: whoever bought here last comes first, then by name.
+        from django.db.models import F, OuterRef, Subquery
+
+        from apps.sales.models import Sale
+
+        last_sale = Sale.objects.filter(tenant=tenant, counterparty=OuterRef('pk')).order_by('-created_at').values('created_at')[:1]
+        return qs.annotate(last_sale_at=Subquery(last_sale)).order_by(F('last_sale_at').desc(nulls_last=True), 'name', 'pk')
     return qs.order_by('name', 'pk')
