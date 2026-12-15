@@ -216,8 +216,11 @@ try {
   await screenshot('debt-credit-refund-320');
   await click('Mijoz haqqini qaytarishni yopish');
   await click('Menyu'); await click('Chiqish');
-  await waitFor(`document.body.innerText.includes('Taklif orqali hisobni faollashtirish')`, 'logout returns to entry');
+  // The remembered login comes back as a greeting that asks only for the password.
+  await waitFor(`document.body.innerText.includes('Boshqa hisobga kirish')`, 'logout returns to the remembered account');
   assert.deepEqual(await browser.evaluate('window.__parityQa.logouts'), [true]);
+  await click('Boshqa hisobga kirish');
+  await waitFor(`document.body.innerText.includes('Taklif orqali hisobni faollashtirish')`, 'another account opens the full sign-in');
   await click('Taklif orqali hisobni faollashtirish');
   await waitFor(`document.querySelector('input[aria-label="Taklif yoki tiklash havolasi"]')`, 'native activation route');
   const link = 'https://ilbi.uz/setup-account?token=controlled-invitation-abcdef123456789';

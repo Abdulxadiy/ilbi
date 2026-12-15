@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Keyboard, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Keyboard, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { FingerprintPattern, LockKeyhole, ScanFace } from 'lucide-react-native';
+import { FingerprintPattern, KeyRound, LockKeyhole, ScanFace } from 'lucide-react-native';
 import { useAuth } from './AuthContext';
 import { activityKnown, idleFor, IDLE_LOCK_MS, markActive, restoreActivity, saveActivity } from './appActivity';
+import { AccountGreeting } from './AccountGreeting';
 import { Button } from '../../components/ui/Button';
+import { IlbiLogo } from '../../components/brand/IlbiLogo';
 import { useTheme } from '../../theme/ThemeContext';
 import { spacing, typography } from '../../theme/tokens';
 import { isDesignPreview } from '../../dev/preview';
@@ -40,8 +43,8 @@ const cancelled = ['user_cancel', 'system_cancel', 'app_cancel'];
 const unavailable = ['not_enrolled', 'not_available', 'passcode_not_set'];
 
 function LockScreen({ onUnlock }: { onUnlock: () => void }) {
-  const { logout } = useAuth();
-  const { colors } = useTheme();
+  const { user, activeTenant, logout } = useAuth();
+  const { colors, isDark } = useTheme();
   const [biometric, setBiometric] = useState<Biometric | null>(null);
   const [checking, setChecking] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -95,38 +98,53 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   };
 
   const Icon = biometric === 'face' ? ScanFace : FingerprintPattern;
+  // Greeted by name, with one large target for the fingerprint, as on the sign-in screen.
+  const name = user?.first_name?.trim() || user?.username || '';
   return (
-    <View style={[styles.lock, { backgroundColor: colors.background }]} accessibilityViewIsModal>
-      <View style={[styles.badge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <LockKeyhole size={28} color={colors.text} />
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.lock, { backgroundColor: colors.background }]} accessibilityViewIsModal>
+      <View style={styles.logoRow}>
+        <IlbiLogo height={36} />
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Ilova qulflangan</Text>
+      <View style={styles.grow3} />
+      <View style={[styles.lockedChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <LockKeyhole size={14} color={colors.textSecondary} />
+        <Text accessibilityRole="header" style={[styles.lockedText, { color: colors.textSecondary }]}>Ilova qulflangan</Text>
+      </View>
+      <AccountGreeting name={name} detail={activeTenant?.name || ''} />
+      <View style={styles.grow2} />
+      {biometric ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={unlockLabel[biometric]}
+          accessibilityState={{ disabled: leaving, busy: checking }}
+          disabled={leaving || checking}
+          onPress={() => { void unlock(); }}
+          style={styles.biometric}
+        >
+          <View style={[styles.biometricCircle, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: isDark ? '0 0 0 8px rgba(194, 155, 255, 0.12)' : '0 0 0 8px rgba(142, 59, 235, 0.08), 0 12px 28px rgba(60, 20, 110, 0.12)' }]}>
+            {checking ? <ActivityIndicator color={colors.primaryAction} /> : <Icon size={52} strokeWidth={1.8} color={colors.primaryAction} />}
+          </View>
+          <Text style={[styles.biometricLabel, { color: colors.text }]}>{unlockLabel[biometric]}</Text>
+        </TouchableOpacity>
+      ) : null}
       <Text style={[styles.text, { color: colors.textSecondary }]}>
         ILBI 2 soat ishlatilmagani uchun qulflandi.{' '}
         {biometric ? unlockHint[biometric] : 'Davom etish uchun parol bilan qayta kiring.'}
       </Text>
       {message ? <Text accessibilityRole="alert" style={[styles.message, { color: colors.danger }]}>{message}</Text> : null}
-      <View style={styles.actions}>
-        {biometric ? (
-          <Button
-            title={unlockLabel[biometric]}
-            icon={<Icon size={18} color={colors.primaryActionText} />}
-            loading={checking}
-            disabled={leaving}
-            onPress={() => { void unlock(); }}
-            fullWidth
-          />
-        ) : null}
-        <Button
-          title="Parol bilan qayta kirish"
-          variant={biometric ? 'secondary' : 'primary'}
-          loading={leaving}
-          disabled={checking}
-          onPress={() => { void signInAgain(); }}
-          fullWidth
-        />
-      </View>
-    </View>
+      <View style={styles.grow2} />
+      <Button
+        title="Parol bilan qayta kirish"
+        variant={biometric ? 'secondary' : 'primary'}
+        size="lg"
+        icon={<KeyRound size={18} color={biometric ? colors.primaryAction : colors.primaryActionText} />}
+        loading={leaving}
+        disabled={checking}
+        onPress={() => { void signInAgain(); }}
+        style={styles.passwordButton}
+        fullWidth
+      />
+    </SafeAreaView>
   );
 }
 
@@ -208,41 +226,53 @@ const styles = StyleSheet.create({
   lock: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: spacing.xxl,
-    gap: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
   },
-  badge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  logoRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  grow2: { flexGrow: 2, minHeight: 20 },
+  grow3: { flexGrow: 3, minHeight: 20 },
+  lockedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 20,
+  },
+  lockedText: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold },
+  biometric: { alignItems: 'center', gap: 16, minWidth: 160, paddingVertical: 4 },
+  biometricCircle: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
-  title: {
-    fontSize: typography.size.xl,
-    fontWeight: typography.weight.bold,
-    textAlign: 'center',
-  },
+  biometricLabel: { fontSize: 16, lineHeight: 22, fontWeight: typography.weight.bold },
   text: {
-    fontSize: typography.size.sm,
+    marginTop: spacing.sm,
+    fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
     maxWidth: 340,
   },
   message: {
+    marginTop: spacing.sm,
     fontSize: typography.size.sm,
+    lineHeight: 18,
     textAlign: 'center',
     maxWidth: 340,
   },
-  actions: {
+  passwordButton: {
     alignSelf: 'stretch',
     maxWidth: 420,
     width: '100%',
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-    alignItems: 'stretch',
+    minHeight: 52,
+    borderRadius: 14,
   },
 });

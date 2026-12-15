@@ -6,12 +6,13 @@ import { ThemeProvider } from '../src/theme/ThemeContext';
 import { AppLockGate } from '../src/features/auth/AppLock';
 import { forgetActivityForTests, IDLE_LOCK_MS, markActive } from '../src/features/auth/appActivity';
 
-let mockUser: { id: number } | null = { id: 7 };
+let mockUser: { id: number; first_name?: string } | null = { id: 7 };
+let mockTenant: { name: string } | null = null;
 const mockLogout = jest.fn(async () => {});
 const mockAuthenticate = jest.fn();
 let mockLevel = 3;
 let mockTypes: number[] = [1];
-jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: mockUser, logout: mockLogout }) }));
+jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: mockUser, activeTenant: mockTenant, logout: mockLogout }) }));
 jest.mock('../src/dev/preview', () => ({ isDesignPreview: false }));
 jest.mock('expo-local-authentication', () => ({
   SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
@@ -46,7 +47,7 @@ describe('Locking the phone app after two unused hours', () => {
   beforeEach(async () => {
     jest.useFakeTimers({ now: start });
     jest.clearAllMocks();
-    mockUser = { id: 7 }; mockLevel = 3; mockTypes = [1]; backPress = undefined;
+    mockUser = { id: 7 }; mockTenant = null; mockLevel = 3; mockTypes = [1]; backPress = undefined;
     mockAuthenticate.mockResolvedValue({ success: false, error: 'user_cancel' });
     await AsyncStorage.clear();
     forgetActivityForTests();
@@ -152,6 +153,15 @@ describe('Locking the phone app after two unused hours', () => {
     expect(screen.queryByText('Barmoq izi bilan ochish')).toBeNull();
     expect(screen.getByText('Parol bilan qayta kirish')).toBeTruthy();
     expect(mockAuthenticate).not.toHaveBeenCalled();
+  });
+
+  test('the lock greets the person by name and shop', async () => {
+    mockUser = { id: 7, first_name: 'Malika' }; mockTenant = { name: 'Asosiy do‘kon' };
+    await AsyncStorage.setItem('ilbi_last_activity', String(start - IDLE_LOCK_MS - 1000));
+    const screen = await show();
+    expect(await screen.findByText('Salom, Malika!')).toBeTruthy();
+    expect(screen.getByText('Asosiy do‘kon')).toBeTruthy();
+    expect(screen.getByText(lockTitle)).toBeTruthy();
   });
 
   test('a face check is named as such', async () => {

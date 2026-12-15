@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { KeyboardRegion } from '../../components/ui/KeyboardRegion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,19 +12,38 @@ import {
   View,
 } from 'react-native';
 import * as Linking from 'expo-linking';
-import { Check, CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react-native';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  Headset,
+  LockKeyhole,
+  Send,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  UserRound,
+  UserRoundPlus,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { BottomSheet } from '../../components/ui/BottomSheet';
+import { CheckMark } from '../../components/ui/CheckMark';
+import { IlbiLogo } from '../../components/brand/IlbiLogo';
 import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { getApiBaseUrl, request, setApiBaseUrl } from '../../api/client';
 import { isDesignPreview } from '../../dev/preview';
 import { useFormErrors } from '../../hooks/useFormErrors';
-import { LoginHero } from './LoginHero';
+import { brandHeaderColors, LoginBrandHeader } from './LoginBrandHeader';
+import { LoginField } from './LoginField';
+import { AccountGreeting } from './AccountGreeting';
 import { safeDisplayText } from '../../security/presentation';
-import { readRememberedLogin } from './rememberedLogin';
+import { peekRememberedLogin, readRememberedLogin, type RememberedLogin } from './rememberedLogin';
 import { failureDetails } from '../../api/errors';
 
 // The server marks a wrong login or password with the code invalid_credentials, so its wording can change
@@ -32,15 +53,44 @@ function wrongCredentials(err: any): boolean {
   return err.data?.code === 'invalid_credentials' || /username or password incorrect/i.test(err.message || '');
 }
 
-export const LoginScreen: React.FC = () => {
+/** A text-only action in the brand colour, at least 44 points tall. */
+function TextLink({ label, onPress, disabled = false, alignEnd = false }: { label: string; onPress: () => void; disabled?: boolean; alignEnd?: boolean }) {
   const { colors } = useTheme();
+  return (
+    <TouchableOpacity accessibilityRole="button" disabled={disabled} onPress={onPress} hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }} style={[styles.textLink, alignEnd ? styles.textLinkEnd : null]}>
+      <Text style={[styles.textLinkText, { color: disabled ? colors.textMuted : colors.primaryAction }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function FooterLink({ icon: Icon, label, accessibilityLabel, onPress }: { icon: LucideIcon; label: string; accessibilityLabel?: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={styles.footerLink}>
+      <Icon size={18} color={colors.textSecondary} />
+      <Text style={[styles.footerText, { color: colors.textSecondary }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/**
+ * Sign-in. A login remembered on this phone opens as "Salom, …!" with only the
+ * password; otherwise, and for the Telegram and code steps, a brand header over a sheet.
+ */
+export const LoginScreen: React.FC = () => {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { login, sendOtp, verifyOtp, loginStep, loginTicket, phoneHint, checkTelegram, resetLogin, otpResendAt } = useAuth();
 
-  const [username, setUsername] = useState('');
+  // The remembered login is usually read before this screen opens, so it starts in the right view.
+  const [saved, setSaved] = useState<RememberedLogin | null>(() => peekRememberedLogin());
+  const [returning, setReturning] = useState(() => Boolean(peekRememberedLogin()?.username));
+  const [username, setUsername] = useState(() => peekRememberedLogin()?.username || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(() => peekRememberedLogin()?.remember ?? true);
+  // Once the person types a login or picks another account, a late read changes nothing.
+  const typedLogin = useRef(false);
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +120,32 @@ export const LoginScreen: React.FC = () => {
   const recoveryGeneration = useRef(0);
   const recoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // A login set by password recovery: another login than the remembered one opens the full form.
+  const adoptLogin = (value: string) => {
+    typedLogin.current = true;
+    if (value !== username) setReturning(false);
+    setUsername(value);
+  };
+  const switchAccount = () => {
+    typedLogin.current = true;
+    setReturning(false);
+    setUsername('');
+    setPassword('');
+    setShowPassword(false);
+    setRemember(true);
+    form.clear();
+    setError(null);
+  };
+  const backToSaved = () => {
+    if (!saved?.username) return;
+    setReturning(true);
+    setUsername(saved.username);
+    setPassword('');
+    setShowPassword(false);
+    form.clear();
+    setError(null);
+  };
+
   const clearRecoveryTimer = () => {
     if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
     recoveryTimer.current = null;
@@ -96,6 +172,12 @@ export const LoginScreen: React.FC = () => {
     resetRecovery();
     setForgotStep(step);
   };
+  const openRecovery = () => {
+    resetRecovery();
+    setForgotIdentifier(username.trim());
+    setForgotStep('request');
+    setShowForgotModal(true);
+  };
   useEffect(() => () => {
     recoveryGeneration.current++;
     if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
@@ -108,12 +190,15 @@ export const LoginScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    void readRememberedLogin().then(saved => {
+    void readRememberedLogin().then(value => {
       if (!active) return;
-      setRemember(saved.remember);
+      setSaved(value);
+      setRemember(value.remember);
       // A name the person already started typing is left as it is.
-      if (saved.username) setUsername(current => current || saved.username);
-    });
+      if (typedLogin.current) return;
+      setUsername(value.username);
+      setReturning(Boolean(value.username));
+    }, () => {});
     return () => { active = false; };
   }, []);
 
@@ -138,7 +223,8 @@ export const LoginScreen: React.FC = () => {
     authSubmission.current = true;
     setLoading(true);
     try {
-      await login(username.trim(), password, remember);
+      // A remembered login stays remembered; the full form asks with its box.
+      await login(username.trim(), password, returning || remember);
     } catch (err) {
       const details = failureDetails(err);
       if (wrongCredentials(err)) {
@@ -261,7 +347,7 @@ export const LoginScreen: React.FC = () => {
       });
       if (generation !== recoveryGeneration.current) return;
       setForgotSuccess(res?.detail || 'Parol yangilandi! Endi yangi parol bilan kiring.');
-      if (res?.username) setUsername(res.username);
+      if (res?.username) adoptLogin(res.username);
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
     } catch (err) {
@@ -303,7 +389,7 @@ export const LoginScreen: React.FC = () => {
       setForgotSuccess(res?.detail || 'Parol muvaffaqiyatli almashtirildi!');
       setForgotCode('');
       setForgotCodeNote(null);
-      setUsername(forgotIdentifier.trim());
+      adoptLogin(forgotIdentifier.trim());
       setPassword('');
       recoveryTimer.current = setTimeout(closeRecovery, 1800);
     } catch (err) {
@@ -327,255 +413,277 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
+  const greetName = saved?.name || saved?.username || username;
+  const greetDetail = [saved?.name ? username : '', saved?.shop || ''].filter(Boolean).join(' · ');
+  const brand = !(returning && loginStep === 'credentials');
+  const header = brandHeaderColors(isDark);
+  const generalMessage = error && !form.errors.password
+    ? error
+    : returning ? form.errors.username || form.errors.login || null : null;
+
+  const eyeButton = (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+      onPress={() => setShowPassword(prev => !prev)}
+      style={styles.eyeBtn}
+    >
+      {showPassword ? <EyeOff size={20} color={colors.textSecondary} /> : <Eye size={20} color={colors.textSecondary} />}
+    </TouchableOpacity>
+  );
+  const passwordField = (tone: 'sheet' | 'page') => (
+    <LoginField
+      label="Parol"
+      hideLabel={tone === 'page'}
+      tone={tone}
+      icon={LockKeyhole}
+      placeholder="Parolingiz"
+      value={password}
+      onChangeText={value => { setPassword(value); form.clear('password'); setError(null); }}
+      secureTextEntry={!showPassword}
+      autoComplete="current-password"
+      error={form.errors.password}
+      editable={!loading}
+      returnKeyType="go"
+      onSubmitEditing={() => { void handleLogin(); }}
+      suffix={eyeButton}
+    />
+  );
+  const generalError = generalMessage
+    ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>{safeDisplayText(generalMessage)}</Text>
+    : null;
+  const demoButton = isDesignPreview ? (
+    <Button title="Demo ko‘rinishga kirish" variant="secondary" onPress={() => login('preview', 'preview')} style={styles.previewBtn} />
+  ) : null;
+
+  const footer = (
+    <View>
+      <View style={styles.footer}>
+        <FooterLink icon={Headset} label="Yordam" onPress={() => router.push('/support')} />
+        {__DEV__ ? (
+          <FooterLink icon={Server} label="Server" accessibilityLabel="Server manzilini sozlash" onPress={() => setShowServerConfig(value => !value)} />
+        ) : null}
+        <FooterLink icon={Download} label="Yangilanish" accessibilityLabel="Yangilanish va yuklab olish" onPress={() => router.push('/downloads')} />
+      </View>
+      {/* Server URL configuration for local/staging testing */}
+      {__DEV__ && showServerConfig ? (
+        <View style={[styles.serverBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+          <Input
+            label="Server API URL"
+            value={serverUrl}
+            onChangeText={(val) => setServerUrlState(val)}
+            autoCapitalize="none"
+          />
+          <Button
+            title="Serverni tanlash"
+            onPress={async () => {
+              try {
+                await setApiBaseUrl(serverUrl);
+                setError(null);
+              } catch (err) {
+                setError(failureDetails(err).message);
+              }
+            }}
+          />
+          <Text style={[styles.serverNote, { color: colors.textMuted }]}>
+            Hozirgi: {getApiBaseUrl()}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const credentials = (
+    <>
+      <Text accessibilityRole="header" style={[styles.sheetTitle, { color: colors.text }]}>Tizimga kirish</Text>
+      {demoButton}
+      <View style={styles.fields}>
+        <LoginField
+          label="Foydalanuvchi nomi yoki telefon"
+          icon={UserRound}
+          placeholder="admin yoki +998 90 123 45 67"
+          value={username}
+          onChangeText={value => { typedLogin.current = true; setUsername(value); form.clear('username'); setError(null); }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          error={form.errors.username || form.errors.login}
+          editable={!loading}
+          returnKeyType="next"
+        />
+        {passwordField('sheet')}
+      </View>
+      <View style={styles.optionsRow}>
+        <TouchableOpacity
+          accessibilityRole="checkbox"
+          aria-checked={remember}
+          aria-disabled={loading}
+          accessibilityHint="Login va kirish shu telefonda himoyalangan holda saqlanadi, parol saqlanmaydi."
+          disabled={loading}
+          onPress={() => setRemember(value => !value)}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 8 }}
+          style={styles.rememberRow}
+        >
+          <CheckMark checked={remember} />
+          <Text style={[styles.rememberText, { color: colors.text }]}>Meni eslab qol</Text>
+        </TouchableOpacity>
+        <TextLink label="Parolni unutdingizmi?" onPress={openRecovery} />
+      </View>
+      {generalError}
+      <Button title="Kirish" size="lg" loading={loading} onPress={handleLogin} style={styles.submitBtn} fullWidth />
+      {saved?.username ? (
+        <TextLink label={`${safeDisplayText(greetName, saved.username)} sifatida kirish`} onPress={backToSaved} disabled={loading} />
+      ) : null}
+      <TextLink label="Taklif orqali hisobni faollashtirish" onPress={() => router.push('/setup-account')} disabled={loading} />
+    </>
+  );
+
+  const telegramStep = (
+    <View style={styles.step}>
+      <View style={[styles.stepIcon, { backgroundColor: isDark ? '#2E2142' : '#F1E8FD' }]}>
+        <Send size={22} color={colors.primaryAction} />
+      </View>
+      <Text accessibilityRole="header" style={[styles.stepTitle, { color: colors.text }]}>Telegram botni ulang</Text>
+      <Text style={[styles.stepText, { color: colors.textSecondary }]}>
+        @ilbi_bot ni oching, /start bosing va {phoneHint || 'o‘z telefon raqamingiz'} kontaktini ulashing. Ulanish tasdiqlangach kod so‘raladi.
+      </Text>
+      <Button
+        title="Telegram botni ochish"
+        size="lg"
+        icon={<Send size={18} color={colors.primaryActionText} />}
+        onPress={() => Linking.openURL('https://t.me/ilbi_bot').catch(() => setError('Telegram ochilmadi. @ilbi_bot ni qo‘lda oching.'))}
+        style={styles.stepButton}
+        fullWidth
+      />
+      <Button
+        title="Ulanishni tekshirish"
+        variant="secondary"
+        size="lg"
+        onPress={() => checkTelegram().catch(error => setError(error.message))}
+        style={styles.stepButton}
+        fullWidth
+      />
+      {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
+      <TextLink label="Login va parolga qaytish" onPress={() => { resetLogin(); setError(null); }} />
+    </View>
+  );
+
+  const otpStep = (
+    <View style={styles.step}>
+      <View style={[styles.stepIcon, { backgroundColor: isDark ? '#2E2142' : '#F1E8FD' }]}>
+        <ShieldCheck size={22} color={colors.primaryAction} />
+      </View>
+      <Text accessibilityRole="header" style={[styles.stepTitle, { color: colors.text }]}>Tasdiqlash kodi</Text>
+      <Text style={[styles.stepText, { color: colors.textSecondary }]}>
+        {phoneHint
+          ? `Telegram orqali ${phoneHint} raqamiga yuborilgan 6 xonali kodni kiriting.`
+          : 'Telegram bot orqali yuborilgan tasdiqlash kodini kiriting.'}
+      </Text>
+      <LoginField
+        label="Tasdiqlash kodi"
+        hideLabel
+        placeholder="123456"
+        value={otpCode}
+        onChangeText={changeOtpCode}
+        keyboardType="number-pad"
+        maxLength={6}
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        editable={!loading}
+        error={form.errors.verification_code}
+        style={styles.codeInput}
+        onSubmitEditing={() => { void handleVerifyOtp(); }}
+      />
+      {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
+      <Button
+        title="Tasdiqlash"
+        size="lg"
+        loading={loading}
+        onPress={() => { void handleVerifyOtp(); }}
+        style={styles.stepButton}
+        fullWidth
+      />
+      <TouchableOpacity
+        accessibilityRole="button"
+        disabled={loading || resendSeconds > 0}
+        onPress={handleResendOtp}
+        style={styles.resendBtn}
+      >
+        <Text style={[styles.resendText, { color: colors.textSecondary }]}>
+          {resendSeconds > 0 ? `Qayta yuborish: ${resendSeconds} soniya` : 'Kodni qayta yuborish'}
+        </Text>
+      </TouchableOpacity>
+      <TextLink
+        label="Login va parolga qaytish"
+        disabled={loading}
+        onPress={() => { resetLogin(); form.clear(); setError(null); setOtpCode(''); lastAutoCode.current = null; }}
+      />
+    </View>
+  );
+
+  const returningView = (
+    <View style={styles.returning}>
+      <View style={styles.returnLogo}>
+        <IlbiLogo height={36} />
+      </View>
+      <View style={styles.grow3} />
+      {demoButton}
+      <AccountGreeting name={greetName} detail={greetDetail} />
+      <Text style={[styles.returnHint, { color: colors.textSecondary }]}>Davom etish uchun parolingizni kiriting</Text>
+      <View style={styles.passwordRow}>
+        <View style={styles.passwordCell}>{passwordField('page')}</View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Kirish"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          disabled={loading}
+          onPress={() => { void handleLogin(); }}
+          style={[styles.goButton, { backgroundColor: colors.primaryAction }]}
+        >
+          {loading ? <ActivityIndicator color={colors.primaryActionText} /> : <ArrowRight size={22} color={colors.primaryActionText} />}
+        </TouchableOpacity>
+      </View>
+      {generalError}
+      <TextLink label="Parolni unutdingizmi?" onPress={openRecovery} alignEnd />
+      <View style={styles.grow2} />
+      <Button
+        title="Boshqa hisobga kirish"
+        variant="secondary"
+        size="lg"
+        icon={<UserRoundPlus size={18} color={colors.primaryAction} />}
+        onPress={switchAccount}
+        disabled={loading}
+        style={styles.otherAccount}
+        fullWidth
+      />
+      {footer}
+    </View>
+  );
+
   return (
     <KeyboardRegion
-      style={[styles.container, { backgroundColor: colors.background, paddingBottom: insets.bottom }]}
+      style={[styles.container, { backgroundColor: brand ? colors.surface : colors.background, paddingBottom: insets.bottom }]}
     >
+      {brand && insets.top > 0 ? (
+        <View pointerEvents="none" style={[styles.statusFill, { top: -insets.top, height: insets.top, backgroundColor: header.background }]} />
+      ) : null}
+      {brand ? <StatusBar style="light" /> : null}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        bounces={false}
       >
-        <LoginHero compact={loginStep !== 'credentials'} />
-
-        {/* Form Container (Full-screen native flow, no floating card box) */}
-        <View style={styles.formContainer}>
-          {loginStep === 'credentials' ? (
-            <>
-              {isDesignPreview && (
-                <Button
-                  title="Demo ko‘rinishga kirish"
-                  variant="secondary"
-                  onPress={() => login('preview', 'preview')}
-                  style={styles.previewBtn}
-                />
-              )}
-
-              <Input
-                label="Foydalanuvchi nomi yoki telefon"
-                placeholder="masalan: admin yoki +99890..."
-                value={username}
-                onChangeText={value => { setUsername(value); form.clear('username'); setError(null); }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="username"
-                error={form.errors.username || form.errors.login}
-                editable={!loading}
-              />
-
-              <Input
-                label="Parol"
-                placeholder="Parolingizni kiriting"
-                value={password}
-                onChangeText={value => { setPassword(value); form.clear('password'); setError(null); }}
-                secureTextEntry={!showPassword}
-                autoComplete="current-password"
-                error={form.errors.password}
-                editable={!loading}
-                onSubmitEditing={() => { void handleLogin(); }}
-                suffix={
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
-                    onPress={() => setShowPassword(prev => !prev)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.eyeBtn}
-                  >
-                    {showPassword ? (
-                      <EyeOff size={18} color={colors.textSecondary} />
-                    ) : (
-                      <Eye size={18} color={colors.textSecondary} />
-                    )}
-                  </TouchableOpacity>
-                }
-              />
-
-              <TouchableOpacity
-                accessibilityRole="checkbox"
-                aria-checked={remember}
-                aria-disabled={loading}
-                accessibilityHint="Login va kirish shu telefonda himoyalangan holda saqlanadi, parol saqlanmaydi."
-                disabled={loading}
-                onPress={() => setRemember(value => !value)}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 8 }}
-                style={styles.rememberRow}
-              >
-                <View style={[styles.rememberBox, remember ? { backgroundColor: colors.primaryAction, borderColor: colors.primaryAction } : { borderColor: colors.textMuted }]}>
-                  {remember ? <Check size={14} strokeWidth={3} color={colors.primaryActionText} /> : null}
-                </View>
-                <Text style={[styles.rememberText, { color: colors.textSecondary }]}>Meni eslab qol</Text>
-              </TouchableOpacity>
-
-              {error && !form.errors.password ? <Text style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
-
-              <Button
-                title="Kirish"
-                loading={loading}
-                onPress={handleLogin}
-                style={styles.submitBtn}
-                fullWidth
-              />
-
-              {/* Action Links: Parolni unutdingizmi? · Qo‘llab-quvvatlash */}
-              <Button title="Taklif orqali hisobni faollashtirish" variant="ghost" disabled={loading} onPress={() => router.push('/setup-account')} />
-              <View style={styles.footerLinksRow}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={() => {
-                    resetRecovery();
-                    setForgotIdentifier(username.trim());
-                    setForgotStep('request');
-                    setShowForgotModal(true);
-                  }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.footerLink, { color: colors.primaryAction }]}>
-                    Parolni unutdingizmi?
-                  </Text>
-                </TouchableOpacity>
-
-                <Text style={[styles.footerDot, { color: colors.textMuted }]}>·</Text>
-
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={() => router.push('/support')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.footerLink, { color: colors.textSecondary }]}>
-                    Qo‘llab-quvvatlash
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </>
-          ) : loginStep === 'telegram' ? (
-            <View style={styles.telegramBox}>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>Telegram botni ulang</Text>
-              <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-                @ilbi_bot ni oching, /start bosing va {phoneHint || 'o‘z telefon raqamingiz'} kontaktini ulashing. Ulanish tasdiqlangach kod so‘raladi.
-              </Text>
-              <Button
-                title="Telegram botni ochish"
-                onPress={() => Linking.openURL('https://t.me/ilbi_bot').catch(() => setError('Telegram ochilmadi. @ilbi_bot ni qo‘lda oching.'))}
-                fullWidth
-              />
-              <Button
-                title="Ulanishni tekshirish"
-                variant="secondary"
-                onPress={() => checkTelegram().catch(error => setError(error.message))}
-                fullWidth
-              />
-              {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{safeDisplayText(error)}</Text> : null}
-              <Button
-                title="Login va parolga qaytish"
-                variant="ghost"
-                onPress={() => { resetLogin(); setError(null); }}
-              />
+        {brand ? (
+          <>
+            <LoginBrandHeader compact={loginStep !== 'credentials'} />
+            <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+              {loginStep === 'credentials' ? credentials : loginStep === 'telegram' ? telegramStep : otpStep}
+              <View style={styles.grow1} />
+              {footer}
             </View>
-          ) : (
-            <View style={styles.otpBox}>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>Tasdiqlash kodi</Text>
-              <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-                {phoneHint
-                  ? `Telegram orqali ${phoneHint} raqamiga yuborilgan 6 xonali kodni kiriting.`
-                  : 'Telegram bot orqali yuborilgan tasdiqlash kodini kiriting.'}
-              </Text>
-
-              <Input
-                label="Tasdiqlash kodi"
-                placeholder="123456"
-                value={otpCode}
-                onChangeText={changeOtpCode}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoComplete="one-time-code"
-                textContentType="oneTimeCode"
-                editable={!loading}
-                error={form.errors.verification_code}
-                style={{ fontSize: 26, letterSpacing: 8, textAlign: 'center' }}
-                onSubmitEditing={() => { void handleVerifyOtp(); }}
-              />
-
-              {error ? <Text style={[styles.error, { color: colors.danger }]}>{safeDisplayText(error)}</Text> : null}
-
-              <Button
-                title="Tasdiqlash"
-                loading={loading}
-                onPress={() => { void handleVerifyOtp(); }}
-                style={styles.submitBtn}
-                fullWidth
-              />
-
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={loading || resendSeconds > 0}
-                onPress={handleResendOtp}
-                style={styles.resendBtn}
-              >
-                <Text style={[styles.resendText, { color: colors.textSecondary }]}>
-                  {resendSeconds > 0 ? `Qayta yuborish: ${resendSeconds} soniya` : 'Kodni qayta yuborish'}
-                </Text>
-              </TouchableOpacity>
-              <Button
-                title="Login va parolga qaytish"
-                variant="ghost"
-                disabled={loading}
-                onPress={() => { resetLogin(); form.clear(); setError(null); setOtpCode(''); lastAutoCode.current = null; }}
-              />
-            </View>
-          )}
-
-          {/* Downloads link */}
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => router.push('/downloads')}
-            style={styles.downloadsBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={[styles.downloadsText, { color: colors.textMuted }]}>
-              Dasturiy yangilanishlar va yuklab olish
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Server URL configuration toggle for local/staging testing */}
-        {__DEV__ && (
-          <View style={styles.serverConfigContainer}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => setShowServerConfig(!showServerConfig)}
-              style={styles.serverToggle}
-            >
-              <Text style={[styles.serverToggleText, { color: colors.textMuted }]}>
-                {showServerConfig ? '▼ Server sozlamasini yopish' : '⚙ Server manzilini sozlash'}
-              </Text>
-            </TouchableOpacity>
-
-            {showServerConfig ? (
-              <View style={[styles.serverBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Input
-                  label="Server API URL"
-                  value={serverUrl}
-                  onChangeText={(val) => setServerUrlState(val)}
-                  autoCapitalize="none"
-                />
-                <Button
-                  title="Serverni tanlash"
-                  onPress={async () => {
-                    try {
-                      await setApiBaseUrl(serverUrl);
-                      setError(null);
-                    } catch (err) {
-                      setError(failureDetails(err).message);
-                    }
-                  }}
-                />
-                <Text style={[styles.serverNote, { color: colors.textMuted }]}>
-                  Hozirgi: {getApiBaseUrl()}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        )}
+          </>
+        ) : returningView}
       </ScrollView>
 
       {/* Password Recovery BottomSheet */}
@@ -825,126 +933,107 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
   },
+  statusFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
-    justifyContent: 'center',
     width: '100%',
   },
-  topSection: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
+  sheet: {
+    flexGrow: 1,
     width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
-  heroImage: {
-    width: '100%',
-    height: 180,
-    maxHeight: 200,
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: typography.size.xxl,
-    fontWeight: typography.weight.bold,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: typography.size.sm,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  formContainer: {
-    width: '100%',
+  sheetTitle: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '800',
+    marginBottom: 20,
   },
   previewBtn: {
     marginBottom: spacing.md,
   },
+  fields: {
+    gap: 14,
+  },
   eyeBtn: {
-    paddingHorizontal: 4,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  error: {
-    fontSize: typography.size.sm,
-    marginBottom: spacing.md,
-  },
-  submitBtn: {
-    marginTop: spacing.md,
+  optionsRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: spacing.md,
   },
   rememberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.sm,
+    gap: 10,
     minHeight: 44,
   },
-  rememberBox: {
-    width: 20,
-    height: 20,
-    borderRadius: radius.xs,
-    borderWidth: 1.5,
+  rememberText: {
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  error: {
+    fontSize: typography.size.sm,
+    lineHeight: 18,
+    marginTop: spacing.sm,
+  },
+  submitBtn: {
+    marginTop: 16,
+    minHeight: 56,
+    borderRadius: 14,
+  },
+  textLink: {
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rememberText: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.medium,
+  textLinkEnd: {
+    alignSelf: 'flex-end',
   },
-  footerLinksRow: {
+  textLinkText: {
+    fontSize: 15,
+    fontWeight: typography.weight.semibold,
+  },
+  grow1: { flexGrow: 1, minHeight: 16 },
+  grow2: { flexGrow: 2, minHeight: 20 },
+  grow3: { flexGrow: 3, minHeight: 20 },
+  footer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.lg,
-    gap: spacing.sm,
+    columnGap: spacing.sm,
   },
   footerLink: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.medium,
-  },
-  footerDot: {
-    fontSize: typography.size.sm,
-  },
-  downloadsBtn: {
-    marginTop: spacing.lg,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
-  downloadsText: {
-    fontSize: typography.size.xs,
-    textDecorationLine: 'underline',
-  },
-  telegramBox: {
-    gap: 14,
-  },
-  otpBox: {
-    gap: 8,
-  },
-  stepTitle: {
-    fontSize: typography.size.xl,
-    fontWeight: typography.weight.bold,
-    marginBottom: spacing.xs,
-  },
-  stepSubtitle: {
+  footerText: {
     fontSize: typography.size.sm,
-    lineHeight: 20,
-    marginBottom: spacing.md,
-  },
-  resendBtn: {
-    marginTop: spacing.md,
-    alignItems: 'center',
-  },
-  resendText: {
-    fontSize: typography.size.sm,
-    textDecorationLine: 'underline',
-  },
-  serverConfigContainer: {
-    marginTop: spacing.xxl,
-    alignItems: 'center',
-  },
-  serverToggle: {
-    padding: spacing.sm,
-  },
-  serverToggleText: {
-    fontSize: typography.size.xs,
+    fontWeight: typography.weight.semibold,
   },
   serverBox: {
     width: '100%',
@@ -956,6 +1045,86 @@ const styles = StyleSheet.create({
   },
   serverNote: {
     fontSize: typography.size.xs,
+  },
+  step: {
+    gap: 12,
+  },
+  stepIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepTitle: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '800',
+  },
+  stepText: {
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: spacing.xs,
+  },
+  stepButton: {
+    minHeight: 56,
+    borderRadius: 14,
+  },
+  codeInput: {
+    fontSize: 26,
+    letterSpacing: 8,
+    textAlign: 'center',
+  },
+  resendBtn: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resendText: {
+    fontSize: typography.size.sm,
+    textDecorationLine: 'underline',
+  },
+  returning: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  returnLogo: {
+    alignItems: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  returnHint: {
+    marginTop: 28,
+    marginBottom: 12,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  passwordCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  goButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otherAccount: {
+    minHeight: 52,
+    borderRadius: 14,
+    marginBottom: 4,
   },
   recoveryContainer: {
     paddingVertical: spacing.sm,

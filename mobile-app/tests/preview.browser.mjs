@@ -264,7 +264,7 @@ try {
   await click('Menyu', 'tab');
   await click('Chiqish');
   await waitFor(`${doc}.body.innerText.includes('Tizimga kirish')`, 'logout leaves the protected business navigator');
-  await click('Qo‘llab-quvvatlash');
+  await click('Yordam');
   await waitFor(`${doc}.body.innerText.includes('Hozircha murojaat yo‘q')`, 'guest support excludes account conversations');
   assert.ok(!await browser.evaluate(`${doc}.body.innerText.includes('ILBI bo‘yicha yordam')`));
   await click('Yangi murojaat');
