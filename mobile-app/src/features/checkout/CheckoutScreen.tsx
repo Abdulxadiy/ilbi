@@ -30,6 +30,7 @@ import { useDiscountPolicy } from '../cart/useDiscountPolicy';
 import { EMPTY_PARTS, PART_KINDS, PART_LABELS, fillRemainder, mixedPaymentPlan, receiptParts, type PaymentParts } from './mixedPayment';
 import { earnsOnReceipt, saleBonusView } from '../cart/bonus';
 import { useBonusCustomer } from '../cart/useBonusCustomer';
+import { cartCurrency, currencySign, currencyWord } from '../cart/currency';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt' | 'mixed';
 
@@ -56,7 +57,9 @@ const CheckoutBody: React.FC = () => {
   // Promotions (F-11): the server plans them; the till shows what it was told and sends the same
   // claim back with the sale. Nothing is asked for a partner or B2B sale.
   const policy = useDiscountPolicy();
-  const promotionsOn = policy.promotionsRunning > 0 && !partner && !customer?.targetTenantId;
+  // Dollar goods make a dollar receipt; bonus points and promotions are so'm-only.
+  const currency = cartCurrency(items), sign = currencySign(currency), word = currencyWord(currency), usd = currency === 'USD';
+  const promotionsOn = policy.promotionsRunning > 0 && !partner && !customer?.targetTenantId && !usd;
   const promotion = usePromotionQuote(items, promotionsOn);
   const promoOffs = Object.fromEntries(quoteOffs(promotion.shown));
   const discounts = { receipt: receiptDiscount ?? null, promoOffs };
@@ -73,7 +76,7 @@ const CheckoutBody: React.FC = () => {
   // F-04: one receipt paid partly in cash, by card, on credit and with bonus points.
   // F-10: the server says what this customer may pay with on this receipt; nothing is asked
   // without a tier running, without the permission, or for a partner or B2B sale.
-  const bonusAllowed = policy.canUseBonus && !partner && !customer?.targetTenantId;
+  const bonusAllowed = policy.canUseBonus && !partner && !customer?.targetTenantId && !usd;
   const bonusOn = bonusAllowed && (policy.bonusRulesRunning > 0 || Boolean(customer));
   const bonusCustomer = useBonusCustomer(customer?.id, payableTotal, bonusOn);
   const bonusCard = bonusCustomer.card;
@@ -81,7 +84,7 @@ const CheckoutBody: React.FC = () => {
   // A draft from before bonus points has no bonus part; an absent part is no points.
   const parts: PaymentParts = { ...EMPTY_PARTS, ...payment.parts };
   const maxBonus = bonusAllowed ? bonusCard.spendable : 0;
-  const mixedPlan = mixedPaymentPlan(parts, payableTotal, maxBonus);
+  const mixedPlan = mixedPaymentPlan(parts, payableTotal, maxBonus, word);
   const bonusSpent = mixed ? mixedPlan.bonus : 0;
   const bonusEarns = earnsOnReceipt(bonusCard, payableTotal, bonusSpent);
   const creditAmount = paymentMethod === 'debt' ? payableTotal : mixed ? mixedPlan.debt : 0;
@@ -118,6 +121,7 @@ const CheckoutBody: React.FC = () => {
     if (mixed && customer?.targetTenantId) { setError('B2B savdo bitta to‘lov turida rasmiylashtiriladi.'); return; }
     if (needsCustomer && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
     if (paymentMethod === 'cash' && parsedCash === null) { validation.setErrors({ cash_received: 'Berilgan summani to‘g‘ri kiriting' }); return; }
+    if (usd && customer?.targetTenantId) { setError('Boshqa do‘konga (B2B) savdo so‘mda bo‘ladi: dollar tovarni chakana soting.'); return; }
     if (discounted && customer?.targetTenantId) { setError('B2B savdoda chegirma berilmaydi: narxni do‘konlar o‘zaro kelishadi.'); return; }
     submitting.current = true; setError(null); setLoading(true);
     const operation = 'sale:' + cartId;
@@ -150,7 +154,7 @@ const CheckoutBody: React.FC = () => {
       }
       const fresh = replay ? null : await quoteState.reload();
       if (fresh && paymentMethod === 'cash' && cashReceived < fresh.totalAmount) throw formError({ cash_received: 'To‘lov summasi yetarli emas. Yangilangan yakuniy summani tekshiring.' });
-      if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount, maxBonus).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} so‘m bo‘ldi: qismlarni qayta taqsimlang.` });
+      if (fresh && mixed && mixedPaymentPlan(parts, fresh.totalAmount, maxBonus, word).problem) throw formError({ payments: `Yakuniy summa ${fresh.totalAmount.toLocaleString('ru-RU')} ${word} bo‘ldi: qismlarni qayta taqsimlang.` });
       if (fresh?.warnings.length && expiryConsent !== fresh.warningKey) throw Error('Muddati o‘tgan partiyalar ogohlantirishini o‘qib, tasdiqlang.');
       const tax = (replay ? (saved.payload as any)?.expected_tax_settings : fresh?.settings) || quoteState.quote?.settings;
       if (!tax) throw Error('Soliq sozlamalari tasdiqlanmadi. Qayta tekshiring.');
@@ -158,7 +162,7 @@ const CheckoutBody: React.FC = () => {
       const body = await withFinancialIdentity(operation, { ...payload, expected_tax_settings: tax }, user?.id, activeTenant?.id);
       identity = body.idempotency_key;
       assertAuthScope(authScope);
-      const result = saved?.status === 'confirmed' && saved.result?.id ? saved.result : acceptedRetailSale(await request('/sales/', { method: 'POST', body }));
+      const result = saved?.status === 'confirmed' && saved.result?.id ? saved.result : acceptedRetailSale(await request('/sales/', { method: 'POST', body }), currency);
       assertAuthScope(authScope);
       if (!Number.isSafeInteger(Number(result?.id)) || Number(result.id) < 1) throw Error('Server savdoni tasdiqlamadi');
       const acceptedTotal = parseMoney(result.total_amount);
@@ -196,12 +200,13 @@ const CheckoutBody: React.FC = () => {
   };
 
   if (confirmedSale) {
-    // Board 23C: Confirmed Sale View
+    // Board 23C: Confirmed Sale View. The cart is empty by now: the receipt says its currency.
+    const sign = currencySign(confirmedSale.currency === 'USD' ? 'USD' : 'UZS');
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ScreenHeader onGoBack={handleStartNewSale} />
 
-        <ScrollView contentContainerStyle={styles.confirmedContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.confirmedContent}>
           {/* Success Checkmark Circle */}
           <View style={[styles.successIconWrapper, { backgroundColor: colors.surface }]}>
             <Check size={40} color={colors.text} strokeWidth={2.5} />
@@ -225,7 +230,7 @@ const CheckoutBody: React.FC = () => {
             <View style={styles.detailRow}>
               <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Jami summa</Text>
               <Text style={[styles.detailValue, { color: colors.text, fontWeight: typography.weight.bold }]}>
-                {Number(confirmedSale.total_amount).toLocaleString('ru-RU')} so&#39;m
+                {Number(confirmedSale.total_amount).toLocaleString('ru-RU')} {sign}
               </Text>
             </View>
 
@@ -233,7 +238,7 @@ const CheckoutBody: React.FC = () => {
               <View style={styles.detailRow}>
                 <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Chegirma</Text>
                 <Text testID="confirmed-sale-discount" style={[styles.detailValue, { color: colors.success }]}>
-                  −{saleDiscountView(confirmedSale)!.amount.toLocaleString('ru-RU')} so&#39;m
+                  −{saleDiscountView(confirmedSale)!.amount.toLocaleString('ru-RU')} {sign}
                 </Text>
               </View>
             ) : null}
@@ -265,7 +270,7 @@ const CheckoutBody: React.FC = () => {
             {confirmedSale.payment_type === 'mixed' ? receiptParts(confirmedSale).map(part => (
               <View key={part.kind} testID={`confirmed-part-${part.kind}`} style={styles.detailRow}>
                 <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{part.label}</Text>
-                <Text style={[styles.detailValue, { color: colors.text }]}>{part.amount.toLocaleString('ru-RU')} so&#39;m</Text>
+                <Text style={[styles.detailValue, { color: colors.text }]}>{part.amount.toLocaleString('ru-RU')} {sign}</Text>
               </View>
             )) : null}
             {/* F-10: nechta ball yig'ildi va karta qoldig'i qancha bo'ldi */}
@@ -293,14 +298,14 @@ const CheckoutBody: React.FC = () => {
                 <View style={styles.detailRow}>
                   <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Berildi</Text>
                   <Text style={[styles.detailValue, { color: colors.text }]}>
-                    {Number(confirmedSale.cash_received).toLocaleString('ru-RU')} so&#39;m
+                    {Number(confirmedSale.cash_received).toLocaleString('ru-RU')} {sign}
                   </Text>
                 </View>
 
                 <View style={styles.detailRow}>
                   <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{confirmedSale.change < 0 ? 'Yetishmayotgan to‘lov' : 'Qaytim'}</Text>
                   <Text style={[styles.detailValue, { color: colors.text, fontWeight: typography.weight.bold }]}>
-                    {Math.abs(Number(confirmedSale.change)).toLocaleString('ru-RU')} so&#39;m
+                    {Math.abs(Number(confirmedSale.change)).toLocaleString('ru-RU')} {sign}
                   </Text>
                 </View>
               </>
@@ -381,7 +386,7 @@ const CheckoutBody: React.FC = () => {
         {/* Grand Total */}
         <Text style={[styles.dueLabel, { color: colors.textSecondary }]}>Jami summa</Text>
         <Text style={[styles.dueAmount, { color: colors.text }]}>
-          {payableTotal.toLocaleString('ru-RU')} so&#39;m
+          {payableTotal.toLocaleString('ru-RU')} {sign}
         </Text>
 
         {quoteState.loading && <Text style={{ color: colors.textSecondary }}>Qoldiq va soliq sozlamalari tekshirilmoqda…</Text>}
@@ -389,16 +394,16 @@ const CheckoutBody: React.FC = () => {
         {quoteState.quote?.promotion ? (
           <View testID="checkout-promotion" style={{ gap: 2, marginBottom: 8 }}>
             <Text style={{ color: colors.textSecondary }}>
-              {quoteState.quote.discount ? 'Aksiya va chegirmasiz' : 'Aksiyasiz'}: {quoteState.quote.promotion.before.toLocaleString('ru-RU')} so‘m
+              {quoteState.quote.discount ? 'Aksiya va chegirmasiz' : 'Aksiyasiz'}: {quoteState.quote.promotion.before.toLocaleString('ru-RU')} {word}
             </Text>
-            <Text style={{ color: colors.success }}>Aksiyalar: −{quoteState.quote.promotion.amount.toLocaleString('ru-RU')} so‘m</Text>
+            <Text style={{ color: colors.success }}>Aksiyalar: −{quoteState.quote.promotion.amount.toLocaleString('ru-RU')} {word}</Text>
           </View>
         ) : null}
         {quoteState.quote?.discount ? (
           <View testID="checkout-discount" style={{ gap: 2, marginBottom: 8 }}>
-            <Text style={{ color: colors.textSecondary }}>Chegirmasiz: {quoteState.quote.discount.totalBefore.toLocaleString('ru-RU')} so‘m</Text>
-            {quoteState.quote.discount.lines > 0 ? <Text style={{ color: colors.success }}>Tovar chegirmalari: −{quoteState.quote.discount.lines.toLocaleString('ru-RU')} so‘m</Text> : null}
-            {quoteState.quote.discount.receipt > 0 ? <Text style={{ color: colors.success }}>Chek chegirmasi: −{quoteState.quote.discount.receipt.toLocaleString('ru-RU')} so‘m</Text> : null}
+            <Text style={{ color: colors.textSecondary }}>Chegirmasiz: {quoteState.quote.discount.totalBefore.toLocaleString('ru-RU')} {word}</Text>
+            {quoteState.quote.discount.lines > 0 ? <Text style={{ color: colors.success }}>Tovar chegirmalari: −{quoteState.quote.discount.lines.toLocaleString('ru-RU')} {word}</Text> : null}
+            {quoteState.quote.discount.receipt > 0 ? <Text style={{ color: colors.success }}>Chek chegirmasi: −{quoteState.quote.discount.receipt.toLocaleString('ru-RU')} {word}</Text> : null}
           </View>
         ) : null}
         {quoteState.quote ? <Text style={{ color: colors.textSecondary, marginBottom: 16 }}>Soliqsiz: {quoteState.quote.subtotalAmount.toLocaleString('ru-RU')} · QQS: {quoteState.quote.taxAmount.toLocaleString('ru-RU')} · {quoteState.quote.settings.price_includes_vat ? 'QQS narx ichida' : 'QQS narxga qo‘shiladi'}</Text> : null}
@@ -513,7 +518,7 @@ const CheckoutBody: React.FC = () => {
             <View style={styles.changeRow}>
               <Text style={[styles.changeLabel, { color: colors.textSecondary }]}>Qaytim</Text>
               <Text style={[styles.changeValue, { color: colors.text }]}>
-                {change.toLocaleString('ru-RU')} so&#39;m
+                {change.toLocaleString('ru-RU')} {sign}
               </Text>
             </View>
           </View>
@@ -590,7 +595,7 @@ const CheckoutBody: React.FC = () => {
               <View key={kind} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Input
-                    label={`${PART_LABELS[kind]} (so‘m)`}
+                    label={`${PART_LABELS[kind]} (${word})`}
                     accessibilityLabel={`${PART_LABELS[kind]} qismi`}
                     keyboardType="decimal-pad"
                     placeholder="0"
@@ -613,7 +618,7 @@ const CheckoutBody: React.FC = () => {
               testID="mixed-payment-left"
               style={{ color: validation.errors.payments || mixedPlan.problem ? colors.warning : colors.success }}
             >
-              Taqsimlandi: {mixedPlan.paid.toLocaleString('ru-RU')} / {payableTotal.toLocaleString('ru-RU')} so‘m · {validation.errors.payments || mixedPlan.problem || 'Tayyor'}
+              Taqsimlandi: {mixedPlan.paid.toLocaleString('ru-RU')} / {payableTotal.toLocaleString('ru-RU')} {word} · {validation.errors.payments || mixedPlan.problem || 'Tayyor'}
             </Text>
           </View>
         ) : null}

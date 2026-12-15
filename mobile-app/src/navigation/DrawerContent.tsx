@@ -3,14 +3,21 @@ import { usePermissions } from '../features/auth/usePermissions';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Archive, BarChart3, Bell, ClipboardCheck, Clock, Download, FileText, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, ShoppingCart, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
+import { Archive, BarChart3, Bell, ClipboardCheck, Clock, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
 import { useAppNavigation } from './useAppNavigation';
 import { IlbiLogo } from '../components/brand/IlbiLogo';
 import { searchAppPlaces, scoreText, type AppPlace } from './appSearch';
 import { useAuth } from '../features/auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
+import { useScopedQuery } from '../hooks/useScopedQuery';
 import { radius, spacing, typography } from '../theme/tokens';
 
+/** Count of a paged list (`count`, or the length of a plain array). */
+function countOf(value: unknown): number {
+  if (Array.isArray(value)) return value.length;
+  const count = value && typeof value === 'object' ? (value as { count?: unknown }).count : 0;
+  return typeof count === 'number' ? count : 0;
+}
 
 export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigation }) => {
   const { colors, mode, setMode } = useTheme();
@@ -20,27 +27,28 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
   const [sectionSearch, setSectionSearch] = useState('');
   const { canOpen } = usePermissions();
   const insets = useSafeAreaInsets();
+  // B2B is listed only for a shop that has B2B documents; a partner's new document also arrives as a notification.
+  const b2bAllowed = canOpen('B2B');
+  const b2bIncoming = useScopedQuery(b2bAllowed ? '/sales/b2b/inbox/?all_statuses=true&page=1&page_size=1' : null, countOf);
+  const b2bOutgoing = useScopedQuery(b2bAllowed ? '/sales/b2b/outgoing/?all_statuses=true&page=1&page_size=1' : null, countOf);
+  const b2bInUse = (b2bIncoming.data ?? 0) > 0 || (b2bOutgoing.data ?? 0) > 0;
 
+  // Grouped like the work itself; the bottom bar already holds Bosh, Tovar, Savdo and Cheklar.
   const menuItems = [
-    ...(user?.role === 'platform_admin' ? [{ id: 'admin', label: 'Platforma boshqaruvi', icon: Home, route: 'Admin', keywords: 'admin hisoblar dokonlar murojaat sotuvchi' }] : []),
-    { id: 'bosh', label: 'Bosh sahifa', icon: Home, route: 'Bosh', keywords: 'asosiy ish stoli bugun' },
-    { id: 'kassa', label: 'Kassa', icon: ShoppingCart, route: 'Savdo', keywords: 'savdo sotuv savat pos chek' },
-    { id: 'smena', label: 'Kassa va smena', icon: Wallet, route: 'Cashbox', keywords: 'smena z hisobot chiqim kirim' },
-    { id: 'tovarlar', label: 'Tovarlar', icon: Package, route: 'Tovar', keywords: 'mahsulot katalog narx shtrix kod' },
-    { id: 'ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory', keywords: 'qoldiq kirim transfer harakat' },
-    { id: 'inventarizatsiya', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake', keywords: 'sanash revizia kamomad' },
-    { id: 'mijozlar', label: 'Mijozlar', icon: Users, drawerRoute: 'Customers', keywords: 'mijoz kontragent xaridor nasiya' },
-    { id: 'xodimlar', label: 'Xodimlar', icon: Users, route: 'Employees', keywords: 'jamoa kassir ruxsat orinbosar' },
-    { id: 'qarzlar', label: 'Qarzlar', icon: Clock, route: 'Qarz', keywords: 'nasiya qarz tolov' },
-    { id: 'hujjatlar', label: 'Hujjatlar', icon: FileText, drawerRoute: 'Documents', keywords: 'chek faktura pdf' },
-    { id: 'hisobotlar', label: 'Hisobotlar', icon: BarChart3, drawerRoute: 'Reports', keywords: 'kunlik davr foyda excel' },
-    { id: 'tarix', label: 'Tarix', icon: Clock, route: 'History', keywords: 'amallar faoliyat audit' },
-    { id: 'savdolar-tarixi', label: 'Savdolar tarixi', icon: Clock, route: 'SalesHistory', keywords: 'chek sotuv qaytarish' },
-    { id: 'b2b', label: 'B2B savdolar', icon: Store, route: 'B2B', keywords: 'hamkor faktura' },
-    { id: 'bildirishnomalar', label: 'Bildirishnomalar', icon: Bell, route: 'Notifications', keywords: 'xabar push' },
-    { id: 'profil', label: 'Profil', icon: UserIcon, route: 'Profile', keywords: 'parol ism telefon' },
-    { id: 'sync', label: 'Amallar va sinxronlash', icon: Archive, route: 'Sync', keywords: 'oflayn navbat sinxron' },
-    { id: 'sozlamalar', label: 'Sozlamalar', icon: Settings, drawerRoute: 'Settings', keywords: 'mavzu server kesh' },
+    ...(user?.role === 'platform_admin' ? [{ id: 'admin', group: '', label: 'Platforma boshqaruvi', icon: Home, route: 'Admin', keywords: 'admin hisoblar dokonlar murojaat sotuvchi' }] : []),
+    { id: 'bosh', group: '', label: 'Bosh sahifa', icon: Home, route: 'Bosh', keywords: 'asosiy ish stoli bugun' },
+    { id: 'smena', group: 'Savdo', label: 'Kassa va smena', icon: Wallet, route: 'Cashbox', keywords: 'kassa smena yopish z hisobot chiqim kirim' },
+    { id: 'mijozlar', group: 'Savdo', label: 'Mijozlar', icon: Users, drawerRoute: 'Customers', keywords: 'mijoz kontragent xaridor nasiya' },
+    { id: 'qarzlar', group: 'Savdo', label: 'Qarzlar', icon: Clock, route: 'Qarz', keywords: 'nasiya qarz tolov' },
+    ...(b2bInUse ? [{ id: 'b2b', group: 'Savdo', label: 'B2B savdolar', icon: Store, route: 'B2B', keywords: 'hamkor faktura' }] : []),
+    { id: 'tovarlar', group: 'Ombor', label: 'Tovarlar', icon: Package, route: 'Tovar', keywords: 'mahsulot katalog narx shtrix kod' },
+    { id: 'ombor', group: 'Ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory', keywords: 'qoldiq kirim transfer otkazma harakat' },
+    { id: 'inventarizatsiya', group: 'Ombor', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake', keywords: 'sanash revizia kamomad' },
+    { id: 'hisobotlar', group: 'Hisobot', label: 'Hisobotlar', icon: BarChart3, drawerRoute: 'Reports', keywords: 'kunlik davr foyda excel z hisobot' },
+    { id: 'tarix', group: 'Hisobot', label: 'Tarix', icon: Clock, route: 'History', keywords: 'amallar faoliyat audit' },
+    { id: 'xodimlar', group: 'Boshqaruv', label: 'Xodimlar', icon: Users, route: 'Employees', keywords: 'jamoa kassir ruxsat orinbosar' },
+    { id: 'bildirishnomalar', group: 'Boshqaruv', label: 'Bildirishnomalar', icon: Bell, route: 'Notifications', keywords: 'xabar push' },
+    { id: 'sozlamalar', group: 'Boshqaruv', label: 'Sozlamalar', icon: Settings, drawerRoute: 'Settings', keywords: 'mavzu profil yangilanish amallar jurnali sinxron' },
   ];
 
   // The box finds sections by name or keyword in any spelling (Cyrillic, o‘/o, x/h) and, below
@@ -137,11 +145,13 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
 
         {/* Navigation Items */}
         <View style={styles.menuList}>
-          {filteredItems.map((item) => {
+          {filteredItems.map((item, index) => {
             const Icon = item.icon;
+            const heading = !searching && item.group && item.group !== filteredItems[index - 1]?.group ? item.group : '';
             return (
+              <React.Fragment key={item.id}>
+              {heading ? <Text style={[styles.groupLabel, { color: colors.textMuted }]}>{heading.toUpperCase()}</Text> : null}
               <TouchableOpacity accessibilityRole="button"
-                key={item.id}
                 onPress={() => handleNavigate(item)}
                 style={styles.menuItem}
               >
@@ -150,6 +160,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
                 </View>
                 <Text style={[styles.menuItemText, { color: colors.text }]}>{item.label}</Text>
               </TouchableOpacity>
+              </React.Fragment>
             );
           })}
           {places.length > 0 ? (
@@ -183,9 +194,6 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
 
       {/* Bottom Theme Selector (Ko'rinish: Tizim, Kunduz, Tun) */}
       <View style={[styles.themeFooter, { borderTopColor: colors.borderSubtle, paddingBottom: Math.max(spacing.md, insets.bottom) }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yuklab olish" onPress={() => { navigation.closeDrawer(); appNavigation.navigate('Downloads'); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-          <Download size={19} color={colors.text} /><Text style={{ color: colors.text, fontSize: typography.size.md, fontWeight: '600' }}>Yuklab olish</Text>
-        </TouchableOpacity>
         {canOpen('Support') ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Qo‘llab-quvvatlash" onPress={() => { navigation.closeDrawer(); appNavigation.navigate('Support'); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, marginBottom: 8 }}>
           <LifeBuoy size={19} color={colors.text} /><Text style={{ color: colors.text, fontSize: typography.size.md, fontWeight: '600' }}>Qo‘llab-quvvatlash</Text>
         </TouchableOpacity> : null}

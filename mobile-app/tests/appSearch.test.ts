@@ -30,7 +30,7 @@ describe('search inside the app', () => {
   });
 
   it('every place opens a real route and a real settings section', () => {
-    const routes = ['StoreSettings', 'NewProduct', 'Categories', 'CustomerImport', 'Cashbox', 'Inventory', 'SalesHistory', 'Employees', 'Stores', 'Support', 'Downloads', 'Settings', 'Notifications', 'Profile'];
+    const routes = ['StoreSettings', 'NewProduct', 'Categories', 'Cashbox', 'Inventory', 'SalesHistory', 'Employees', 'Stores', 'Support', 'Downloads', 'Settings', 'Sync', 'Notifications', 'Profile'];
     const seen = new Set<string>();
     for (const place of APP_PLACES) {
       expect(seen.has(place.id)).toBe(false);

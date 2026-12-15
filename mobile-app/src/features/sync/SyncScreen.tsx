@@ -64,8 +64,8 @@ function SyncBody() {
     finally { processing.current = false; setBusy(null); }
   };
   const current = state.scope === scope ? state : null;
-  return <Page insetBottom={false} title="Amallar va sinxronlash" onBack={() => navigation.goBack()}>
-    <Notice>Natijasi noma’lum amal yangi kalit bilan yaratilmaydi. Tekshirish asl kalit va asl ma’lumot bilan serverga qayta so‘rov yuboradi.</Notice>
+  return <Page insetBottom={false} title="Amallar jurnali" onBack={() => navigation.goBack()}>
+    <Notice>Bu yerda server javobi kelmagan amallar turadi. Tekshirish amalni ikki marta yozmaydi.</Notice>
     <Button title="Jurnalni yangilash" variant="secondary" onPress={() => refresh(value => value + 1)} disabled={Boolean(busy)} />
     {message ? <Notice>{message}</Notice> : null}
     {!current || current.loading ? <Loading /> : current.error ? <Retry error={current.error} retry={() => refresh(value => value + 1)} /> : <>

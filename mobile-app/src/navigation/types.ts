@@ -8,7 +8,6 @@ export type BottomTabParamList = {
 
 export type RootDrawerParamList = {
   MainTabs: { screen?: keyof BottomTabParamList } | undefined;
-  Documents: undefined;
   Inventory: undefined;
   Customers: undefined;
   Reports: undefined;

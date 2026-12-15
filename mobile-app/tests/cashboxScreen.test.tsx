@@ -45,6 +45,9 @@ describe('Cashbox screen actual API flow', () => {
   test('blank counted cash marks both fields red before any close command', async () => {
     const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
     await fireEvent.press(await screen.findByText('Smenani yopish'));
+    // No dollars expected: the USD field waits until the cashier says there are some.
+    expect(screen.queryByLabelText('Sanalgan naqd USD')).toBeNull();
+    await fireEvent.press(screen.getByText('Dollar naqd ham bor'));
     await fireEvent.press(screen.getByText('Smenani yopishni tasdiqlash'));
     expect(screen.getByLabelText('Sanalgan naqd UZS').props['aria-invalid']).toBe(true);
     expect(screen.getByLabelText('Sanalgan naqd USD').props['aria-invalid']).toBe(true);
@@ -52,6 +55,16 @@ describe('Cashbox screen actual API flow', () => {
     await fireEvent.changeText(screen.getByLabelText('Sanalgan naqd UZS'), '100,25');
     expect(screen.getByLabelText('Sanalgan naqd UZS').props['aria-invalid']).toBe(false);
     expect(screen.getByLabelText('Sanalgan naqd USD').props['aria-invalid']).toBe(true);
+  });
+  test('the difference shows while the cash is counted, and its reason is asked only then', async () => {
+    const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
+    await fireEvent.press(await screen.findByText('Smenani yopish'));
+    expect(screen.queryByLabelText('Farq sababi (ixtiyoriy)')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Sanalgan naqd UZS'), '100');
+    expect(screen.getByText(/^Farq: −0,25 so‘m \(kam\)\.$/)).toBeTruthy();
+    expect(screen.getByLabelText('Farq sababi (ixtiyoriy)')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Sanalgan naqd UZS'), '100.25');
+    expect(screen.getByText('Kassa to‘liq: farq yo‘q.')).toBeTruthy();
   });
   test('income sends exact original dialog, currency, source and current shift', async () => {
     const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
@@ -77,7 +90,9 @@ describe('Cashbox screen actual API flow', () => {
     await screen.findByText('Smena ochiq · #19');
     expect(screen.queryByText('Smenani yopish')).toBeNull();
     expect(screen.queryByText('Kassaga kirim')).toBeNull();
-    expect(screen.getByText(/^Naqd qaytarish:/)).toBeTruthy();
+    // Only the lines with money in them: the rest would be a list of zeros.
+    expect(screen.getByText(/^Boshlang‘ich naqd:/)).toBeTruthy();
+    expect(screen.queryByText(/^Naqd qaytarish:/)).toBeNull();
     expect(screen.queryByText(/Karta qaytarish|Bekor qilingan nasiya/)).toBeNull();
   });
   test('unknown write freezes the draft and keeps original payload for retry', async () => {
@@ -98,7 +113,6 @@ describe('Cashbox screen actual API flow', () => {
     const screen = await render(<ThemeProvider><CashboxScreen /></ThemeProvider>);
     await fireEvent.press(await screen.findByText('Smenani yopish'));
     await fireEvent.changeText(screen.getByLabelText('Sanalgan naqd UZS'), '100.25');
-    await fireEvent.changeText(screen.getByLabelText('Sanalgan naqd USD'), '0');
     // Retain the original press callback, as an already queued native event could.
     const onPress = mockPresses['Smenani yopishni tasdiqlash'];
     await act(async () => { await onPress(); });

@@ -4,6 +4,7 @@ import { parseMoney } from '../../domain/money';
 import type { CartItem } from '../cart/CartContext';
 import { cartPlanLines, isGiven, planCart, type DiscountRequest } from '../cart/discounts';
 import { parseVariant, type CatalogVariant } from '../catalog/model';
+import { cartCurrency } from '../cart/currency';
 /** What the till's discounts take off (F-03), as the receipt will show it; null when there are none. */
 export interface QuoteDiscount { totalBefore: number; lines: number; receipt: number; amount: number; }
 /** What the shop's promotions took off this cart (F-11), as the receipt will show it. */
@@ -22,12 +23,12 @@ export function buildRetailQuote(items: CartItem[], currentVariants: unknown[], 
   const settings = parseTaxSettings(receiptSettings);
   const variants = new Map<number, CatalogVariant>(currentVariants.map(raw => { const row = parseVariant(raw); return [row.id, row]; }));
   let total = 0n, net = 0n, tax = 0n;
-  const warnings: string[] = [], seen = new Set<number>();
+  const warnings: string[] = [], seen = new Set<number>(), currency = cartCurrency(items);
   for (const item of items) {
     const variant = variants.get(item.variantId);
     if (!variant || variant.product !== item.productId || seen.has(item.variantId)) throw Error(item.productName + ': tovarni katalogdan qayta tekshiring.');
     seen.add(item.variantId);
-    if (variant.currency !== 'UZS' || item.currency === 'USD') throw Error(item.productName + ': USD tovar POS savdosiga qo‘shilmaydi.');
+    if (variant.currency !== currency || (item.currency || 'UZS') !== currency) throw Error(item.productName + ': valyutasi o‘zgargan. Tovarni savatdan olib, qayta qo‘shing.');
     const required = quantityMilli(item.quantity), available = quantityMilli(variant.stock_quantity, true);
     if (required > available) throw Error(item.productName + ': qoldiq yetarli emas. Mavjud: ' + variant.stock_quantity + ', savatda: ' + item.quantity + '.');
     if (partner && parseMoney(variant.price_partner) <= 0) throw Error(item.productName + ': ulgurji narx belgilanmagan.');

@@ -123,7 +123,7 @@ describe('the cart (F-03)', () => {
     mockCart = shopCart({ items: [olma, asal], receiptDiscount: null });
     const screen = await render(<ThemeProvider><CartScreen /></ThemeProvider>);
     await fireEvent.press(screen.getByLabelText('Chek chegirmasi'));
-    await fireEvent.press(screen.getByLabelText('Chegirma turi: Summa (so‘m)'));
+    await fireEvent.press(screen.getByLabelText('Chegirma turi: Summa'));
     await fireEvent.changeText(screen.getByLabelText('Chegirma qiymati'), '80000');
     expect(plain(textOf(screen.getAllByRole('alert').at(-1)))).toBe('Chek uchun chegirma summadan kam bo‘lishi kerak (80 000 so‘m).');
     expect(screen.getByRole('button', { name: 'Chegirmani qo‘llash' }).props.accessibilityState.disabled).toBe(true);

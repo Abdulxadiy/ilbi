@@ -139,7 +139,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
         onDismiss={() => setToastMessage(null)}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         {loadError ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: 12 }}>{loadError}</Text> : null}
         {busy ? <Text style={{ color: colors.textSecondary }}>Hujjat tekshirilmoqda…</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>

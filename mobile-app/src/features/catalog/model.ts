@@ -31,7 +31,13 @@ export function variantToCart(value: CatalogVariant, partner = false): Omit<Cart
   const price = partner ? parseMoney(item.price_partner) || retailPrice : retailPrice;
   if (price <= 0) throw Error('Tovarga avval sotuv narxini belgilang.');
   return { variantId: item.id, productId: item.product, productName: item.product_name, variantName: item.name,
-    unit: item.unit, defaultPrice: retailPrice || price, barcode: item.barcode || undefined, imageUrl: item.image || undefined,
+    unit: item.unit, defaultPrice: retailPrice || price, barcode: item.barcode || undefined, imageUrl: catalogPhoto(item) || undefined,
     currency: item.currency, minimumPrice: parseMoney(item.price_min), partnerPrice: parseMoney(item.price_partner),
   };
+}
+
+/** A goods row's photo: its own, or the first one in the product's gallery. */
+export function catalogPhoto(item: Pick<CatalogVariant, 'image' | 'images'>): string | null {
+  const first = Array.isArray(item.images) ? item.images.find(url => typeof url === 'string' && url) : undefined;
+  return item.image || first || null;
 }

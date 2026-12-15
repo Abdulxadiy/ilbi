@@ -3,6 +3,15 @@ import { CatalogVariant, parseVariant } from './model';
 import { formError, type FieldErrors } from '../../api/validation';
 import { failureDetails } from '../../api/errors';
 export interface CatalogProduct { id: number; name: string; category: number; is_active: boolean; image: string | null; gallery_images: { id: number; image_url?: string; image?: string }[]; variants: CatalogVariant[]; }
+/** The product's photos for the screen: its gallery first, then an older single photo. */
+export function productPhotos(product: CatalogProduct | null): { key: string; id: number | null; uri: string }[] {
+  if (!product) return [];
+  const gallery = (Array.isArray(product.gallery_images) ? product.gallery_images : [])
+    .map(photo => ({ key: 'g' + photo.id, id: Number.isInteger(photo.id) ? photo.id : null, uri: String(photo.image_url || photo.image || '') }))
+    .filter(photo => photo.uri);
+  if (product.image && !gallery.some(photo => photo.uri === product.image)) gallery.unshift({ key: 'main', id: null, uri: product.image });
+  return gallery.slice(0, 4);
+}
 export function parseProduct(value: any): CatalogProduct {
   if (!value || !Number.isInteger(value.id) || value.id < 1 || typeof value.name !== 'string' || !Number.isInteger(value.category) || value.category < 1 || typeof value.is_active !== 'boolean' || !Array.isArray(value.variants)) throw Error('Mahsulot ma’lumotlari tasdiqlanmadi.');
   for (const variant of value.variants) { parseVariant(variant); if (variant.product !== value.id) throw Error('Variant boshqa mahsulotga tegishli.'); }

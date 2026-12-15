@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { FlatList, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { request, assertAuthScope, captureAuthScope } from '../../api/client';
@@ -28,6 +29,7 @@ import { rangeLabel, rangeParams, type DayRange, type RangeChoice } from '../../
 import { queryOf } from '../reports/excelFile';
 import { ExcelShareButton } from '../reports/ExcelShareButton';
 import { failureDetails } from '../../api/errors';
+import { shiftDifference } from './shiftClose';
 
 const statusPath = '/cashbox/shift/current/?compact=true';
 const titles: Record<CashboxKind, string> = { open: 'Smenani ochish', close: 'Smenani yopish', income: 'Kassaga kirim', expense: 'Kassadan xarajat' };
@@ -56,14 +58,26 @@ function CashboxBody() {
   const [message, setMessage] = useState('');
   const open = (kind: CashboxKind) => { if (shift.data) { setMessage(''); setDraft({ id: Crypto.randomUUID(), kind, shift: shift.data }); } };
   const reload = () => { void shift.reload(); void entries.reload(); void capability.reload(); };
+  // "Smenani yopish" / "Smenani ochish" on the home screen opens the form straight away.
+  // Each press sends a new `at`, so the same mounted screen answers it again.
+  const params = useLocalSearchParams<{ action?: string; at?: string }>(), handled = useRef('');
+  useEffect(() => {
+    if (!params.at || handled.current === params.at || !shift.data || capability.data !== true || !can('cashbox.manage_shift')) return;
+    handled.current = params.at;
+    const wanted = params.action === 'close' ? shift.data.open : params.action === 'open' ? !shift.data.open : false;
+    const kind = shift.data.open ? 'close' : 'open';
+    if (wanted) void Promise.resolve().then(() => open(kind));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shift.data, capability.data, params.action, params.at]);
+  const [closed, setClosed] = useState(false);
   return <Page title="Kassa va smena" onBack={navigation.goBack} scroll={false} insetBottom={false}>
-    <FlatList data={entries.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={shift.loading || entries.loading} onRefresh={reload}
+    <FlatList keyboardShouldPersistTaps="handled" data={entries.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={shift.loading || entries.loading} onRefresh={reload}
       ListHeaderComponent={<View style={{ gap: 12, paddingBottom: 12 }}>
         {!allowed && <Notice error>Kassani ko‘rish uchun vakolat berilmagan.</Notice>}
         {allowed && <ListState loading={shift.loading} error={shift.error} onRetry={shift.reload} />}
         {shift.data && <>
           <Text style={{ color: colors.text, fontSize: 21, fontWeight: '700' }}>{shift.data.open ? 'Smena ochiq · #' + shift.data.id : 'Smena yopiq'}</Text>
-          {shift.data.startedAt && <Notice>Boshlangan: {shift.data.startedAt}</Notice>}
+          {shift.data.startedAt ? <Notice>Boshlangan: {new Date(shift.data.startedAt).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</Notice> : null}
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>Kutilgan naqd: {formatAmount(shift.data.values.expected_cash_uzs)} UZS / {formatAmount(shift.data.values.expected_cash_usd)} USD</Text>
           {[
             ['opening_cash', 'Boshlang‘ich naqd'], ['total_sale_cash', 'Naqd savdo'], ['total_sale_card', 'Karta savdosi'],
@@ -72,15 +86,15 @@ function CashboxBody() {
             ['collected_debt_cash', 'Qarzdan naqd tushum'], ['refund_cash', 'Naqd qaytarish'],
             ['refund_card', 'Karta qaytarish'], ['voided_debt', 'Bekor qilingan nasiya'],
             ['total_extra_income', 'Qo‘shimcha kirim'], ['total_expenses', 'Xarajat'],
-          ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
+          ].filter(([field]) => shift.data!.values[field + '_uzs'] !== undefined && (Number(shift.data!.values[field + '_uzs']) !== 0 || Number(shift.data!.values[field + '_usd']) !== 0)).map(([field, label]) => <Notice key={field}>{label}: {formatAmount(shift.data!.values[field + '_uzs'])} UZS / {formatAmount(shift.data!.values[field + '_usd'])} USD</Notice>)}
           {capability.data === true ? <View style={{ gap: 8 }}>
             {can('cashbox.manage_shift') && <Button title={titles[shift.data.open ? 'close' : 'open']} onPress={() => open(shift.data!.open ? 'close' : 'open')} />}
             {shift.data.open && (['income', 'expense'] as const).map(kind => can(cashboxPermission(kind)) && <Button key={kind} title={titles[kind]} variant="secondary" onPress={() => open(kind)} />)}
-          </View> : <Notice>Server xavfsiz kassa amallarini tasdiqlamaguncha yozish tugmalari ochilmaydi.</Notice>}
+          </View> : null}
           {capability.error && <ListState error={capability.error} onRetry={capability.reload} />}
         </>}
         {message ? <Notice>{message}</Notice> : null}
-        <Button title="Z-hisobotlarni ochish" variant="secondary" onPress={() => navigation.navigate('Reports')} disabled={!allowed} />
+        <Button title={closed ? 'Yangi Z-hisobotni ochish' : 'Z-hisobotlar'} variant={closed ? 'primary' : 'secondary'} onPress={() => navigation.navigate('Reports')} disabled={!allowed} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Kirimlar" variant={tab === 'income' ? 'primary' : 'secondary'} onPress={() => setTab('income')} /><Button title="Xarajatlar" variant={tab === 'expenses' ? 'primary' : 'secondary'} onPress={() => setTab('expenses')} /></View>
         {allowed && <DateRangeFilter label="Yozuvlar sanasi" allowAll value={days.range} choice={days.choice} onChange={(range, choice) => setDays({ range, choice })} testID="cash-dates" />}
         {allowed && <Notice>{tab === 'income' ? 'Kirimlar' : 'Xarajatlar'}: {entries.count} ta · {rangeLabel(days.range)}</Notice>}
@@ -91,13 +105,17 @@ function CashboxBody() {
       renderItem={({ item }) => <View style={{ padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: 5 }}>
         <Text style={{ color: colors.text, fontWeight: '700' }}>{item.source || item.category}</Text><Text style={{ color: colors.text }}>{formatAmount(item.amount)} {item.currency}</Text><Notice>{item.date} · {item.recorded_by_name || '—'}</Notice>{item.note ? <Notice>{item.note}</Notice> : null}
       </View>} />
-    {draft && <CashboxForm key={draft.id} draft={draft} onDismiss={() => setDraft(null)} onComplete={() => { setDraft(null); setMessage('Kassa amali serverda tasdiqlandi. Ma’lumotlar serverdan yangilanmoqda.'); reload(); }} />}
+    {draft && <CashboxForm key={draft.id} draft={draft} onDismiss={() => setDraft(null)} onComplete={() => { const kind = draft.kind; setDraft(null); setClosed(kind === 'close'); setMessage(kind === 'close' ? 'Smena yopildi, Z-hisobot saqlandi.' : kind === 'open' ? 'Smena ochildi.' : 'Kassa yozuvi saqlandi.'); reload(); }} />}
   </Page>;
 }
 
 function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; kind: CashboxKind; shift: ShiftStatus }; onDismiss: () => void; onComplete: () => void }) {
   const { user, activeTenant } = useAuth(), navigation = useAppNavigation(), fields = useFormErrors();
-  const [live, setLive] = useState(draft.shift), [uzs, setUzs] = useState(draft.kind === 'open' ? draft.shift.values.suggested_opening_cash_uzs : ''), [usd, setUsd] = useState(draft.kind === 'open' ? draft.shift.values.suggested_opening_cash_usd : '');
+  const [live, setLive] = useState(draft.shift), [uzs, setUzs] = useState(draft.kind === 'open' ? draft.shift.values.suggested_opening_cash_uzs : '');
+  // No dollars expected in the drawer: nothing to count in USD unless the cashier asks for it.
+  const noDollars = draft.kind === 'close' && Number(draft.shift.values.expected_cash_usd) === 0;
+  const [usd, setUsd] = useState(draft.kind === 'open' ? draft.shift.values.suggested_opening_cash_usd : noDollars ? '0' : ''), [countUsd, setCountUsd] = useState(!noDollars);
+  const difference = draft.kind === 'close' ? shiftDifference(live.values, uzs, usd) : null;
   const [sum, setSum] = useState(''), [currency, setCurrency] = useState<'UZS' | 'USD'>('UZS'), [reason, setReason] = useState(''), [note, setNote] = useState('');
   // Cashbook dates use the same Asia/Tashkent business day as the backend.
   const [date, setDate] = useState(() => new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10));
@@ -155,21 +173,23 @@ function CashboxForm({ draft, onDismiss, onComplete }: { draft: { id: string; ki
   return <BottomSheet visible title={titles[draft.kind]} scrollable onClose={() => { if (!busy) onDismiss(); }}><View style={{ gap: 12 }}>
     {accepted ? <Notice>Amal serverda saqlandi. Quyidagi tugma faqat qurilmadagi tasdiqni saqlaydi.</Notice> : <>
       {(draft.kind === 'open' || draft.kind === 'close') ? <>
-        {draft.kind === 'close' && <Notice>Kutilgan naqd: {formatAmount(live.values.expected_cash_uzs)} UZS / {formatAmount(live.values.expected_cash_usd)} USD. Kassadagi pulni sanab kiriting.</Notice>}
-        {(fields.errors.expected_cash_uzs || fields.errors.expected_cash_usd) && <Notice error>{fields.errors.expected_cash_uzs || fields.errors.expected_cash_usd}</Notice>}
+        {draft.kind === 'close' && <Notice>Kassada bo‘lishi kerak: {formatAmount(live.values.expected_cash_uzs)} so‘m{noDollars ? '' : ` va ${formatAmount(live.values.expected_cash_usd)} $`}. Pulni sanab kiriting.</Notice>}
+        {Boolean(fields.errors.expected_cash_uzs || fields.errors.expected_cash_usd) && <Notice error>{fields.errors.expected_cash_uzs || fields.errors.expected_cash_usd}</Notice>}
         <Input label={draft.kind === 'open' ? 'Boshlang‘ich naqd UZS' : 'Sanalgan naqd UZS'} value={uzs} keyboardType="decimal-pad" editable={!disabled} error={fields.errors.actual_cash_uzs || fields.errors.opening_cash_uzs} onChangeText={value => { setUzs(value); fields.clear('actual_cash_uzs'); fields.clear('opening_cash_uzs'); }} />
-        <Input label={draft.kind === 'open' ? 'Boshlang‘ich naqd USD' : 'Sanalgan naqd USD'} value={usd} keyboardType="decimal-pad" editable={!disabled} error={fields.errors.actual_cash_usd || fields.errors.opening_cash_usd} onChangeText={value => { setUsd(value); fields.clear('actual_cash_usd'); fields.clear('opening_cash_usd'); }} />
+        {!countUsd && !disabled ? <Button title="Dollar naqd ham bor" variant="secondary" size="sm" onPress={() => { setUsd(''); setCountUsd(true); }} /> : null}
+        {countUsd && <Input label={draft.kind === 'open' ? 'Boshlang‘ich naqd USD' : 'Sanalgan naqd USD'} value={usd} keyboardType="decimal-pad" editable={!disabled} error={fields.errors.actual_cash_usd || fields.errors.opening_cash_usd} onChangeText={value => { setUsd(value); fields.clear('actual_cash_usd'); fields.clear('opening_cash_usd'); }} />}
+        {difference ? <Notice error={!difference.even}>{difference.text}</Notice> : null}
       </> : <>
         <Input label="Kassa summasi" value={sum} keyboardType="decimal-pad" editable={!disabled} error={fields.errors.amount} onChangeText={value => { setSum(value); fields.clear('amount'); }} />
         <View style={{ flexDirection: 'row', gap: 8 }}>{(['UZS', 'USD'] as const).map(code => <Button key={code} title={code} disabled={disabled} variant={currency === code ? 'primary' : 'secondary'} onPress={() => setCurrency(code)} />)}</View>
         <Input label="Kassa sanasi" placeholder="YYYY-MM-DD" value={date} maxLength={10} editable={!disabled} error={fields.errors.date} onChangeText={value => { setDate(value); fields.clear('date'); }} />
       </>}
-      {draft.kind !== 'open' && <Input label={draft.kind === 'close' ? 'Tafovut sababi (agar bo‘lsa)' : draft.kind === 'income' ? 'Kirim manbasi' : 'Xarajat turi'} value={reason} editable={!disabled} maxLength={draft.kind === 'close' ? 2000 : 255} error={fields.errors.reason || fields.errors.source || fields.errors.category || fields.errors.discrepancy_reason} onChangeText={value => { setReason(value); ['reason', 'source', 'category', 'discrepancy_reason'].forEach(fields.clear); }} />}
+      {draft.kind !== 'open' && (draft.kind !== 'close' || Boolean(difference && !difference.even) || Boolean(reason)) && <Input label={draft.kind === 'close' ? 'Farq sababi (ixtiyoriy)' : draft.kind === 'income' ? 'Kirim manbasi' : 'Xarajat turi'} value={reason} editable={!disabled} maxLength={draft.kind === 'close' ? 2000 : 255} error={fields.errors.reason || fields.errors.source || fields.errors.category || fields.errors.discrepancy_reason} onChangeText={value => { setReason(value); ['reason', 'source', 'category', 'discrepancy_reason'].forEach(fields.clear); }} />}
       {(draft.kind === 'income' || draft.kind === 'expense') && user && activeTenant && <CashboxCategories kind={draft.kind} user={user.id} tenant={activeTenant.id} value={reason} disabled={disabled} onSelect={value => { setReason(value); fields.clear('reason'); fields.clear('source'); fields.clear('category'); }} />}
       {draft.kind !== 'open' && <Input label="Kassa eslatmasi" value={note} editable={!disabled} maxLength={2000} error={fields.errors.note || fields.errors.staff_notes} onChangeText={value => { setNote(value); fields.clear('note'); fields.clear('staff_notes'); }} />}
     </>}
-    {locked && !accepted && <Notice>Amal yuborildi. Natija noma’lum bo‘lsa asl kalit va shu ma’lumotlar bilan tekshiriladi; yangi yozuv yaratilmaydi.</Notice>}
-    {error && <Notice error>{error}</Notice>}
+    {locked && !accepted && <Notice>Server javobi kelmadi. «Asl amalni tekshirish» natijani so‘raydi; amal ikki marta yozilmaydi.</Notice>}
+    {error ? <Notice error>{error}</Notice> : null}
     <Button title={accepted ? 'Mahalliy tasdiqni saqlash' : locked ? 'Asl amalni tekshirish' : titles[draft.kind] + 'ni tasdiqlash'} loading={busy} onPress={submit} />
     {locked && <Button title="Amallar jurnalini ochish" variant="secondary" disabled={busy} onPress={() => { onDismiss(); navigation.navigate('Sync'); }} />}
   </View></BottomSheet>;

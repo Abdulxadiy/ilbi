@@ -14,7 +14,9 @@ const money = (value: number) => value.toLocaleString('ru-RU', { maximumFraction
  * One discount being typed (F-03): a percent or an amount, what it takes off and what is left, or
  * the server's words when it cannot be given. The parent keys it by target, so it starts afresh.
  */
-export function DiscountSheet({ target, onClose, preview, onApply, onRemove }: {
+export function DiscountSheet({ target, onClose, preview, onApply, onRemove, sign = 'so‘m' }: {
+  /** "so‘m" or "$": the cart's currency. */
+  sign?: string;
   target: DiscountTarget | null;
   onClose: () => void;
   preview: (draft: DiscountRequest | null) => DiscountPreview;
@@ -45,7 +47,7 @@ export function DiscountSheet({ target, onClose, preview, onApply, onRemove }: {
           />
           {given && result.problem
             ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{result.problem}</Text>
-            : <Text style={{ color: colors.text }}>Chegirma: −{money(result.saved)} so‘m · Jami: <Text style={{ fontWeight: '700' }}>{money(result.total)} so‘m</Text></Text>}
+            : <Text style={{ color: colors.text }}>Chegirma: −{money(result.saved)} {sign} · Jami: <Text style={{ fontWeight: '700' }}>{money(result.total)} {sign}</Text></Text>}
           <Button title="Chegirmani qo‘llash" fullWidth disabled={!given || Boolean(result.problem)} onPress={() => onApply(draft)} />
           {target.current ? <Button title="Chegirmani olib tashlash" variant="secondary" fullWidth onPress={onRemove} /> : null}
         </View>

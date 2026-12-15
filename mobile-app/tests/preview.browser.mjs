@@ -92,7 +92,8 @@ try {
   await click('Murojaat yuborish');
   await waitFor(`${doc}.body.innerText.includes('Test initial support message') && ${doc}.querySelector('textarea[aria-label="Yordamga xabar"]')`, 'new consented support conversation');
   await click('Menyu', 'tab');
-  await click('Yuklab olish');
+  await click('Sozlamalar');
+  await click('Yangilanishlarni tekshirish');
   await waitFor(`${doc}.body.innerText.includes('O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.')`, 'mobile download entry defaults to updates without guessing an installed binary');
   assert.equal(await browser.evaluate(`${doc}.body.innerText.includes('Android uchun ILBI')`), false);
   await click('Barcha ilovalarni ko‘rish');
@@ -220,7 +221,7 @@ try {
   await click('Bosh sahifa');
   await waitFor(`${doc}.body.innerText.includes('Bugungi holat')`, 'home from drawer');
 
-  for (const [label, path] of [['Hujjatlar', '/documents'], ['Ombor', '/inventory'], ['Mijozlar', '/customers'], ['Hisobotlar', '/reports'], ['Sozlamalar', '/settings']]) {
+  for (const [label, path] of [['Inventarizatsiya', '/stocktake'], ['Ombor', '/inventory'], ['Mijozlar', '/customers'], ['Hisobotlar', '/reports'], ['Sozlamalar', '/settings']]) {
     await click('Menyu', 'tab');
     await waitFor(`${doc}.body.innerText.includes('Bosh sahifa')`, 'sidebar for ' + label);
     await click(label);

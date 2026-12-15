@@ -74,7 +74,7 @@ export function B2BActionSheet({ sale, kind, onClose, onDone }: { sale: B2BSale;
       {error ? <Notice error>{error}</Notice> : null}
       <Button title={accepted ? 'Mahalliy tasdiqni saqlash' : pending ? 'Asl B2B natijasini tekshirish' : 'Amalni tasdiqlash'} loading={busy} onPress={submit} />
       <Button title="Yopish" variant="ghost" disabled={busy} onPress={onClose} />
-      {error && <Button title="Amallar jurnalini ochish" variant="secondary" disabled={busy} onPress={() => { onClose(); navigation.navigate('Sync'); }} />}
+      {Boolean(error) && <Button title="Amallar jurnalini ochish" variant="secondary" disabled={busy} onPress={() => { onClose(); navigation.navigate('Sync'); }} />}
     </View>
   </BottomSheet>;
 }

@@ -59,24 +59,25 @@ describe('Product and variant management', () => {
     expect(screen.queryByText('Mahsulotni saqlash')).toBeNull();
     expect(screen.queryByText('Yangi variant')).toBeNull();
     expect(screen.queryByText('Mahsulotni arxivlash')).toBeNull();
-    await fireEvent.press(screen.getByText('Mahsulot rasmini yuklash'));
+    expect(screen.queryByText('Galereyadan')).toBeNull();
+    expect(screen.queryByText('Kamera')).toBeNull();
     expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
   });
-  test('replacing the main image uses multipart product PATCH, leaving prices and the gallery untouched', async () => {
+  test('a new photo goes into the product gallery as multipart, leaving the product and prices untouched', async () => {
     jest.mocked(request).mockResolvedValue(product);
     jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValue({ granted: true } as any);
     const append = jest.spyOn(FormData.prototype, 'append');
     jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///product.jpg', width: 64, height: 64, mimeType: 'image/jpeg' }] });
     const screen = await show(product.id);
-    await fireEvent.press(await screen.findByText('Mahsulot rasmini yuklash'));
-    const writes = jest.mocked(request).mock.calls.filter(([, options]) => options?.method === 'PATCH');
+    await fireEvent.press(await screen.findByText('Galereyadan'));
+    const writes = jest.mocked(request).mock.calls.filter(([, options]) => options?.method && options.method !== 'GET');
     expect(writes).toHaveLength(1);
-    expect(writes[0][0]).toBe(`/catalog/products/${product.id}/`);
+    expect(writes[0][0]).toBe(`/catalog/products/${product.id}/images/`);
+    expect(writes[0][1]!.method).toBe('POST');
     expect(writes[0][1]!.body).toBeInstanceOf(FormData);
     expect(append).toHaveBeenCalledWith('image', expect.objectContaining({ bytes: expect.any(Function), name: 'image.jpg', type: 'image/jpeg' }));
     append.mockRestore();
-    expect(await screen.findByText('Rasm yuklandi.')).toBeTruthy();
-    expect(jest.mocked(request).mock.calls.some(([path]) => path.endsWith('/images/'))).toBe(false);
+    expect(await screen.findByText('Rasm qo‘shildi.')).toBeTruthy();
   });
   test('a failed guarded deletion preserves the product and displays the server reason', async () => {
     jest.mocked(request).mockImplementation(async (_path, options) => { if (options?.method === 'DELETE') throw Error('Harakat tarixi bor.'); return product; });

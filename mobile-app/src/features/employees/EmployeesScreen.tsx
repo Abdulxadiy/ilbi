@@ -168,7 +168,7 @@ function EmployeesBody({ tenantId }: { tenantId: number }) {
       {message ? <Notice>{message}</Notice> : null}
       {reviewRequired && <><Notice error>Oldingi amal natijasi noma’lum. Yangi amal oldidan ro‘yxatni yangilab tekshiring.</Notice>{action.error ? <Notice error>{action.error}</Notice> : null}<Button title="Natijani tekshirish uchun yangilash" variant="secondary" loading={action.busy} onPress={review} /></>}
     </View>
-    <FlatList data={list.rows} keyExtractor={row => String(row.id)} refreshing={list.loading} onRefresh={refresh} contentContainerStyle={{ padding: 16, gap: 12 }}
+    <FlatList keyboardShouldPersistTaps="handled" data={list.rows} keyExtractor={row => String(row.id)} refreshing={list.loading} onRefresh={refresh} contentContainerStyle={{ padding: 16, gap: 12 }}
       ListEmptyComponent={<ListState loading={list.loading} error={list.error} empty onRetry={list.retry} emptyLabel="Xodim topilmadi." />}
       ListFooterComponent={<>{list.rows.length > 0 && list.error && <ListState error={list.error} onRetry={list.retry} />}{list.hasMore && <Button title="Yana xodimlar" variant="secondary" loading={list.loadingMore} onPress={list.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>

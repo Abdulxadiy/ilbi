@@ -56,7 +56,7 @@ function B2BBody() {
       {message ? <Notice>{message}</Notice> : null}
       {!allowed && <Notice error>B2B savdolar uchun vakolat berilmagan.</Notice>}
     </View>
-    <FlatList data={list.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={list.loading} onRefresh={list.reload}
+    <FlatList keyboardShouldPersistTaps="handled" data={list.rows} keyExtractor={row => String(row.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={list.loading} onRefresh={list.reload}
       ListEmptyComponent={<ListState loading={list.loading} error={list.error} empty onRetry={list.retry} emptyLabel="B2B hujjatlari topilmadi." />}
       ListFooterComponent={<>{list.rows.length > 0 && list.error && <ListState error={list.error} onRetry={list.retry} />}{list.hasMore && <Button title="Yana hujjatlar" variant="secondary" loading={list.loadingMore} onPress={list.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, gap: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14 }}>
@@ -72,7 +72,7 @@ function B2BBody() {
           <Text style={{ color: colors.text, fontWeight: '700' }}>#{sale.receipt_number} · {b2bStatus(sale.status)}</Text>
           <Notice>{detail.data?.direction === 'incoming' ? sale.source_tenant_name : sale.b2b_target_tenant_name} · {activeTenant?.name}</Notice>
           <Notice>Jami: {formatAmount(sale.total_amount)} {sale.currency} · Qaytarilgan: {formatAmount(sale.refunded_amount)} {sale.currency}</Notice>
-          {sale.b2b_expires_at && <Notice>Qabul muddati: {new Date(sale.b2b_expires_at).toLocaleString('uz-UZ')}</Notice>}
+          {sale.b2b_expires_at ? <Notice>Qabul muddati: {new Date(sale.b2b_expires_at).toLocaleString('uz-UZ')}</Notice> : null}
           {sale.items.map(line => <View key={line.id} style={{ gap: 5, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 10 }}>
             <Text style={{ color: colors.text, fontWeight: '700' }}>{line.product_name} · {line.product_variant_name}</Text>
             <Notice>Jo‘natilgan: {formatQuantity(line.quantity)} {line.unit} · Narx: {formatAmount(line.unit_price)} {sale.currency}</Notice>

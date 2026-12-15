@@ -1,12 +1,13 @@
 import { BarcodeScanner } from '../scanner/BarcodeScanner';
 import { ProductMark } from '../../components/ui/ProductMark';
+import { catalogPhoto } from './model';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useFeedback } from '../../hooks/useFeedback';
 import { useDebounced, usePagedResource } from '../../hooks/usePagedResource';
 import { ListState } from '../../components/ui/ListState';
 import { usePermissions } from '../auth/usePermissions';
 import React, { useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
 import { Archive, Barcode, FolderTree, Plus, Scan, Search, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -42,7 +43,6 @@ export const CatalogScreen: React.FC = () => {
   const handleAddToCart = (product: CatalogVariant) => {
     if (archived || product.is_active === false) return;
     if (!can('sales.add_sale')) { setToastMessage('Savdo uchun vakolat berilmagan.'); return; }
-    if (product.currency !== 'UZS') { setToastMessage('USD tovar POS savdosiga qo‘shilmaydi.'); return; }
     if (!ready) { setToastMessage('Savat yuklanishini kuting yoki qoralamani qayta tiklang.'); return; }
     // A scale's code carries the weight (F-07): it goes into the cart as the quantity.
     const weight = scaleQuantityOf(product);
@@ -90,7 +90,7 @@ export const CatalogScreen: React.FC = () => {
         </View>
 
         {/* Action & Filter Chips */}
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsContainer}
@@ -194,7 +194,7 @@ export const CatalogScreen: React.FC = () => {
 
       {(scanning || params.scan === '1') ? <BarcodeScanner onClose={closeScanner} onCode={code => { setSearch(code); setExactBarcode(true); setArchived(false); router.setParams({ categoryId: '', categoryName: '' }); }} /> : null}
       {/* Products List */}
-      <FlatList
+      <FlatList keyboardShouldPersistTaps="handled"
         data={catalog.rows}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
@@ -213,7 +213,9 @@ export const CatalogScreen: React.FC = () => {
               },
             ]}
           >
-            <ProductMark name={item.product_name} style={styles.thumbBox} />
+            {catalogPhoto(item)
+              ? <Image source={{ uri: catalogPhoto(item)! }} style={styles.thumbBox} accessibilityIgnoresInvertColors />
+              : <ProductMark name={item.product_name} style={styles.thumbBox} />}
 
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': batafsil'} onPress={() => navigation.navigate('Product', { id: String(item.product) })} style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>{item.product_name}</Text>
@@ -225,19 +227,19 @@ export const CatalogScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button"
-              disabled={archived || item.is_active === false || !ready || !can('sales.add_sale') || item.currency !== 'UZS'}
+              disabled={archived || item.is_active === false || !ready || !can('sales.add_sale')}
               accessibilityLabel={item.product_name + ': savatga qo‘shish'}
               onPress={() => handleAddToCart(item)}
               style={[
                 styles.addBtn,
                 {
-                  backgroundColor: (archived || item.is_active === false || !ready || !can('sales.add_sale') || item.currency !== 'UZS')
+                  backgroundColor: (archived || item.is_active === false || !ready || !can('sales.add_sale'))
                     ? colors.border
                     : colors.primaryAction,
                 },
               ]}
             >
-              <Plus size={18} color={(archived || item.is_active === false || !ready || !can('sales.add_sale') || item.currency !== 'UZS') ? colors.textMuted : colors.primaryActionText} />
+              <Plus size={18} color={(archived || item.is_active === false || !ready || !can('sales.add_sale')) ? colors.textMuted : colors.primaryActionText} />
             </TouchableOpacity>
           </View>
         )}

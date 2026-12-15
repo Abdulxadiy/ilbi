@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Archive, Box, Camera, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Archive, Box, Camera, Image as ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
-import { pickImageUpload } from '../../api/imageUpload';
+import { pickImageUpload, type ImageSource } from '../../api/imageUpload';
 import { formError, type FieldErrors } from '../../api/validation';
 import { getServerScope } from '../../api/environment';
 import { ApiPicker, PickValue } from '../../components/ui/ApiPicker';
@@ -17,7 +17,7 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
 import { usePermissions } from '../auth/usePermissions';
-import { CatalogProduct, parseProduct, VariantDraft, variantDraft, variantPayload } from './editorModel';
+import { CatalogProduct, parseProduct, productPhotos, VariantDraft, variantDraft, variantPayload } from './editorModel';
 import { CatalogVariant } from './model';
 import { failureDetails } from '../../api/errors';
 
@@ -29,7 +29,7 @@ function VariantFields({ value, onChange, disabled = false, errors = {}, clearFi
     {input('price_recommended', 'Tavsiya sotuv narxi', true)}
     {input('price_partner', 'Ulgurji sotuv narxi', true)}
     {input('price_min', 'Minimal narx (tavsiya)', true)}
-    <Notice>Bu katalog narxlari keyingi savdolarda ishlatiladi. Savatdagi kelishilgan narx va eski chek o‘zgarmaydi. Minimal narx tavsiya, savdoni taqiqlovchi chegara emas.</Notice>
+    <Notice>Yangi narx keyingi savdolardan ishlaydi; eski cheklar o‘zgarmaydi. Minimal narx faqat tavsiya.</Notice>
     {input('code', 'Mahsulot kodi')}{input('barcode', 'Shtrix-kod')}
     <Notice>SKU server tomonidan yaratiladi. Mahsulot kodi narx o‘zgarganda avtomatik o‘zgarmaydi.</Notice>
     {input('mxik', 'MXIK (ixtiyoriy)', false, 17)}{input('package_code', 'Qadoq kodi (ixtiyoriy)', false, 20)}
@@ -60,6 +60,9 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
   const [variantForm, setVariantForm] = useState<{ variant: CatalogVariant | null } | null>(null);
   const [confirm, setConfirm] = useState<Lifecycle | null>(null), [saved, setSaved] = useState('');
   const action = useApiAction(product ? 'catalog.change_product' : 'catalog.add_product'), lifecycle = useApiAction('catalog.archive_product');
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const imageLock = useRef(false);
   const save = async () => {
     setSaved('');
     const result = await action.run(() => {
@@ -77,34 +80,57 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
       }
       return request(product ? `/catalog/products/${product.id}/` : '/catalog/products/', { method: product ? 'PATCH' : 'POST', body: JSON.stringify(fields) });
     });
-    if (result !== undefined) { setSaved('Mahsulot saqlandi.'); onSaved(); }
+    if (result === undefined) return;
+    if (!product && pendingPhoto && Number.isInteger(result?.id)) {
+      try { await uploadPhoto(result.id, pendingPhoto, captureAuthScope(user?.id, activeTenant?.id)); }
+      catch (err) { setImageError('Mahsulot saqlandi, rasm yuklanmadi: ' + (failureDetails(err).message || 'qayta urinib ko‘ring.')); return; }
+    }
+    setPendingPhoto(null); setSaved('Mahsulot saqlandi.'); onSaved();
   };
-  const [imageUploading, setImageUploading] = useState(false);
-  const [imageError, setImageError] = useState('');
-  const imageLock = useRef(false);
 
-  const pickProductImage = async () => {
-    if (!product || !editable || action.busy || lifecycle.busy || imageLock.current) return;
+  // Photos live in the product's gallery (up to 3), the same one the web platform shows.
+  const photos = productPhotos(product);
+  const [pendingPhoto, setPendingPhoto] = useState<FormData | null>(null);
+  const uploadPhoto = async (productId: number, formData: FormData, scope: ReturnType<typeof captureAuthScope>) => {
+    assertAuthScope(scope);
+    requirePermission('catalog.change_product');
+    await request(`/catalog/products/${productId}/images/`, { method: 'POST', body: formData });
+    assertAuthScope(scope);
+  };
+  const pickProductImage = async (source: ImageSource) => {
+    if (!editable || action.busy || lifecycle.busy || imageLock.current) return;
     imageLock.current = true;
     setImageUploading(true);
     setImageError('');
     const scope = captureAuthScope(user?.id, activeTenant?.id);
     try {
       assertAuthScope(scope);
-      requirePermission('catalog.change_product');
-      const formData = await pickImageUpload('image', () => assertAuthScope(scope));
+      if (product) requirePermission('catalog.change_product');
+      const formData = await pickImageUpload('image', () => assertAuthScope(scope), source);
       if (!formData) return;
-      assertAuthScope(scope);
-      requirePermission('catalog.change_product');
-      await request(`/catalog/products/${product.id}/`, {
-        method: 'PATCH',
-        body: formData,
-      });
-      assertAuthScope(scope);
-      setSaved('Rasm yuklandi.');
+      if (!product) { setPendingPhoto(formData); return; }
+      await uploadPhoto(product.id, formData, scope);
+      setSaved('Rasm qo‘shildi.');
       onSaved();
     } catch (err) {
       setImageError(failureDetails(err).message || 'Rasmni yuklab bo‘lmadi.');
+    } finally {
+      imageLock.current = false;
+      setImageUploading(false);
+    }
+  };
+  const removePhoto = async (imageId: number) => {
+    if (!product || imageLock.current) return;
+    imageLock.current = true;
+    setImageUploading(true);
+    setImageError('');
+    try {
+      requirePermission('catalog.change_product');
+      await request(`/catalog/products/${product.id}/images/${imageId}/`, { method: 'DELETE' });
+      setSaved('Rasm o‘chirildi.');
+      onSaved();
+    } catch (err) {
+      setImageError(failureDetails(err).message || 'Rasmni o‘chirib bo‘lmadi.');
     } finally {
       imageLock.current = false;
       setImageUploading(false);
@@ -119,54 +145,27 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
   const ask = (type: 'products' | 'variants', id: number, verb: 'archive' | 'unarchive' | 'delete', title: string) => { if (imageLock.current) return; setConfirm({ endpoint: `/catalog/${type}/${id}/` + (verb === 'delete' ? '' : verb + '/'), method: verb === 'delete' ? 'DELETE' : 'POST', label: verb === 'delete' ? 'O‘chirishni tasdiqlash' : verb === 'archive' ? 'Arxivlashni tasdiqlash' : 'Tiklashni tasdiqlash', description: '“' + title + '” ' + (verb === 'delete' ? 'o‘chirilsinmi? Harakat tarixi bor mahsulot arxivlanadi va tarixi saqlanadi. Tarixi yo‘q mahsulot butunlay o‘chiriladi.' : verb === 'archive' ? 'arxivlansinmi? POS ro‘yxatidan yashiriladi. Tarix saqlanadi.' : 'tiklansinmi? Mahsulot tiklansa barcha variantlari ham tiklanadi.') }); };
 
   return <>
-    {/* Product Image Section */}
-    {product ? (
+    {/* Product photos: the gallery shared with the web platform, up to 3 */}
+    {product || editable ? (
       <View style={[prodStyles.imageCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {product.image ? (
-          <View style={prodStyles.imageRow}>
-            <Image
-              source={{ uri: product.image }}
-              style={prodStyles.productImage}
-              accessibilityLabel={product.name + ' rasmi'}
-            />
-            <View style={prodStyles.imageInfoCol}>
-              <Text style={[prodStyles.imageTitle, { color: colors.text }]}>Mahsulot rasmi</Text>
-              <Text style={[prodStyles.imageSubtext, { color: colors.textSecondary }]}>
-                Asosiy vizual ko‘rinish
-              </Text>
-              {editable ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  disabled={imageUploading || action.busy || lifecycle.busy}
-                  onPress={pickProductImage}
-                  style={[prodStyles.changeImageBtn, { backgroundColor: colors.surfaceSecondary }]}
-                >
-                  <Camera size={14} color={colors.text} />
-                  <Text style={[prodStyles.changeImageText, { color: colors.text }]}>
-                    {imageUploading ? 'Yuklanmoqda...' : 'O‘zgartirish'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </View>
-        ) : (
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={!editable || imageUploading || action.busy || lifecycle.busy}
-            onPress={pickProductImage}
-            style={prodStyles.uploadPlaceholder}
-          >
-            <View style={[prodStyles.uploadIconWrap, { backgroundColor: colors.surfaceSecondary }]}>
-              <Camera size={24} color={colors.textSecondary} />
-            </View>
-            <Text style={[prodStyles.uploadTitle, { color: colors.text }]}>
-              {imageUploading ? 'Rasm yuklanmoqda...' : 'Mahsulot rasmini yuklash'}
-            </Text>
-            <Text style={[prodStyles.uploadHint, { color: colors.textMuted }]}>
-              Galereyadan rasm tanlash uchun bosing
-            </Text>
+        <Text style={[prodStyles.imageTitle, { color: colors.text }]}>Mahsulot rasmlari ({product ? photos.length : pendingPhoto ? 1 : 0}/3)</Text>
+        {photos.length ? <View style={prodStyles.photoRow}>{photos.map(photo => <View key={photo.key} style={prodStyles.photoCell}>
+          <Image source={{ uri: photo.uri }} style={prodStyles.productImage} accessibilityLabel={(product?.name || 'Mahsulot') + ' rasmi'} />
+          {editable && photo.id ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Rasmni o‘chirish" disabled={imageUploading} onPress={() => { void removePhoto(photo.id!); }} style={[prodStyles.photoRemove, { backgroundColor: colors.surface }]}>
+            <Trash2 size={14} color={colors.danger} />
+          </TouchableOpacity> : null}
+        </View>)}</View> : null}
+        {!product && pendingPhoto ? <Notice>Rasm tanlandi: mahsulot saqlanganda yuklanadi.</Notice> : null}
+        {editable && (product ? photos.filter(photo => photo.id).length < 3 : !pendingPhoto) ? <View style={prodStyles.photoActions}>
+          <TouchableOpacity accessibilityRole="button" disabled={imageUploading || action.busy || lifecycle.busy} onPress={() => { void pickProductImage('camera'); }} style={[prodStyles.changeImageBtn, { backgroundColor: colors.surfaceSecondary }]}>
+            <Camera size={14} color={colors.text} />
+            <Text style={[prodStyles.changeImageText, { color: colors.text }]}>{imageUploading ? 'Yuklanmoqda...' : 'Kamera'}</Text>
           </TouchableOpacity>
-        )}
+          <TouchableOpacity accessibilityRole="button" disabled={imageUploading || action.busy || lifecycle.busy} onPress={() => { void pickProductImage('library'); }} style={[prodStyles.changeImageBtn, { backgroundColor: colors.surfaceSecondary }]}>
+            <ImageIcon size={14} color={colors.text} />
+            <Text style={[prodStyles.changeImageText, { color: colors.text }]}>Galereyadan</Text>
+          </TouchableOpacity>
+        </View> : null}
         {imageError ? <Notice error>{imageError}</Notice> : null}
       </View>
     ) : null}
@@ -333,6 +332,26 @@ const prodStyles = StyleSheet.create({
     borderWidth: 1,
     padding: 14,
     marginBottom: 12,
+  },
+  photoRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  photoCell: {
+    position: 'relative',
+  },
+  photoRemove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    borderRadius: 12,
+    padding: 5,
+  },
+  photoActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
   },
   imageRow: {
     flexDirection: 'row',

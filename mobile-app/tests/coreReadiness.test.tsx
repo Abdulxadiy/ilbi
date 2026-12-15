@@ -5,7 +5,6 @@ import { ReportsScreen } from '../src/features/reports/ReportsScreen';
 import { ProfileScreen } from '../src/features/profile/ProfileScreen';
 import { CustomersScreen } from '../src/features/customers/CustomersScreen';
 import { InventoryScreen } from '../src/features/inventory/InventoryScreen';
-import { DocumentsScreen } from '../src/features/documents/DocumentsScreen';
 import { HistoryScreen } from '../src/features/history/HistoryScreen';
 import { request } from '../src/api/client';
 import { ApiError } from '../src/api/errors';
@@ -133,14 +132,6 @@ describe('Real core API screen contracts', () => {
     expect(await screen.findByText('Live rice')).toBeTruthy();
     expect(screen.getByText('2,75 kg')).toBeTruthy();
     expect(screen.queryByText(/Tannarx:/)).toBeNull();
-  });
-  test('documents preserve USD currency and route the real saved sale to sharing', async () => {
-    const sale = { id: 9, receipt_number: 'R9', total_amount: '99.25', currency: 'USD', payment_type: 'card', items: [] };
-    jest.mocked(request).mockResolvedValue({ results: [sale], count: 1, next: null });
-    const screen = await render(<ThemeProvider><DocumentsScreen /></ThemeProvider>);
-    expect(await screen.findByText('99,25 USD')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Ulashish'));
-    expect(mockNavigate).toHaveBeenCalledWith('ShareSheet', { sale: expect.objectContaining({ id: 9, currency: 'USD' }) });
   });
   test('an old analytics result cannot appear after changing store', async () => {
     let finish!: (value: any) => void;

@@ -146,7 +146,7 @@ function SupportBody({ session, tabbed, onBack }: { session: SupportSession; tab
         </View>
         {contactError ? <Notice error>{contactError}</Notice> : null}
       </View>
-      <FlatList data={conversations.rows} keyExtractor={item => item.id} contentContainerStyle={{ padding: 16, gap: 10 }} refreshing={conversations.loading} onRefresh={conversations.reload} onEndReached={() => { void conversations.loadMore(); }}
+      <FlatList keyboardShouldPersistTaps="handled" data={conversations.rows} keyExtractor={item => item.id} contentContainerStyle={{ padding: 16, gap: 10 }} refreshing={conversations.loading} onRefresh={conversations.reload} onEndReached={() => { void conversations.loadMore(); }}
         ListEmptyComponent={<ListState loading={conversations.loading} error={conversations.error} empty emptyLabel="Hozircha murojaat yo‘q" onRetry={conversations.retry} />}
         ListFooterComponent={conversations.rows.length ? <><ListState loading={conversations.loadingMore} error={conversations.error} onRetry={conversations.retry} />{conversations.hasMore ? <Button title="Yana murojaatlar" onPress={() => { void conversations.loadMore(); }} /> : null}</> : undefined}
         renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.subject + ': yozishmalarni ochish'} onPress={() => setSelected(item.id)} style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 8 }}>

@@ -1,9 +1,10 @@
 import { hasPermission } from '../auth/permissions';
 import { usePermissions } from '../auth/usePermissions';
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Clock, FileText, Package, Plus, Receipt } from 'lucide-react-native';
+import { Archive, Clock, Package, Plus, Receipt } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../auth/AuthContext';
@@ -13,6 +14,9 @@ import { request } from '../../api/client';
 import { useScopedQuery } from '../../hooks/useScopedQuery';
 import { formatAmount, positiveId, requiredDecimal } from '../reports/model';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { ShiftCard } from '../cashbox/ShiftCard';
+import { parseShift } from '../cashbox/model';
+import { PendingOperationsCard } from '../sync/PendingOperationsCard';
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -25,11 +29,16 @@ export const HomeScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false), [loadError, setLoadError] = useState('');
   const dashboard = useScopedQuery(canDashboard ? '/analytics/dashboard/?period=today' : null, homeDashboard);
   const sales = useScopedQuery(canSales ? '/sales/?page=1&page_size=5' : null, homeSales);
+  const canShift = hasPermission(user, activeTenant, 'cashbox.view_cashbox') && canOpen('Cashbox');
+  const shift = useScopedQuery(canShift ? '/cashbox/shift/current/?compact=true' : null, parseShift);
+  // Back on the home screen after closing or opening the shift: show its new state.
+  const firstFocus = useRef(true), reloadShift = shift.reload;
+  useFocusEffect(useCallback(() => { if (firstFocus.current) { firstFocus.current = false; return; } void reloadShift(); }, [reloadShift]));
   const metrics = dashboard.data || { todaySales: '—', salesCount: '—', debtSum: '—' };
   const recentSales = sales.data || [];
   const onRefresh = async () => {
     setRefreshing(true); setLoadError('');
-    await Promise.all([dashboard.reload(), sales.reload()]);
+    await Promise.all([dashboard.reload(), sales.reload(), shift.reload()]);
     setRefreshing(false);
   };
 
@@ -103,6 +112,9 @@ export const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
 
+        <PendingOperationsCard />
+        {shift.data ? <ShiftCard shift={shift.data} /> : null}
+
         {/* Main actions: the sale first and biggest, the rest beside it. */}
         <View style={styles.actionsGrid}>
           {canOpen('Savdo') && (
@@ -120,8 +132,8 @@ export const HomeScreen: React.FC = () => {
           {canOpen('Qarz') && (
             <ActionTile label="Qarz" hint="Nasiya va to‘lovlar" icon={<Clock size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Qarz')} />
           )}
-          {canOpen('Documents') && (
-            <ActionTile label="Hujjatlar" hint="Cheklar va fakturalar" icon={<FileText size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Documents')} />
+          {canOpen('Inventory') && (
+            <ActionTile label="Ombor" hint="Qoldiq, kirim, o‘tkazma" icon={<Archive size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Inventory')} />
           )}
         </View>
 

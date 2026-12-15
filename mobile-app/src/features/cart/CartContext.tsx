@@ -9,6 +9,7 @@ import { failureDetails } from '../../api/errors';
 import * as Crypto from 'expo-crypto';
 import { cartAlertItems, parseWatch, queueCartAlert, sendCartAlerts, watchCart, type CartAlertItem, type CartAlertReason, type WatchLine } from './cartAlert';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
+import { mixedCurrencyProblem } from './currency';
 
 export interface CartItem {
   variantId: number;
@@ -204,7 +205,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     mutate(previous => ({ ...previous, items: previous.items.filter(i => i.variantId !== variantId) }));
   };
   const addItem: CartContextType['addItem'] = item => {
-    if (item.currency === 'USD') throw Error('USD tovar POS savdosiga qo‘shilmaydi.');
+    const mixed = mixedCurrencyProblem(items, item.currency);
+    if (mixed) throw Error(mixed);
     const quantity = parseQuantity(item.quantity ?? 1), unitPrice = item.unitPrice ?? (state.partner ? item.partnerPrice : item.defaultPrice) ?? 0;
     if (state.partner && !item.partnerPrice) throw Error('Tovarga ulgurji narx belgilanmagan.');
     if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) return;

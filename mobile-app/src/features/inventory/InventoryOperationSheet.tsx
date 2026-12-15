@@ -5,7 +5,7 @@ import { getFinancialIntent } from '../../api/financialIdentity';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { ApiPicker, type PickValue } from '../../components/ui/ApiPicker';
+import { ApiPicker, pickLabel, type PickValue } from '../../components/ui/ApiPicker';
 import { ChoiceField } from '../../components/ui/ChoiceField';
 import { Notice } from '../../components/ui/Page';
 import { useFormErrors } from '../../hooks/useFormErrors';
@@ -128,16 +128,16 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
   const field = (label: string, name: string, keyboardType: 'default' | 'decimal-pad' = 'default') => <Input key={name} label={label} value={String(body[name] ?? '')} editable={!locked} keyboardType={keyboardType} error={form.errors[name]} onChangeText={value => edit({ [name]: value }, name)} />;
   const product = (row: any, index?: number) => {
     const name = kind === 'dispatch' ? 'source_variant_id' : 'product_variant_id', prefix = index == null ? '' : `items.${index}.`;
-    return <ApiPicker label={index == null ? 'Tovar varianti' : `Tovar ${index + 1}`} endpoint="/catalog/variants/" disabled={locked} value={row[name] ? { id: row[name], name: row.name || '#' + row[name] } as PickValue : null} error={form.errors[prefix + name]} onChange={value => index == null ? edit({ [name]: value?.id || null, batch_id: null, name: value?.product_name ? value.product_name + ' · ' + value.name : value?.name || '' }, name) : editRow(index, { [name]: value?.id || null, name: value?.product_name ? value.product_name + ' · ' + value.name : value?.name || '' }, name)} />;
+    return <ApiPicker label={index == null ? 'Tovar varianti' : `Tovar ${index + 1}`} endpoint="/catalog/variants/" disabled={locked} value={row[name] ? { id: row[name], name: row.name || '#' + row[name] } as PickValue : null} error={form.errors[prefix + name]} onChange={value => index == null ? edit({ [name]: value?.id || null, batch_id: null, name: value ? pickLabel(value).title : '' }, name) : editRow(index, { [name]: value?.id || null, name: value ? pickLabel(value).title : '' }, name)} />;
   };
   const category = (index: number, values: { id: number; name: string }[]) => <ChoiceField label={`Qator ${index + 1}: manzil kategoriyasi`} value={String(body.items[index].destination_category_id || '')} disabled={locked} error={form.errors[`items.${index}.destination_category_id`]} options={[{ value: '', label: 'Avtomatik moslash' }, ...values.map(value => ({ value: String(value.id), label: value.name }))]} onChange={value => editRow(index, { destination_category_id: value ? Number(value) : null }, 'destination_category_id')} />;
   return <BottomSheet visible title={inventoryLabels[kind]} onClose={() => { void close(); }} scrollable>
     <View style={{ gap: 14 }}>
-      <Notice>Qoralama ushbu hisob va do‘kon uchun saqlanadi. Natija noma’lum bo‘lsa asl amalni qayta tekshiring; yangi qator ochib takrorlamang.</Notice>
       {error ? <Notice error>{error}</Notice> : null}
-      {frozen && !accepted && !done ? <Notice error>Asl so‘rovning natijasi tekshirilishi kerak. Maydonlar saqlanadi; yangi amal yaratmay, quyidagi tugma orqali davom eting. «Sinxronlash» oynasida ham tekshirishingiz mumkin.</Notice> : null}
+      {frozen && !accepted && !done ? <Notice error>Server javobi kelmadi. Pastdagi tugma natijani so‘raydi; amal ikki marta yozilmaydi. Buni Sozlamalar → Amallar jurnalida ham qilish mumkin.</Notice> : null}
       {choices.error ? <><Notice error>{choices.error.message}</Notice><Button title="Transfer tanlovlarini qayta yuklash" variant="secondary" onPress={() => { void choices.reload(); }} /></> : null}
       {draft && !done && <>
+        {kind === 'dispatch' && choices.data && !choices.data.targets.length ? <Notice error>Tovar jo‘natiladigan boshqa do‘koningiz yo‘q. Do‘konlar bitta egaga tegishli bo‘lishi kerak.</Notice> : null}
         {kind === 'dispatch' && <ChoiceField label="Manzil do‘kon" value={String(body.destination_tenant_id || '')} disabled={locked} error={form.errors.destination_tenant_id} options={(choices.data?.targets || []).map(item => ({ value: String(item.id), label: item.name }))} onChange={value => edit({ destination_tenant_id: Number(value), items: body.items.map((row: any) => ({ ...row, destination_category_id: null })) }, 'destination_tenant_id')} />}
         {['batch-intake', 'dispatch'].includes(kind) && <>
           {body.items.map((row: any, index: number) => <View key={index} style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}>
@@ -166,7 +166,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
           {kind === 'receive' ? <>
             <Notice>Jo‘natilgan: {row.quantity_sent}</Notice>
             <Input label={`Qator ${index + 1}: qabul miqdori`} value={row.received_quantity} editable={!locked} keyboardType="decimal-pad" error={form.errors[`items.${index}.received_quantity`]} onChangeText={value => editRow(index, { received_quantity: value }, 'received_quantity')} />
-            {body.transfer_kind !== 'return' && <ApiPicker label={`Qator ${index + 1}: manzil varianti`} endpoint="/catalog/variants/" optional disabled={locked} value={row.destination_variant_id ? { id: row.destination_variant_id, name: row.destination_name || '#' + row.destination_variant_id } : null} error={form.errors[`items.${index}.destination_variant_id`]} onChange={value => editRow(index, { destination_variant_id: value?.id || null, destination_name: value?.name || '' }, 'destination_variant_id')} />}
+            {body.transfer_kind !== 'return' && <ApiPicker label={`Qator ${index + 1}: manzil varianti`} endpoint="/catalog/variants/" optional disabled={locked} value={row.destination_variant_id ? { id: row.destination_variant_id, name: row.destination_name || '#' + row.destination_variant_id } : null} error={form.errors[`items.${index}.destination_variant_id`]} onChange={value => editRow(index, { destination_variant_id: value?.id || null, destination_name: value ? pickLabel(value).title : '' }, 'destination_variant_id')} />}
             {body.transfer_kind !== 'return' && category(index, choices.data?.categories || [])}
             <Input label={`Qator ${index + 1}: tafovut sababi`} value={row.discrepancy_reason} editable={!locked} error={form.errors[`items.${index}.discrepancy_reason`]} onChangeText={value => editRow(index, { discrepancy_reason: value }, 'discrepancy_reason')} />
           </> : <>

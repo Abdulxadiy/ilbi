@@ -5,7 +5,7 @@ import { router, useNavigation as useRouterNavigation } from 'expo-router';
 
 const paths: Record<string, string> = {
   Bosh: '/(app)/(tabs)', Tovar: '/(app)/(tabs)/products', Savdo: '/(app)/(tabs)/cart',
-  Qarz: '/(app)/(tabs)/debts', Documents: '/(app)/(tabs)/documents', Inventory: '/(app)/(tabs)/inventory', Stocktake: '/(app)/(tabs)/stocktake',
+  Qarz: '/(app)/(tabs)/debts', Inventory: '/(app)/(tabs)/inventory', Stocktake: '/(app)/(tabs)/stocktake',
   Customers: '/(app)/(tabs)/customers', Reports: '/(app)/(tabs)/reports', Settings: '/(app)/(tabs)/settings',
   Checkout: '/checkout', Support: '/support', Downloads: '/downloads',
   Notifications: '/(app)/(tabs)/notifications', Profile: '/(app)/(tabs)/profile', History: '/(app)/(tabs)/history',
@@ -14,7 +14,6 @@ const paths: Record<string, string> = {
   B2B: '/(app)/(tabs)/b2b',
   Employees: '/(app)/(tabs)/employees',
   Customer: '/(app)/(tabs)/customer',
-  CustomerImport: '/(app)/(tabs)/customer-import',
   StoreSettings: '/(app)/(tabs)/store-settings',
   Sync: '/(app)/(tabs)/sync', Categories: '/(app)/(tabs)/categories',
   Product: '/(app)/(tabs)/product', NewProduct: '/(app)/(tabs)/product', Stores: '/stores', Admin: '/(app)/admin',

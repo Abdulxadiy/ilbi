@@ -37,7 +37,7 @@ export function NotificationPreferences() {
       <Button title={push.enabled ? 'Telefon bildirishnomalarini o‘chirish' : 'Telefon bildirishnomalarini yoqish'} loading={push.busy} onPress={push.enabled ? push.disable : push.enable} />
       {push.denied && <Button title="Telefon sozlamalarini ochish" variant="secondary" onPress={push.openSettings} />}
       {push.enabled && (Object.entries({ b2b: 'B2B', debts: 'Qarzlar', stock: 'Ombor', reports: 'Hisobotlar', system: 'Tizim xabarlari' }) as [keyof PushCategories, string][]).map(([key, label]) => <View key={key} style={styles.row}><Text style={[styles.label, { color: colors.text }]}>{label}</Text><Switch accessibilityLabel={`Telefon bildirishnomasi: ${label}`} value={push.categories[key]} disabled={push.busy} onValueChange={value => { void push.changeCategory(key, value); }} /></View>)}
-      {push.message && <Text accessibilityRole={push.error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={{ color: push.error ? colors.danger : colors.textSecondary }}>{push.message}</Text>}
+      {Boolean(push.message) && <Text accessibilityRole={push.error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={{ color: push.error ? colors.danger : colors.textSecondary }}>{push.message}</Text>}
     </> : <Text style={{ color: colors.textSecondary }}>Telefon push bildirishnomalari Android ilovasida sozlanadi. iOS yetkazilishi alohida tayyorlanadi.</Text>}
     {permitted && <>
     <Text style={[styles.title, { color: colors.text }]}>Do‘kon bildirishnomalari</Text>
@@ -47,7 +47,7 @@ export function NotificationPreferences() {
       <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>Yakunlangan Z-hisobotlar</Text><Switch accessibilityLabel="Yakunlangan Z-hisobot bildirishnomalari" value={data.notify_web_reports} disabled={Boolean(saving)} onValueChange={value => { void update('notify_web_reports', value); }} /></View>
       <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>Kamaygan tovarlar</Text><Switch accessibilityLabel="Kamaygan tovarlar bildirishnomalari" value={data.notify_web_low_stock} disabled={Boolean(saving)} onValueChange={value => { void update('notify_web_low_stock', value); }} /></View>
     </>}
-    {(error || failure) && <><Text accessibilityRole="alert" style={{ color: colors.danger }}>{failure || error}</Text><Button title="Sozlamalarni qayta yuklash" variant="secondary" onPress={() => { void reload(); }} /></>}
+    {Boolean(error || failure) && <><Text accessibilityRole="alert" style={{ color: colors.danger }}>{failure || error}</Text><Button title="Sozlamalarni qayta yuklash" variant="secondary" onPress={() => { void reload(); }} /></>}
     </>}
   </View>;
 }

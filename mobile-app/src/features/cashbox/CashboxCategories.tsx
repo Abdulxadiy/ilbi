@@ -23,7 +23,7 @@ export function CashboxCategories({ kind, user, tenant, value, disabled, onSelec
   return <View style={{ gap: 8 }}>
     <Notice>Tez tanlash · saqlangan nomlar shu qurilma, hisob va do‘konga tegishli.</Notice>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{choices.map(name => <Button key={name} size="sm" title={name} variant="secondary" disabled={disabled || busy} onPress={() => onSelect(name)} />)}</View>
-    {value.trim() && !choices.includes(value.trim()) && <Button title="Nomni keyingi safar uchun saqlash" variant="secondary" disabled={disabled} loading={busy} onPress={() => { void save(); }} />}
+    {Boolean(value.trim()) && !choices.includes(value.trim()) && <Button title="Nomni keyingi safar uchun saqlash" variant="secondary" disabled={disabled} loading={busy} onPress={() => { void save(); }} />}
     {custom.includes(value.trim()) && <Button title="Saqlangan nomni o‘chirish" variant="ghost" disabled={disabled} loading={busy} onPress={() => { void save(true); }} />}
     {error ? <Notice error>{error}</Notice> : null}
   </View>;

@@ -15,12 +15,12 @@ const product = { id: 9, product: 41, product_name: 'Rice', name: '1kg', unit: '
 describe('Paged business screen integration', () => {
   beforeEach(() => { jest.clearAllMocks(); mockTenant = mockUser.tenants[0]; });
 
-  test('USD prices retain their currency and cannot be added to retail checkout', async () => {
+  test('USD goods keep their currency and go into the cart as dollar goods', async () => {
     jest.mocked(request).mockResolvedValue({ results: [{ ...product, currency: 'USD' }], count: 1, next: null });
     const screen = await render(<ThemeProvider><CatalogScreen /></ThemeProvider>);
     expect(await screen.findByText(/USD/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Rice: savatga qo‘shish'));
-    expect(mockAdd).not.toHaveBeenCalled();
+    expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({ currency: 'USD' }));
   });
   test('catalog exact barcode mode requests the complete barcode from the server', async () => {
     jest.mocked(request).mockResolvedValue({ results: [product], count: 1, next: null });
@@ -41,8 +41,18 @@ describe('Paged business screen integration', () => {
     const screen = await render(<ThemeProvider><CustomerPickerSheet visible onClose={() => {}} onSelectCustomer={select} /></ThemeProvider>);
     await fireEvent.press(await screen.findByText('Yana mijozlar'));
     await fireEvent.press(await screen.findByText('Second page'));
-    await fireEvent.press(screen.getByText('Tanlash'));
     expect(select).toHaveBeenCalledWith({ id: 2, name: 'Second page', phoneNumber: '222' });
+  });
+  test('one tap chooses a customer, and a chosen one can be dropped', async () => {
+    jest.mocked(request).mockResolvedValue({ results: [{ id: 5, name: 'Ali', phone_number: '555', debt_balance_uzs: '25000.00' }], count: 1, next: null });
+    const select = jest.fn(), clear = jest.fn();
+    const screen = await render(<ThemeProvider><CustomerPickerSheet visible selectedCustomerId={5} onClose={() => {}} onSelectCustomer={select} onClearCustomer={clear} /></ThemeProvider>);
+    expect(await screen.findByText('25 000 so‘m qarz')).toBeTruthy();
+    expect(screen.queryByText('Tanlash')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Ali: tanlash'));
+    expect(select).toHaveBeenCalledWith(expect.objectContaining({ id: 5, name: 'Ali' }));
+    await fireEvent.press(screen.getByText('Mijozsiz davom etish'));
+    expect(clear).toHaveBeenCalled();
   });
   test('the dashboard ignores the previous store result after switching', async () => {
     let finish!: (v: any) => void;

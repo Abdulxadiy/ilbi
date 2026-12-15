@@ -130,7 +130,7 @@ export function LegalDocument() {
   }, [doc, version]);
   const current = state.key === doc ? state : null;
   return <Page title={current?.value?.title || 'Hujjat'} onBack={() => router.canGoBack() ? router.back() : router.replace('/')}>
-    {current?.error ? <Retry error={current.error} retry={() => { setState({ key: '' }); setVersion(value => value + 1); }} /> : current?.value ? <ScrollView><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 24 }}>{current.value.content}</Text></ScrollView> : <Loading />}
+    {current?.error ? <Retry error={current.error} retry={() => { setState({ key: '' }); setVersion(value => value + 1); }} /> : current?.value ? <ScrollView keyboardShouldPersistTaps="handled"><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 24 }}>{current.value.content}</Text></ScrollView> : <Loading />}
   </Page>;
 }
 

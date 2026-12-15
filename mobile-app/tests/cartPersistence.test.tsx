@@ -64,10 +64,10 @@ describe('Cart draft restoration and isolation', () => {
     const next = await renderHook(useCart, { wrapper });
     expect(next.result.current.partner).toBe(true); expect(next.result.current.items[0].unitPrice).toBe(10500);
   });
-  test('USD cannot enter the retail cart and fractional increments remain exact', async () => {
+  test('dollar goods never join a so‘m cart and fractional increments remain exact', async () => {
     const hook = await renderHook(useCart, { wrapper });
-    expect(() => hook.result.current.addItem({ ...item, currency: 'USD' })).toThrow('USD');
     await act(async () => hook.result.current.addItem({ ...item, quantity: 0.1 }));
+    expect(() => hook.result.current.addItem({ ...item, variantId: item.variantId + 1, currency: 'USD' })).toThrow('alohida chekda');
     await act(async () => hook.result.current.addItem({ ...item, quantity: 0.2 }));
     expect(hook.result.current.items[0].quantity).toBe(0.3);
     expect(hook.result.current.totalQuantity).toBe(0.3);

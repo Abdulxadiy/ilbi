@@ -58,7 +58,7 @@ export function SaleVoidSheet({ target, onClose, onDone }: { target: VoidTarget;
       {error ? <Notice error>{error}</Notice> : null}
       <Button title={accepted ? 'Mahalliy tasdiqni saqlash' : pending ? 'Asl qaytarish natijasini tekshirish' : 'Qaytarishni tasdiqlash'} loading={busy} onPress={submit} />
       <Button title="Bekor qilish" variant="ghost" disabled={busy} onPress={onClose} />
-      {error && <Button title="Asl amalni jurnaldan tekshirish" variant="secondary" disabled={busy} onPress={() => { onClose(); navigation.navigate('Sync'); }} />}
+      {Boolean(error) && <Button title="Asl amalni jurnaldan tekshirish" variant="secondary" disabled={busy} onPress={() => { onClose(); navigation.navigate('Sync'); }} />}
     </View>
   </BottomSheet>;
 }
