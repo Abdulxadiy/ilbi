@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "desktop"))
-from release_version import bump, check  # noqa: E402
+from release_version import bump, check, phone_bump, phone_check  # noqa: E402
 
 
 class ReleaseVersionTests(unittest.TestCase):
@@ -44,24 +44,34 @@ class ReleaseVersionTests(unittest.TestCase):
         after.pop("")
         self.assertEqual(before, after)
 
-    def test_bump_moves_the_phone_app_and_raises_its_build_numbers(self):
+    def test_platform_bump_leaves_the_phone_app_alone(self):
+        path = self.root / "mobile-app/app.json"
+        before = path.read_bytes()
+        bump("9.4.1", self.root)
+        self.assertEqual(path.read_bytes(), before)
+        (self.root / "docs/releases/v9.4.1.md").write_text("# ILBI v9.4.1\n\nReviewed notes.\n")
+        self.assertEqual(check(self.root), "9.4.1")
+
+    def test_phone_bump_moves_the_phone_app_and_raises_its_build_numbers(self):
         path = self.root / "mobile-app/app.json"
         before = json.loads(path.read_text())["expo"]
-        bump("9.4.1", self.root)
+        phone_bump("9.5.0", self.root)
         after = json.loads(path.read_text())["expo"]
-        self.assertEqual(after["version"], "9.4.1")
+        self.assertEqual(after["version"], "9.5.0")
         self.assertEqual(after["android"]["versionCode"], before["android"]["versionCode"] + 1)
         self.assertEqual(int(after["ios"]["buildNumber"]), int(before["ios"]["buildNumber"]) + 1)
-        self.assertEqual(json.loads((self.root / "mobile-app/package.json").read_text())["version"], "9.4.1")
-        bump("9.4.1", self.root)
+        self.assertEqual(json.loads((self.root / "mobile-app/package.json").read_text())["version"], "9.5.0")
+        self.assertEqual(phone_check(self.root), "9.5.0")
+        self.assertEqual(check(self.root), self.version)
+        phone_bump("9.5.0", self.root)
         self.assertEqual(json.loads(path.read_text())["expo"]["android"]["versionCode"], after["android"]["versionCode"])
 
-    def test_stale_phone_version_blocks_release(self):
+    def test_a_phone_app_out_of_step_with_itself_blocks_release(self):
         path = self.root / "mobile-app/app.json"
         config = json.loads(path.read_text())
         config["expo"]["version"] = "0.0.1"
         path.write_text(json.dumps(config))
-        with self.assertRaisesRegex(ValueError, "versions differ"):
+        with self.assertRaisesRegex(ValueError, "Phone app versions differ"):
             check(self.root)
 
     def test_stale_desktop_bridge_blocks_release(self):
