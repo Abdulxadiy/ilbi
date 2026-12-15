@@ -11,7 +11,6 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from kombu.exceptions import OperationalError as QueueUnavailable
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import APIException, Throttled, ValidationError
@@ -556,19 +555,16 @@ class TenantTransferTargetsView(TenantContextMixin, APIView):
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         # A platform administrator acts without a shop, so has no transfer targets.
-        profile = self.tenant.seller_profile if self.tenant else None
-        if profile is None or profile.status != SellerProfile.STATUS_APPROVED:
+        if self.tenant is None:
             return Response([])
-        tenants = Tenant.objects.filter(
-            owner=self.tenant.owner,
-            seller_profile=profile,
-            is_active=True,
-        ).exclude(pk=self.tenant.pk).order_by("name", "id")
-        if profile.expires_at is None or profile.expires_at <= timezone.now():
-            return Response([])
+        # The owner's other active shops (v2.1.9): no seller profile is needed between
+        # them; only two different seller profiles keep two shops apart.
+        own = self.tenant.seller_profile_id
+        tenants = Tenant.objects.filter(owner=self.tenant.owner, is_active=True).exclude(pk=self.tenant.pk).order_by("name", "id")
         return Response([
             {"id": tenant.id, "name": tenant.name, "public_code": tenant.public_code, "address": tenant.address}
             for tenant in tenants
+            if not (own and tenant.seller_profile_id and tenant.seller_profile_id != own)
         ])
 
 

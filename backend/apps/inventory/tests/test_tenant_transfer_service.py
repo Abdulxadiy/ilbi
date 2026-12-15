@@ -107,7 +107,7 @@ def test_same_seller_profile_is_required_and_staff_cannot_claim_owner_shortcut()
         tenant=source, product_variant=source_variant, quantity=Decimal("2"),
         cost_price=Decimal("1"), created_by=owner,
     )
-    with pytest.raises(TenantTransferError, match="bir xil sotuvchi profiliga"):
+    with pytest.raises(TenantTransferError, match="ikki xil sotuvchi profiliga"):
         TenantTransferService.dispatch(
             source=source, destination_id=different_seller.id, actor=owner, request_key=uuid.uuid4(),
             items=[{"source_variant_id": source_variant.id, "quantity": Decimal("1")}],
@@ -233,3 +233,56 @@ def test_transfer_api_resolves_same_profile_targets_and_records_actual_receive()
     assert received.status_code == 200
     assert received.data["status"] == TenantTransfer.STATUS_DELIVERED
     assert Stock.objects.get(tenant=destination).quantity == Decimal("2")
+
+
+def test_one_owner_shops_without_seller_profile_transfer_directly():
+    """v2.1.9: an owner's own shops need no seller profile to move goods between them."""
+    owner = OwnerFactory()
+    source = TenantFactory(owner=owner, seller_profile=None)
+    destination = TenantFactory(owner=owner, seller_profile=None)
+    for shop in (source, destination):
+        EmployeeFactory(user=owner, tenant=shop, is_owner=True)
+    source_variant = ProductVariantFactory(tenant=source, price_recommended=Decimal("15000"), barcode="4780000000017")
+    same_name = Category.objects.create(
+        tenant=destination, name=source_variant.product.category.name.upper(), kod="SAME",
+        currency=source_variant.currency,
+    )
+    StockService.intake(
+        tenant=source, product_variant=source_variant, quantity=Decimal("5"),
+        cost_price=Decimal("2"), created_by=owner,
+    )
+    client = APIClient()
+    client.force_authenticate(owner)
+    targets = client.get("/api/v1/tenants/current/transfer-targets/", HTTP_X_TENANT_ID=str(source.id))
+    assert [row["id"] for row in targets.json()] == [destination.id]
+    options = client.get("/api/v1/inventory/operations/transfer-options/", HTTP_X_TENANT_ID=str(source.id))
+    assert [row["id"] for row in options.json()["targets"]] == [destination.id]
+
+    transfer = TenantTransferService.dispatch(
+        source=source, destination_id=destination.id, actor=owner, request_key=uuid.uuid4(),
+        items=[{"source_variant_id": source_variant.id, "quantity": Decimal("3")}],
+    )
+    assert transfer.status == TenantTransfer.STATUS_DELIVERED_OWNER
+    assert transfer.seller_profile_id is None
+    assert Stock.objects.get(tenant=source, product_variant=source_variant).quantity == Decimal("2")
+    arrived = Stock.objects.get(tenant=destination)
+    assert arrived.quantity == Decimal("3")
+    # No category was chosen: the same-named one takes the goods, with the sender's price.
+    assert arrived.product_variant.product.category_id == same_name.id
+    assert arrived.product_variant.price_recommended == Decimal("15000")
+
+    # The next transfer finds the same goods by barcode, even under another name.
+    arrived.product_variant.product.name = "Boshqa nom"
+    arrived.product_variant.product.save()
+    TenantTransferService.dispatch(
+        source=source, destination_id=destination.id, actor=owner, request_key=uuid.uuid4(),
+        items=[{"source_variant_id": source_variant.id, "quantity": Decimal("1")}],
+    )
+    assert Stock.objects.get(tenant=destination).quantity == Decimal("4")
+
+    stranger_shop = TenantFactory(owner=OwnerFactory())
+    with pytest.raises(TenantTransferError, match="bitta egasining"):
+        TenantTransferService.dispatch(
+            source=source, destination_id=stranger_shop.id, actor=owner, request_key=uuid.uuid4(),
+            items=[{"source_variant_id": source_variant.id, "quantity": Decimal("1")}],
+        )

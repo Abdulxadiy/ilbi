@@ -20,6 +20,6 @@ class ReceiptTokenService:
             tenant=tenant,
             target_model='Sale',
             target_id=str(sale.id),
-            description=f'Public receipt link rotated for sale {sale.id}',
+            description=f'Savdo #{sale.id} chek havolasi yangilandi',
         )
         return sale.public_token

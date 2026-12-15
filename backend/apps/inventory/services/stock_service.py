@@ -284,7 +284,7 @@ class StockService:
                 "quantity": str(quantity),
                 "note": note,
             },
-            description=f"Stock write-off (spoilage): {quantity} for variant {product_variant.id}",
+            description=f"Hisobdan chiqarildi (buzilgan): {quantity}, tovar #{product_variant.id}",
         )
         return movement
 
@@ -343,6 +343,6 @@ class StockService:
                 "quantity": str(quantity),
                 "note": note,
             },
-            description=f"Stock adjustment ({direction}): {quantity} for variant {product_variant.id}",
+            description=f"Qoldiq tuzatildi ({'kirim' if direction == 'in' else 'chiqim'}): {quantity}, tovar #{product_variant.id}",
         )
         return movement

@@ -96,6 +96,76 @@ def test_sale_stock_lines_and_stock_adjustment_audit_do_not_duplicate_events(ten
     assert not any(row["source"] == "audit" for row in rows)
 
 
+def test_document_transfer_bundle_and_import_rows_are_one_event_each(tenant, owner):
+    from apps.inventory.models import WarehouseDocument, WarehouseDocumentLine
+
+    document = WarehouseDocument.objects.create(
+        tenant=tenant, kind=WarehouseDocument.KIND_INTAKE, number=1, created_by=owner
+    )
+    for _ in range(3):
+        line_movement = movement(tenant, owner)
+        WarehouseDocumentLine.objects.create(
+            document=document,
+            position=line_movement.pk,
+            product_variant=line_movement.product_variant,
+            quantity="5",
+            cost_price="1000",
+            movement=line_movement,
+        )
+    AuditService.log(
+        action=AuditAction.WAREHOUSE_DOCUMENT_COMPLETE,
+        actor=owner,
+        tenant=tenant,
+        target_model="WarehouseDocument",
+        target_id=str(document.pk),
+        changes={"kind": "intake", "lines": 3},
+        description="Kirim KR-1 yakunlandi",
+    )
+    movement(tenant, owner, type=StockMovement.TYPE_TENANT_TRANSFER_OUT, direction="out")
+    movement(tenant, owner, type=StockMovement.TYPE_BUNDLE_OUT, direction="out")
+    movement(tenant, owner, note="Fayldan import #7")
+    AuditService.log(
+        action=AuditAction.TENANT_TRANSFER_DISPATCH,
+        actor=owner,
+        tenant=tenant,
+        target_model="TenantTransfer",
+        target_id="9",
+        description="Tenant transfer 9 dispatched.",
+    )
+    kept = movement(tenant, owner, note="Qo‘lda kirim")
+
+    rows = client_for(owner).get(URL).data["results"]
+
+    assert [row["id"] for row in rows if row["source"] == "stock"] == [f"stock:{kept.pk}"]
+    titles = {row["title"]: row for row in rows if row["source"] == "audit"}
+    assert titles["Kirim yakunlandi"]["category"] == "inventory"
+    assert titles["Tovar boshqa do‘konga o‘tkazildi"]["subtitle"] == "Transfer #9 jo‘natildi."
+    inventory = client_for(owner).get(URL, {"category": "inventory"}).data
+    assert inventory["count"] == 3
+
+
+def test_old_english_audit_texts_read_in_uzbek(tenant, owner):
+    AuditService.log(
+        action=AuditAction.CASH_DISCREPANCY,
+        actor=owner,
+        tenant=tenant,
+        target_model="DailyCashReport",
+        target_id="4",
+        description="Cash discrepancy on shift close: UZS -9000.00, USD 0.00. Reason: Qaytim",
+    )
+    AuditService.log(
+        action=AuditAction.VOID_SALE,
+        actor=owner,
+        tenant=tenant,
+        target_model="SaleItem",
+        target_id="8",
+        description="Sale item 8 from POS-1 voided (1.000 qty): Mijoz qaytardi",
+    )
+    subtitles = {row["subtitle"] for row in client_for(owner).get(URL).data["results"]}
+    assert "Smena yopilishida kassa farqi: -9000.00 so‘m, 0.00 $. Sabab: Qaytim" in subtitles
+    assert "POS-1 chekidan tovar qaytarildi (1.000): Mijoz qaytardi" in subtitles
+
+
 @pytest.mark.parametrize("category,expected", [("sales", "sale"), ("inventory", "stock"), ("team", "audit")])
 def test_history_categories_filter_at_database_level(tenant, owner, category, expected):
     SaleFactory(tenant=tenant, sold_by=owner)

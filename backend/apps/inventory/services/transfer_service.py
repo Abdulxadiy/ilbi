@@ -10,7 +10,7 @@ from apps.catalog.services import ProductService
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, StockMovement, TenantTransfer, TenantTransferItem
-from apps.tenants.models import SellerProfile, Tenant
+from apps.tenants.models import Tenant
 
 
 class TenantTransferError(Exception):
@@ -25,15 +25,23 @@ class TenantTransferService:
 
     @classmethod
     def _validate_shared_seller(cls, source, destination):
+        """The seller profile the two shops share, or None between one owner's own shops.
+
+        One owner's shops move goods between themselves without a seller profile: the
+        stock stays with the same person. Only two different seller profiles (two legal
+        sellers) refuse, since goods between them are a sale, not a transfer.
+        """
+        if source.owner_id != destination.owner_id:
+            raise TenantTransferError("Transfer faqat bitta egasining do‘konlari o‘rtasida bo‘ladi.")
         profile = source.seller_profile
         if profile is None or destination.seller_profile_id != profile.id:
-            raise TenantTransferError("Ichki transfer uchun ikki do‘kon bir xil sotuvchi profiliga bog‘langan bo‘lishi kerak.")
-        if profile.owner_id != source.owner_id or profile.owner_id != destination.owner_id:
+            if source.seller_profile_id and destination.seller_profile_id:
+                raise TenantTransferError(
+                    "Do‘konlar ikki xil sotuvchi profiliga bog‘langan: ular o‘rtasida tovar savdo orqali o‘tadi."
+                )
+            return None
+        if profile.owner_id != source.owner_id:
             raise TenantTransferError("Sotuvchi profilining egasi do‘konlarning egasi bilan mos emas.")
-        if profile.status != SellerProfile.STATUS_APPROVED:
-            raise TenantTransferError("Ichki transfer uchun sotuvchi profili tasdiqlangan bo‘lishi kerak.")
-        if profile.expires_at is None or profile.expires_at <= timezone.now():
-            raise TenantTransferError("Sotuvchi profili muddati tugagan yoki tekshiruv muddati belgilanmagan.")
         return profile
 
     @staticmethod
@@ -48,6 +56,16 @@ class TenantTransferService:
                 raise TenantTransferError("Manzil mahsuloti birligi va valyutasi manba mahsulotiga mos bo‘lishi kerak.")
             return variant
 
+        # The same barcode in the other shop is the same goods (v2.1.9): an owner's shops
+        # usually share one catalog, so "Avtomatik moslash" finds them without a category.
+        if source_variant.barcode:
+            by_barcode = ProductVariant.objects.filter(
+                tenant=destination, is_active=True, barcode=source_variant.barcode,
+                unit=source_variant.unit, product__category__currency=source_variant.currency,
+            ).first()
+            if by_barcode is not None:
+                return by_barcode
+
         same_product = Product.objects.filter(
             tenant=destination, is_active=True, name__iexact=source_variant.product.name,
         ).first()
@@ -61,10 +79,18 @@ class TenantTransferService:
                 return same_variant
 
         if not category_id:
-            raise TenantTransferError(
-                f"{source_variant.product.name} / {source_variant.name} manzil katalogida yo‘q. Qabul qiluvchi kategoriya tanlashi kerak."
-            )
-        category = Category.objects.filter(pk=category_id, tenant=destination, is_active=True).first()
+            # A category of the same name in the other shop takes the new goods (v2.1.9).
+            category = Category.objects.filter(
+                tenant=destination, is_active=True, name__iexact=source_variant.product.category.name,
+                currency=source_variant.currency,
+            ).order_by("pk").first()
+            if category is None:
+                raise TenantTransferError(
+                    f"{source_variant.product.name} / {source_variant.name} manzil do‘konda yo‘q. "
+                    "Shu qator uchun manzil kategoriyasini tanlang."
+                )
+        else:
+            category = Category.objects.filter(pk=category_id, tenant=destination, is_active=True).first()
         if category is None:
             raise TenantTransferError("Manzil do‘kon uchun tanlangan kategoriya topilmadi.")
         if category.currency != source_variant.currency:
@@ -82,9 +108,10 @@ class TenantTransferService:
             name=source_variant.name,
             unit=source_variant.unit,
             barcode=barcode,
-            price_partner=Decimal("0"),
-            price_min=Decimal("0"),
-            price_recommended=Decimal("0"),
+            # Both shops belong to one owner: the new card starts with the sender's prices.
+            price_partner=source_variant.price_partner or Decimal("0"),
+            price_min=source_variant.price_min or Decimal("0"),
+            price_recommended=source_variant.price_recommended or Decimal("0"),
             price_reference="Do‘konlararo ko‘chirish",
         )
 
@@ -237,7 +264,7 @@ class TenantTransferService:
             transfer, actor, AuditAction.TENANT_TRANSFER_DISPATCH,
             {"source_tenant": source.id, "destination_tenant": destination.id,
              "status": transfer.status, "lines": len(lines), "owner_flow": is_owner_flow},
-            f"Tenant transfer {transfer.id} dispatched.",
+            f"Transfer #{transfer.id}: {source.name} → {destination.name}, {len(lines)} xil tovar jo‘natildi.",
         )
         return transfer
 
@@ -268,7 +295,7 @@ class TenantTransferService:
     def receive(cls, *, transfer_id, destination, actor, items):
         from apps.inventory.services.batch_service import BatchService
         cls._lock_tenants(transfer_id)
-        transfer = TenantTransfer.objects.select_for_update().select_related(
+        transfer = TenantTransfer.objects.select_for_update(of=("self", "source_tenant", "destination_tenant")).select_related(
             "source_tenant", "destination_tenant", "seller_profile"
         ).get(pk=transfer_id)
         if transfer.destination_tenant_id != destination.id:
@@ -335,7 +362,8 @@ class TenantTransferService:
             AuditAction.TENANT_TRANSFER_DISCREPANCY if any_discrepancy else AuditAction.TENANT_TRANSFER_RECEIVE,
             {"status": transfer.status, "received_by": actor.id,
              "lines": [{"item_id": line.id, "quantity_received": str(qty), "reason": reason} for line, qty, reason, _ in accepted]},
-            f"Tenant transfer {transfer.id} received with status {transfer.status}.",
+            f"Transfer #{transfer.id} qabul qilindi"
+            + (" (tafovut bilan)." if any_discrepancy else "."),
         )
         return transfer
 
@@ -343,7 +371,7 @@ class TenantTransferService:
     @transaction.atomic
     def start_return(cls, *, transfer_id, source, actor, request_key, items, note=""):
         cls._lock_tenants(transfer_id)
-        original = TenantTransfer.objects.select_for_update().select_related(
+        original = TenantTransfer.objects.select_for_update(of=("self", "source_tenant", "destination_tenant")).select_related(
             "source_tenant", "destination_tenant", "seller_profile"
         ).get(pk=transfer_id)
         if original.destination_tenant_id != source.id or original.kind != TenantTransfer.KIND_INTERNAL:
@@ -446,7 +474,7 @@ class TenantTransferService:
         cls._audit(
             transfer, actor, AuditAction.TENANT_TRANSFER_RETURN,
             {"return_of": original.id, "status": transfer.status, "lines": len(return_lines)},
-            f"Physical return transfer {transfer.id} started.",
+            f"Qaytish transferi #{transfer.id} boshlandi.",
         )
         return transfer
 
@@ -471,6 +499,6 @@ class TenantTransferService:
         cls._audit(
             transfer, actor, AuditAction.TENANT_TRANSFER_DISCREPANCY,
             {"status": transfer.status, "resolution": reason},
-            f"Transfer discrepancy {transfer.id} closed by source owner.",
+            f"Transfer #{transfer.id} tafovuti yopildi.",
         )
         return transfer

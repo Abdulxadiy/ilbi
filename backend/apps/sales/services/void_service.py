@@ -281,7 +281,7 @@ class VoidService:
                 "quantity": str(quantity),
                 "reason": reason,
             },
-            description=f"Sale item {sale_item.id} from {sale.receipt_number} voided ({quantity} qty): {reason}",
+            description=f"{sale.receipt_number} chekidan tovar qaytarildi ({quantity}): {reason}",
         )
 
         return cls._save_receipt(obj=sale_item, sale=sale, user=user, request=request, refund_amount=refund_amount, sale_item=sale_item)

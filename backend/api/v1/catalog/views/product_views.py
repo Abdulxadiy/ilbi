@@ -443,6 +443,28 @@ class ProductImageDeleteView(CatalogAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+def popular_first(qs, tenant, days=30):
+    """The goods this shop sold most often in the last ``days`` days first, then by id."""
+    from datetime import timedelta
+
+    from django.db.models import Count, IntegerField, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+    from django.utils import timezone
+
+    from apps.sales.models import SaleItem
+
+    sold = (
+        SaleItem.objects.filter(
+            product_variant=OuterRef("pk"), sale__tenant=tenant, sale__created_at__gte=timezone.now() - timedelta(days=days)
+        )
+        .order_by()
+        .values("product_variant")
+        .annotate(times=Count("id"))
+        .values("times")[:1]
+    )
+    return qs.annotate(times_sold=Coalesce(Subquery(sold, output_field=IntegerField()), 0)).order_by("-times_sold", "id")
+
+
 class ProductVariantListView(CatalogAPIView):
     """
     GET /api/v1/catalog/variants/
@@ -456,6 +478,7 @@ class ProductVariantListView(CatalogAPIView):
       - min_price, max_price: narxlar oralig'i (price_min bo'yicha)
       - in_stock: true bo'lsa faqat omborda mavjud tovarlar (quantity > 0)
       - archived: true bo'lsa faqat arxivlangan tovarlar
+      - ordering=popular: oxirgi 30 kunda ko'p sotilganlar birinchi (telefon kassasi)
     """
     permission_classes = [HasEmployeePermission]
     required_permission = "catalog.view_product"
@@ -568,6 +591,8 @@ class ProductVariantListView(CatalogAPIView):
             qs = qs.filter(price_min__lte=nonnegative_price(max_price, "max_price"))
 
         ordered_qs = qs.distinct().order_by("id")
+        if request.query_params.get("ordering") == "popular":
+            ordered_qs = popular_first(qs.distinct(), self.tenant)
         if request.query_params.get("page"):
             from api.pagination import StandardResultsSetPagination
             paginator = StandardResultsSetPagination()
