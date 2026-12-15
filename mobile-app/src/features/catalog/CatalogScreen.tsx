@@ -1,5 +1,6 @@
 import { BarcodeScanner } from '../scanner/BarcodeScanner';
 import { ProductMark } from '../../components/ui/ProductMark';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { catalogPhoto } from './model';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useFeedback } from '../../hooks/useFeedback';
@@ -30,6 +31,7 @@ export const CatalogScreen: React.FC = () => {
   const { can } = usePermissions();
 
   const [search, setSearch] = useState('');
+  const searchFocus = useFieldFocus();
   const { message: toastMessage, type: toastType, show: setToastMessage } = useFeedback();
   const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; scan?: string }>();
   const categoryId = /^\d+$/.test(params.categoryId || '') ? params.categoryId : '';
@@ -64,7 +66,7 @@ export const CatalogScreen: React.FC = () => {
 
       {/* Search & Scan Header */}
       <View style={styles.searchSection}>
-        <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }, searchFocus.ring]}>
           <Search size={18} color={colors.textMuted} />
           <TextInput
             accessibilityLabel="Tovar qidirish"
@@ -72,7 +74,9 @@ export const CatalogScreen: React.FC = () => {
             placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
-            style={[styles.searchInput, { color: colors.text }]}
+            onFocus={searchFocus.onFocus}
+            onBlur={searchFocus.onBlur}
+            style={[styles.searchInput, { color: colors.text }, noOutline]}
           />
           {search ? (
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tovar qidiruvini tozalash" onPress={() => setSearch('')} style={styles.searchClearBtn}>

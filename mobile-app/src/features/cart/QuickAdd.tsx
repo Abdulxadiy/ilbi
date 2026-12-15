@@ -6,6 +6,7 @@ import { failureDetails } from '../../api/errors';
 import { useDebounced } from '../../hooks/usePagedResource';
 import { useScopedQuery } from '../../hooks/useScopedQuery';
 import { useTheme } from '../../theme/ThemeContext';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { usePermissions } from '../auth/usePermissions';
 import { parseVariant, scaleQuantityOf, variantToCart, type CatalogVariant } from '../catalog/model';
 import { BarcodeScanner } from '../scanner/BarcodeScanner';
@@ -22,6 +23,7 @@ const parseGoods = (value: unknown) => listOf(value).map(parseVariant);
 export function QuickAdd({ onMessage }: { onMessage: (text: string, type?: 'success' | 'error') => void }) {
   const { colors } = useTheme(), { can } = usePermissions(), { addItem, partner, ready } = useCart();
   const [query, setQuery] = useState(''), [open, setOpen] = useState(false), [scanning, setScanning] = useState(false);
+  const focus = useFieldFocus({ onFocus: () => setOpen(true) });
   const search = useDebounced(query.trim());
   const found = useScopedQuery(open ? '/catalog/variants/?ordering=popular&page=1&page_size=6' + (search ? '&search=' + encodeURIComponent(search) : '') : null, parseGoods);
   const goods = { rows: found.data || [], loading: found.loading, error: found.error };
@@ -47,15 +49,16 @@ export function QuickAdd({ onMessage }: { onMessage: (text: string, type?: 'succ
   const close = () => { setOpen(false); setQuery(''); };
 
   return <View>
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }, focus.ring]}>
       <TextInput
         accessibilityLabel="Savatga tovar qidirish"
         placeholder="Tovar qo‘shish: nom, kod yoki shtrix-kod"
         placeholderTextColor={colors.textMuted}
-        style={[styles.input, { color: colors.text }]}
+        style={[styles.input, { color: colors.text }, noOutline]}
         value={query}
         returnKeyType="search"
-        onFocus={() => setOpen(true)}
+        onFocus={focus.onFocus}
+        onBlur={focus.onBlur}
         onChangeText={value => { setQuery(value); setOpen(true); }}
         onSubmitEditing={() => { if (query.trim()) void addByCode(query.trim(), 'lookup'); }}
       />

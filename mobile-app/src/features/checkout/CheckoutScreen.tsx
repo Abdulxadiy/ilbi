@@ -13,6 +13,8 @@ import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { useCart } from '../cart/CartContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
+import { CheckMark } from '../../components/ui/CheckMark';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { request, captureAuthScope, assertAuthScope } from '../../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -69,6 +71,7 @@ const CheckoutBody: React.FC = () => {
   const discounted = Boolean(discountPayload(discounts.receipt)) || items.some(item => Boolean(discountPayload(item.discount)));
   const [expiryConsent, setExpiryConsent] = useState('');
   const validation = useFormErrors();
+  const cashFocus = useFieldFocus({ error: Boolean(validation.errors.cash_received) });
   const paymentMethod = payment.method, cashReceivedStr = payment.cashReceived;
   const [overLimit, setOverLimit] = useState<DebtLimitRefusal | null>(null);
   const setPaymentMethod = (method: PaymentMethod) => { setPayment({ method }); validation.clear(); setOverLimit(null); };
@@ -407,7 +410,7 @@ const CheckoutBody: React.FC = () => {
           </View>
         ) : null}
         {quoteState.quote ? <Text style={{ color: colors.textSecondary, marginBottom: 16 }}>Soliqsiz: {quoteState.quote.subtotalAmount.toLocaleString('ru-RU')} · QQS: {quoteState.quote.taxAmount.toLocaleString('ru-RU')} · {quoteState.quote.settings.price_includes_vat ? 'QQS narx ichida' : 'QQS narxga qo‘shiladi'}</Text> : null}
-        {quoteState.quote?.warnings.length ? <View style={{ gap: 10, padding: 12, marginBottom: 16, borderColor: colors.warning, borderWidth: 1, borderRadius: 10 }}><Text accessibilityRole="alert" style={{ color: colors.text }}>Muddati o‘tgan partiyalar: {quoteState.quote.warnings.join('; ')}</Text><TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: expiryConsent === quoteState.quote.warningKey }} onPress={() => setExpiryConsent(expiryConsent === quoteState.quote!.warningKey ? '' : quoteState.quote!.warningKey)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.text }}>{expiryConsent === quoteState.quote.warningKey ? '☑' : '☐'} Ogohlantirishni o‘qidim</Text></TouchableOpacity></View> : null}
+        {quoteState.quote?.warnings.length ? <View style={{ gap: 10, padding: 12, marginBottom: 16, borderColor: colors.warning, borderWidth: 1, borderRadius: 10 }}><Text accessibilityRole="alert" style={{ color: colors.text }}>Muddati o‘tgan partiyalar: {quoteState.quote.warnings.join('; ')}</Text><TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: expiryConsent === quoteState.quote.warningKey }} onPress={() => setExpiryConsent(expiryConsent === quoteState.quote!.warningKey ? '' : quoteState.quote!.warningKey)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}><CheckMark checked={expiryConsent === quoteState.quote.warningKey} /><Text style={{ color: colors.text, flex: 1 }}>Ogohlantirishni o‘qidim</Text></TouchableOpacity></View> : null}
         {/* 3 Payment Methods: Naqd, Karta, Nasiya */}
         <View style={styles.paymentMethodsRow}>
           <TouchableOpacity accessibilityRole="button"
@@ -496,6 +499,7 @@ const CheckoutBody: React.FC = () => {
                   backgroundColor: validation.errors.cash_received ? colors.dangerSurface : colors.surface,
                   borderColor: validation.errors.cash_received ? colors.danger : colors.border,
                 },
+                cashFocus.ring,
               ]}
             >
               <TextInput
@@ -504,7 +508,9 @@ const CheckoutBody: React.FC = () => {
                 onChangeText={setCashReceivedStr}
                 keyboardType="decimal-pad"
                 aria-invalid={Boolean(validation.errors.cash_received)}
-                style={[styles.cashInputField, { color: colors.text }]}
+                onFocus={cashFocus.onFocus}
+                onBlur={cashFocus.onBlur}
+                style={[styles.cashInputField, { color: colors.text }, noOutline]}
               />
               {cashReceivedStr ? (
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Berilgan summani tozalash" onPress={() => setCashReceivedStr('')} style={styles.clearIconBtn}>

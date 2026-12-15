@@ -4,6 +4,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import { Button } from '../../components/ui/Button';
 import { ChoiceField } from '../../components/ui/ChoiceField';
 import { useTheme } from '../../theme/ThemeContext';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { DISCOUNT_KINDS, isGiven, type DiscountKind, type DiscountRequest } from './discounts';
 
 export interface DiscountTarget { title: string; label: string; current: DiscountRequest | null; }
@@ -27,6 +28,7 @@ export function DiscountSheet({ target, onClose, preview, onApply, onRemove, sig
   const [draft, setDraft] = useState<DiscountRequest>(() => target?.current ?? { kind: 'percent', value: '' });
   const given = isGiven(draft);
   const result = preview(given ? draft : null);
+  const focus = useFieldFocus({ error: Boolean(given && result.problem) });
   return (
     <BottomSheet scrollable visible={Boolean(target)} onClose={onClose} title={target?.title || 'Chegirma'}>
       {target ? (
@@ -42,8 +44,10 @@ export function DiscountSheet({ target, onClose, preview, onApply, onRemove, sig
             placeholderTextColor={colors.textMuted}
             autoFocus
             aria-invalid={Boolean(given && result.problem)}
-            style={{ minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontSize: 18, color: colors.text,
-              borderColor: given && result.problem ? colors.danger : colors.border, backgroundColor: colors.surfaceSecondary }}
+            onFocus={focus.onFocus}
+            onBlur={focus.onBlur}
+            style={[{ minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontSize: 18, color: colors.text,
+              borderColor: given && result.problem ? colors.danger : colors.border, backgroundColor: colors.surfaceSecondary }, noOutline, focus.ring]}
           />
           {given && result.problem
             ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{result.problem}</Text>

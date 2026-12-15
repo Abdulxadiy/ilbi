@@ -7,6 +7,7 @@ import { getServerScope } from '../../api/environment';
 import { useServerScope } from '../../hooks/useServerScope';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { Button } from '../../components/ui/Button';
+import { CheckMark } from '../../components/ui/CheckMark';
 import { ChoiceField } from '../../components/ui/ChoiceField';
 import { Input } from '../../components/ui/Input';
 import { ListState } from '../../components/ui/ListState';
@@ -20,9 +21,9 @@ import { Conversation, parseConversation, parseMessage, SupportLanguage, Support
 import { createSupportSession, GuestIdentity, loadGuestIdentity, SupportSession } from './session';
 import { uncertainSupportWrite, useSupportActivity, useSupportFeed, useSupportWrite } from './useSupport';
 import { formError, fieldErrors } from '../../api/validation';
+import { ConversationRow, statusLabel, SupportIntro } from './SupportParts';
 import { useFormErrors } from '../../hooks/useFormErrors';
 
-const statusLabel = { waiting: 'Javob kutilmoqda', active: 'Operator bilan', closed: 'Yopilgan' };
 const eventLabel: Record<string, string> = { claim: 'Operator murojaatni qabul qildi', close: 'Suhbat yopildi', reopen: 'Suhbat qayta ochildi' };
 function WriteError({ error, uncertain = false }: { error: any; uncertain?: boolean }) {
   return error ? <Notice error>{error.message || 'Amal bajarilmadi.'}{uncertain && uncertainSupportWrite(error) ? ' Natijani yangilang yoki aynan shu xabarni qayta yuboring.' : ''}</Notice> : null;
@@ -50,7 +51,7 @@ function NewConversation({ session, visible, onClose, onCreated }: { session: Su
     <Input label="Murojaat mavzusi" value={subject} error={validation.errors.subject} onChangeText={value => { setSubject(value); validation.clear('subject'); }} maxLength={160} editable={!frozen} />
     <ChoiceField label="Javob tili" value={language} onChange={setLanguage} disabled={frozen} options={[{ value: 'uz', label: 'O‘zbekcha' }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} />
     <Input label="Birinchi xabar" value={text} error={validation.errors.text} onChangeText={value => { setText(value); validation.clear('text'); }} maxLength={4000} multiline numberOfLines={4} editable={!frozen} />
-    <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel="Yordam uchun ma’lumotlarni yuborishga roziman" accessibilityState={{ checked: consent, disabled: frozen }} aria-invalid={Boolean(validation.errors.consent)} disabled={frozen} onPress={() => { setConsent(value => !value); validation.clear('consent'); }} style={{ paddingVertical: 14, borderWidth: validation.errors.consent ? 1 : 0, borderColor: colors.danger, borderRadius: 8 }}><Text style={{ color: colors.text }}>{consent ? '☑' : '☐'} Yordam uchun ismim va xabarimni yuborishga roziman.</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel="Yordam uchun ma’lumotlarni yuborishga roziman" accessibilityState={{ checked: consent, disabled: frozen }} aria-invalid={Boolean(validation.errors.consent)} disabled={frozen} onPress={() => { setConsent(value => !value); validation.clear('consent'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: validation.errors.consent ? 10 : 0, borderWidth: validation.errors.consent ? 1 : 0, borderColor: colors.danger, borderRadius: 8 }}><CheckMark checked={consent} /><Text style={{ color: colors.text, flex: 1 }}>Yordam uchun ismim va xabarimni yuborishga roziman.</Text></TouchableOpacity>
     {validation.errors.consent ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{validation.errors.consent}</Text> : null}
     <Button title="Maxfiylik siyosati" variant="ghost" disabled={action.busy} onPress={() => { onClose(); router.push({ pathname: '/legal', params: { doc: 'maxfiylik_siyosati' } }); }} />
     <WriteError error={action.error} uncertain={Boolean(pending)} />
@@ -138,20 +139,16 @@ function SupportBody({ session, tabbed, onBack }: { session: SupportSession; tab
   return <>
     {selected ? <ConversationThread key={selected} session={session} id={selected} active={active} onBack={() => setSelected(null)} tabbed={tabbed} /> : <Page title="Qo‘llab-quvvatlash" onBack={onBack} insetBottom={!tabbed} scroll={false}>
       <View style={{ padding: 16, gap: 10 }}>
-        <Notice>{session.operator ? 'Operator murojaatlari' : 'Savol yoki muammo bo‘lsa, shu yerda yozing. Yozishmalar ushbu bo‘limda saqlanadi.'}</Notice>
-        {!session.operator ? <Button title="Yangi murojaat" onPress={() => setCreating(true)} /> : null}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {typeof metadata.data?.phone === 'string' && /^\+?[\d ()-]{6,25}$/.test(metadata.data.phone) ? <Button title="Telefon" variant="secondary" onPress={() => { void openContact('tel:' + metadata.data.phone); }} /> : null}
-          {typeof metadata.data?.telegram_username === 'string' && /^[a-zA-Z0-9_]{5,32}$/.test(metadata.data.telegram_username) ? <Button title="Telegram" variant="secondary" onPress={() => { void openContact('https://t.me/' + metadata.data.telegram_username); }} /> : null}
-        </View>
+        {session.operator ? <Notice>Operator murojaatlari</Notice> : <SupportIntro onNew={() => setCreating(true)} onContact={uri => { void openContact(uri); }}
+          phone={typeof metadata.data?.phone === 'string' && /^\+?[\d ()-]{6,25}$/.test(metadata.data.phone) ? metadata.data.phone : null}
+          telegram={typeof metadata.data?.telegram_username === 'string' && /^[a-zA-Z0-9_]{5,32}$/.test(metadata.data.telegram_username) ? metadata.data.telegram_username : null} />}
         {contactError ? <Notice error>{contactError}</Notice> : null}
       </View>
       <FlatList keyboardShouldPersistTaps="handled" data={conversations.rows} keyExtractor={item => item.id} contentContainerStyle={{ padding: 16, gap: 10 }} refreshing={conversations.loading} onRefresh={conversations.reload} onEndReached={() => { void conversations.loadMore(); }}
         ListEmptyComponent={<ListState loading={conversations.loading} error={conversations.error} empty emptyLabel="Hozircha murojaat yo‘q" onRetry={conversations.retry} />}
         ListFooterComponent={conversations.rows.length ? <><ListState loading={conversations.loadingMore} error={conversations.error} onRetry={conversations.retry} />{conversations.hasMore ? <Button title="Yana murojaatlar" onPress={() => { void conversations.loadMore(); }} /> : null}</> : undefined}
-        renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.subject + ': yozishmalarni ochish'} onPress={() => setSelected(item.id)} style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 8 }}>
-          <Text style={{ color: colors.text, fontWeight: '700' }}>{item.subject}</Text><Notice>{statusLabel[item.status]}{item.unread_count ? ' · ' + item.unread_count + ' yangi' : ''}</Notice>{session.operator ? <Notice>{item.name} · {item.language.toUpperCase()}</Notice> : null}
-        </TouchableOpacity>} />
+        ListHeaderComponent={conversations.rows.length ? <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>{session.operator ? 'MUROJAATLAR' : 'MUROJAATLARIM'}</Text> : undefined}
+        renderItem={({ item }) => <ConversationRow item={item} operator={session.operator} onOpen={() => setSelected(item.id)} />} />
     </Page>}
     <NewConversation session={session} visible={creating && active} onClose={() => setCreating(false)} onCreated={conversation => { setCreating(false); setSelected(conversation.id); }} />
   </>;

@@ -3,13 +3,14 @@ import { usePermissions } from '../features/auth/usePermissions';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Archive, BarChart3, Bell, ClipboardCheck, Clock, Home, LifeBuoy, LogOut, Moon, Package, Search, Settings, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
+import { Archive, BarChart3, Bell, ChevronRight, ClipboardCheck, Clock, Headset, Home, LogOut, Moon, Package, Search, Settings, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
 import { useAppNavigation } from './useAppNavigation';
 import { IlbiLogo } from '../components/brand/IlbiLogo';
 import { searchAppPlaces, scoreText, type AppPlace } from './appSearch';
 import { useAuth } from '../features/auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useScopedQuery } from '../hooks/useScopedQuery';
+import { noOutline, useFieldFocus } from '../components/ui/fieldFocus';
 import { radius, spacing, typography } from '../theme/tokens';
 
 /** Count of a paged list (`count`, or the length of a plain array). */
@@ -20,11 +21,12 @@ function countOf(value: unknown): number {
 }
 
 export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigation }) => {
-  const { colors, mode, setMode } = useTheme();
+  const { colors, mode, setMode, isDark } = useTheme();
   const appNavigation = useAppNavigation();
   const { user, activeTenant, logout } = useAuth();
 
   const [sectionSearch, setSectionSearch] = useState('');
+  const searchFocus = useFieldFocus();
   const { canOpen } = usePermissions();
   const insets = useSafeAreaInsets();
   // B2B is listed only for a shop that has B2B documents; a partner's new document also arrives as a notification.
@@ -125,7 +127,7 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
         </TouchableOpacity>
 
         {/* Section Search */}
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }, searchFocus.ring]}>
           <Search size={16} color={colors.textMuted} />
           <TextInput accessibilityLabel="Ilova bo‘ylab qidirish"
             placeholder="Bo‘lim yoki sozlama qidirish..."
@@ -134,7 +136,9 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
             placeholderTextColor={colors.textMuted}
             value={sectionSearch}
             onChangeText={setSectionSearch}
-            style={[styles.searchInput, { color: colors.text }]}
+            onFocus={searchFocus.onFocus}
+            onBlur={searchFocus.onBlur}
+            style={[styles.searchInput, { color: colors.text }, noOutline]}
           />
           {sectionSearch ? (
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Qidiruvni tozalash" onPress={() => setSectionSearch('')}>
@@ -194,8 +198,17 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
 
       {/* Bottom Theme Selector (Ko'rinish: Tizim, Kunduz, Tun) */}
       <View style={[styles.themeFooter, { borderTopColor: colors.borderSubtle, paddingBottom: Math.max(spacing.md, insets.bottom) }]}>
-        {canOpen('Support') ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Qo‘llab-quvvatlash" onPress={() => { navigation.closeDrawer(); appNavigation.navigate('Support'); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, marginBottom: 8 }}>
-          <LifeBuoy size={19} color={colors.text} /><Text style={{ color: colors.text, fontSize: typography.size.md, fontWeight: '600' }}>Qo‘llab-quvvatlash</Text>
+        {canOpen('Support') ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Qo‘llab-quvvatlash" activeOpacity={0.8}
+          onPress={() => { navigation.closeDrawer(); appNavigation.navigate('Support'); }}
+          style={[styles.supportCard, { backgroundColor: isDark ? 'rgba(194, 155, 255, 0.12)' : 'rgba(142, 59, 235, 0.08)', borderColor: isDark ? 'rgba(194, 155, 255, 0.28)' : 'rgba(142, 59, 235, 0.22)' }]}>
+          <View style={[styles.supportIcon, { backgroundColor: colors.primaryAction }]}>
+            <Headset size={19} color={colors.primaryActionText} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.supportTitle, { color: colors.text }]}>Qo‘llab-quvvatlash</Text>
+            <Text style={[styles.supportHint, { color: colors.textSecondary }]} numberOfLines={1}>Savol bo‘lsa, operatorga yozing</Text>
+          </View>
+          <ChevronRight size={18} color={colors.primaryAction} />
         </TouchableOpacity> : null}
         <Text style={[styles.themeLabel, { color: colors.textSecondary }]}>Mavzu</Text>
         <View style={[styles.themeSegments, { backgroundColor: colors.surfaceSecondary }]}>
@@ -371,6 +384,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderTopWidth: 1,
+  },
+  supportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    marginBottom: spacing.md,
+  },
+  supportIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  supportTitle: {
+    fontSize: typography.size.md,
+    fontWeight: typography.weight.semibold,
+  },
+  supportHint: {
+    fontSize: typography.size.xs,
+    marginTop: 2,
   },
   themeLabel: {
     fontSize: typography.size.xs,

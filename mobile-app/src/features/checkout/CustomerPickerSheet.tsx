@@ -1,5 +1,6 @@
 import { useDebounced, usePagedResource } from '../../hooks/usePagedResource';
 import { ListState } from '../../components/ui/ListState';
+import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { usePermissions } from '../auth/usePermissions';
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -45,6 +46,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
   const { can } = usePermissions(), { user, activeTenant } = useAuth();
   const create = useApiAction('sales.manage_counterparty');
   const [search, setSearch] = useState('');
+  const searchFocus = useFieldFocus();
   const query = useDebounced(search.trim());
   const resource = usePagedResource<SelectedCustomer>(visible ? '/sales/counterparties/?ordering=recent&search=' + encodeURIComponent(query) : null, parseCustomer);
   const customers = resource.rows;
@@ -82,7 +84,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
       <View style={styles.content}>
         {createError ? <Text style={{ color: colors.danger }}>{createError}</Text> : null}
         {/* Search input */}
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }, searchFocus.ring]}>
           <Search size={16} color={colors.textMuted} />
           <TextInput
             accessibilityLabel="Mijoz qidirish"
@@ -90,7 +92,9 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
             placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
-            style={[styles.searchInput, { color: colors.text }]}
+            onFocus={searchFocus.onFocus}
+            onBlur={searchFocus.onBlur}
+            style={[styles.searchInput, { color: colors.text }, noOutline]}
           />
         </View>
 
