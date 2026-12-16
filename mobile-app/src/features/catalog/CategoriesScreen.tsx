@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Folder, FolderTree, Layers, MoreVertical, Package, Pencil } from 'lucide-react-native';
+import { ArrowLeftRight, Folder, FolderTree, Layers, MoreVertical, Package, Pencil } from 'lucide-react-native';
 import { getServerScope } from '../../api/environment';
 import { request } from '../../api/client';
 import { ApiPicker } from '../../components/ui/ApiPicker';
@@ -19,6 +19,7 @@ import { useAuth } from '../auth/AuthContext';
 import { usePermissions } from '../auth/usePermissions';
 import { Category, categoryPayload, parseCategory } from './categories';
 import { CurrencyConversionPanel } from './CurrencyConversionPanel';
+import { CurrencySheet, towards } from './CurrencySheet';
 
 function CategoryFields({ category, initialParent, onClose }: { category: Category | null; initialParent: Category | null; onClose: () => void }) {
   const [name, setName] = useState(category?.name || ''), [kod, setKod] = useState(category?.kod || '');
@@ -55,7 +56,8 @@ function CategoryForm(props: { category: Category | null; initialParent: Categor
   return <CategoryFields {...props} initialParent={neededParent ? resource.data : props.initialParent} />;
 }
 function CategoriesBody() {
-  const navigation = useAppNavigation(), { colors } = useTheme(), { can } = usePermissions();
+  const navigation = useAppNavigation(), { colors } = useTheme(), { can, isOwner } = usePermissions();
+  const [converting, setConverting] = useState<Category | null>(null);
   const [parent, setParent] = useState<Category | null>(null), [search, setSearch] = useState('');
   const [form, setForm] = useState<{ category: Category | null; parent: Category | null } | null>(null);
   const [activeMenu, setActiveMenu] = useState<Category | null>(null);
@@ -237,11 +239,29 @@ function CategoriesBody() {
                 </Text>
               </TouchableOpacity>
             ) : null}
+
+            {activeMenu.parent === null && isOwner && can('catalog.change_category') ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  const target = activeMenu;
+                  setActiveMenu(null);
+                  setConverting(target);
+                }}
+                style={[catStyles.sheetMenuItem, { backgroundColor: colors.surfaceSecondary }]}
+              >
+                <ArrowLeftRight size={18} color={colors.text} />
+                <Text style={[catStyles.sheetMenuText, { color: colors.text }]}>
+                  {towards(activeMenu.currency)} o‘tkazish
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </BottomSheet>
 
       {form ? <CategoryForm category={form.category} initialParent={form.parent} onClose={() => setForm(null)} /> : null}
+      {converting ? <CurrencySheet initial={converting} onClose={() => setConverting(null)} onDone={() => { setConverting(null); void categories.reload(); }} /> : null}
     </Page>
   );
 }

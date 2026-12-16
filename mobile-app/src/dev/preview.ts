@@ -11,6 +11,7 @@ import { createPreviewSupport } from './previewSupport';
 import { createPreviewNotifications, previewNotificationSettings } from './previewNotifications';
 /** Explicit, development-only design data. Never a fallback for a failed API call. */
 import { createPreviewCatalog, type PreviewVariant } from './previewCatalog';
+import { createPreviewCurrency } from './previewCurrency';
 import { isDesignPreview } from '../api/environment';
 export { isDesignPreview } from '../api/environment';
 export const previewUser = {
@@ -19,7 +20,11 @@ export const previewUser = {
   tenants: [{ id: 900001, name: 'Demo do‘kon', is_owner: true, permissions: ['*'] }],
 };
 let nextCategoryId = 10;
-const categories = [{ id: 1, name: 'Oziq-ovqat', kod: '01', parent: null as number | null, currency: 'UZS', is_active: true }];
+const categories = [
+  { id: 1, name: 'Oziq-ovqat', kod: '01', parent: null as number | null, currency: 'UZS', is_active: true },
+  // Never sold in the preview: its currency can be changed, unlike Oziq-ovqat's.
+  { id: 2, name: 'Aksessuarlar', kod: '02', parent: null as number | null, currency: 'UZS', is_active: true },
+];
 const products: PreviewVariant[] = [
   ['Sut 1 L', 12000, 2], ['Non', 4000, 3], ['Suv 1.5 L', 5000, 2],
   ['Shakar 1 kg', 16000, 1], ['Choy 100 g', 18000, 1], ["Yog' 1 L", 22000, 1],
@@ -31,6 +36,11 @@ const products: PreviewVariant[] = [
   barcode: '47800000000' + String(index + 1).padStart(2, '0'), stock_quantity: 50,
   quantity: Number(quantity),
 }));
+products.push(...([['Simsiz quloqchin', 185000, 12], ['Zaryadka kabeli Type-C', 35000, 20], ['Telefon g‘ilofi', 45000, 0]] as const).map(([name, price, stock], index) => ({
+  is_active: true, sku: 'DEMO-' + (index + 11), id: index + 11, product: index + 11, category_id: 2, category_name: 'Aksessuarlar', product_name: name, name: 'Standart',
+  unit: 'dona', price_recommended: price, price_min: 0, price_partner: price, currency: 'UZS' as const, image: null,
+  barcode: '47800000000' + String(index + 11), stock_quantity: stock, quantity: 1,
+})));
 const supportRequest = createPreviewSupport();
 const notificationRequest = createPreviewNotifications();
 const storePreview = createPreviewStoreSettings(previewUser.tenants[0].id, previewUser.tenants[0].name, previewNotificationSettings);
@@ -44,7 +54,7 @@ const customers = [
 const sales = new Map<number, any>();
 const intents = new Map<string, any>();
 function makeSale(payload: any, id: number) {
-  const items = (payload.items || products.map(p => ({ product_variant_id: p.id, quantity: p.quantity, unit_price: p.id === 1 ? 11500 : p.price_recommended }))).map((line: any, index: number) => {
+  const items = (payload.items || products.filter(p => p.category_id === 1).map(p => ({ product_variant_id: p.id, quantity: p.quantity, unit_price: p.id === 1 ? 11500 : p.price_recommended }))).map((line: any, index: number) => {
     const product = products.find(p => p.id === Number(line.product_variant_id));
     const { discount: _asked, ...rest } = line;
     return { ...rest, id: id * 1000 + index + 1, product_variant: Number(line.product_variant_id), product_name: product?.product_name || 'Demo tovar', product_variant_name: product?.name || 'Standart', voided_quantity: '0.000', status: 'active', unit: product?.unit || 'dona', total_price: Number(line.quantity) * Number(line.unit_price) };
@@ -77,6 +87,7 @@ const stocktakeRequest = createPreviewStocktake(products, previewUser.id);
 const cartAlertRequest = createPreviewCartAlerts();
 const dailySummaryRequest = createPreviewDailySummary();
 const periodReportRequest = createPreviewPeriodReport();
+const currencyRequest = createPreviewCurrency(categories, products, sales);
 
 export async function previewRequest(endpoint: string, options: { method?: string; body?: any; headers?: HeadersInit }): Promise<any> {
   if (!isDesignPreview) throw Error('Design preview is disabled');
@@ -103,6 +114,8 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   if (notificationResult.handled) return notificationResult.data;
   const supportResult = supportRequest(url, method, body, options.headers);
   if (supportResult.handled) return supportResult.data;
+  const currencyResult = currencyRequest(url, method, body);
+  if (currencyResult.handled) return currencyResult.data;
   const catalogResult = catalogRequest(url, method, body);
   if (catalogResult.handled) return catalogResult.data;
   if (method === 'GET') {

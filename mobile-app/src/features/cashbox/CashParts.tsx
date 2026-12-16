@@ -1,11 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, CircleAlert, CircleCheck, FileSpreadsheet, Info, TriangleAlert } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, FileSpreadsheet } from 'lucide-react-native';
 import { Button } from '../../components/ui/Button';
 import { useTheme } from '../../theme/ThemeContext';
 import { dayLabel, shiftDayKey, shopToday } from '../../domain/dateRange';
-import { safeDisplayText } from '../../security/presentation';
 import { failureDetails } from '../../api/errors';
 import { useAuth } from '../auth/AuthContext';
 import { formatAmount } from '../reports/model';
@@ -104,20 +103,6 @@ export function EmptyEntries({ income, hint }: { income: boolean; hint: string }
   </View>;
 }
 
-/** A line about what just happened: done (green), failed or short (red), worth a look (amber) or for information. */
-export function Banner({ kind = 'success', text, action }: { kind?: 'success' | 'error' | 'warning' | 'info'; text: string; action?: { title: string; onPress: () => void } }) {
-  const { colors } = useTheme(), tone = useCashTone();
-  const look = kind === 'success' ? { bg: tone.inBg, ink: tone.inText, Icon: CircleCheck } : kind === 'error' ? { bg: tone.outBg, ink: tone.outText, Icon: CircleAlert }
-    : kind === 'warning' ? { bg: tone.warnBg, ink: tone.warnText, Icon: TriangleAlert } : { bg: tone.tint, ink: colors.primaryAction, Icon: Info };
-  return <View style={[styles.banner, { backgroundColor: look.bg }]} accessibilityRole={kind === 'error' ? 'alert' : undefined} accessibilityLiveRegion="polite">
-    <look.Icon size={18} color={look.ink} />
-    <Text style={[styles.bannerText, { color: colors.text }]}>{kind === 'error' ? safeDisplayText(text) : text}</Text>
-    {action ? <TouchableOpacity accessibilityRole="button" onPress={action.onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-      <Text style={[styles.bannerAction, { color: look.ink }]}>{action.title}</Text>
-    </TouchableOpacity> : null}
-  </View>;
-}
-
 /** The server's Excel file of what the list shows; its message belongs to that file. */
 export function useExcelShare(file: ExcelFile) {
   const { user, activeTenant } = useAuth();
@@ -160,7 +145,4 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 24 },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   emptyTitle: { fontSize: 16, fontWeight: '700' },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  bannerText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '500' },
-  bannerAction: { fontSize: 14, fontWeight: '700' },
 });
