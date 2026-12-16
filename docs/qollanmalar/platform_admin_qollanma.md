@@ -12,7 +12,7 @@ Administrator oddiy do‘kon xodimi sifatida ishga olinmaydi. Yangi administrato
 
 **Do‘konlar**da do‘kon yaratish, egasini almashtirish, faolligini boshqarish mumkin. Egasi uchun email taklif/parol havolasi ishlatiladi. Bitta egada bir nechta do‘kon bo‘lishi mumkin; ularni eski “filial” modeliga tenglashtirmang.
 
-**Sotuvchi Tekshiruvi**da yuborilgan profilni tekshiring. Tasdiqlashda kelajakdagi amal qilish muddati, rad etishda sabab talab qilinadi. Profil tasdiqlanishi fiskal provayder tasdig‘ining o‘rnini bosmaydi. Hozir production chakana POS fiskal integratsiya sabab yopilgan.
+**Sotuvchi Tekshiruvi**da yuborilgan profilni tekshiring. Tasdiqlashda kelajakdagi amal qilish muddati, rad etishda sabab talab qilinadi. Tasdiqlash shu profil biriktirilgan do‘konlarda kassa savdosini ochadi, muddat tugaganda savdo yana yopiladi. Profil tasdig‘i fiskal provayder tasdig‘i o‘rnini bosmaydi: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi, ILBI cheki savdo nusxasi.
 
 Faollikni o‘zgartirish do‘konga kirish va amallarga ta’sir qiladi. Saqlanib qolgan tarixni o‘chirishga teng emas. Egasini almashtirishdan oldin hisob va yangi egani tekshiring.
 

@@ -22,7 +22,7 @@ from apps.desktop_sync.protocol import replaying
 from apps.sales.services.debt_limit_service import DebtLimitService
 from apps.sales.services.debt_reminder_service import UNSET, set_debt_due_date
 from apps.sales.services.debt_service import DebtService
-from apps.tenants.models import SellerProfile
+from apps.tenants.seller_profile_service import sales_block_reason
 from apps.tenants.receipt_settings import receipt_settings
 
 logger = logging.getLogger(__name__)
@@ -47,14 +47,10 @@ class InsufficientStockError(SaleServiceError, StockServiceError):
 
 class SaleService:
     @staticmethod
-    def _assert_seller_ready(tenant):
-        profile = tenant.seller_profile
-        if profile is None or profile.owner_id != tenant.owner_id:
-            raise SaleServiceError("POS uchun do‘konga tegishli sotuvchi profili kerak.")
-        if profile.status != SellerProfile.STATUS_APPROVED:
-            raise SaleServiceError("POS faqat tekshiruvdan o‘tgan sotuvchi profiliga ochiladi.")
-        if profile.expires_at is None or profile.expires_at <= timezone.now():
-            raise SaleServiceError("Sotuvchi profili tekshiruv muddati tugagan. Yangilash uchun ownerga murojaat qiling.")
+    def _assert_seller_ready(tenant, *, buyer=False):
+        reason = sales_block_reason(tenant)
+        if reason:
+            raise SaleServiceError(f"Qabul qiluvchi do‘kon: {reason}" if buyer else reason)
 
     @staticmethod
     def _next_receipt_number(tenant) -> str:
@@ -325,7 +321,7 @@ class SaleService:
         is_b2b_sale = bool(counterparty and counterparty.target_tenant)
         if is_b2b_sale:
             target_tenant = counterparty.target_tenant
-            cls._assert_seller_ready(target_tenant)
+            cls._assert_seller_ready(target_tenant, buyer=True)
             if tenant.seller_profile_id == target_tenant.seller_profile_id:
                 raise SaleServiceError("Bir xil sotuvchi profilidagi do‘konlar ichki transferdan foydalanadi, B2B savdodan emas.")
 
@@ -349,11 +345,6 @@ class SaleService:
             raise SaleServiceError("USD savdoda aksiyalar qo‘llanmaydi. Aksiyani so‘mdagi savdoda bering.")
         if len({item["product_variant_id"] for item in items_data}) != len(items_data):
             raise SaleServiceError("Bir variant savatda takrorlanmasligi kerak; miqdorlarini birlashtiring.")
-
-        if not settings.DEBUG:
-            raise SaleServiceError(
-                "Retail POS production savdosi yopiq: Soliq/OFD tasdig‘i va fiskal provayder integratsiyasi tayyor emas."
-            )
 
         if debt_part and not counterparty:
             raise SaleServiceError("Qarz (nasiya) savdosi uchun kontragent tanlanishi shart.")

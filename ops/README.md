@@ -337,5 +337,6 @@ tiklash nusxasi orqali operator qaror qiladi. `down -v` va umumiy `docker system
 
 Yuklamasiz xizmatlar taxminan 700 MB RAM ishlatdi. Bu ko‘p foydalanuvchidagi tezlik kafolati emas.
 Haqiqiy admin/2FA, email yetkazilishi va biznes oqimlari alohida sinovdan o‘tkaziladi.
-Koddagi mavjud retail POS production cheklovi saqlangan: fiskal integratsiya tayyor bo‘lmaguncha
-haqiqiy retail savdo bloklanadi. Serverni joylash bu cheklovni olib tashlamaydi.
+v2.1.10 dan boshlab retail POS do‘konga biriktirilgan, tasdiqlangan va muddati o‘tmagan sotuvchi profili bilan
+ochiladi (`apps/tenants/seller_profile_service.py: sales_block_reason`). ILBI fiskal integratsiyasi hali yo‘q:
+ILBI cheki savdo nusxasi, fiskal chekni sotuvchi o‘z kassa apparatidan beradi.

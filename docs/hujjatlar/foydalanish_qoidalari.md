@@ -1,6 +1,6 @@
 # ILBI — foydalanish qoidalari
 
-Yangilangan: **2026-10-15**. Bu qoidalar hisob egalari, xodimlar, administratorlar va yordam markazidagi mehmonlarga taalluqli.
+Yangilangan: **2026-12-16**. Bu qoidalar hisob egalari, xodimlar, administratorlar va yordam markazidagi mehmonlarga taalluqli.
 
 ## 1. Shaxsiy hisob
 
@@ -13,7 +13,7 @@ Boshqa odamning hisobiga yoki boshqa do‘kon ma’lumotlariga ruxsatsiz kirish,
 - Tovar, narx, partiya, qaytarish va to‘lov ma’lumotlarini haqiqiy operatsiyaga mos kiriting.
 - Chek bo‘yicha qaytarish, cheksiz ombor qaytarishi va qarz to‘lovini tuzatish turli amallar. Birini boshqasi o‘rniga ishlatmang.
 - Haqiqiy qarz to‘lovi faqat tegishli vakolatli hisobdan kiritiladi; tuzatishga egasi javobgar.
-- Ichki yoki demo hujjatni fiskal chek deb taqdim etmang. Hozir production chakana POS fiskal integratsiya sabab yopilgan. UZS savdosi va USD kalkulyatorini farqlang.
+- Ichki yoki demo hujjatni fiskal chek deb taqdim etmang. Kassa savdosi do‘konga tasdiqlangan sotuvchi profili biriktirilgach ochiladi; ILBI fiskal integratsiyasi hali yo‘q, fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. UZS savdosi va USD kalkulyatorini farqlang.
 - Boshqa shaxsning rasmi, rekviziti yoki mijoz ma’lumotini asossiz yuklamang.
 
 ## 3. Kirish cheklovlari
