@@ -4,7 +4,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Archive, Clock, Package, Plus, Receipt } from 'lucide-react-native';
+import { Archive, ArrowLeftRight, Clock, Package, Plus, Receipt } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../auth/AuthContext';
@@ -17,6 +17,7 @@ import { NotificationBell } from '../notifications/NotificationBell';
 import { ShiftCard } from '../cashbox/ShiftCard';
 import { parseShift } from '../cashbox/model';
 import { PendingOperationsCard } from '../sync/PendingOperationsCard';
+import { offersTransfers } from '../inventory/transfers';
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -133,7 +134,10 @@ export const HomeScreen: React.FC = () => {
             <ActionTile label="Qarz" hint="Nasiya va to‘lovlar" icon={<Clock size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Qarz')} />
           )}
           {canOpen('Inventory') && (
-            <ActionTile label="Ombor" hint="Qoldiq, kirim, o‘tkazma" icon={<Archive size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Inventory')} />
+            <ActionTile label="Ombor" hint="Qoldiq va kirim" icon={<Archive size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Inventory')} />
+          )}
+          {offersTransfers(user, canOpen('Transfers')) && (
+            <ActionTile label="Filialga o‘tkazish" hint="Tovarni boshqa do‘konga jo‘natish" icon={<ArrowLeftRight size={20} color={colors.primaryAction} />} onPress={() => navigation.navigate('Transfers')} />
           )}
         </View>
 

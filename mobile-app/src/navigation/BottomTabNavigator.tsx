@@ -22,6 +22,7 @@ export function BottomTabNavigator() {
     <Tabs.Protected guard={canOpen('SalesHistory')}><Tabs.Screen name="sales-history" options={{ title: 'Cheklar', tabBarIcon: ({ color, size }) => <Receipt size={size - 2} color={color} /> }} /></Tabs.Protected>
     <Tabs.Screen name="menu" listeners={{ tabPress: event => { event.preventDefault(); navigation.openDrawer(); } }} options={{ title: 'Menyu', tabBarIcon: ({ color, size }) => <Menu size={size - 2} color={color} /> }} />
     <Tabs.Protected guard={canOpen('Inventory')}><Tabs.Screen name="inventory" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
+    <Tabs.Protected guard={canOpen('Transfers')}><Tabs.Screen name="transfers" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Stocktake')}><Tabs.Screen name="stocktake" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Customers')}><Tabs.Screen name="customers" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>
     <Tabs.Protected guard={canOpen('Customer')}><Tabs.Screen name="customer" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} /></Tabs.Protected>

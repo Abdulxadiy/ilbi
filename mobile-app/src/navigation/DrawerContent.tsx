@@ -3,7 +3,7 @@ import { usePermissions } from '../features/auth/usePermissions';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Archive, BarChart3, Bell, ChevronRight, ClipboardCheck, Clock, Headset, Home, LogOut, Moon, Package, Search, Settings, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
+import { Archive, ArrowLeftRight, BarChart3, Bell, ChevronRight, ClipboardCheck, Clock, Headset, Home, LogOut, Moon, Package, Search, Settings, Store, Sun, User as UserIcon, Users, Wallet, X } from 'lucide-react-native';
 import { useAppNavigation } from './useAppNavigation';
 import { IlbiLogo } from '../components/brand/IlbiLogo';
 import { searchAppPlaces, scoreText, type AppPlace } from './appSearch';
@@ -11,6 +11,7 @@ import { useAuth } from '../features/auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useScopedQuery } from '../hooks/useScopedQuery';
 import { noOutline, useFieldFocus } from '../components/ui/fieldFocus';
+import { offersTransfers } from '../features/inventory/transfers';
 import { radius, spacing, typography } from '../theme/tokens';
 
 /** Count of a paged list (`count`, or the length of a plain array). */
@@ -44,7 +45,8 @@ export const DrawerContent: React.FC<DrawerContentComponentProps> = ({ navigatio
     { id: 'qarzlar', group: 'Savdo', label: 'Qarzlar', icon: Clock, route: 'Qarz', keywords: 'nasiya qarz tolov' },
     ...(b2bInUse ? [{ id: 'b2b', group: 'Savdo', label: 'B2B savdolar', icon: Store, route: 'B2B', keywords: 'hamkor faktura' }] : []),
     { id: 'tovarlar', group: 'Ombor', label: 'Tovarlar', icon: Package, route: 'Tovar', keywords: 'mahsulot katalog narx shtrix kod' },
-    { id: 'ombor', group: 'Ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory', keywords: 'qoldiq kirim transfer otkazma harakat' },
+    { id: 'ombor', group: 'Ombor', label: 'Ombor', icon: Archive, drawerRoute: 'Inventory', keywords: 'qoldiq kirim harakat' },
+    ...(offersTransfers(user, canOpen('Transfers')) ? [{ id: 'otkazma', group: 'Ombor', label: 'Filialga o‘tkazish', icon: ArrowLeftRight, route: 'Transfers', keywords: 'filial dokon transfer otkazma jonatish qabul kochirish' }] : []),
     { id: 'inventarizatsiya', group: 'Ombor', label: 'Inventarizatsiya', icon: ClipboardCheck, drawerRoute: 'Stocktake', keywords: 'sanash revizia kamomad' },
     { id: 'hisobotlar', group: 'Hisobot', label: 'Hisobotlar', icon: BarChart3, drawerRoute: 'Reports', keywords: 'kunlik davr foyda excel z hisobot' },
     { id: 'tarix', group: 'Hisobot', label: 'Tarix', icon: Clock, route: 'History', keywords: 'amallar faoliyat audit' },
