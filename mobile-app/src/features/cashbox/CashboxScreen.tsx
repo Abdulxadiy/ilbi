@@ -32,7 +32,8 @@ import { failureDetails } from '../../api/errors';
 import { shiftDifference } from './shiftClose';
 import { ShiftHero } from './ShiftHero';
 import { ShiftLedger } from './ShiftLedger';
-import { Banner, CashActions, EmptyEntries, EntryRow, ExcelChip, LinkRow, Segmented, useExcelShare, type CashEntry } from './CashParts';
+import { Banner } from '../../components/ui/Banner';
+import { CashActions, EmptyEntries, EntryRow, ExcelChip, LinkRow, Segmented, useExcelShare, type CashEntry } from './CashParts';
 import { dollars, som } from './shiftView';
 import { useCashTone } from './tone';
 

@@ -10,7 +10,7 @@ import { usePermissions } from '../auth/usePermissions';
 import React, { useState } from 'react';
 import { FlatList, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Archive, Barcode, FolderTree, Plus, Scan, Search, X } from 'lucide-react-native';
+import { Archive, ArrowLeftRight, Barcode, FolderTree, Plus, Scan, Search, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { Toast } from '../../components/ui/Toast';
@@ -23,14 +23,17 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 import { parseVariant, scaleQuantityOf, variantToCart, type CatalogVariant } from './model';
 import { failureDetails } from '../../api/errors';
+import { CurrencySheet } from './CurrencySheet';
+import { currencyName } from './CurrencyConversionPanel';
 
 export const CatalogScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors, isDark } = useTheme();
   const { addItem, ready, partner } = useCart();
-  const { can } = usePermissions();
+  const { can, isOwner } = usePermissions();
 
   const [search, setSearch] = useState('');
+  const [currencyOpen, setCurrencyOpen] = useState(false);
   const searchFocus = useFieldFocus();
   const { message: toastMessage, type: toastType, show: setToastMessage } = useFeedback();
   const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; scan?: string }>();
@@ -111,6 +114,19 @@ export const CatalogScreen: React.FC = () => {
               <Text style={[styles.chipText, { color: colors.primaryActionText, fontWeight: '600' }]}>
                 Yangi mahsulot
               </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {/* Owner and deputy: a whole main category's prices go to dollars (or back) at a rate. */}
+          {isOwner && can('catalog.change_category') ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Dollarga o‘tkazish"
+              onPress={() => setCurrencyOpen(true)}
+              style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.primaryAction }]}
+            >
+              <ArrowLeftRight size={14} color={colors.primaryAction} />
+              <Text style={[styles.chipText, { color: colors.primaryAction, fontWeight: '700' }]}>Dollarga o‘tkazish</Text>
             </TouchableOpacity>
           ) : null}
 
@@ -196,6 +212,11 @@ export const CatalogScreen: React.FC = () => {
         </ScrollView>
       </View>
 
+      {currencyOpen ? <CurrencySheet onClose={() => setCurrencyOpen(false)} onDone={done => {
+        setCurrencyOpen(false);
+        setToastMessage(`«${done.category.name}»: ${done.variants} ta tovar ${currencyName(done.to).toLowerCase()}ga o‘tkazildi`, 'success');
+        void catalog.reload();
+      }} /> : null}
       {(scanning || params.scan === '1') ? <BarcodeScanner onClose={closeScanner} onCode={code => { setSearch(code); setExactBarcode(true); setArchived(false); router.setParams({ categoryId: '', categoryName: '' }); }} /> : null}
       {/* Products List */}
       <FlatList keyboardShouldPersistTaps="handled"

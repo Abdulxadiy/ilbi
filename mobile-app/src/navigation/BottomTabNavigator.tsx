@@ -5,6 +5,7 @@ import { useCart } from '../features/cart/CartContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useAppNavigation } from './useAppNavigation';
 import { usePermissions } from '../features/auth/usePermissions';
+import { CartTabButton } from './CartTabButton';
 export function BottomTabNavigator() {
   const { colors } = useTheme(), { totalQuantity } = useCart(), insets = useSafeAreaInsets();
   const navigation = useAppNavigation(), { canOpen } = usePermissions();
@@ -15,7 +16,8 @@ export function BottomTabNavigator() {
   }}>
     <Tabs.Screen name="index" options={{ title: 'Bosh', tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} /> }} />
     <Tabs.Protected guard={canOpen('Tovar')}><Tabs.Screen name="products" options={{ title: 'Tovar', tabBarIcon: ({ color, size }) => <Package size={size - 2} color={color} /> }} /></Tabs.Protected>
-    <Tabs.Protected guard={canOpen('Savdo')}><Tabs.Screen name="cart" options={{ title: 'Savdo', tabBarAccessibilityLabel: 'Savdo', tabBarBadge: totalQuantity || undefined, tabBarBadgeStyle: { backgroundColor: colors.text, color: colors.surface }, tabBarIcon: ({ color, size }) => <ShoppingCart size={size - 2} color={color} /> }} /></Tabs.Protected>
+    {/* The till stands out: a raised circle in the middle of the bar, with the cart's count on it. */}
+    <Tabs.Protected guard={canOpen('Savdo')}><Tabs.Screen name="cart" options={{ title: 'Savdo', tabBarAccessibilityLabel: 'Savdo', tabBarIcon: ({ color, size }) => <ShoppingCart size={size - 2} color={color} />, tabBarButton: props => <CartTabButton {...props} count={totalQuantity} /> }} /></Tabs.Protected>
     {/* Receipts in the bar: the till's last sales, refunds and reprints one tap away. Debts live in the menu and on the home screen. */}
     <Tabs.Protected guard={canOpen('SalesHistory')}><Tabs.Screen name="sales-history" options={{ title: 'Cheklar', tabBarIcon: ({ color, size }) => <Receipt size={size - 2} color={color} /> }} /></Tabs.Protected>
     <Tabs.Screen name="menu" listeners={{ tabPress: event => { event.preventDefault(); navigation.openDrawer(); } }} options={{ title: 'Menyu', tabBarIcon: ({ color, size }) => <Menu size={size - 2} color={color} /> }} />

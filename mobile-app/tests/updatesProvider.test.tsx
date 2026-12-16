@@ -62,25 +62,28 @@ describe('Native update reminder and download flow', () => {
     expect(hook.result.current.candidate?.buildNumber).toBe('2');
     expect(hook.result.current.checkedAt).toBeNull();
   });
-  test('downloads share the official feed and show independent mobile version plus unavailable iOS', async () => {
+  test('one downloads page: this phone’s app and its update first, then only the packages the server offers', async () => {
     const screen = await render(<DownloadsScreen tabbed />, { wrapper });
-    expect(screen.getByLabelText('Yuklamalar bo‘limi: Yangilanish').props.accessibilityState.checked).toBe(true);
-    expect(await screen.findByText('Sizdagi versiya: v1.0.0')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Yuklamalar bo‘limi: Yuklab olish'));
-    expect(await screen.findByText('Android uchun ILBI')).toBeTruthy();
+    expect(await screen.findByText('Sizdagi versiya: 1.0.0')).toBeTruthy();
+    // Same version, newer build: an updated copy rather than a new version.
+    expect(await screen.findByText(/^Yangilangan nusxa mavjud/)).toBeTruthy();
+    expect(await screen.findByLabelText('Android uchun yuklab olish')).toBeTruthy();
+    expect(screen.queryByText('Shu telefonda')).toBeNull();
     expect(screen.queryByText(/SHA-256/)).toBeNull();
     expect(screen.queryByText(android.sha256)).toBeNull();
-    await fireEvent.press(await screen.findByText('Android uchun yuklab olish'));
+    // No iPhone or computer card when the feed has no package for them.
+    expect(screen.queryByText('iPhone va iPad')).toBeNull();
+    expect(screen.queryByLabelText('Windows uchun yuklab olish')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Android uchun yuklab olish'));
     expect(Linking.openURL).toHaveBeenCalledWith('https://ilbi.uz' + android.url);
-    expect(screen.getByText('iPhone va iPad uchun ILBI')).toBeTruthy();
-    expect(screen.getAllByText('Rasmiy yuklama hali joylanmagan.')).toHaveLength(3);
     expect(fetchReleaseFeed).toHaveBeenCalledTimes(1);
   });
-  test('an explicit downloads deep link preserves the requested tab', async () => {
+  test('the update button on the app card opens the same official package; an old downloads link lands on the same page', async () => {
     const router = jest.requireMock<typeof import('expo-router')>('expo-router');
     jest.spyOn(router, 'useLocalSearchParams').mockReturnValue({ tab: 'downloads' });
     const screen = await render(<DownloadsScreen />, { wrapper });
-    expect(screen.getByLabelText('Yuklamalar bo‘limi: Yuklab olish').props.accessibilityState.checked).toBe(true);
-    expect(await screen.findByText('Android uchun yuklab olish')).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText('Yangilash'));
+    expect(Linking.openURL).toHaveBeenCalledWith('https://ilbi.uz' + android.url);
+    expect(await screen.findByText('Yuklab olish brauzerda ochildi. O‘rnatishni qurilmangizda tugating.')).toBeTruthy();
   });
 });

@@ -94,13 +94,12 @@ try {
   await click('Menyu', 'tab');
   await click('Sozlamalar');
   await click('Yangilanishlarni tekshirish');
-  await waitFor(`${doc}.body.innerText.includes('O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.')`, 'mobile download entry defaults to updates without guessing an installed binary');
-  assert.equal(await browser.evaluate(`${doc}.body.innerText.includes('Android uchun ILBI')`), false);
-  await click('Barcha ilovalarni ko‘rish');
-  await waitFor(`${doc}.body.innerText.includes('Android uchun ILBI') && ${doc}.body.innerText.includes('iPhone va iPad uchun ILBI')`, 'desktop-style platform downloads');
+  // One page: this phone's app first (a browser is never taken for an installed app), then every official package.
+  await waitFor(`${doc}.body.innerText.includes('O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.') && ${doc}.querySelector('[aria-label="Android uchun yuklab olish"]') && ${doc}.querySelector('[aria-label="Windows uchun yuklab olish"]')`, 'downloads page: app card without guessing an installed binary, then the official packages');
+  assert.equal(await browser.evaluate(`${doc}.body.innerText.includes('iPhone va iPad')`), false);
   assert.equal(await browser.evaluate(`${doc}.querySelectorAll('[role=tab]').length`), 5);
-  await click('Yuklamalar bo‘limi: Yangilanish', 'radio');
-  await waitFor(`${doc}.body.innerText.includes('O‘rnatilgan ilova versiyasi Android yoki iOS ilovasida ko‘rsatiladi.')`, 'browser is not misidentified as an installed mobile binary');
+  await click('Android uchun yuklab olish');
+  await waitFor(`${doc}.body.innerText.includes('Dizayn rejimida haqiqiy paket yuklanmaydi.')`, 'the preview never opens a real package');
   await click('Bosh', 'tab');
   await waitFor(`${doc}.body.innerText.includes('Bugungi holat')`, 'home after support');
   await click('Tovar', 'tab');
