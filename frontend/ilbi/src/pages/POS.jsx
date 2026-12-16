@@ -102,6 +102,8 @@ export default function POS() {
   const [checkoutVariants, setCheckoutVariants] = useState([]);
   const { settings: tenantSettings } = useTenantCurrency(activeTenant?.id);
   const usdRate = Number(tenantSettings?.usd_rate || 0);
+  // Why this shop may not sell yet (no approved seller profile); null when it may.
+  const salesBlockReason = tenantSettings?.sales_block_reason || null;
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutSettingsSnapshot, setCheckoutSettingsSnapshot] = useState(null);
   const receiptSettings = checkoutOpen && String(checkoutSettingsSnapshot?.tenantId) === String(activeTenant?.id)
@@ -642,6 +644,10 @@ export default function POS() {
     try {
       const tenantData = await tenantApi.getCurrentTenant();
       if (String(checkingTenantId) !== String(previousTenantId.current)) return;
+      if (tenantData.sales_block_reason) {
+        toast.error(tenantData.sales_block_reason);
+        return;
+      }
       checkoutSettings = tenantData.receipt_settings || {};
       setCheckoutSettingsSnapshot({ tenantId: checkingTenantId, settings: checkoutSettings });
       const data = await catalogApi.getVariants({ ids: cart.map(item => item.variant.id).join(',') });
@@ -976,6 +982,21 @@ export default function POS() {
       {/* Left Column: Catalog & Quick Select */}
       {(!isMobile || mobileTab === 'catalog') && (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, width: '100%' }}>
+          {salesBlockReason && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 12,
+                border: '1px solid rgba(var(--danger-rgb), 0.3)', background: 'rgba(var(--danger-rgb), 0.08)',
+                color: 'var(--text-primary)', fontSize: 13, lineHeight: 1.45,
+              }}
+            >
+              <AlertTriangle size={18} color="var(--accent-rose)" style={{ flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <strong>Bu do‘konda savdo hali yopiq.</strong> {salesBlockReason}
+              </div>
+            </div>
+          )}
           {/* Top Controls: Search Bar & Action Buttons */}
           <div style={{ display: 'flex', gap: isMobile ? 8 : 12, alignItems: 'center', flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
             <div style={{ flex: isMobile ? '1 1 100%' : 1, position: 'relative' }}>

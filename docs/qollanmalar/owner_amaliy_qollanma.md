@@ -66,7 +66,7 @@ Bir sotuvchining do‘konlari orasidagi ko‘chirish **Transferlar** orqali; bos
 
 ## 6. POS’da to‘lovga o‘tish
 
-Bu misol demo muhitidan. Hozir production POS fiskal integratsiya tayyor bo‘lguncha yopilgan; chakana chek UZS bilan yuritiladi.
+Bu misol demo muhitidan. Kassa savdosi do‘konga tasdiqlangan sotuvchi profili biriktirilgach ochiladi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi.
 
 ![POS savati — to‘lovga o‘tish tugmasi](../rasmlar/focused/pos_cart.webp)
 

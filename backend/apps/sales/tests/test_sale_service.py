@@ -65,8 +65,22 @@ def usd_variant(tenant, owner):
 
 class TestSaleServiceCreation:
     @override_settings(DEBUG=False)
-    def test_production_pos_is_closed_without_fiscal_integration(self, tenant, staff, uzs_variant):
-        with pytest.raises(SaleServiceError, match="fiskal provayder integratsiyasi tayyor emas"):
+    def test_production_pos_sells_under_an_approved_seller_profile(self, tenant, staff, uzs_variant):
+        # The seller profile's approval opens the till; the receipt stays a sale record,
+        # the seller's own cash register gives the fiscal receipt.
+        sale = SaleService.create_sale(
+            tenant=tenant, user=staff,
+            items_data=[{"product_variant_id": uzs_variant.id, "quantity": "1"}],
+            payment_type="cash",
+        )[0]
+        assert sale.total_amount == Decimal("12000.00")
+
+    @override_settings(DEBUG=False)
+    def test_production_pos_stays_closed_without_an_approved_seller_profile(self, tenant, staff, uzs_variant):
+        tenant.seller_profile.status = SellerProfile.STATUS_PENDING
+        tenant.seller_profile.save(update_fields=["status"])
+
+        with pytest.raises(SaleServiceError, match="hali tasdiqlanmagan"):
             SaleService.create_sale(
                 tenant=tenant, user=staff,
                 items_data=[{"product_variant_id": uzs_variant.id, "quantity": "1"}],
@@ -77,7 +91,7 @@ class TestSaleServiceCreation:
         tenant.seller_profile = None
         tenant.save(update_fields=["seller_profile"])
 
-        with pytest.raises(SaleServiceError, match="sotuvchi profili kerak"):
+        with pytest.raises(SaleServiceError, match="sotuvchi profili biriktirilmagan"):
             SaleService.create_sale(
                 tenant=tenant, user=staff,
                 items_data=[{"product_variant_id": uzs_variant.id, "quantity": "1"}],
@@ -88,7 +102,7 @@ class TestSaleServiceCreation:
         tenant.seller_profile.status = SellerProfile.STATUS_PENDING
         tenant.seller_profile.save(update_fields=["status"])
 
-        with pytest.raises(SaleServiceError, match="tekshiruvdan o‘tgan"):
+        with pytest.raises(SaleServiceError, match="hali tasdiqlanmagan"):
             SaleService.create_sale(
                 tenant=tenant, user=staff,
                 items_data=[{"product_variant_id": uzs_variant.id, "quantity": "1"}],

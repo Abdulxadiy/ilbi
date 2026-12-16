@@ -1,6 +1,6 @@
 # ILBI — platformadan foydalanish bo‘yicha oferta
 
-Tahrir: **2026-10-15**.
+Tahrir: **2026-12-16**.
 
 **Nashr holati:** xizmat ko‘rsatuvchining rasmiy rekvizitlari va tijoriy shartlari tasdiqlanishi kerak bo‘lgan ishchi tahrir. Platforma nomi yuridik shaxs nomining o‘rnini bosmaydi. Tasdiqlanmagan tarif, uzluksizlik foizi yoki avtomatik to‘lov imkoniyati ushbu matnda va’da qilinmaydi.
 
@@ -10,7 +10,7 @@ ILBI do‘konlar katalogi, ombor va partiyalar, xodimlar ruxsatlari, ichki savdo
 
 Bir egada bir nechta do‘kon bo‘lishi mumkin. Sotuvchi profili va uni tekshirish jarayoni mavjud. Bir sotuvchining do‘konlari orasidagi ichki transfer bilan boshqa sotuvchiga B2B operatsiya farqlanadi.
 
-Hozir chakana POS UZS bilan cheklangan. **Production savdosi fiskal provayder integratsiyasi tayyor bo‘lguncha serverda yopilgan.** Demo va ichki hujjatlar fiskal chek yoki tashqi organ tasdig‘i o‘rnini bosmaydi. USD kalkulyatori to‘lovni amalga oshirmaydi.
+Hozir chakana POS UZS bilan cheklangan. **Kassa savdosi do‘konga biriktirilgan sotuvchi profili platforma administratori tomonidan tasdiqlangach ochiladi. ILBI fiskal integratsiyasi hali yo‘q: ILBI cheki savdo nusxasi bo‘lib, fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi.** Demo va ichki hujjatlar fiskal chek yoki tashqi organ tasdig‘i o‘rnini bosmaydi. USD kalkulyatori to‘lovni amalga oshirmaydi.
 
 ## 2. Hisob va rozilik
 

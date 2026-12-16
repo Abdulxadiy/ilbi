@@ -211,7 +211,7 @@ export default function SellerProfileReviews() {
               {selected.expires_at && <div><strong>Oldingi muddat:</strong> {formatDateTime(selected.expires_at)}</div>}
             </div>
             <div style={{ padding: 12, borderRadius: 8, background: 'var(--bg-chip)', color: 'var(--text-secondary)', fontSize: 12 }}>
-              Profil qarori rasmiy fiskal provayder ulanishi o‘rnini bosmaydi. Tasdiqlashdan oldin taqdim etilgan ma’lumotlarni tekshiring.
+              Tasdiqlash shu profil biriktirilgan do‘konlarda kassa savdosini ochadi. ILBI cheki fiskal chek emas: fiskal chekni sotuvchi o‘z kassa apparatidan beradi. Tasdiqlashdan oldin taqdim etilgan ma’lumotlarni tekshiring.
             </div>
             <div style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600 }}>
               <span>Qaror</span>

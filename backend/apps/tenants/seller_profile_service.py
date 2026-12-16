@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core import event_clock
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.tenants.models import SellerProfile
@@ -8,6 +9,36 @@ from apps.tenants.models import SellerProfile
 
 class SellerProfileServiceError(Exception):
     pass
+
+
+NO_PROFILE = (
+    "Bu do‘konga sotuvchi profili biriktirilmagan. Do‘kon egasi “Mening do‘konlarim” sahifasida "
+    "profil yuborib, uni shu do‘konga biriktirsin."
+)
+NOT_APPROVED = (
+    "Do‘konning sotuvchi profili hali tasdiqlanmagan: platforma administratori uni "
+    "“Sotuvchi tekshiruvi”da tasdiqlagach savdo ochiladi."
+)
+EXPIRED = (
+    "Sotuvchi profilining tasdiq muddati tugagan. Do‘kon egasi profilni qayta tekshiruvga yuborsin."
+)
+
+
+def sales_block_reason(tenant):
+    """Why the shop's till may not sell yet, or None when it may.
+
+    A shop sells under its owner's seller profile once the platform administrator has
+    approved it, until the approval runs out. ILBI's receipt is a sale record, not a
+    fiscal receipt: the seller gives that from their own cash register."""
+    profile = tenant.seller_profile
+    if profile is None or profile.owner_id != tenant.owner_id:
+        return NO_PROFILE
+    if profile.status != SellerProfile.STATUS_APPROVED:
+        return NOT_APPROVED
+    # A queued offline sale is judged at the time it happened at the till.
+    if profile.expires_at is None or profile.expires_at <= event_clock.now():
+        return EXPIRED
+    return None
 
 
 class SellerProfileService:

@@ -107,7 +107,8 @@
     "manual_usd_rate": "12800.00",
     "usd_rate_source": "manual",
     "cbu_rates": {},
-    "settings_revision": "37c11804a8cc6f1047986411f12d5b7050d7589bf332af67ff5f8b9f3ede3df9"
+    "settings_revision": "37c11804a8cc6f1047986411f12d5b7050d7589bf332af67ff5f8b9f3ede3df9",
+    "sales_block_reason": null
   },
   "profile": {
     "id": 6464,

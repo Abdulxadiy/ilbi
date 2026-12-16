@@ -8,6 +8,7 @@ from apps.tenants.models import SellerProfile, Tenant
 from apps.tg_bot.destinations import ADMIN_DESTINATION_ERROR, GROUP_DESTINATION_ERROR, is_group_destination
 from apps.tg_bot.recipients import platform_admin_chats
 from apps.tenants.receipt_settings import RECEIPT_SETTING_FIELDS, receipt_settings
+from apps.tenants.seller_profile_service import sales_block_reason
 from apps.tenants.settings_revision import settings_revision
 
 from .currency_serializers import CURRENCY_FIELDS, TenantCurrencyMixin
@@ -40,6 +41,9 @@ class ReceiptSettingsMixin:
 
     def get_receipt_settings(self, obj) -> dict:
         return receipt_settings(obj)
+
+    def get_sales_block_reason(self, obj) -> str | None:
+        return sales_block_reason(obj)
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -244,6 +248,7 @@ class TenantAdminSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
     owner_details = serializers.SerializerMethodField()
     receipt_settings = serializers.SerializerMethodField()
     settings_revision = serializers.SerializerMethodField()
+    sales_block_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Tenant
@@ -255,7 +260,7 @@ class TenantAdminSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
             "low_stock_weekday", "low_stock_day_of_month", "notify_web_low_stock",
             "last_low_stock_report_sent_at",
             "receipt_header", "receipt_footer", "receipt_phone", "created_at", "address", "receipt_settings",
-        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision"]
+        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision", "sales_block_reason"]
         read_only_fields = ["id", "owner", "is_active", "last_low_stock_report_sent_at", "created_at"]
 
     def get_owner_details(self, obj) -> dict | None:
@@ -285,6 +290,7 @@ class TenantStaffSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
 
     receipt_settings = serializers.SerializerMethodField()
     settings_revision = serializers.SerializerMethodField()
+    sales_block_reason = serializers.SerializerMethodField()
     usd_rate = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
@@ -292,7 +298,7 @@ class TenantStaffSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
         fields = [
             "id", "name", "owner", "description", "is_active",
             "usd_rate", "receipt_header", "receipt_footer", "receipt_phone", "receipt_settings",
-        ] + CURRENCY_FIELDS + ["settings_revision"]
+        ] + CURRENCY_FIELDS + ["settings_revision", "sales_block_reason"]
         read_only_fields = fields
 
 
@@ -301,6 +307,7 @@ class TenantSettingsSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
 
     receipt_settings = serializers.SerializerMethodField()
     settings_revision = serializers.SerializerMethodField()
+    sales_block_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Tenant
@@ -310,7 +317,7 @@ class TenantSettingsSerializer(ReceiptSettingsMixin, TenantCurrencyMixin):
             "low_stock_report_target", "low_stock_report_time", "low_stock_frequency", "low_stock_weekday",
             "low_stock_day_of_month", "notify_web_low_stock", "receipt_header", "receipt_footer", "receipt_phone",
             "receipt_settings",
-        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision"]
+        ] + list(RECEIPT_SETTING_FIELDS) + CURRENCY_FIELDS + ["settings_revision", "sales_block_reason"]
         read_only_fields = ["id", "name"]
 
     def to_internal_value(self, data):

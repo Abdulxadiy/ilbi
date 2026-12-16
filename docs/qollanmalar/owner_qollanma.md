@@ -66,7 +66,7 @@ Hozirgi chakana POS faqat **UZS** bilan ishlaydi. USD kalkulyatori hisoblash uch
 
 USD, EUR va RUB rasmiy kurslari yonida amal qilish sanasi va oxirgi muvaffaqiyatli tekshiruv vaqti ko‘rsatiladi; EUR/RUB ma’lumot uchun. CBU bilan aloqa uzilsa, oxirgi olingan kurs qoladi. Hali USD kursi olinmagan bo‘lsa, avtomatik rejim yoqilmaydi. Kurs o‘zgarishi avvalgi operatsiyalarni qayta hisoblamaydi.
 
-Sotuvchi tasdiqlanishi va ochiq smena talab etiladi. **Hozir production savdosi fiskal provayder integratsiyasi tayyor bo‘lmagani sabab server tomonidan yopilgan.** Rasmli qo‘llanmadagi savdolar alohida demo muhitiga tegishli. Ichki chekni fiskal chek sifatida taqdim etmang.
+Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili va ochiq smena. **Profilni “Mening do‘konlarim” sahifasida yuborasiz, platforma administratori tasdiqlagach uni do‘konga biriktirasiz.** Profil biriktirilmagan, tasdiqlanmagan yoki muddati tugagan bo‘lsa, kassa sababini oldindan ko‘rsatadi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Rasmli qo‘llanmadagi savdolar alohida demo muhitiga tegishli.
 
 Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Hamkor narxi rejimida tovarlarning tegishli narxlari to‘ldirilgan bo‘lishi lozim.
 

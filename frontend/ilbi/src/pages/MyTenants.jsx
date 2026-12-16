@@ -374,7 +374,7 @@ export default function MyTenants() {
                               {sellerProfileStatusLabel(tenant.seller_profile)})
                             </strong>
                           ) : (
-                            <span style={{ fontStyle: 'italic' }}>biriktirilmagan</span>
+                            <span style={{ fontStyle: 'italic' }}>biriktirilmagan — kassa savdosi uchun tasdiqlangan profil biriktiring</span>
                           )}
                         </span>
                       </div>

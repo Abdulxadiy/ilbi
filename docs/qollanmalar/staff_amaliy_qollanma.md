@@ -25,7 +25,7 @@ Parol esdan chiqsa login oynasidagi tiklash amalidan foydalaning. Yordam markazi
 1. Naqd, karta yoki nasiya turini tanlang. Nasiya uchun mijozni tanlang.
 2. Naqd summani haqiqiy olingan pulga mos kiriting; qaytimni tekshiring va tasdiqlang.
 
-Hozir chakana POS UZS bilan ishlaydi. Production savdosi fiskal integratsiya tayyor bo‘lguncha yopilgan; bu rasmlar demo muhitidan. USD kalkulyatori to‘lov amalga oshirmaydi.
+Hozir chakana POS UZS bilan ishlaydi. Savdo do‘konning sotuvchi profili tasdiqlangach ochiladi; ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Bu rasmlar demo muhitidan. USD kalkulyatori to‘lov amalga oshirmaydi.
 
 ## 3. Tovar qabul qilish
 

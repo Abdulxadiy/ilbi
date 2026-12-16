@@ -25,7 +25,7 @@ Login, telefon yoki email va parol bilan kiring; talab qilinganda Telegram OTP�
 
 Tizimga kirgach **Qo‘llanma va hujjatlar**da rolingizga mos amaliy yo‘riqnoma ochiladi. Do‘kon egasi katalog, ombor, xodim va sozlamalarni boshqaradi; xodim faqat berilgan ruxsatlar bilan ishlaydi.
 
-Hozir chakana POS UZS bilan ishlaydi, production savdosi fiskal integratsiya tayyor bo‘lguncha yopilgan. Qo‘llanmadagi savdo rasmlari demo muhitiga tegishli.
+Do‘konda kassa savdosi do‘konga biriktirilgan sotuvchi profili platforma administratori tomonidan tasdiqlangach ochiladi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Qo‘llanmadagi savdo rasmlari demo muhitiga tegishli.
 
 ## Xabar yuborishdan oldin
 
