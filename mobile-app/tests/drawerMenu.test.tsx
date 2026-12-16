@@ -30,3 +30,10 @@ test('B2B is listed only for a shop that has B2B documents', async () => {
   mockCounts.inbox = 0; mockCounts.outgoing = 2;
   expect((await show()).getByText('B2B savdolar')).toBeTruthy();
 });
+
+test('"Filialga o‘tkazish" is in the menu for an owner with a second shop', async () => {
+  expect((await show()).queryByText('Filialga o‘tkazish')).toBeNull();
+  mockUser.tenants = [mockTenant, { id: 8, name: 'Filial', is_owner: true, permissions: [] }];
+  try { expect((await show()).getByText('Filialga o‘tkazish')).toBeTruthy(); }
+  finally { mockUser.tenants = [mockTenant]; }
+});

@@ -22,7 +22,7 @@ export const modulePermissions: Record<string, string | string[]> = {
   Cashbox: 'cashbox.view_cashbox',
   B2B: 'sales.manage_b2b',
   StoreSettings: 'tenants.manage_settings',
-  Inventory: 'inventory.view_stock', Reports: ['analytics.view_dashboard', 'cashbox.view_cashbox'],
+  Inventory: 'inventory.view_stock', Transfers: 'inventory.transfer_stock', Reports: ['analytics.view_dashboard', 'cashbox.view_cashbox'],
   // Counting a stocktake; whoever may adjust stock may count too.
   Stocktake: ['inventory.count_stock', 'inventory.adjust_stock'],
 };
