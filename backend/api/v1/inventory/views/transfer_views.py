@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
@@ -11,6 +11,7 @@ from api.v1.inventory.serializers import (
     TenantTransferCreateSerializer,
     TenantTransferDiscrepancyCloseSerializer,
     TenantTransferOutputSerializer,
+    TenantTransferReceivePlanSerializer,
     TenantTransferReceiveSerializer,
     TenantTransferReturnSerializer,
 )
@@ -24,7 +25,14 @@ class TenantTransferListCreateView(InventoryAPIView):
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.transfer_stock"
 
-    @extend_schema(request=None, responses={200: optional_pagination(TenantTransferOutputSerializer)})
+    @extend_schema(
+        request=None,
+        parameters=[
+            OpenApiParameter("status", OpenApiTypes.STR, enum=[value for value, _ in TenantTransfer.STATUS_CHOICES]),
+            OpenApiParameter("direction", OpenApiTypes.STR, enum=["incoming", "outgoing"]),
+        ],
+        responses={200: optional_pagination(TenantTransferOutputSerializer)},
+    )
     def get(self, request):
         transfers = TenantTransfer.objects.filter(
             source_tenant=self.tenant
@@ -39,6 +47,14 @@ class TenantTransferListCreateView(InventoryAPIView):
             if state not in dict(TenantTransfer.STATUS_CHOICES):
                 raise ValidationError({'status': ['Transfer holati noto‘g‘ri.']})
             transfers = transfers.filter(status=state)
+        # "Kelganlar" and "Jo‘natilganlar" in the transfer list.
+        direction = request.query_params.get('direction')
+        if direction == 'incoming':
+            transfers = transfers.filter(destination_tenant=self.tenant)
+        elif direction == 'outgoing':
+            transfers = transfers.filter(source_tenant=self.tenant)
+        elif direction:
+            raise ValidationError({'direction': ['Yo‘nalish incoming yoki outgoing bo‘lishi kerak.']})
         if request.query_params.get('page'):
             pagination = StandardResultsSetPagination()
             rows = pagination.paginate_queryset(transfers, request)
@@ -68,6 +84,20 @@ class TenantTransferListCreateView(InventoryAPIView):
         except TenantTransferError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(TenantTransferOutputSerializer(transfer).data, status=status.HTTP_201_CREATED)
+
+
+class TenantTransferReceivePlanView(InventoryAPIView):
+    """Before receiving: which goods the shop already has and where new ones may go."""
+    permission_classes = [HasEmployeePermission]
+    required_permission = "inventory.transfer_stock"
+
+    @extend_schema(responses={200: TenantTransferReceivePlanSerializer})
+    def get(self, request, transfer_id):
+        try:
+            plan = TenantTransferService.receive_plan(transfer_id=transfer_id, destination=self.tenant)
+        except TenantTransfer.DoesNotExist:
+            return Response({"detail": "Transfer topilmadi."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(plan)
 
 
 class TenantTransferReceiveView(InventoryAPIView):

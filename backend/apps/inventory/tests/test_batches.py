@@ -119,9 +119,16 @@ def test_transfer_and_physical_return_preserve_batch_dates_and_cost(tenant, owne
         destination_id=destination.pk,
         actor=owner,
         request_key=uuid.uuid4(),
-        items=[{"source_variant_id": variant.pk, "quantity": Decimal("5"), "destination_category_id": category.pk}],
+        items=[{"source_variant_id": variant.pk, "quantity": Decimal("5")}],
     )
     line = transfer.items.get()
+    TenantTransferService.receive(
+        transfer_id=transfer.pk,
+        destination=destination,
+        actor=owner,
+        items=[{"item_id": line.pk, "received_quantity": Decimal("5"), "destination_category_id": category.pk}],
+    )
+    line.refresh_from_db()
     lots = list(
         StockBatch.objects.filter(product_variant=line.destination_variant)
         .order_by("expires_on")
@@ -136,7 +143,14 @@ def test_transfer_and_physical_return_preserve_batch_dates_and_cost(tenant, owne
         items=[{"original_item_id": line.pk, "quantity": Decimal("4")}],
         note="Qaytish",
     )
-    assert returned.items.get().batch_manifest[0]["batch_code"] == "ONE"
+    return_line = returned.items.get()
+    assert return_line.batch_manifest[0]["batch_code"] == "ONE"
+    TenantTransferService.receive(
+        transfer_id=returned.pk,
+        destination=tenant,
+        actor=owner,
+        items=[{"item_id": return_line.pk, "received_quantity": Decimal("4")}],
+    )
     assert list(
         StockBatch.objects.filter(product_variant=variant, quantity__gt=0, batch_code="ONE").values_list(
             "expires_on", flat=True

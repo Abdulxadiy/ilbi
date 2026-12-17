@@ -909,6 +909,8 @@ export const inventoryApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  // What receiving will do: goods the shop already has, the suggested category, its categories.
+  getTransferReceivePlan: (id, options = {}) => request(`/inventory/transfers/${id}/receive-plan/`, options),
   acceptTransfer: (id, data) =>
     request(`/inventory/transfers/${id}/receive/`, {
       method: 'POST',

@@ -64,6 +64,8 @@ Mahsulot kartasidagi **Yorliq chop etish**ni bosing.
 
 O‘zingizning do‘konlaringiz (filiallar) orasidagi ko‘chirish **Filialga o‘tkazish** orqali (chap menyu → Ombor); boshqa sotuvchiga savdo **B2B** orqali yuritiladi. Qabul/rad etish va jismoniy qaytarish alohida amallar: rad etish tovar jismonan qaytdi degani emas.
 
+Filialga jo‘natish: qaysi filialga ekanini tanlang, tovarni nomi yoki shtrix-kodi bilan qidirib qo‘shing, miqdorini yozing va **Jo‘natish**ni bosing. Tovar filial **Qabul qilish**ni bosguncha «Yo‘lda» turadi. Qabul qiluvchi har bir qatorda kelgan miqdorni tekshiradi; filialda yo‘q tovar uchun mavjud kategoriyani tanlaydi yoki yangisini yozadi. Ortga qaytarilgan tovar ham xuddi shunday qabul qilinadi.
+
 ## 6. POS’da to‘lovga o‘tish
 
 Bu misol demo muhitidan. Kassa savdosi do‘konga tasdiqlangan sotuvchi profili biriktirilgach ochiladi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi.

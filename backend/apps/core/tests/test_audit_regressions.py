@@ -100,14 +100,16 @@ def test_regression_internal_transfer_loses_cost_and_allows_incompatible_units()
     source_variant = ProductVariantFactory(product=ProductFactory(category=CategoryFactory(tenant=source)), unit="kg")
     target_variant = ProductVariantFactory(product=ProductFactory(category=CategoryFactory(tenant=destination, currency="USD")), unit="dona")
     Stock.objects.create(tenant=source, product_variant=source_variant, quantity=D("10"), last_cost_price=D("60"))
+    # Every transfer is received by the other shop now: the goods it is added to are checked there.
+    transfer = TenantTransferService.dispatch(source=source, destination_id=destination.id, actor=owner,
+        request_key=uuid4(), items=[{"source_variant_id": source_variant.id, "quantity": D("2")}])
+    line = transfer.items.get()
     with pytest.raises(TenantTransferError):
-        TenantTransferService.dispatch(source=source, destination_id=destination.id, actor=owner,
-            request_key=uuid4(), items=[{"source_variant_id": source_variant.id,
-            "quantity": D("2"), "destination_variant_id": target_variant.id}])
+        TenantTransferService.receive(transfer_id=transfer.id, destination=destination, actor=owner,
+            items=[{"item_id": line.id, "received_quantity": D("2"), "destination_variant_id": target_variant.id}])
     target_variant = ProductVariantFactory(product=ProductFactory(category=CategoryFactory(tenant=destination)), unit="kg")
-    TenantTransferService.dispatch(source=source, destination_id=destination.id, actor=owner,
-        request_key=uuid4(), items=[{"source_variant_id": source_variant.id,
-        "quantity": D("2"), "destination_variant_id": target_variant.id}])
+    TenantTransferService.receive(transfer_id=transfer.id, destination=destination, actor=owner,
+        items=[{"item_id": line.id, "received_quantity": D("2"), "destination_variant_id": target_variant.id}])
     target_stock = Stock.objects.get(product_variant=target_variant)
     assert target_stock.quantity == D("2")
     assert target_stock.last_cost_price == D("60")

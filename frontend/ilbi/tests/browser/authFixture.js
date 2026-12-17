@@ -116,11 +116,19 @@ export function installAuthFixture({ saved = true, legacy = false, profileFailur
       })).filter(row => (!status || status === 'all' || row.expiry_status === status) && row.batch_code.toLowerCase().includes(search));
       return paged(rows, { expired_count: 5, soon_count: 11 });
     }
-    if (path === '/api/v1/inventory/transfers/') return paged(Array.from({ length: 26 }, (_, index) => ({
-      id: 26 - index, kind: 'internal', status: 'delivered_owner', source_tenant: 7, destination_tenant: 8,
-      source_tenant_name: 'Birinchi do‘kon', destination_tenant_name: 'Ikkinchi do‘kon', created_by_name: 'Sessiya Sinov',
-      created_at: '2026-10-16T07:00:00Z', note: '', items: [],
-    })), { pending_incoming_count: 4 });
+    if (path === '/api/v1/inventory/transfers/') {
+      // Goods on their way to this shop (7) are asked for apart from the history.
+      if (url.searchParams.get('status') === 'pending') return paged(Array.from({ length: 4 }, (_, index) => ({
+        id: 30 + index, kind: 'internal', status: 'pending', source_tenant: 8, destination_tenant: 7,
+        source_tenant_name: 'Ikkinchi do‘kon', destination_tenant_name: 'Birinchi do‘kon', created_by_name: 'Sessiya Sinov',
+        sent_at: '2026-12-17T07:00:00Z', note: '', items: [{ id: 300 + index, source_product_name: 'Cola', source_variant_name: 'Standart', quantity_sent: '5.000', unit: 'dona' }],
+      })), { pending_incoming_count: 4 });
+      return paged(Array.from({ length: 26 }, (_, index) => ({
+        id: 26 - index, kind: 'internal', status: 'delivered_owner', source_tenant: 7, destination_tenant: 8,
+        source_tenant_name: 'Birinchi do‘kon', destination_tenant_name: 'Ikkinchi do‘kon', created_by_name: 'Sessiya Sinov',
+        sent_at: '2026-10-16T07:00:00Z', note: '', items: [],
+      })), { pending_incoming_count: 4 });
+    }
     if (path === '/api/v1/inventory/stock/') return json({ count: 0, next: null, previous: null, results: [] });
     if (path === '/api/v1/inventory/deficits/' || path === '/api/v1/tenants/current/transfer-targets/') return json([]);
     if (path === '/api/v1/workspace/reminders/') return json({ results: [], count: 0, overdue_count: overdueReminders });

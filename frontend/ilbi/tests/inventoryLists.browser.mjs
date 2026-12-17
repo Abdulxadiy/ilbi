@@ -27,7 +27,8 @@ try {
   const queries = path => browser.evaluate(`authQA.requests.filter(row => row.path === '/api/v1/inventory/${path}/').map(row => row.query).filter((query, index, all) => query !== all[index - 1])`);
   await wait('Boolean(document.querySelector(".tab-strip"))');
 
-  const activeTab = () => browser.evaluate(`[...document.querySelectorAll('.tab-strip button')].find(node => node.style.background === 'var(--primary)')?.textContent.trim()`);
+  const activeTabText = `[...document.querySelectorAll('.tab-strip button')].find(node => node.style.background === 'var(--primary)')?.textContent.trim()`;
+  const activeTab = () => browser.evaluate(activeTabText);
   const menuRowActive = path => browser.evaluate(`Boolean(document.querySelector('a.item.active[href="${path}"]'))`);
 
   await tab('Filialga o‘tkazish');
@@ -35,10 +36,18 @@ try {
   assert.equal(await browser.evaluate('location.pathname'), '/inventory/transfers', 'The tab has the address of its menu row');
   assert.equal(await menuRowActive('/inventory/transfers'), true, 'The menu lights "Filialga o‘tkazish"');
   assert.equal(await menuRowActive('/inventory'), false, '"Ombor" is not lit at the same time');
-  assert.equal(await browser.evaluate('[...document.querySelectorAll("h3")].some(node => node.textContent === "O‘tkazmalar (4 qabul kutilmoqda)")'), true, 'The waiting count comes from the server, not from the rows on screen');
+  // Goods on their way to this shop come first with their own button, whatever the history shows.
+  await wait('document.querySelectorAll(".xfer-arrival").length === 4');
+  assert.equal(await browser.evaluate('document.querySelector(".xfer-inbox h3").textContent'), 'Qabul qilish kerak · 4');
   await pageButton(2);
   await wait('document.querySelectorAll("article").length === 6');
-  assert.deepEqual(await queries('transfers'), ['?page=1&page_size=20', '?page=2&page_size=20']);
+  const transferQueries = async () => [...new Set(await queries('transfers'))];
+  assert.deepEqual(await transferQueries(), ['?page=1&page_size=20', '?direction=incoming&status=pending&page=1&page_size=50', '?page=2&page_size=20']);
+  // "Kelganlar" asks the server for this shop's arrivals, from the first page.
+  await browser.evaluate(`[...document.querySelectorAll('.xfer-tabs button')].find(node => node.textContent === 'Kelganlar').click()`);
+  await wait(`authQA.requests.some(row => row.path === '/api/v1/inventory/transfers/' && row.query === '?direction=incoming&page=1&page_size=20')`);
+  await browser.evaluate(`[...document.querySelectorAll('.xfer-tabs button')].find(node => node.textContent === 'Hammasi').click()`);
+  await wait('document.querySelectorAll("article").length === 20');
 
   await tab('Partiyalar');
   await wait('document.querySelectorAll("table.data-table tbody tr").length === 25');
@@ -61,7 +70,9 @@ try {
   // The menu row opens the tab straight away, also as a typed address, and "Ombor" goes back to the stock.
   await browser.call('Page.navigate', { url: `http://127.0.0.1:${server.httpServer.address().port}/inventory/transfers` });
   await wait('document.querySelectorAll("article").length === 20');
-  assert.equal(await activeTab(), 'Filialga o‘tkazish4');
+  // The tab's number comes a moment after the list (the panel hands its count up to the page),
+  // so it is waited for: reading it at once failed now and then on a busy machine.
+  await wait(`${activeTabText} === 'Filialga o‘tkazish4'`);
   assert.equal(await browser.evaluate('document.title'), 'Filialga o‘tkazish — ILBI');
   await browser.evaluate(`[...document.querySelectorAll('a.item[href="/inventory"]')].find(node => node.getClientRects().length).click()`);
   await wait('location.pathname === "/inventory" && document.querySelectorAll("article").length === 0');

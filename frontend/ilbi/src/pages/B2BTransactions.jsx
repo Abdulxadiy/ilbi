@@ -28,6 +28,8 @@ import { useSearchTab } from '../hooks/useSearchTarget';
 
 const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0));
 
+
+const NEW_B2B_CATEGORY = '__new__';
 export default function B2BTransactions() {
   const { activeTenant } = useTenant();
   // The owner, or the owner's deputy (o‘rinbosar) in the open shop.
@@ -47,6 +49,8 @@ export default function B2BTransactions() {
   const [b2bAcceptCategories, setB2BAcceptCategories] = useState([]);
   const [b2bAcceptCategoryByItem, setB2BAcceptCategoryByItem] = useState({});
   const [b2bAcceptVariantByItem, setB2BAcceptVariantByItem] = useState({});
+  // A category the receiving shop names while accepting (created on the server, 2026-12-17).
+  const [b2bAcceptNewNameByItem, setB2BAcceptNewNameByItem] = useState({});
   const [submittingB2BAccept, setSubmittingB2BAccept] = useState(false);
 
   // B2B Reject Modal & State
@@ -112,18 +116,12 @@ export default function B2BTransactions() {
         return [item.id, exact.length === 1 ? exact[0] : null];
       });
 
-      const mappedItemIds = new Set(variantResults.filter(([, variant]) => variant).map(([itemId]) => itemId));
-      const needsCategory = (sale.items || []).some(
-        (item) => pendingQuantity(item) > 0 && !mappedItemIds.has(item.id)
-      );
-
-      if (!list.length && needsCategory) {
-        toast.error('Mos shtrix-kodli mahsulot topilmadi. Avval qabul qiluvchi do‘konda kategoriya yarating');
-        return;
-      }
-
+      // A shop without a fitting category names a new one right here.
       setB2BAcceptCategories(list);
-      setB2BAcceptCategoryByItem({});
+      setB2BAcceptCategoryByItem(Object.fromEntries(
+        list.length ? [] : (sale.items || []).map(item => [item.id, NEW_B2B_CATEGORY]),
+      ));
+      setB2BAcceptNewNameByItem({});
       setB2BAcceptVariantByItem(
         Object.fromEntries(variantResults.filter(([, variant]) => variant).map(([itemId, variant]) => [itemId, variant]))
       );
@@ -145,13 +143,15 @@ export default function B2BTransactions() {
           accepted_quantity: String(pendingQuantity(item)),
         };
         if (b2bAcceptVariantByItem[item.id]) target.target_variant_id = b2bAcceptVariantByItem[item.id].id;
-        else if (b2bAcceptCategoryByItem[item.id]) target.target_category_id = b2bAcceptCategoryByItem[item.id];
+        else if (b2bAcceptCategoryByItem[item.id] === NEW_B2B_CATEGORY) {
+          target.target_category_name = String(b2bAcceptNewNameByItem[item.id] || '').trim();
+        } else if (b2bAcceptCategoryByItem[item.id]) target.target_category_id = b2bAcceptCategoryByItem[item.id];
         return target;
       })
       .filter((item) => Number(item.accepted_quantity) > 0);
 
-    if (items.some((item) => !item.target_variant_id && !item.target_category_id)) {
-      toast.error('Har bir qabul qilinadigan tovar uchun o‘z kategoriyangizni tanlang');
+    if (items.some((item) => !item.target_variant_id && !item.target_category_id && !item.target_category_name)) {
+      toast.error('Har bir tovar uchun kategoriya tanlang yoki yangi kategoriya nomini yozing');
       return;
     }
 
@@ -880,7 +880,7 @@ export default function B2BTransactions() {
       >
         <form onSubmit={handleConfirmAcceptB2B} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5 }}>
-            Aniq bir xil shtrix-kod topilsa mavjud mahalliy variant ishlatiladi. Aks holda o‘z kategoriyangizni tanlang — manba do‘kon katalogiga ulanmagan alohida mahsulot nusxasi yaratiladi.
+            Aniq bir xil shtrix-kod topilsa mavjud mahalliy variant ishlatiladi. Aks holda o‘z kategoriyangizni tanlang yoki shu yerda yangisini yarating — manba do‘kon katalogiga ulanmagan alohida mahsulot nusxasi yaratiladi.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '55vh', overflowY: 'auto' }}>
             {(b2bAcceptSale?.items || [])
@@ -912,10 +912,22 @@ export default function B2BTransactions() {
                               value: String(category.id),
                               label: category.name,
                             })),
+                            { value: NEW_B2B_CATEGORY, label: '+ Yangi kategoriya' },
                           ]}
                           size="md"
                           fullWidth
                         />
+                        {b2bAcceptCategoryByItem[item.id] === NEW_B2B_CATEGORY && (
+                          <input
+                            className="input-field"
+                            style={{ marginTop: 8 }}
+                            aria-label={`${item.product_name || 'Tovar'}: yangi kategoriya nomi`}
+                            placeholder="Yangi kategoriya nomi"
+                            maxLength={150}
+                            value={b2bAcceptNewNameByItem[item.id] || ''}
+                            onChange={(event) => setB2BAcceptNewNameByItem((current) => ({ ...current, [item.id]: event.target.value }))}
+                          />
+                        )}
                       </>
                     )}
                   </div>

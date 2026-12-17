@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import Category, Product, ProductVariant
-from apps.catalog.services import ProductService
+from apps.catalog.services import CategoryService, CategoryServiceError, ProductService
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, StockMovement, TenantTransfer, TenantTransferItem
@@ -45,7 +45,65 @@ class TenantTransferService:
         return profile
 
     @staticmethod
-    def _target_variant(source_variant, destination, *, target_variant_id=None, category_id=None):
+    def _matching_variant(source_variant, destination):
+        """The same goods already in the receiving shop, or None: the same barcode, else the same
+        product and variant name. Unit and currency must agree, or the stock would mean another thing."""
+        alike = ProductVariant.objects.filter(
+            tenant=destination, is_active=True, product__is_active=True,
+            unit=source_variant.unit, product__category__currency=source_variant.currency,
+        ).select_related("product", "product__category").order_by("pk")
+        if source_variant.barcode:
+            by_barcode = alike.filter(barcode=source_variant.barcode).first()
+            if by_barcode is not None:
+                return by_barcode
+        return alike.filter(
+            product__name__iexact=source_variant.product.name, name__iexact=source_variant.name,
+        ).first()
+
+    @staticmethod
+    def _suggested_category(source_variant, destination):
+        """A category of the sender's name and currency in the receiving shop, offered first."""
+        category = source_variant.product.category
+        if category is None:
+            return None
+        return Category.objects.filter(
+            tenant=destination, is_active=True, name__iexact=category.name, currency=source_variant.currency,
+        ).order_by("pk").first()
+
+    @classmethod
+    def _receiving_category(cls, source_variant, destination, *, category_id=None, new_category_name=""):
+        """Where new goods go in the receiving shop: the category the receiver chose, or a new one
+        they named while receiving. A client that chose nothing gets the sender's category name."""
+        if str(new_category_name or "").strip():
+            try:
+                return CategoryService.for_receipt(
+                    tenant=destination, name=new_category_name, currency=source_variant.currency,
+                )
+            except CategoryServiceError as exc:
+                raise TenantTransferError(str(exc)) from exc
+        if category_id:
+            category = Category.objects.filter(pk=category_id, tenant=destination, is_active=True).first()
+            if category is None:
+                raise TenantTransferError("Qabul qiluvchi do‘kondagi tanlangan kategoriya topilmadi.")
+        else:
+            category = cls._suggested_category(source_variant, destination)
+            if category is None:
+                raise TenantTransferError(
+                    f"{source_variant.product.name} / {source_variant.name} bu do‘konda yo‘q. "
+                    "Uning uchun kategoriya tanlang yoki yangisini yarating."
+                )
+        if category.currency != source_variant.currency:
+            raise TenantTransferError(
+                f"«{category.name}» kategoriyasi {category.currency}da, tovar esa {source_variant.currency}da. "
+                "Shu valyutadagi kategoriyani tanlang."
+            )
+        return category
+
+    @classmethod
+    def _target_variant(cls, source_variant, destination, *, target_variant_id=None, category_id=None,
+                        new_category_name=""):
+        """The receiving shop's card for the goods: the one the receiver pointed at, the same goods
+        found by barcode or name, else a new card in the category the receiver chose or named."""
         if target_variant_id:
             variant = ProductVariant.objects.filter(
                 pk=target_variant_id, tenant=destination, is_active=True,
@@ -55,46 +113,12 @@ class TenantTransferService:
             if variant.unit != source_variant.unit or variant.currency != source_variant.currency:
                 raise TenantTransferError("Manzil mahsuloti birligi va valyutasi manba mahsulotiga mos bo‘lishi kerak.")
             return variant
-
-        # The same barcode in the other shop is the same goods (v2.1.9): an owner's shops
-        # usually share one catalog, so "Avtomatik moslash" finds them without a category.
-        if source_variant.barcode:
-            by_barcode = ProductVariant.objects.filter(
-                tenant=destination, is_active=True, barcode=source_variant.barcode,
-                unit=source_variant.unit, product__category__currency=source_variant.currency,
-            ).first()
-            if by_barcode is not None:
-                return by_barcode
-
-        same_product = Product.objects.filter(
-            tenant=destination, is_active=True, name__iexact=source_variant.product.name,
-        ).first()
-        if same_product is not None:
-            same_variant = ProductVariant.objects.filter(
-                tenant=destination, product=same_product, is_active=True,
-                name__iexact=source_variant.name,
-                unit=source_variant.unit, product__category__currency=source_variant.currency,
-            ).first()
-            if same_variant is not None:
-                return same_variant
-
-        if not category_id:
-            # A category of the same name in the other shop takes the new goods (v2.1.9).
-            category = Category.objects.filter(
-                tenant=destination, is_active=True, name__iexact=source_variant.product.category.name,
-                currency=source_variant.currency,
-            ).order_by("pk").first()
-            if category is None:
-                raise TenantTransferError(
-                    f"{source_variant.product.name} / {source_variant.name} manzil do‘konda yo‘q. "
-                    "Shu qator uchun manzil kategoriyasini tanlang."
-                )
-        else:
-            category = Category.objects.filter(pk=category_id, tenant=destination, is_active=True).first()
-        if category is None:
-            raise TenantTransferError("Manzil do‘kon uchun tanlangan kategoriya topilmadi.")
-        if category.currency != source_variant.currency:
-            raise TenantTransferError("Manzil kategoriyasi valyutasi manba mahsulotiga mos bo‘lishi kerak.")
+        same = cls._matching_variant(source_variant, destination)
+        if same is not None:
+            return same
+        category = cls._receiving_category(
+            source_variant, destination, category_id=category_id, new_category_name=new_category_name,
+        )
         barcode = source_variant.barcode
         if barcode and ProductVariant.objects.filter(tenant=destination, barcode=barcode).exists():
             barcode = None
@@ -140,9 +164,39 @@ class TenantTransferService:
                 description=description,
             )
 
+    @staticmethod
+    def _notify_receivers(transfer):
+        """The receiving shop learns that goods are on the way: its owner and the staff who may
+        receive them get a notice that opens «Filialga o‘tkazish»."""
+        from apps.accounts.models import Employee
+        from apps.accounts.services.permission_service import PermissionService
+        from apps.sales.models import Notification
+
+        destination = transfer.destination_tenant
+        lines = transfer.items.count()
+        returning = transfer.kind == TenantTransfer.KIND_RETURN
+        title = "Ortga qaytgan tovar keldi" if returning else "Filialdan tovar keldi"
+        message = (
+            f"{transfer.source_tenant.name} → {destination.name}: {lines} xil tovar (#{transfer.id}). "
+            "Qabul qilsangiz, omboringizga qo‘shiladi."
+        )
+        members = Employee.objects.filter(tenant=destination, is_active=True).select_related("user")
+        for member in members:
+            if not PermissionService.has_permission(
+                member.user, "inventory.transfer_stock", tenant=destination, employee=member,
+            ):
+                continue
+            Notification.objects.create(
+                tenant=destination, recipient=member.user, type=Notification.TYPE_TENANT_TRANSFER,
+                title=title, message=message, link="/inventory/transfers",
+            )
+
     @classmethod
     @transaction.atomic
     def dispatch(cls, *, source, destination_id, actor, request_key, items, note=""):
+        """Send goods to another shop of the same owner. Only the goods travel: the stock leaves
+        the sender now and reaches the other shop when it receives them, the owner's own
+        shops included (2026-12-17). The receiver decides where new goods go in its catalog."""
         locked = {row.pk: row for row in Tenant.objects.select_for_update().filter(
             pk__in=[source.pk, destination_id], is_active=True,
         ).order_by('pk')}
@@ -155,12 +209,8 @@ class TenantTransferService:
         profile = cls._validate_shared_seller(source, destination)
         if cls._active_member(actor, source) is None:
             raise TenantTransferError("Jo‘natuvchi do‘konda faol xodimlik talab qilinadi.")
-        is_owner_flow = actor.id == source.owner_id and actor.id == destination.owner_id
-        if is_owner_flow and (
-            cls._active_member(actor, source) is None or cls._active_member(actor, destination) is None
-        ):
-            raise TenantTransferError("Owner ikkala do‘konda ham faol bo‘lishi kerak.")
 
+        # The fingerprint keeps the fields older clients send, so their retries still match.
         canonical = json.dumps({
             "source": source.id,
             "destination": destination.id,
@@ -194,15 +244,7 @@ class TenantTransferService:
             quantity = Decimal(str(item["quantity"]))
             if quantity <= 0:
                 raise TenantTransferError("Yuboriladigan miqdor noldan katta bo‘lishi kerak.")
-            source_variant = variants[int(item["source_variant_id"])]
-            target = None
-            if is_owner_flow:
-                target = cls._target_variant(
-                    source_variant, destination,
-                    target_variant_id=item.get("destination_variant_id"),
-                    category_id=item.get("destination_category_id"),
-                )
-            normalized.append((source_variant, quantity, target, item.get("destination_category_id")))
+            normalized.append((variants[int(item["source_variant_id"])], quantity))
 
         transfer, created = TenantTransfer.objects.get_or_create(
             request_key=request_key,
@@ -212,9 +254,7 @@ class TenantTransferService:
                 "destination_tenant": destination,
                 "seller_profile": profile,
                 "created_by": actor,
-                "status": TenantTransfer.STATUS_DELIVERED_OWNER if is_owner_flow else TenantTransfer.STATUS_PENDING,
-                "received_by": actor if is_owner_flow else None,
-                "received_at": timezone.now() if is_owner_flow else None,
+                "status": TenantTransfer.STATUS_PENDING,
                 "note": note.strip(),
             },
         )
@@ -222,23 +262,18 @@ class TenantTransferService:
             if transfer.created_by_id != actor.id or transfer.request_fingerprint != fingerprint:
                 raise TenantTransferError("Idempotency kaliti boshqa so‘rovda ishlatilgan.")
             return transfer
-        lines = []
-        for source_variant, quantity, target_variant, category_id in normalized:
-            line = TenantTransferItem.objects.create(
+        lines = [
+            TenantTransferItem.objects.create(
                 transfer=transfer,
                 source_variant=source_variant,
-                destination_variant=target_variant,
-                destination_category_id=category_id if target_variant is None else None,
                 quantity_sent=quantity,
                 unit=source_variant.unit, currency=source_variant.currency,
-                quantity_received=quantity if is_owner_flow else Decimal("0"),
+                quantity_received=Decimal("0"),
             )
-            lines.append(line)
+            for source_variant, quantity in normalized
+        ]
 
-        stock_pairs = [(source, line.source_variant) for line in lines]
-        if is_owner_flow:
-            stock_pairs.extend((destination, line.destination_variant) for line in lines)
-        cls._lock_stocks(stock_pairs)
+        cls._lock_stocks([(source, line.source_variant) for line in lines])
         for line in lines:
             line.cost_price = Stock.objects.get(tenant=source, product_variant=line.source_variant).last_cost_price
             line.save(update_fields=['cost_price'])
@@ -252,20 +287,13 @@ class TenantTransferService:
             )
             line.batch_manifest = BatchService.manifest(outgoing)
             line.save(update_fields=["batch_manifest"])
-        if is_owner_flow:
-            for line in sorted(lines, key=lambda item: (destination.id, item.source_variant_id)):
-                cls._apply(
-                    destination, line.destination_variant, line.quantity_sent,
-                    StockMovement.DIRECTION_IN, StockMovement.TYPE_TENANT_TRANSFER_IN,
-                    actor, f"Ichki transfer #{transfer.id} ← {source.name}",
-                    cost_price=line.cost_price, batch_manifest=line.batch_manifest or None,
-                )
         cls._audit(
             transfer, actor, AuditAction.TENANT_TRANSFER_DISPATCH,
             {"source_tenant": source.id, "destination_tenant": destination.id,
-             "status": transfer.status, "lines": len(lines), "owner_flow": is_owner_flow},
+             "status": transfer.status, "lines": len(lines)},
             f"Transfer #{transfer.id}: {source.name} → {destination.name}, {len(lines)} xil tovar jo‘natildi.",
         )
+        cls._notify_receivers(transfer)
         return transfer
 
     @staticmethod
@@ -332,6 +360,7 @@ class TenantTransferService:
                         line.source_variant, destination,
                         target_variant_id=data.get("destination_variant_id") or line.destination_variant_id,
                         category_id=data.get("destination_category_id") or line.destination_category_id,
+                        new_category_name=data.get("new_category_name", ""),
                     )
             any_discrepancy |= quantity != line.quantity_sent
             accepted.append((line, quantity, reason, target))
@@ -368,6 +397,64 @@ class TenantTransferService:
         return transfer
 
     @classmethod
+    def receive_plan(cls, *, transfer_id, destination):
+        """What receiving a transfer will do, line by line, before anything changes: goods the
+        shop already has are added to them; for the rest the receiver picks one of its own
+        categories (the sender's category name comes first) or names a new one."""
+        transfer = TenantTransfer.objects.select_related("source_tenant").get(
+            pk=transfer_id, destination_tenant=destination,
+        )
+        rows = []
+        lines = transfer.items.select_related(
+            "source_variant__product__category", "destination_variant__product__category", "destination_category",
+        ).order_by("id")
+        for line in lines:
+            variant = line.source_variant
+            currency = line.currency or variant.currency
+            if transfer.kind == TenantTransfer.KIND_RETURN or line.destination_variant_id:
+                match = line.destination_variant
+            else:
+                match = cls._matching_variant(variant, destination)
+            suggested = None
+            if match is None:
+                chosen = line.destination_category
+                if chosen is not None and chosen.tenant_id == destination.id and chosen.is_active and chosen.currency == currency:
+                    suggested = chosen
+                else:
+                    suggested = cls._suggested_category(variant, destination)
+            rows.append({
+                "item_id": line.id,
+                "product_name": variant.product.name,
+                "variant_name": variant.name,
+                "barcode": variant.barcode or "",
+                "unit": line.unit or variant.unit,
+                "currency": currency,
+                "quantity_sent": str(line.quantity_sent),
+                "source_category_name": variant.product.category.name if variant.product.category_id else "",
+                "match": None if match is None else {
+                    "variant_id": match.id,
+                    "product_name": match.product.name,
+                    "variant_name": match.name,
+                    "category_name": match.product.category.name if match.product.category_id else "",
+                },
+                "suggested_category_id": suggested.id if suggested else None,
+            })
+        categories = Category.objects.filter(tenant=destination, is_active=True).select_related("parent")
+        return {
+            "id": transfer.id,
+            "kind": transfer.kind,
+            "status": transfer.status,
+            "source_tenant_name": transfer.source_tenant.name,
+            "note": transfer.note,
+            "items": rows,
+            "categories": sorted((
+                {"id": category.id, "name": category.name, "currency": category.currency,
+                 "parent_name": category.parent.name if category.parent_id else ""}
+                for category in categories
+            ), key=lambda row: ((row["parent_name"] or row["name"]).lower(), bool(row["parent_name"]), row["name"].lower())),
+        }
+
+    @classmethod
     @transaction.atomic
     def start_return(cls, *, transfer_id, source, actor, request_key, items, note=""):
         cls._lock_tenants(transfer_id)
@@ -385,9 +472,6 @@ class TenantTransferService:
         profile = cls._validate_shared_seller(source, destination)
         if cls._active_member(actor, source) is None:
             raise TenantTransferError("Qaytarayotgan do‘konda faol xodimlik talab qilinadi.")
-        owner_flow = actor.id == source.owner_id == destination.owner_id
-        if owner_flow and cls._active_member(actor, destination) is None:
-            raise TenantTransferError("Owner ikkala do‘konda ham faol bo‘lishi kerak.")
         if not items:
             raise TenantTransferError("Qaytariladigan mahsulotlarni kiriting.")
         original_lines = {
@@ -421,10 +505,9 @@ class TenantTransferService:
                 "destination_tenant": destination,
                 "seller_profile": profile,
                 "kind": TenantTransfer.KIND_RETURN,
-                "status": TenantTransfer.STATUS_DELIVERED_OWNER if owner_flow else TenantTransfer.STATUS_PENDING,
+                # Like any transfer, the goods reach the first shop when it receives them.
+                "status": TenantTransfer.STATUS_PENDING,
                 "created_by": actor,
-                "received_by": actor if owner_flow else None,
-                "received_at": timezone.now() if owner_flow else None,
                 "return_of": original,
                 "note": note.strip(),
             },
@@ -440,20 +523,14 @@ class TenantTransferService:
                 source_variant=original_line.destination_variant,
                 destination_variant=original_line.source_variant,
                 quantity_sent=quantity,
-                quantity_received=quantity if owner_flow else Decimal("0"),
+                quantity_received=Decimal("0"),
                 original_item=original_line, cost_price=original_line.cost_price,
                 unit=original_line.unit, currency=original_line.currency,
             )
             original_line.quantity_return_in_transit += quantity
-            if owner_flow:
-                original_line.quantity_return_in_transit -= quantity
-                original_line.quantity_returned += quantity
             original_line.save(update_fields=["quantity_return_in_transit", "quantity_returned"])
             return_lines.append(return_line)
-        pairs = [(source, line.source_variant) for line in return_lines]
-        if owner_flow:
-            pairs.extend((destination, line.destination_variant) for line in return_lines)
-        cls._lock_stocks(pairs)
+        cls._lock_stocks([(source, line.source_variant) for line in return_lines])
         from apps.inventory.services.batch_service import BatchService
         for line in sorted(return_lines, key=lambda row: row.source_variant_id):
             outgoing = cls._apply(
@@ -463,19 +540,12 @@ class TenantTransferService:
             )
             line.batch_manifest = BatchService.manifest(outgoing)
             line.save(update_fields=["batch_manifest"])
-        if owner_flow:
-            for line in sorted(return_lines, key=lambda row: row.destination_variant_id):
-                cls._apply(
-                    destination, line.destination_variant, line.quantity_sent,
-                    StockMovement.DIRECTION_IN, StockMovement.TYPE_TENANT_TRANSFER_RETURN_IN,
-                    actor, f"Qaytish transferi #{transfer.id} ← {source.name}",
-                    cost_price=line.cost_price, batch_manifest=line.batch_manifest or None,
-                )
         cls._audit(
             transfer, actor, AuditAction.TENANT_TRANSFER_RETURN,
             {"return_of": original.id, "status": transfer.status, "lines": len(return_lines)},
             f"Qaytish transferi #{transfer.id} boshlandi.",
         )
+        cls._notify_receivers(transfer)
         return transfer
 
     @classmethod
