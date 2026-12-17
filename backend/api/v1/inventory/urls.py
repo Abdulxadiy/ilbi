@@ -46,6 +46,7 @@ from .views.supplier_views import (
 from .views.transfer_views import (
     TenantTransferCloseDiscrepancyView,
     TenantTransferListCreateView,
+    TenantTransferReceivePlanView,
     TenantTransferReceiveView,
     TenantTransferReturnView,
 )
@@ -103,6 +104,7 @@ urlpatterns = [
     path("supplier-return/", SupplierReturnCreateView.as_view(), name="stock-supplier-return"),
     path("write-off/", WriteOffCreateView.as_view(), name="stock-write-off"),
     path("transfers/", TenantTransferListCreateView.as_view(), name="tenant-transfer-list-create"),
+    path("transfers/<int:transfer_id>/receive-plan/", TenantTransferReceivePlanView.as_view(), name="tenant-transfer-receive-plan"),
     path("transfers/<int:transfer_id>/receive/", TenantTransferReceiveView.as_view(), name="tenant-transfer-receive"),
     path("transfers/<int:transfer_id>/return/", TenantTransferReturnView.as_view(), name="tenant-transfer-return"),
     path("transfers/<int:transfer_id>/close-discrepancy/", TenantTransferCloseDiscrepancyView.as_view(), name="tenant-transfer-close-discrepancy"),

@@ -485,6 +485,8 @@ class B2BAcceptItemSerializer(serializers.Serializer):
     sale_item_id = serializers.IntegerField()
     accepted_quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.000"))
     target_category_id = serializers.IntegerField(required=False, allow_null=True)
+    # A new category the receiving shop names while accepting (2026-12-17).
+    target_category_name = serializers.CharField(required=False, allow_blank=True, max_length=150, default="")
     target_variant_id = serializers.IntegerField(required=False, allow_null=True)
 
 

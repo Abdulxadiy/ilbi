@@ -188,6 +188,8 @@ class TenantTransferReceiveLineSerializer(serializers.Serializer):
     received_quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0"))
     destination_variant_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     destination_category_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    # A new category the receiver names for goods the shop does not have yet (2026-12-17).
+    new_category_name = serializers.CharField(required=False, allow_blank=True, max_length=150, default="")
     discrepancy_reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
@@ -226,6 +228,44 @@ class TenantTransferDiscrepancyCloseSerializer(InventoryIdempotencyInputSerializ
     reason = serializers.CharField(min_length=3, max_length=2000, trim_whitespace=True)
 
 
+class TenantTransferPlanMatchSerializer(serializers.Serializer):
+    variant_id = serializers.IntegerField()
+    product_name = serializers.CharField()
+    variant_name = serializers.CharField()
+    category_name = serializers.CharField()
+
+
+class TenantTransferPlanLineSerializer(serializers.Serializer):
+    item_id = serializers.IntegerField()
+    product_name = serializers.CharField()
+    variant_name = serializers.CharField()
+    barcode = serializers.CharField()
+    unit = serializers.CharField()
+    currency = serializers.CharField()
+    quantity_sent = serializers.CharField()
+    source_category_name = serializers.CharField()
+    match = TenantTransferPlanMatchSerializer(allow_null=True)
+    suggested_category_id = serializers.IntegerField(allow_null=True)
+
+
+class TenantTransferPlanCategorySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    currency = serializers.CharField()
+    parent_name = serializers.CharField()
+
+
+class TenantTransferReceivePlanSerializer(serializers.Serializer):
+    """What receiving a transfer will do, line by line (documentation of the plan response)."""
+    id = serializers.IntegerField()
+    kind = serializers.CharField()
+    status = serializers.CharField()
+    source_tenant_name = serializers.CharField()
+    note = serializers.CharField()
+    items = TenantTransferPlanLineSerializer(many=True)
+    categories = TenantTransferPlanCategorySerializer(many=True)
+
+
 class TenantTransferItemOutputSerializer(serializers.ModelSerializer):
     source_product_name = serializers.CharField(source="source_variant.product.name", read_only=True)
     source_variant_name = serializers.CharField(source="source_variant.name", read_only=True)
@@ -239,21 +279,34 @@ class TenantTransferItemOutputSerializer(serializers.ModelSerializer):
             "id", "source_variant", "source_product_name", "source_variant_name", "source_sku",
             "destination_variant", "destination_product_name", "destination_variant_name",
             "destination_category", "quantity_sent", "quantity_received", "discrepancy_reason",
-            "quantity_returned", "quantity_return_in_transit", "original_item",
+            "quantity_returned", "quantity_return_in_transit", "original_item", "unit",
         ]
         read_only_fields = fields
+
+
+def _person(user) -> str:
+    return "" if user is None else (user.get_full_name() or user.username)
 
 
 class TenantTransferOutputSerializer(serializers.ModelSerializer):
     source_tenant_name = serializers.CharField(source="source_tenant.name", read_only=True)
     destination_tenant_name = serializers.CharField(source="destination_tenant.name", read_only=True)
+    created_by_name = serializers.SerializerMethodField()
+    received_by_name = serializers.SerializerMethodField()
     items = TenantTransferItemOutputSerializer(many=True, read_only=True)
 
     class Meta:
         model = TenantTransfer
         fields = [
             "id", "request_key", "source_tenant", "source_tenant_name", "destination_tenant",
-            "destination_tenant_name", "kind", "status", "created_by", "received_by", "return_of",
-            "note", "sent_at", "received_at", "items",
+            "destination_tenant_name", "kind", "status", "created_by", "created_by_name",
+            "received_by", "received_by_name", "return_of", "note", "sent_at", "received_at",
+            "discrepancy_resolution", "items",
         ]
         read_only_fields = fields
+
+    def get_created_by_name(self, obj) -> str:
+        return _person(obj.created_by)
+
+    def get_received_by_name(self, obj) -> str:
+        return _person(obj.received_by)

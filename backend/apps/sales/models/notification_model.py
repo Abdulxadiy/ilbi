@@ -16,6 +16,7 @@ class Notification(BaseModel):
     TYPE_SUPPORT_MESSAGE = 'support_message'
     TYPE_WORKSPACE_ASSIGNED = 'workspace_assigned'
     TYPE_WORKSPACE_DUE = 'workspace_due'
+    TYPE_TENANT_TRANSFER = 'tenant_transfer_request'
 
     TYPE_CHOICES = [
         (TYPE_B2B_REQUEST, 'B2B O\'tkazma so\'rovi'),
@@ -30,6 +31,7 @@ class Notification(BaseModel):
         (TYPE_SUPPORT_MESSAGE, 'Yordam markazida yangi xabar'),
         (TYPE_WORKSPACE_ASSIGNED, 'Eslatma biriktirildi'),
         (TYPE_WORKSPACE_DUE, 'Eslatma vaqti keldi'),
+        (TYPE_TENANT_TRANSFER, 'Filialdan tovar keldi'),
     ]
 
     recipient = models.ForeignKey(

@@ -8,6 +8,7 @@ Yangilangan: **2026-12-07**. Tugmalar va rasmli qadamlar uchun **Owner: Amaliy Y
 - **Mening do‘konlarim**da o‘zingizga tegishli do‘konlar va sotuvchi profillarini boshqarasiz. Profilni yuborish va tasdiqlash — alohida amallar.
 - Sotuvchi profili tasdiqlangan va muddati tugamagan bo‘lishi kerak. Do‘kon unga bog‘lanadi. Profilning rad etilish sababi yoki muddati shu bo‘limda ko‘rsatiladi.
 - O‘zingizning do‘konlaringiz (filiallar) o‘rtasida tovar **Ombor → Filialga o‘tkazish** bo‘limida jo‘natiladi (chap menyuda ham, Ombor sahifasida ham, telefon ilovasida ham shu nom). Bu savdo yoki qarz emas. Ikki xil sotuvchi profiliga bog‘langan do‘konlar o‘rtasida va boshqa sotuvchiga tovar **B2B** savdo orqali o‘tadi.
+- Jo‘natishda faqat tovar va miqdor tanlanadi. Tovar jo‘natuvchi omboridan darhol chiqadi, filial esa **Qabul qilish**ni bosgandagina uning omboriga qo‘shiladi: o‘zingiz jo‘natsangiz ham shunday. Filialga xabar boradi. Qabulda filialda bor tovar (shtrix-kod yoki nomi bo‘yicha) o‘ziga qo‘shiladi; yangi tovar uchun qabul qiluvchi o‘zining kategoriyasini tanlaydi yoki shu yerning o‘zida yangi kategoriya yaratadi. Kelgan miqdor kam bo‘lsa, sababi yoziladi. B2B qabulida ham yangi kategoriya yaratish mumkin.
 
 ## 2. Katalog va ombor
 

@@ -130,16 +130,28 @@ def test_owner_transfer_and_physical_return_replay_without_duplicate_stock(owner
     body = {'idempotency_key': identity, 'request_key': identity, 'destination_tenant_id': destination.pk, 'items': [{'source_variant_id': variant.pk, 'quantity': '3', 'destination_category_id': category.pk}], 'note': 'Isolated transfer'}
     first = api.post(BASE + 'transfers/', body, format='json'); assert first.status_code == 201, first.data
     replay = api.post(BASE + 'transfers/', body, format='json'); assert replay.status_code == 201
-    assert first.data['id'] == replay.data['id'] and replay.data['status'] == 'delivered_owner'
+    # Even the owner's own branch receives the goods (2026-12-17): they stay on the way until then.
+    assert first.data['id'] == replay.data['id'] and replay.data['status'] == 'pending'
     assert Stock.objects.get(product_variant=variant).quantity == Decimal('7')
     line = TenantTransfer.objects.get(pk=first.data['id']).items.get()
-    key = str(uuid4()); returned = {'idempotency_key': key, 'request_key': key, 'items': [{'original_item_id': line.pk, 'quantity': '1'}], 'note': 'Physical return'}
     receiver = client(owner, destination)
+    receive = {'idempotency_key': str(uuid4()), 'items': [{'item_id': line.pk, 'received_quantity': '3', 'new_category_name': 'Filialdan kelgan', 'discrepancy_reason': ''}]}
+    endpoint = BASE + f"transfers/{first.data['id']}/receive/"
+    accepted = receiver.post(endpoint, receive, format='json'); assert accepted.status_code == 200, accepted.data
+    assert receiver.post(endpoint, receive, format='json').status_code == 200
+    line.refresh_from_db()
+    assert line.destination_variant.product.category.name == 'Filialdan kelgan'
+    assert Stock.objects.get(product_variant=line.destination_variant).quantity == Decimal('3')
+    key = str(uuid4()); returned = {'idempotency_key': key, 'request_key': key, 'items': [{'original_item_id': line.pk, 'quantity': '1'}], 'note': 'Physical return'}
     result = receiver.post(BASE + f"transfers/{first.data['id']}/return/", returned, format='json'); assert result.status_code == 201, result.data
     again = receiver.post(BASE + f"transfers/{first.data['id']}/return/", returned, format='json'); assert again.status_code == 201
-    assert result.data['id'] == again.data['id'] and result.data['kind'] == 'return'
-    assert Stock.objects.get(product_variant=variant).quantity == Decimal('8')
+    assert result.data['id'] == again.data['id'] and result.data['kind'] == 'return' and result.data['status'] == 'pending'
+    assert Stock.objects.get(product_variant=variant).quantity == Decimal('7')
     assert Stock.objects.get(product_variant=line.destination_variant).quantity == Decimal('2')
+    back = TenantTransfer.objects.get(pk=result.data['id']).items.get()
+    home = {'idempotency_key': str(uuid4()), 'items': [{'item_id': back.pk, 'received_quantity': '1', 'discrepancy_reason': ''}]}
+    assert api.post(BASE + f"transfers/{result.data['id']}/receive/", home, format='json').status_code == 200
+    assert Stock.objects.get(product_variant=variant).quantity == Decimal('8')
     paged = api.get(BASE + 'transfers/?page=1&page_size=1')
     assert paged.status_code == 200 and paged.data['count'] == 2 and len(paged.data['results']) == 1
 
@@ -168,11 +180,13 @@ def test_staff_partial_receive_discrepancy_close_and_replays(owner, tenant):
     assert Stock.objects.get(tenant=destination).quantity == Decimal('2')
 
 
-def test_transfer_mapping_options_are_scoped_and_hide_other_store_categories_from_staff(owner, tenant):
+def test_transfer_options_list_targets_but_never_other_store_categories(owner, tenant):
     destination, category, _ = shops(owner, tenant)
     owner_data = client(owner, tenant).get(BASE + 'operations/transfer-options/').json()
     assert owner_data['targets'][0]['id'] == destination.pk
-    assert category.pk in [row['id'] for row in owner_data['targets'][0]['categories']]
+    # The receiving shop picks the category on receipt: the sender sees none of its categories.
+    assert owner_data['targets'][0]['categories'] == []
+    assert category.pk not in [row['id'] for row in owner_data['categories']]
     staff = StaffFactory(); member = EmployeeFactory(user=staff, tenant=tenant)
     member.permissions.add(Permission.objects.get(category='inventory', codename='transfer_stock'))
     data = client(staff, tenant).get(BASE + 'operations/transfer-options/').json()

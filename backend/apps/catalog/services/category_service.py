@@ -4,6 +4,7 @@ owner-driven editing, and archiving. The 2-level depth cap lives here
 9-bosqich."""
 
 from django.db import transaction
+from django.db.models import F
 
 from apps.catalog.models import Category
 
@@ -74,6 +75,30 @@ class CategoryService:
         return Category.objects.create(
             tenant=tenant, name=name, kod=kod, parent=parent, currency=currency
         )
+
+    @classmethod
+    @transaction.atomic
+    def for_receipt(cls, *, tenant, name: str, currency: str) -> Category:
+        """The category a receiving shop names while it accepts goods from another shop (a
+        branch transfer or a B2B delivery): its own one of that name and currency, else a new
+        top-level one. A name the shop already uses in the other currency is refused, so two
+        categories of one name never split one shelf between two currencies."""
+        clean = " ".join(str(name or "").split())
+        if not clean:
+            raise CategoryServiceError("Yangi kategoriya nomini yozing.")
+        if len(clean) > 150:
+            raise CategoryServiceError("Kategoriya nomi 150 belgidan oshmasin.")
+        same = Category.objects.filter(tenant=tenant, is_active=True, name__iexact=clean)
+        found = same.filter(currency=currency).order_by(F("parent_id").asc(nulls_first=True), "pk").first()
+        if found is not None:
+            return found
+        other = same.order_by("pk").first()
+        if other is not None:
+            raise CategoryServiceError(
+                f"«{other.name}» kategoriyasi {other.currency} valyutasida bor, bu tovar esa {currency}da. "
+                "Boshqa nom yozing yoki ro‘yxatdan tanlang."
+            )
+        return cls.create(tenant=tenant, name=clean, currency=currency)
 
     @classmethod
     @transaction.atomic

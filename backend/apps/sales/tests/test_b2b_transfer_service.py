@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 
-from apps.catalog.models import Product, ProductVariant
+from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.models import AuditAction, AuditLog
 from apps.inventory.services import StockService
 from apps.sales.models import DebtPayment, Notification, Sale, SaleItem
@@ -278,6 +278,33 @@ class TestB2BAcceptTransfer:
                     }
                 ],
             )
+
+    def test_accept_into_a_category_named_while_receiving(self, b2b_setup):
+        """2026-12-17: the receiving shop may name a new category on receipt. Its own category
+        of that name is reused; a name it uses in the other currency is refused."""
+        b2b_sale = b2b_setup["b2b_sale"]
+        tenant_b = b2b_setup["tenant_b"]
+        owner_b = b2b_setup["owner_b"]
+        item = b2b_sale.items.first()
+        CategoryFactory(tenant=tenant_b, currency="USD", name="Dollar tovarlar")
+
+        with pytest.raises(B2BTransferServiceError, match="valyutasida bor"):
+            B2BTransferService.accept_transfer(
+                sale=b2b_sale, tenant=tenant_b, accepting_user=owner_b,
+                items_payload=[{"sale_item_id": item.id, "accepted_quantity": Decimal("10.000"),
+                                "target_category_name": "dollar TOVARLAR"}],
+            )
+
+        B2BTransferService.accept_transfer(
+            sale=b2b_sale, tenant=tenant_b, accepting_user=owner_b,
+            items_payload=[{"sale_item_id": item.id, "accepted_quantity": Decimal("10.000"),
+                            "target_category_name": "  Yangi   partiya "}],
+        )
+        created = Category.objects.get(tenant=tenant_b, name="Yangi partiya")
+        assert created.currency == b2b_sale.currency and created.parent_id is None
+        product = Product.objects.get(tenant=tenant_b, name="Futbolka")
+        assert product.category_id == created.id
+        assert product.variants.get().stock.quantity == Decimal("10.000")
 
     def test_accept_by_unauthorized_user_fails(self, b2b_setup, staff):
         b2b_sale = b2b_setup["b2b_sale"]

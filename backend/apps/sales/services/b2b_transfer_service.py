@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.accounts.services import deputy_service
 from apps.accounts.models import Employee
 from apps.catalog.models import Category, Product, ProductVariant
-from apps.catalog.services import ProductService
+from apps.catalog.services import CategoryService, CategoryServiceError, ProductService
 from apps.core.formatting import format_money
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
@@ -132,6 +132,7 @@ class B2BTransferService:
                 'sale_item_id': int,
                 'accepted_quantity': Decimal,
                 'target_category_id': int (optional),
+                'target_category_name': str (optional, a new category of the receiving shop),
                 'target_variant_id': int (optional),
             }, ...
         ]
@@ -182,6 +183,7 @@ class B2BTransferService:
                 target_variant = None
                 target_variant_id = payload.get("target_variant_id")
                 target_category_id = payload.get("target_category_id")
+                target_category_name = str(payload.get("target_category_name") or "").strip()
 
                 if item.b2b_target_variant_id:
                     if target_variant_id and int(target_variant_id) != item.b2b_target_variant_id:
@@ -202,8 +204,16 @@ class B2BTransferService:
                         currency=sale.currency,
                     )
 
-                if target_variant is None and target_category_id:
-                    category = Category.objects.filter(pk=target_category_id, tenant=b_tenant, is_active=True).first()
+                if target_variant is None and (target_category_id or target_category_name):
+                    if target_category_name:
+                        try:
+                            category = CategoryService.for_receipt(
+                                tenant=b_tenant, name=target_category_name, currency=sale.currency,
+                            )
+                        except CategoryServiceError as exc:
+                            raise B2BTransferServiceError(str(exc)) from exc
+                    else:
+                        category = Category.objects.filter(pk=target_category_id, tenant=b_tenant, is_active=True).first()
                     if not category:
                         raise B2BTransferServiceError("Tanlangan kategoriya topilmadi.")
                     if category.currency != sale.currency:
