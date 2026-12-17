@@ -26,6 +26,7 @@ import {
   Sparkles,
   PackageOpen,
   Archive,
+  ArrowRightLeft,
 } from 'lucide-react';
 
 
@@ -87,6 +88,12 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   const canManageBonus = isOwner || userPerms.includes('*') || userPerms.includes('sales.manage_bonus');
   // The previous program's receipts (read-only archive) follow the sales history permission.
   const canSeeSales = isOwner || userPerms.includes('*') || userPerms.includes('sales.view_sale');
+  // Sending goods to another shop of the same owner ("Filialga o‘tkazish") needs the transfer
+  // permission. An owner with one shop has nowhere to send, so the row comes with the second
+  // shop, as in the phone app; staff see it by the permission alone.
+  const canTransfer =
+    (isOwner || userPerms.includes('*') || userPerms.includes('inventory.transfer_stock')) &&
+    (user?.role !== 'owner' || (user?.tenants?.length || 0) > 1);
 
   // Role-based Nav Items (Clean, readable, no overlapping static badges)
   return [
@@ -146,6 +153,14 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
             keywords: 'qoldiq kirim harakatlar',
             icon: Boxes,
           },
+          ...(canTransfer
+            ? [{
+                to: '/inventory/transfers', group: 'stock',
+                label: 'Filialga o‘tkazish',
+                keywords: 'filial otkazma otkazish transfer dokonlararo kochirish jonatish qabul',
+                icon: ArrowRightLeft,
+              }]
+            : []),
           {
             to: '/inventory/documents', group: 'stock',
             label: 'Ombor hujjatlari',

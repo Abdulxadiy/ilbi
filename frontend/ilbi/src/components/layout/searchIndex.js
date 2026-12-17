@@ -138,8 +138,6 @@ export const SEARCH_PLACES = [
     to: '/inventory', params: { workspace_action: 'low_stock' }, keywords: 'kam qolgan tugayapti qoldiq' },
   { id: 'stock-balance', kind: 'tab', role: 'shop', title: 'Ombor qoldiqlari', where: ['Ombor'],
     to: '/inventory', tab: 'stock', keywords: 'qoldiq ostatka ombor' },
-  { id: 'stock-transfers', kind: 'tab', role: 'shop', title: 'Transferlar', where: ['Ombor'],
-    to: '/inventory', tab: 'transfers', keywords: 'transfer dokonlararo kochirish' },
   { id: 'stock-deficits', kind: 'tab', role: 'shop', title: 'Kamchiliklar (defitsit)', where: ['Ombor'],
     to: '/inventory', tab: 'deficits', keywords: 'kamchilik defitsit yetishmayapti' },
   { id: 'stock-movements', kind: 'tab', role: 'shop', title: 'Harakatlar tarixi', where: ['Ombor'],

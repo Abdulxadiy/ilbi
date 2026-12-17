@@ -62,7 +62,7 @@ Mahsulot kartasidagi **Yorliq chop etish**ni bosing.
 
 1. **Partiyalar va yaroqlilik**ni ochib, kerakli mahsulot va muddat filtrini tanlang. Muddati o‘tgan yoki yaqinlashayotgan partiyalarni tekshiring.
 
-Bir sotuvchining do‘konlari orasidagi ko‘chirish **Transferlar** orqali; boshqa sotuvchiga savdo **B2B** orqali yuritiladi. Qabul/rad etish va jismoniy qaytarish alohida amallar: rad etish tovar jismonan qaytdi degani emas.
+O‘zingizning do‘konlaringiz (filiallar) orasidagi ko‘chirish **Filialga o‘tkazish** orqali (chap menyu → Ombor); boshqa sotuvchiga savdo **B2B** orqali yuritiladi. Qabul/rad etish va jismoniy qaytarish alohida amallar: rad etish tovar jismonan qaytdi degani emas.
 
 ## 6. POS’da to‘lovga o‘tish
 

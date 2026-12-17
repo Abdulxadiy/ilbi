@@ -1,5 +1,6 @@
 // The Inventory page must ask the server for one page of transfers and batches,
 // never for the whole list: the synthetic server refuses a request without ?page=.
+// "Filialga o‘tkazish" is also a menu row with its own address (/inventory/transfers).
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -26,17 +27,24 @@ try {
   const queries = path => browser.evaluate(`authQA.requests.filter(row => row.path === '/api/v1/inventory/${path}/').map(row => row.query).filter((query, index, all) => query !== all[index - 1])`);
   await wait('Boolean(document.querySelector(".tab-strip"))');
 
-  await tab('Transferlar');
+  const activeTab = () => browser.evaluate(`[...document.querySelectorAll('.tab-strip button')].find(node => node.style.background === 'var(--primary)')?.textContent.trim()`);
+  const menuRowActive = path => browser.evaluate(`Boolean(document.querySelector('a.item.active[href="${path}"]'))`);
+
+  await tab('Filialga o‘tkazish');
   await wait('document.querySelectorAll("article").length === 20');
-  assert.equal(await browser.evaluate('[...document.querySelectorAll("h3")].some(node => node.textContent === "Transferlar (4 qabul kutilmoqda)")'), true, 'The waiting count comes from the server, not from the rows on screen');
+  assert.equal(await browser.evaluate('location.pathname'), '/inventory/transfers', 'The tab has the address of its menu row');
+  assert.equal(await menuRowActive('/inventory/transfers'), true, 'The menu lights "Filialga o‘tkazish"');
+  assert.equal(await menuRowActive('/inventory'), false, '"Ombor" is not lit at the same time');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll("h3")].some(node => node.textContent === "O‘tkazmalar (4 qabul kutilmoqda)")'), true, 'The waiting count comes from the server, not from the rows on screen');
   await pageButton(2);
   await wait('document.querySelectorAll("article").length === 6');
   assert.deepEqual(await queries('transfers'), ['?page=1&page_size=20', '?page=2&page_size=20']);
 
   await tab('Partiyalar');
   await wait('document.querySelectorAll("table.data-table tbody tr").length === 25');
+  assert.equal(await browser.evaluate('location.pathname'), '/inventory', 'Another tab leaves the transfer address');
   assert.equal(await browser.evaluate('document.querySelector("p[role=status]").textContent'), 'Muddati o‘tgan: 5 partiya. 30 kun ichida tugaydi: 11 partiya.');
-  assert.equal(await browser.evaluate('[...document.querySelectorAll(".tab-strip button")].find(node => node.textContent.includes("Transferlar")).textContent.trim()'), 'Transferlar4', 'The badge stays after leaving the tab');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".tab-strip button")].find(node => node.textContent.includes("Filialga o‘tkazish")).textContent.trim()'), 'Filialga o‘tkazish4', 'The badge stays after leaving the tab');
   await pageButton(3);
   await wait('document.querySelectorAll("table.data-table tbody tr").length === 10');
   // Searching is the server's job and starts again from the first page.
@@ -49,8 +57,20 @@ try {
   assert.deepEqual(await queries('batches'), [
     '?status=all&page=1&page_size=25', '?status=all&page=3&page_size=25', '?status=all&search=P-01&page=1&page_size=25',
   ]);
+
+  // The menu row opens the tab straight away, also as a typed address, and "Ombor" goes back to the stock.
+  await browser.call('Page.navigate', { url: `http://127.0.0.1:${server.httpServer.address().port}/inventory/transfers` });
+  await wait('document.querySelectorAll("article").length === 20');
+  assert.equal(await activeTab(), 'Filialga o‘tkazish4');
+  assert.equal(await browser.evaluate('document.title'), 'Filialga o‘tkazish — ILBI');
+  await browser.evaluate(`[...document.querySelectorAll('a.item[href="/inventory"]')].find(node => node.getClientRects().length).click()`);
+  await wait('location.pathname === "/inventory" && document.querySelectorAll("article").length === 0');
+  assert.equal(await activeTab(), 'Ombor Qoldiqlari');
+  await browser.evaluate(`[...document.querySelectorAll('a.item[href="/inventory/transfers"]')].find(node => node.getClientRects().length).click()`);
+  await wait('location.pathname === "/inventory/transfers" && document.querySelectorAll("article").length === 20');
+
   assert.deepEqual(browser.errors.filter(error => !error.includes('ERR_BLOCKED_BY_CLIENT')), []);
-  console.log('inventory lists: transfers and batches are read one page at a time');
+  console.log('inventory lists: transfers and batches are read one page at a time; "Filialga o‘tkazish" has its menu row');
 } finally {
   await browser?.close();
   await server?.close();

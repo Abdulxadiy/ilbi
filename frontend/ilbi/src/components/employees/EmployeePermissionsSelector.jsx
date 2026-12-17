@@ -35,7 +35,7 @@ const CATEGORY_META = {
     name: 'Ombor va Zaxira',
     icon: Layers,
     color: 'var(--chart-profit)',
-    description: 'Zaxiralar, tezkor kirim, qoldiqlarni tuzatish va do‘konlararo transfer',
+    description: 'Zaxiralar, tezkor kirim, qoldiqlarni tuzatish va filialga o‘tkazish',
   },
   sales: {
     name: 'Savdo va POS',

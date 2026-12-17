@@ -183,6 +183,7 @@ export default function App() {
                   <Route path="sales/bonus" element={<ShopRoute><Bonus /></ShopRoute>} />
                   <Route path="sales/archive" element={<ShopRoute><LegacySales /></ShopRoute>} />
                   <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />
+                  <Route path="inventory/transfers" element={<ShopRoute><Inventory /></ShopRoute>} />
                   <Route path="inventory/documents" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/new/:kind" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/:documentId" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />

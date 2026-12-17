@@ -4,7 +4,7 @@ import test from 'node:test';
 import { documentTitle, pageInfo, searchInfo, SITE_TITLE } from '../src/components/layout/pageInfo.js';
 
 test('every signed-in page names itself in the browser tab', () => {
-  const paths = ['/dashboard', '/pos', '/catalog', '/catalog/prices', '/sales/promotions', '/inventory', '/inventory/analysis', '/sales', '/debts', '/b2b', '/shifts', '/reports', '/my-tenants', '/tenants',
+  const paths = ['/dashboard', '/pos', '/catalog', '/catalog/prices', '/sales/promotions', '/inventory', '/inventory/transfers', '/inventory/analysis', '/sales', '/debts', '/b2b', '/shifts', '/reports', '/my-tenants', '/tenants',
     '/employees', '/services', '/accounts', '/audit', '/history', '/profile', '/docs', '/support', '/seller-profiles/review'];
   const titles = paths.map(path => documentTitle(path));
   for (const [index, title] of titles.entries()) {
