@@ -74,6 +74,11 @@ export default function Debts() {
   const [newCpNote, setNewCpNote] = useState('');
   const [newCpDueDate, setNewCpDueDate] = useState('');
   const [newCpCode, setNewCpCode] = useState('');
+  // A new customer's debt from before (old notebook, earlier program), without a sale.
+  const [newCpOpeningUzs, setNewCpOpeningUzs] = useState('');
+  const [newCpOpeningUsd, setNewCpOpeningUsd] = useState('');
+  const canSetOpeningDebt = activeTenant?.is_owner || activeTenant?.permissions?.includes('*')
+    || activeTenant?.permissions?.includes('sales.record_debt_payment');
   const [submittingCp, setSubmittingCp] = useState(false);
 
   // Record Debt Payment Modal
@@ -168,13 +173,22 @@ export default function Debts() {
         note: newCpNote.trim(),
         debt_due_date: newCpDueDate || null,
       };
+      const openingUzs = Number(newCpOpeningUzs) || 0, openingUsd = Number(newCpOpeningUsd) || 0;
+      if (!editingCp && canSetOpeningDebt) {
+        if (openingUzs) data.opening_debt_uzs = String(newCpOpeningUzs);
+        if (openingUsd) data.opening_debt_usd = String(newCpOpeningUsd);
+      }
       if (editingCp) {
         const saved = await salesApi.updateCounterparty(editingCp.id, {
           name: data.name, phone_number: data.phone_number, note: data.note, debt_due_date: data.debt_due_date,
         });
         if (saved?.id && selectedCpDetail?.id === saved.id) setSelectedCpDetail(saved);
       } else await salesApi.createCounterparty(data);
-      toast.success(editingCp ? 'Mijoz ma’lumotlari saqlandi' : 'Mijoz qo‘shildi');
+      const opening = [openingUzs && `${formatNumber(openingUzs)} UZS`, openingUsd && formatUSD(openingUsd)].filter(Boolean);
+      const openingSent = data.opening_debt_uzs !== undefined || data.opening_debt_usd !== undefined;
+      toast.success(editingCp
+        ? 'Mijoz ma’lumotlari saqlandi'
+        : openingSent ? `Mijoz qo‘shildi, boshlang‘ich qarz: ${opening.join(' + ')}` : 'Mijoz qo‘shildi');
       window.dispatchEvent(new CustomEvent('refresh_notifications'));
       setEditingCp(null);
       setNewCpCode('');
@@ -183,6 +197,8 @@ export default function Debts() {
       setNewCpPhone('');
       setNewCpNote('');
       setNewCpDueDate('');
+      setNewCpOpeningUzs('');
+      setNewCpOpeningUsd('');
       loadCounterparties();
     } catch (err) {
       toast.error(err.message || 'Mijozni saqlab bo‘lmadi');
@@ -214,7 +230,8 @@ export default function Debts() {
 
   // Add / edit / archive / restore / delete a customer.
   const openNewCustomer = () => {
-    setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode(''); setNewCpModalOpen(true);
+    setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode('');
+    setNewCpOpeningUzs(''); setNewCpOpeningUsd(''); setNewCpModalOpen(true);
   };
   const openEditCustomer = (cp) => {
     setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number || ''); setNewCpNote(cp.note || '');
@@ -1022,6 +1039,31 @@ export default function Debts() {
               className="input-field"
             />
           </div>
+
+          {!editingCp && canSetOpeningDebt && (
+            <div data-opening-debt style={{ padding: 14, borderRadius: 'var(--radius-xs)', border: '1px dashed var(--border-card)', background: 'var(--bg-input)' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                Boshlang‘ich qarz <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}>(ixtiyoriy)</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 10px' }}>
+                Savdosiz, avvaldan qolgan qarz (daftar yoki boshqa dastur). Kassaga tushum bo‘lib yozilmaydi; to‘lovlarda «Boshlang‘ich qarz» bo‘lib ko‘rinadi.
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label htmlFor="debts-opening-uzs" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>So‘mda (UZS)</label>
+                  <PriceInput id="debts-opening-uzs" placeholder="Masalan: 250 000" min={0}
+                    data-api-field="opening_debt_uzs" value={newCpOpeningUzs}
+                    onChange={(e) => setNewCpOpeningUzs(e.target.value)} className="input-field" />
+                </div>
+                <div>
+                  <label htmlFor="debts-opening-usd" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Dollarda (USD)</label>
+                  <PriceInput id="debts-opening-usd" placeholder="Masalan: 50" min={0}
+                    data-api-field="opening_debt_usd" value={newCpOpeningUsd}
+                    onChange={(e) => setNewCpOpeningUsd(e.target.value)} className="input-field" />
+                </div>
+              </div>
+            </div>
+          )}
 
           <DebtDueDateField value={newCpDueDate} onChange={setNewCpDueDate} />
 

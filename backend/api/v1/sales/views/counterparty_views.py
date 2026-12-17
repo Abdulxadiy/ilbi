@@ -10,6 +10,7 @@ from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import optional_pagination
 from apps.accounts.services import deputy_service
+from apps.accounts.services.permission_service import PermissionService
 from api.v1.sales.serializers import (
     CounterpartyCreateSerializer,
     CounterpartyDueQuerySerializer,
@@ -93,8 +94,14 @@ class CounterpartyListCreateView(SalesAPIView):
     def post(self, request):
         serializer = CounterpartyCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        # The same rule as the file import: an opening debt needs the debt-payment right.
+        if (data.get("opening_debt_uzs") or data.get("opening_debt_usd")) and not PermissionService.has_permission(
+            request.user, "sales.record_debt_payment", tenant=self.tenant,
+        ):
+            raise PermissionDenied("Boshlang‘ich qarz kiritish uchun qarz to‘lovlarini qayd etish ruxsati kerak.")
         try:
-            cp = CounterpartyService.create(tenant=self.tenant, **serializer.validated_data)
+            cp = CounterpartyService.create(tenant=self.tenant, **data, recorded_by=request.user)
         except CounterpartyServiceError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(CounterpartyOutputSerializer(cp).data, status=status.HTTP_201_CREATED)

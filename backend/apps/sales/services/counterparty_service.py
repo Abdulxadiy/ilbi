@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import transaction
 
 from apps.core.models import AuditAction
@@ -58,7 +60,10 @@ def _snapshot(counterparty) -> dict:
 class CounterpartyService:
     @classmethod
     @transaction.atomic
-    def create(cls, *, tenant, name: str, phone_number: str, note: str = '', target_tenant_code: str = '', debt_due_date=None) -> Counterparty:
+    def create(
+        cls, *, tenant, name: str, phone_number: str, note: str = '', target_tenant_code: str = '', debt_due_date=None,
+        opening_debt_uzs=Decimal("0"), opening_debt_usd=Decimal("0"), recorded_by=None,
+    ) -> Counterparty:
         Tenant.objects.select_for_update().get(pk=tenant.pk)
         phone_number = _clean_phone(phone_number)
         _check_phone_free(tenant, phone_number)
@@ -68,7 +73,7 @@ class CounterpartyService:
             target_tenant = Tenant.objects.filter(public_code=target_tenant_code.strip().upper(), is_active=True).first()
             if target_tenant is None or target_tenant.pk == tenant.pk:
                 raise CounterpartyServiceError("Boshqa faol do‘konning to‘g‘ri public kodini kiriting.")
-        return Counterparty.objects.create(
+        counterparty = Counterparty.objects.create(
             tenant=tenant,
             name=name.strip(),
             phone_number=phone_number,
@@ -76,6 +81,32 @@ class CounterpartyService:
             note=note.strip(),
             debt_due_date=debt_due_date,
         )
+        opening = {"UZS": opening_debt_uzs or Decimal("0"), "USD": opening_debt_usd or Decimal("0")}
+        if any(amount < 0 for amount in opening.values()):
+            raise CounterpartyServiceError("Boshlang‘ich qarz manfiy bo‘lmaydi.")
+        if any(opening.values()):
+            if recorded_by is None:
+                raise CounterpartyServiceError("Boshlang‘ich qarzni kim kiritgani noma’lum.")
+            # Like the file import: debt brought from before (an old notebook, another
+            # program). A balance correction, never a cash receipt, so no shift counts it.
+            for currency, amount in opening.items():
+                if not amount:
+                    continue
+                DebtPayment.objects.create(
+                    tenant=tenant,
+                    branch=tenant,
+                    counterparty=counterparty,
+                    amount=-amount,
+                    currency=currency,
+                    payment_type="none",
+                    is_correction=True,
+                    recorded_by=recorded_by,
+                    note=f"Mijoz qo‘shilganda kiritilgan boshlang‘ich nasiya. {counterparty.note}".strip(),
+                )
+            counterparty.debt_balance_uzs = opening["UZS"]
+            counterparty.debt_balance_usd = opening["USD"]
+            counterparty.save(update_fields=["debt_balance_uzs", "debt_balance_usd"])
+        return counterparty
 
     @classmethod
     @transaction.atomic
