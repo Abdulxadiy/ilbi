@@ -257,3 +257,59 @@ def test_payments_journal_shows_the_erased_name(api, owner, tenant):
     DebtPaymentFactory(counterparty=customer, recorded_by=owner)
     assert api.post(delete_url(customer)).status_code == 200
     assert DebtPayment.objects.get(counterparty=customer).counterparty.name == ERASED_NAME
+
+
+# --- a new debtor without a sale -------------------------------------------------------
+
+
+def test_a_new_customer_can_start_with_a_debt(api, owner, tenant):
+    response = api.post(CUSTOMERS, {
+        "name": "Daftardagi qarzdor", "phone_number": "+998907770000", "note": "eski daftar",
+        "opening_debt_uzs": "150000", "opening_debt_usd": "20.50", "debt_due_date": "2026-12-31",
+    }, format="json")
+    assert response.status_code == 201, response.data
+    assert response.data["debt_balance_uzs"] == "150000.00"
+    assert response.data["debt_balance_usd"] == "20.50"
+    customer = Counterparty.objects.get(pk=response.data["id"])
+    rows = DebtPayment.objects.filter(counterparty=customer).order_by("currency")
+    assert [(row.currency, row.amount, row.payment_type, row.is_correction) for row in rows] == [
+        ("USD", Decimal("-20.50"), "none", True), ("UZS", Decimal("-150000.00"), "none", True),
+    ]
+    assert all("boshlang‘ich nasiya" in row.note and row.recorded_by_id == owner.pk for row in rows)
+    assert not Sale.objects.filter(counterparty=customer).exists()
+    # Not a cash receipt: no shift is tied to it; the customer is now a debtor.
+    assert all(row.shift_id is None for row in rows)
+    debtors = api.get(CUSTOMERS, {"page": 1, "balance_status": "debtors"}).data["results"]
+    assert [row["name"] for row in debtors] == ["Daftardagi qarzdor"]
+    # Archive and delete wait until the debt is paid.
+    assert api.delete(detail_url(customer)).status_code == 400
+    assert api.get(delete_url(customer)).data["blocker"]
+
+
+def test_without_an_opening_debt_nothing_is_recorded(api, tenant):
+    response = api.post(CUSTOMERS, {"name": "Oddiy", "phone_number": "+998907770001", "opening_debt_uzs": "0"}, format="json")
+    assert response.status_code == 201
+    assert response.data["debt_balance_uzs"] == "0.00"
+    assert not DebtPayment.objects.filter(counterparty_id=response.data["id"]).exists()
+
+
+def test_an_opening_debt_needs_the_debt_payment_right(tenant):
+    clerk = staff_with(tenant, "sales.manage_counterparty")
+    response = client_for(clerk, tenant).post(
+        CUSTOMERS, {"name": "Qarzdor", "phone_number": "+998907770002", "opening_debt_uzs": "5000"}, format="json",
+    )
+    assert response.status_code == 403
+    assert not Counterparty.objects.filter(phone_number="+998907770002").exists()
+    collector = staff_with(tenant, "sales.manage_counterparty", "sales.record_debt_payment")
+    response = client_for(collector, tenant).post(
+        CUSTOMERS, {"name": "Qarzdor", "phone_number": "+998907770002", "opening_debt_uzs": "5000"}, format="json",
+    )
+    assert response.status_code == 201 and response.data["debt_balance_uzs"] == "5000.00"
+
+
+@pytest.mark.parametrize("value", ["-1", "abc", "1.234"])
+def test_a_bad_opening_debt_is_refused(api, tenant, value):
+    response = api.post(CUSTOMERS, {"name": "X", "phone_number": "+998907770003", "opening_debt_uzs": value}, format="json")
+    assert response.status_code == 400
+    assert "opening_debt_uzs" in response.data
+    assert not Counterparty.objects.filter(phone_number="+998907770003").exists()

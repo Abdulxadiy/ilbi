@@ -2,7 +2,8 @@
 // customer-book mark; the owner adds a customer, edits the name and phone, archives one (a
 // debtor is refused), finds it under «Arxiv» and restores it, and deletes customers for good
 // (one with receipts keeps its money records, a debtor cannot be deleted); a clerk with the
-// customer right adds and archives but sees no delete; a debt collector sees neither.
+// customer right adds and archives but sees no delete; a debt collector sees neither. A new
+// debtor can be added with an opening debt, without a sale.
 // Set CUSTOMERS_SHOTS to a folder to save screenshots.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -98,7 +99,23 @@ try {
   const [created] = await requests('POST', '^/api/v1/sales/counterparties/$');
   assert.equal(created.name, 'Gulnora');
   assert.equal(created.phone_number, '+998905556677');
+  assert.equal(created.opening_debt_uzs, undefined, 'No opening debt typed: none sent');
   console.log('PASS the owner adds a customer');
+
+  // A new debtor without a sale: the opening debt is typed in the same window.
+  await browser.evaluate(`document.querySelector('[data-add-customer]').click()`);
+  await wait(`Boolean(${live('[data-opening-debt]')}.length)`);
+  await type('#debts-name', 'Hamid aka');
+  await type('#debts-phone-number', '907778899');
+  await type('#debts-opening-uzs', '250000');
+  await screenshot('08-yangi-qarzdor-boshlangich-qarz.png');
+  await click('dialog[open] button[type="submit"]', 'Saqlash');
+  await wait(`document.querySelector('tbody')?.textContent.includes('Hamid aka')`);
+  const debtor = (await requests('POST', '^/api/v1/sales/counterparties/$')).at(-1);
+  assert.equal(debtor.opening_debt_uzs, '250000');
+  assert.equal(debtor.opening_debt_usd, undefined);
+  assert.match(await browser.evaluate(`[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('Hamid aka')).textContent.replace(/[\u00a0\u202f]/g, ' ')`), /Qarzdor.*250 000 UZS/);
+  console.log('PASS a new debtor is added with an opening debt, without a sale');
 
   // Edit the name and the phone.
   await rowAction('Gulnora', 'data-customer-edit');
@@ -177,6 +194,10 @@ try {
   // A clerk with the customer right: adds, edits, archives; no delete anywhere.
   await openDebts('clerk');
   assert.ok(await browser.evaluate(`Boolean(document.querySelector('[data-add-customer]'))`));
+  await browser.evaluate(`document.querySelector('[data-add-customer]').click()`);
+  await wait(`Boolean(${live('[data-opening-debt]')}.length)`);
+  await browser.evaluate(`document.querySelector('dialog[open]').dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }))`);
+  await wait(`!document.querySelector('dialog[open]')`);
   assert.ok(await hasRowAction('Dilnoza opa', 'data-customer-edit'));
   assert.ok(await hasRowAction('Dilnoza opa', 'data-customer-archive'));
   assert.equal(await browser.evaluate(`Boolean(document.querySelector('[data-customer-delete-open]'))`), false);

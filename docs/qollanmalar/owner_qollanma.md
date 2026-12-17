@@ -91,7 +91,7 @@ Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ha
 
 ### Mijozlar: qo‘shish, tahrirlash, arxiv va o‘chirish
 
-**Mijoz nasiyalari** bo‘limida **Mijoz qo‘shish** tugmasi yangi mijozni ochadi (ism va telefon shart). Qatordagi **Tahrirlash** ism, telefon, izoh va qarz muddatini o‘zgartiradi; bu amallar uchun egasi yoki `sales.manage_counterparty` ruxsatli xodim kerak.
+**Mijoz nasiyalari** bo‘limida **Mijoz qo‘shish** tugmasi yangi mijozni ochadi (ism va telefon shart). Savdosiz qarzdor (eski daftar yoki boshqa dasturdan qolgan qarz) uchun shu oynadagi **Boshlang‘ich qarz** maydoniga so‘m va/yoki dollarda summani yozing: mijoz darhol qarzdor bo‘ladi, kassaga tushum yozilmaydi, to‘lovlar tarixida «Boshlang‘ich qarz» bo‘lib ko‘rinadi. Buning uchun egasi yoki qarz to‘lovlarini qayd etish ruxsati kerak. Qatordagi **Tahrirlash** ism, telefon, izoh va qarz muddatini o‘zgartiradi; bu amallar uchun egasi yoki `sales.manage_counterparty` ruxsatli xodim kerak.
 
 - **Arxivlash** — mijoz ro‘yxatdan va kassadagi mijoz tanlovidan olinadi, cheklari va to‘lov tarixi to‘liq saqlanadi. **Arxiv** filtrida **Qaytarish** bilan istalgan payt qaytariladi. Qarz yoki ortiqcha to‘lovi bor mijoz arxivlanmaydi.
 - **O‘chirish** — faqat egasi yoki o‘rinbosar, qaytarib bo‘lmaydi. Chek ham, qarz to‘lovi ham bo‘lmagan mijoz to‘liq o‘chadi. Tarixi bor mijozning ismi, telefoni va izohi o‘chadi, u hech qaysi ro‘yxatda chiqmaydi; kassa va hisobot summalari buzilmasligi uchun cheklari va to‘lovlari «O‘chirilgan mijoz» nomi bilan qoladi (chekning o‘zida o‘sha paytdagi ism yozilgan). Qarz yoki ortiqcha to‘lovi bor mijozni, yakunlanmagan B2B fakturasi bor hamkorni o‘chirib bo‘lmaydi.

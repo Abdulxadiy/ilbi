@@ -96,6 +96,13 @@ class CounterpartyCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     phone_number = serializers.CharField(max_length=20)
     note = serializers.CharField(required=False, allow_blank=True, default="")
+    # Debt the customer already owes without a sale here (old notebook, earlier program).
+    opening_debt_uzs = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False, default=Decimal("0"),
+    )
+    opening_debt_usd = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False, default=Decimal("0"),
+    )
 
 
 class CounterpartyUpdateSerializer(serializers.Serializer):
