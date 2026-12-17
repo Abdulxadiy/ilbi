@@ -3,7 +3,7 @@ import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteVariantSelect from '../components/common/RemoteVariantSelect';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   PackagePlus,
   RefreshCw,
@@ -42,6 +42,9 @@ import { formatNumber, formatDateTime, shopDayKey } from '../utils/displayFormat
 import { useSearchTab } from '../hooks/useSearchTarget';
 
 const NO_FILTERS = {};
+const INVENTORY_TABS = ['stock', 'transfers', 'deficits', 'movements', 'batches'];
+// "Filialga o‘tkazish" has its own menu row and address; the other tabs live on /inventory.
+const TRANSFERS_PATH = '/inventory/transfers';
 const DEFAULT_INVENTORY_FILTERS = {
   stockSearch: '',
   stockCategory: 'all',
@@ -86,8 +89,28 @@ export default function Inventory() {
   const { activeTenant } = useTenant();
   const canViewSupplier = isOwner || activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.view_supplier');
 
-  const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'transfers' | 'deficits' | 'movements'
-  useSearchTab(tab => { if (['stock', 'transfers', 'deficits', 'movements', 'batches'].includes(tab)) setActiveTab(tab); });
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { pathname } = location;
+  const onTransfersPath = pathname.replace(/\/+$/, '') === TRANSFERS_PATH;
+  const [activeTab, setActiveTab] = useState(onTransfersPath ? 'transfers' : 'stock'); // one of INVENTORY_TABS
+  // The address follows the tab, so the menu lights the right row: the menu's "Filialga
+  // o‘tkazish" opens that tab, "Ombor" the stock, and another tab leaves the transfer address.
+  const [seenTransfersPath, setSeenTransfersPath] = useState(onTransfersPath);
+  if (onTransfersPath !== seenTransfersPath) {
+    setSeenTransfersPath(onTransfersPath);
+    if (onTransfersPath) setActiveTab('transfers');
+    else if (activeTab === 'transfers') setActiveTab('stock');
+  }
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    if ((tab === 'transfers') === onTransfersPath) return;
+    // The same page under another address: pageKey keeps it mounted (Layout), so the lists and
+    // filters stay, and like any tab it adds no step to the browser's history.
+    navigate(tab === 'transfers' ? TRANSFERS_PATH : '/inventory',
+      { replace: true, state: { pageKey: location.state?.pageKey || pathname } });
+  };
+  useSearchTab(tab => { if (INVENTORY_TABS.includes(tab)) selectTab(tab); });
   const [transferTargets, setTransferTargets] = useState([]);
   const [deficitsList, setDeficitsList] = useState([]);
   const [deficitCount, setDeficitCount] = useState(0);
@@ -186,7 +209,7 @@ export default function Inventory() {
     if (action === 'intake' && (activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.add_stock_intake'))) {
       setSelectedVariantForIntake(null); setIntakeModalOpen(true);
     }
-    if (action === 'low_stock') { setActiveTab('stock'); setInventoryFilters(previous => ({ ...previous, stockSort: 'qty_asc', stockSearch: '', stockCategory: 'all' })); }
+    if (action === 'low_stock') { selectTab('stock'); setInventoryFilters(previous => ({ ...previous, stockSort: 'qty_asc', stockSearch: '', stockCategory: 'all' })); }
   });
 
   const handleQuickIntake = (variantId) => {
@@ -400,7 +423,7 @@ export default function Inventory() {
             style={{ display: 'flex', gap: 6, background: 'var(--bg-card)', padding: 4, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}
           >
             <button
-              onClick={() => setActiveTab('stock')}
+              onClick={() => selectTab('stock')}
               style={{
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-xs)',
@@ -416,7 +439,7 @@ export default function Inventory() {
               Ombor Qoldiqlari
             </button>
             <button
-              onClick={() => setActiveTab('transfers')}
+              onClick={() => selectTab('transfers')}
               style={{
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-xs)',
@@ -432,7 +455,7 @@ export default function Inventory() {
                 gap: 6,
               }}
             >
-              <span>Transferlar</span>
+              <span>Filialga o‘tkazish</span>
               {pendingIncomingTransfers > 0 && (
                 <span
                   style={{
@@ -449,7 +472,7 @@ export default function Inventory() {
               )}
             </button>
             <button
-              onClick={() => setActiveTab('deficits')}
+              onClick={() => selectTab('deficits')}
               style={{
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-xs)',
@@ -482,7 +505,7 @@ export default function Inventory() {
               )}
             </button>
             <button
-              onClick={() => setActiveTab('movements')}
+              onClick={() => selectTab('movements')}
               style={{
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-xs)',
@@ -498,7 +521,7 @@ export default function Inventory() {
               Harakatlar Tarixi
             </button>
             <button
-              onClick={() => setActiveTab('batches')}
+              onClick={() => selectTab('batches')}
               style={{
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-xs)',

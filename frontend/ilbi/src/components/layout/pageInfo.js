@@ -73,6 +73,11 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Ombor',
         subtitle: 'Tovar kirimi, qoldiqlar tahlili va hisobdan chiqarishlar',
       };
+    case '/inventory/transfers':
+      return {
+        title: 'Filialga o‘tkazish',
+        subtitle: 'Tovarni o‘zingizning boshqa do‘koningizga jo‘natish va kelganini qabul qilish',
+      };
     case '/inventory/documents':
       return {
         title: 'Ombor hujjatlari',

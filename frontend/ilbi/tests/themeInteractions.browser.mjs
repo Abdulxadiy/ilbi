@@ -37,7 +37,7 @@ try{
  for(const theme of ['dark','light']){
   await b.evaluate(`window.name=${JSON.stringify(theme)}`);
   await open('/inventory');
-  for(const label of ['Transferlar','Kamchiliklar','Harakatlar','Partiyalar va yaroqlilik']){await click(label);await check('inventory-'+label+'-'+theme);}
+  for(const label of ['Filialga o‘tkazish','Kamchiliklar','Harakatlar','Partiyalar va yaroqlilik']){await click(label);await check('inventory-'+label+'-'+theme);}
   await open('/debts');await click('Haqqi Borlar');await check('credit-filter-'+theme);
   for(const label of ['+ Kassaga Kirim','- Kassadan Chiqim','Smenani yopish (Z-hisobot)']){await open('/shifts');await click(label);await check('cashbox-'+label+'-'+theme);}
  }

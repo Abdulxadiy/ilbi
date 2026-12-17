@@ -37,11 +37,11 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
       return;
     }
     const confirmed = await confirm({
-      title: 'Transferni tasdiqlash',
+      title: 'Jo‘natishni tasdiqlash',
       message: isOwner
         ? 'Siz ikkala do‘kon egasisiz. Tasdiqlansa, manba qoldig‘i kamayadi va manzil qoldig‘i shu amalda oshadi. Davom etasizmi?'
         : 'Tasdiqlansa, mahsulot manba omboridan yechilib, qabul qiluvchi do‘konda “Qabul kutilmoqda” holatida turadi. Ma’lumotlar to‘g‘riligiga ishonchingiz komilmi?',
-      confirmText: 'Ha, transferni yuborish', cancelText: 'Tekshirish', type: 'warning',
+      confirmText: 'Ha, jo‘natish', cancelText: 'Tekshirish', type: 'warning',
     });
     if (!confirmed) return;
     try {
@@ -58,10 +58,14 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
       });
       requestKey.current = null;
       setDraftRows([{ source_variant_id: '', quantity: '1', destination_category_id: '' }]);
-      toast.success(isOwner ? 'Transfer yetkazildi' : 'Transfer #' + transfer.id + ' qabulni kutmoqda');
+      // The server says whether the goods arrived at once (the owner, active in both shops)
+      // or wait for the receiving shop to accept them.
+      toast.success(transfer?.status === 'delivered_owner'
+        ? 'Tovar filialga o‘tdi'
+        : 'O‘tkazma #' + transfer?.id + ' qabulni kutmoqda');
       await reload();
     } catch (error) {
-      toast.error(error.message || 'Transfer yuborilmadi. Qayta urinishda ayni amalni tekshiring.');
+      toast.error(error.message || 'Tovar jo‘natilmadi. Qayta urinishda ayni amalni tekshiring.');
     } finally {
       setBusyId(null);
     }
@@ -183,7 +187,7 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
   return (
     <div style={{ padding: 20, display: 'grid', gap: 20 }}>
       <section style={{ padding: 18, border: '1px solid var(--border-card)', borderRadius: 14, background: 'var(--bg-card)' }}>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 0, color: 'var(--text-primary)' }}><Send size={17} /> Do‘konlararo ichki transfer</h3>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 0, color: 'var(--text-primary)' }}><Send size={17} /> Boshqa filialga jo‘natish</h3>
         <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Faqat o‘zingizning boshqa faol do‘konlaringiz ko‘rinadi (ikki xil sotuvchi profiliga bog‘langanlari bundan mustasno). Bu savdo yoki qarz yaratmaydi.</p>
         {!loading && targets.length === 0 && (
           <div
@@ -204,7 +208,7 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
             <AlertCircle size={20} style={{ color: 'var(--accent-amber)', flexShrink: 0, marginTop: 2 }} />
             <div>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-                Transfer uchun boshqa do‘kon topilmadi
+                Jo‘natish uchun boshqa do‘kon topilmadi
               </div>
               <div style={{ color: 'var(--text-secondary)' }}>
                 Tovar faqat o‘zingizning boshqa faol do‘koningizga o‘tkaziladi. Ikki xil sotuvchi profiliga (yuridik shaxs yoki YTT) bog‘langan do‘konlar o‘rtasida tovar savdo orqali o‘tadi.
@@ -352,16 +356,16 @@ export default function TenantTransfersPanel({ activeTenant, isOwner, transfers,
               }}
             >
               <Send size={15} />
-              <span>{busyId === 'dispatch' ? 'Yuborilmoqda…' : 'Transferni yuborish'}</span>
+              <span>{busyId === 'dispatch' ? 'Jo‘natilmoqda…' : 'Jo‘natish'}</span>
             </button>
           </div>
-          {!targets.length && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Transfer uchun boshqa tasdiqlangan profilingizga bog‘langan do‘kon kerak.</span>}
+          {!targets.length && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Jo‘natish uchun o‘zingizning boshqa faol do‘koningiz kerak.</span>}
         </form>
       </section>
 
       <section style={{ display: 'grid', gap: 12 }}>
-        <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>Transferlar ({pendingIncomingCount} qabul kutilmoqda)</h3>
-        {loading ? <p><IlbiLoader label="Yuklanmoqda…" /></p> : transfers.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>Transferlar mavjud emas.</p> : transfers.map((transfer) => {
+        <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>O‘tkazmalar ({pendingIncomingCount} qabul kutilmoqda)</h3>
+        {loading ? <p><IlbiLoader label="Yuklanmoqda…" /></p> : transfers.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>Hali o‘tkazma yo‘q.</p> : transfers.map((transfer) => {
           const incoming = String(transfer.destination_tenant) === String(activeTenant?.id);
           const canReceive = incoming && transfer.status === 'pending';
           const canReturn = !incoming && transfer.kind === 'internal' && ['delivered', 'delivered_owner', 'discrepancy', 'closed'].includes(transfer.status);

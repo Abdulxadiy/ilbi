@@ -7,7 +7,7 @@
 /** Signed-in pages of the web app, as in App.jsx (tests/notificationTarget.test.js checks it). */
 export const APP_ROUTES = [
   '/dashboard', '/accounts', '/pos', '/catalog', '/catalog/prices', '/catalog/bundles',
-  '/sales/promotions', '/sales/bonus', '/sales/archive', '/inventory', '/inventory/documents',
+  '/sales/promotions', '/sales/bonus', '/sales/archive', '/inventory', '/inventory/transfers', '/inventory/documents',
   '/inventory/documents/new/:kind', '/inventory/documents/:documentId', '/inventory/stocktakes',
   '/inventory/stocktakes/new', '/inventory/stocktakes/:documentId', '/inventory/analysis', '/suppliers',
   '/sales', '/debts', '/b2b', '/shifts', '/reports', '/history', '/tenants', '/seller-profiles/review',
