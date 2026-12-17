@@ -64,15 +64,18 @@ describe('Inventory production forms', () => {
   });
   test('partial receive requires discrepancy reason and never submits excessive quantity', async () => {
     const transfer = { id: 8, kind: 'internal', items: [{ id: 5, source_product_name: 'Rice', source_variant_name: 'Fine', quantity_sent: '2.000' }] };
+    const plan = { id: 8, kind: 'internal', status: 'pending', source_tenant_name: 'B', note: '', categories: [], items: [{ item_id: 5, product_name: 'Rice', variant_name: 'Fine', barcode: '', unit: 'kg', currency: 'UZS', quantity_sent: '2.000', source_category_name: 'Grain', suggested_category_id: null, match: { variant_id: 30, product_name: 'Rice', variant_name: 'Fine', category_name: 'Grain' } }] };
+    jest.mocked(request).mockImplementation(async path => path.endsWith('capabilities/') ? capability : path.endsWith('/receive-plan/') ? plan : { categories: [], targets: [] });
     const screen = await render(<ThemeProvider><InventoryOperationSheet kind="receive" source={transfer} onClose={jest.fn()} onSaved={jest.fn()} /></ThemeProvider>);
-    await waitFor(() => expect(screen.getByLabelText('Qator 1: qabul miqdori').props.value).toBe('2.000'));
-    await fireEvent.changeText(screen.getByLabelText('Qator 1: qabul miqdori'), '3.000');
-    await fireEvent.press(screen.getByText('Tasdiqlash va saqlash'));
-    expect(await screen.findByText('Qabul miqdori jo‘natilganidan oshmasin.')).toBeTruthy();
-    await waitFor(() => expect(screen.getByLabelText('Qator 1: qabul miqdori').props.editable).toBe(true));
-    await fireEvent.changeText(screen.getByLabelText('Qator 1: qabul miqdori'), '1.250'); await fireEvent.press(screen.getByText('Tasdiqlash va saqlash'));
-    expect(await screen.findByText('Tafovut sababini kiriting.')).toBeTruthy();
-    await waitFor(() => expect(screen.getByLabelText('Qator 1: tafovut sababi').props.editable).toBe(true));
+    const label = 'Rice · Fine: kelgan miqdor';
+    await waitFor(() => expect(screen.getByLabelText(label).props.value).toBe('2'));
+    await fireEvent.changeText(screen.getByLabelText(label), '3');
+    await fireEvent.press(screen.getByText('Qabul qilish'));
+    expect(await screen.findByText('Jo‘natilganidan (2) ko‘p bo‘lmaydi.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText(label).props.editable).toBe(true));
+    await fireEvent.changeText(screen.getByLabelText(label), '1.250'); await fireEvent.press(screen.getByText('Qabul qilish'));
+    expect(await screen.findByText('Kam kelgan bo‘lsa, sababini yozing.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText('Kam keldi: sababi').props.editable).toBe(true));
     expect(jest.mocked(request).mock.calls.some(([, value]) => value?.method === 'POST')).toBe(false);
   });
   test('batch picker uses actual variant batches and keeps selected batch identity', async () => {

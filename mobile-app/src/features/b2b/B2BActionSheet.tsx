@@ -17,11 +17,11 @@ import { acknowledgeB2B, submitB2B, type AcceptedB2B } from './commands';
 import { failureDetails } from '../../api/errors';
 
 const labels: Record<B2BKind, string> = { accept: 'Tovarlarni qabul qilish', reject: 'Rad etish va qaytarishni kutish', receive: 'Jismonan qaytgan tovarni qabul qilish', close_discrepancy: 'Qaytish tafovutini yopish' };
-type RowDraft = { quantity: string; variant: PickValue | null; category: PickValue | null };
+type RowDraft = { quantity: string; variant: PickValue | null; category: PickValue | null; newCategory: string };
 export function B2BActionSheet({ sale, kind, onClose, onDone }: { sale: B2BSale; kind: B2BKind; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, activeTenant } = useAuth(), { colors } = useTheme(), navigation = useAppNavigation(), fields = useFormErrors();
   const available = sale.items.filter(line => kind === 'accept' ? pendingQuantity(line) > 0n : quantityMilli(line.b2b_return_pending_quantity, true) > 0n);
-  const [rows, setRows] = useState<Record<number, RowDraft>>(() => Object.fromEntries(available.map(line => [line.id, { quantity: decimalQuantity(kind === 'accept' ? pendingQuantity(line) : quantityMilli(line.b2b_return_pending_quantity, true)), variant: null, category: null }])));
+  const [rows, setRows] = useState<Record<number, RowDraft>>(() => Object.fromEntries(available.map(line => [line.id, { quantity: decimalQuantity(kind === 'accept' ? pendingQuantity(line) : quantityMilli(line.b2b_return_pending_quantity, true)), variant: null, category: null, newCategory: '' }])));
   const [reason, setReason] = useState(''), [draftId] = useState(() => Crypto.randomUUID()), [busy, setBusy] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState(''), [accepted, setAccepted] = useState<AcceptedB2B | null>(null);
   const recorded = useRef<B2BDraft | null>(null), lock = useRef(false), completed = useRef(false);
   const update = (id: number, next: Partial<RowDraft>, index: number) => { setRows(previous => ({ ...previous, [id]: { ...previous[id], ...next } })); fields.clear('items.' + index); fields.clear('items'); };
@@ -32,8 +32,11 @@ export function B2BActionSheet({ sale, kind, onClose, onDone }: { sale: B2BSale;
       let milli = 0n;
       try { milli = quantityMilli(row.quantity, true); const max = kind === 'accept' ? pendingQuantity(line) : quantityMilli(line.b2b_return_pending_quantity, true); if (milli > max) throw Error(); }
       catch { errors[`items.${index}.${field}`] = 'Miqdor mavjud qoldiqdan oshmasin; 3 kasr xonasigacha kiriting.'; }
-      if (kind === 'accept' && milli > 0n && quantityMilli(line.b2b_accepted_quantity, true) === 0n && !row.variant && !row.category) errors[`items.${index}.target_variant_id`] = 'Mavjud tovar yoki yangi tovar uchun kategoriya tanlang.';
-      if (milli > 0n) items.push({ sale_item_id: line.id, [field]: decimalQuantity(milli), ...(row.variant ? { target_variant_id: row.variant.id } : row.category ? { target_category_id: row.category.id } : {}) });
+      const named = row.newCategory.trim().replace(/\s+/g, ' ');
+      if (kind === 'accept' && milli > 0n && quantityMilli(line.b2b_accepted_quantity, true) === 0n && !row.variant && !row.category && !named) errors[`items.${index}.target_variant_id`] = 'Mavjud tovarni, kategoriyani tanlang yoki yangi kategoriya nomini yozing.';
+      if (named.length > 150) errors[`items.${index}.target_category_name`] = 'Kategoriya nomi 150 belgidan oshmasin.';
+      // A category named here is created in this shop while accepting (server v2.1.12).
+      if (milli > 0n) items.push({ sale_item_id: line.id, [field]: decimalQuantity(milli), ...(row.variant ? { target_variant_id: row.variant.id } : row.category ? { target_category_id: row.category.id } : named ? { target_category_name: named } : {}) });
     });
     if (Object.keys(errors).length) throw formError(errors);
     return { sale_id: sale.id, kind, draftId, ...(kind === 'reject' ? {} : { items }), ...(kind === 'accept' ? {} : { reason }) };
@@ -63,9 +66,11 @@ export function B2BActionSheet({ sale, kind, onClose, onDone }: { sale: B2BSale;
           <Text style={{ color: colors.text, fontWeight: '700' }}>{line.product_name} · {line.product_variant_name}</Text>
           <Input label={'Miqdor: ' + line.product_name} value={rows[line.id].quantity} keyboardType="decimal-pad" suffix={line.unit} editable={!disabled} error={fields.errors[`items.${index}.${kind === 'accept' ? 'accepted_quantity' : 'quantity'}`]} onChangeText={value => update(line.id, { quantity: value }, index)} />
           {kind === 'accept' && quantityMilli(line.b2b_accepted_quantity, true) === 0n ? <>
-            <ApiPicker label={'Mavjud tovar: ' + line.product_name} endpoint={'/sales/b2b/mapping/variants/?currency=' + sale.currency + '&unit=' + encodeURIComponent(line.unit)} value={rows[line.id].variant} disabled={disabled} optional error={fields.errors[`items.${index}.target_variant_id`]} onChange={value => update(line.id, { variant: value, category: null }, index)} />
-            <ApiPicker label={'Yangi tovar kategoriyasi: ' + line.product_name} endpoint={'/sales/b2b/mapping/categories/?currency=' + sale.currency} value={rows[line.id].category} disabled={disabled} optional error={fields.errors[`items.${index}.target_category_id`]} onChange={value => update(line.id, { category: value, variant: null }, index)} />
-            <Notice>Mavjud tovar tanlansa o‘sha variantga qo‘shiladi. Kategoriya tanlansa jo‘natilgan tovar nomi va birligi bilan yangi variant yaratiladi.</Notice>
+            <ApiPicker label={'Mavjud tovar: ' + line.product_name} endpoint={'/sales/b2b/mapping/variants/?currency=' + sale.currency + '&unit=' + encodeURIComponent(line.unit)} value={rows[line.id].variant} disabled={disabled} optional error={fields.errors[`items.${index}.target_variant_id`]} onChange={value => update(line.id, { variant: value, category: null, newCategory: '' }, index)} />
+            <ApiPicker label={'Kategoriya: ' + line.product_name} endpoint={'/sales/b2b/mapping/categories/?currency=' + sale.currency} value={rows[line.id].category} disabled={disabled} optional error={fields.errors[`items.${index}.target_category_id`]} onChange={value => update(line.id, { category: value, variant: null, newCategory: '' }, index)} />
+            <Input label={'Yoki yangi kategoriya: ' + line.product_name} value={rows[line.id].newCategory} maxLength={150} editable={!disabled} placeholder="Masalan: Ichimliklar" error={fields.errors[`items.${index}.target_category_name`]}
+              onChangeText={value => update(line.id, value.trim() ? { newCategory: value, variant: null, category: null } : { newCategory: value }, index)} />
+            <Notice>Mavjud tovar tanlansa, o‘sha tovar qoldig‘iga qo‘shiladi. Kategoriya tanlansa yoki yangi kategoriya nomi yozilsa, tovar shu kategoriyada yangi karta bo‘lib ochiladi.</Notice>
           </> : kind === 'accept' ? <Notice>Avval qabul qilingan tovarning saqlangan varianti ishlatiladi.</Notice> : null}
         </View>)}
         {fields.errors.items ? <Notice error>{fields.errors.items}</Notice> : null}

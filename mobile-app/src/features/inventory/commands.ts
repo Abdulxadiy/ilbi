@@ -83,7 +83,15 @@ export function inventoryCommand(kind: InventoryAction, raw: any, targetId: numb
     destination_tenant_id: id(raw.destination_tenant_id, 'destination_tenant_id'), note: text(raw.note),
     items: lines(raw.items).map((row, index) => ({ source_variant_id: id(row.source_variant_id, `items.${index}.source_variant_id`), quantity: inventoryDecimal(row.quantity, 3, false, `items.${index}.quantity`), destination_variant_id: optionalId(row.destination_variant_id, `items.${index}.destination_variant_id`), destination_category_id: optionalId(row.destination_category_id, `items.${index}.destination_category_id`) })),
   } };
-  if (kind === 'receive') return { ...base, body: { items: lines(raw.items).map((row, index) => ({ item_id: id(row.item_id, `items.${index}.item_id`), received_quantity: inventoryDecimal(row.received_quantity, 3, true, `items.${index}.received_quantity`), destination_variant_id: optionalId(row.destination_variant_id, `items.${index}.destination_variant_id`), destination_category_id: optionalId(row.destination_category_id, `items.${index}.destination_category_id`), discrepancy_reason: text(row.discrepancy_reason) })) } };
+  if (kind === 'receive') return { ...base, body: { items: lines(raw.items).map((row, index) => {
+    const line: { item_id: number; received_quantity: string; destination_variant_id: number | null; destination_category_id: number | null; discrepancy_reason: string; new_category_name?: string } = { item_id: id(row.item_id, `items.${index}.item_id`), received_quantity: inventoryDecimal(row.received_quantity, 3, true, `items.${index}.received_quantity`), destination_variant_id: optionalId(row.destination_variant_id, `items.${index}.destination_variant_id`), destination_category_id: optionalId(row.destination_category_id, `items.${index}.destination_category_id`), discrepancy_reason: text(row.discrepancy_reason) };
+    // A category the receiver names while receiving (v2.1.12). Sent only when named, so a
+    // receive written by an older app replays with exactly the body it was first sent with.
+    const named = text(row.new_category_name).replace(/\s+/g, ' ');
+    if (named.length > 150) throw formError({ [`items.${index}.new_category_name`]: 'Kategoriya nomi 150 belgidan oshmasin.' });
+    if (named) { line.new_category_name = named; line.destination_category_id = null; }
+    return line;
+  }) } };
   if (kind === 'return') return { ...base, body: { items: lines(raw.items).map((row, index) => ({ original_item_id: id(row.original_item_id, `items.${index}.original_item_id`), quantity: inventoryDecimal(row.quantity, 3, false, `items.${index}.quantity`) })), note: text(raw.note) } };
   if (text(raw.reason).length < 3) throw formError({ reason: 'Tafovutni yopish sababini kiriting (kamida 3 ta belgi).' });
   return { ...base, body: { reason: text(raw.reason) } };

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowRight, PackageCheck, Send, Store } from 'lucide-react-native';
+import { ArrowRight, Inbox, PackageCheck, Send, Store, Undo2 } from 'lucide-react-native';
 import { Page, Notice, Retry } from '../../components/ui/Page';
 import { Button } from '../../components/ui/Button';
 import { Banner } from '../../components/ui/Banner';
@@ -17,22 +17,24 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useTone } from '../../theme/tone';
 import { useAuth } from '../auth/AuthContext';
 import { usePermissions } from '../auth/usePermissions';
-import { formatAmount } from '../reports/model';
 import { InventoryOperationSheet } from './InventoryOperationSheet';
 import type { InventoryAction } from './commands';
-import { arrivesAtOnce, parseTransferOptions, transferGoods, transferRow, transferStatusLabels, transferTime, type TransferRow } from './transfers';
+import { goodsTitle } from './TransferParts';
+import { parseTransferOptions, quantityLabel, transferGoods, transferRow, transferStatusLabels, transferTime, unitTotals, type TransferRow } from './transfers';
 
 const doneLabels: Partial<Record<InventoryAction, string>> = {
   receive: 'O‘tkazma qabul qilindi.', return: 'Tovar ortga jo‘natildi.', 'close-discrepancy': 'Tafovut yopildi.',
 };
-const filters = [{ value: 'all', label: 'Barchasi' }, { value: 'pending', label: 'Yo‘lda' }, { value: 'discrepancy', label: 'Tafovut' }];
+const filters = [{ value: 'all', label: 'Hammasi' }, { value: 'incoming', label: 'Kelganlar' }, { value: 'outgoing', label: 'Jo‘natilganlar' }];
+const amount = (row: TransferRow) => unitTotals(row.items.map(item => ({ quantity: item.quantity_sent, unit: item.unit })));
 
 /**
  * Goods to another shop of the same owner (filial): one button to send, what waits to be
- * received here, and the latest transfers. The owner's own shops get the goods at once.
+ * received here, and the latest transfers. Every transfer waits for the branch to receive it,
+ * and the branch chooses where new goods go.
  */
 export const TransfersScreen: React.FC = () => {
-  const navigation = useAppNavigation(), { colors } = useTheme();
+  const navigation = useAppNavigation(), { colors } = useTheme(), tone = useTone();
   const { user, activeTenant } = useAuth(), { can, isOwner } = usePermissions();
   const allowed = can('inventory.transfer_stock');
   const [revision, setRevision] = useState(0), [filter, setFilter] = useState('all');
@@ -40,11 +42,10 @@ export const TransfersScreen: React.FC = () => {
   const [operation, setOperation] = useState<{ kind: InventoryAction; source?: TransferRow } | null>(null);
   const feedback = useFeedback();
   const options = useScopedQuery(allowed ? '/inventory/operations/transfer-options/' : null, parseTransferOptions);
-  const incoming = usePagedResource(allowed ? '/inventory/transfers/?status=pending&revision=' + revision : null, transferRow);
-  const list = usePagedResource(allowed ? '/inventory/transfers/?revision=' + revision + (filter === 'all' ? '' : '&status=' + filter) : null, transferRow);
-  const waiting = incoming.rows.filter(row => row.destination_tenant === activeTenant?.id);
+  const incoming = usePagedResource(allowed ? '/inventory/transfers/?direction=incoming&status=pending&revision=' + revision : null, transferRow);
+  const list = usePagedResource(allowed ? '/inventory/transfers/?revision=' + revision + (filter === 'all' ? '' : '&direction=' + filter) : null, transferRow);
+  const waiting = incoming.rows.filter(row => row.destination_tenant === activeTenant?.id && row.status === 'pending');
   const targets = options.data?.targets || [];
-  const instant = targets.length > 0 && targets.every(target => arrivesAtOnce(user, activeTenant, target.id));
   const reload = () => { setRevision(value => value + 1); void options.reload(); };
   const open = (kind: InventoryAction, source?: TransferRow) => { setSelected(null); setOperation({ kind, source }); };
   const there = targets.length === 1 ? targets[0].name : targets.length > 1 ? `${targets.length} ta filialdan biri` : '—';
@@ -56,13 +57,13 @@ export const TransfersScreen: React.FC = () => {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.route}>
             <ShopEnd label="Shu do‘kon" name={activeTenant?.name || ''} />
-            <ArrowRight size={20} color={colors.textTertiary} />
+            <View style={[styles.arrow, { backgroundColor: tone.tint }]}><ArrowRight size={18} color={colors.primaryAction} /></View>
             <ShopEnd label="Filial" name={there} />
           </View>
           <Button title="Tovar jo‘natish" size="lg" fullWidth icon={<Send size={18} color={colors.primaryActionText} />}
             disabled={!targets.length} onPress={() => open('dispatch')} />
           {targets.length ? <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            {instant ? 'Ikkala do‘kon ham sizniki: tovar darhol o‘tadi, qabul qilish shart emas.' : 'Tovar filialda qabul qilingach, uning qoldig‘iga qo‘shiladi.'}
+            Faqat tovar va miqdorini tanlaysiz. Filial qabul qilgach, tovar uning omboriga qo‘shiladi, kategoriyasini esa o‘zi tanlaydi.
           </Text> : null}
         </View>
         {options.error ? <Retry error={options.error.message || 'Filiallar ro‘yxati yuklanmadi.'} retry={() => { void options.reload(); }} /> : null}
@@ -71,15 +72,18 @@ export const TransfersScreen: React.FC = () => {
           : 'Boshqa filial yo‘q: tovar faqat shu do‘kon egasining boshqa faol do‘koniga o‘tadi.'} /> : null}
 
         {waiting.length ? <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>Qabul qilish kerak · {waiting.length}</Text>
+          <View style={styles.sectionHead}>
+            <Inbox size={18} color={tone.warnText} />
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>Qabul qilish kerak · {waiting.length}</Text>
+          </View>
           {waiting.map(row => <View key={row.id} style={[styles.waiting, { backgroundColor: colors.surface, borderColor: colors.primaryAction }]}>
             <TransferLine row={row} tenantId={activeTenant?.id} />
-            <Button title="Qabul qilish" accessibilityLabel={`O‘tkazma #${row.id}ni qabul qilish`} onPress={() => open('receive', row)} />
+            <Button title="Qabul qilish" icon={<PackageCheck size={18} color={colors.primaryActionText} />} accessibilityLabel={`O‘tkazma #${row.id}ni qabul qilish`} onPress={() => open('receive', row)} />
           </View>)}
         </View> : null}
 
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>Oxirgi o‘tkazmalar</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>O‘tkazmalar</Text>
           <View style={styles.filters}>
             {filters.map(item => <TouchableOpacity key={item.value} accessibilityRole="radio" accessibilityLabel={'Ko‘rsatish: ' + item.label}
               accessibilityState={{ checked: filter === item.value }} onPress={() => setFilter(item.value)}
@@ -100,22 +104,7 @@ export const TransfersScreen: React.FC = () => {
     </ScrollView>
 
     <BottomSheet visible={Boolean(selected)} title={'O‘tkazma #' + (selected?.id || '')} onClose={() => setSelected(null)} scrollable>
-      {selected ? <View style={styles.details}>
-        <Notice>{safeDisplayText(selected.source_tenant_name, '')} → {safeDisplayText(selected.destination_tenant_name, '')} · {transferStatusLabels[selected.status]} · {transferTime(selected.sent_at)}</Notice>
-        {selected.items.map(item => <View key={item.id} style={[styles.item, { borderColor: colors.border }]}>
-          <Text style={{ color: colors.text, fontWeight: '600' }}>{item.source_product_name}{item.source_variant_name && item.source_variant_name.toLowerCase() !== 'standart' ? ' · ' + item.source_variant_name : ''}</Text>
-          <Notice>Jo‘natildi: {formatAmount(item.quantity_sent, 3)} · qabul: {formatAmount(item.quantity_received, 3)}</Notice>
-          {Number(item.quantity_returned) || Number(item.quantity_return_in_transit)
-            ? <Notice>Ortga qaytgan: {formatAmount(item.quantity_returned, 3)} · ortga yo‘lda: {formatAmount(item.quantity_return_in_transit, 3)}</Notice> : null}
-          {item.discrepancy_reason ? <Notice error>{item.discrepancy_reason}</Notice> : null}
-        </View>)}
-        {selected.note ? <Notice>{selected.note}</Notice> : null}
-        {selected.destination_tenant === activeTenant?.id && selected.status === 'pending' ? <Button title="Qabul qilish" onPress={() => open('receive', selected)} /> : null}
-        {selected.destination_tenant === activeTenant?.id && selected.kind === 'internal' && selected.status !== 'pending'
-          ? <Button title="Ortga qaytarish" variant="secondary" onPress={() => open('return', selected)} /> : null}
-        {isOwner && selected.source_tenant === activeTenant?.id && selected.status === 'discrepancy'
-          ? <Button title="Tafovutni yopish" variant="danger" onPress={() => open('close-discrepancy', selected)} /> : null}
-      </View> : null}
+      {selected ? <TransferDetails row={selected} tenantId={activeTenant?.id} isOwner={isOwner} onAction={kind => open(kind, selected)} /> : null}
     </BottomSheet>
     {operation && user && activeTenant ? <InventoryOperationSheet key={[getServerScope(), user.id, activeTenant.id, operation.kind, operation.source?.id || 'new'].join(':')}
       kind={operation.kind} source={operation.source} onClose={() => setOperation(null)}
@@ -133,36 +122,72 @@ function ShopEnd({ label, name }: { label: string; name: string }) {
   </View>;
 }
 
+function StatusChip({ status }: { status: string }) {
+  const { colors } = useTheme(), tone = useTone();
+  const look = status === 'pending' ? { bg: tone.warnBg, ink: tone.warnText } : status === 'discrepancy' ? { bg: tone.outBg, ink: tone.outText }
+    : status === 'closed' ? { bg: colors.surfaceSecondary, ink: colors.textSecondary } : { bg: tone.inBg, ink: tone.inText };
+  return <View style={[styles.status, { backgroundColor: look.bg }]}><Text style={[styles.statusText, { color: look.ink }]}>{transferStatusLabels[status]}</Text></View>;
+}
+
 /** One transfer: where it went (or came from), what it carried, when, and its state. */
 function TransferLine({ row, tenantId }: { row: TransferRow; tenantId?: number }) {
   const { colors } = useTheme(), tone = useTone();
   const outgoing = row.source_tenant === tenantId;
-  const look = row.status === 'pending' ? { bg: tone.warnBg, ink: tone.warnText } : row.status === 'discrepancy' ? { bg: tone.outBg, ink: tone.outText }
-    : row.status === 'closed' ? { bg: colors.surfaceSecondary, ink: colors.textSecondary } : { bg: tone.inBg, ink: tone.inText };
-  const Icon = outgoing ? Send : PackageCheck;
+  const Icon = row.kind === 'return' ? Undo2 : outgoing ? Send : PackageCheck;
+  const total = amount(row);
   return <View style={styles.line}>
-    <View style={[styles.lineIcon, { backgroundColor: tone.tint }]}><Icon size={18} color={colors.primaryAction} /></View>
+    <View style={[styles.lineIcon, { backgroundColor: outgoing ? tone.tint : tone.inBg }]}><Icon size={18} color={outgoing ? colors.primaryAction : tone.inText} /></View>
     <View style={styles.lineText}>
       <Text numberOfLines={1} style={[styles.lineTitle, { color: colors.text }]}>
         {outgoing ? '→ ' + safeDisplayText(row.destination_tenant_name, '') : '← ' + safeDisplayText(row.source_tenant_name, '')}
       </Text>
       <Text numberOfLines={1} style={{ color: colors.textSecondary }}>{safeDisplayText(transferGoods(row), '')}</Text>
-      <Text style={[styles.lineMeta, { color: colors.textTertiary }]}>{transferTime(row.sent_at)} · #{row.id}{row.kind === 'return' ? ' · ortga qaytish' : ''}</Text>
+      <Text numberOfLines={1} style={[styles.lineMeta, { color: colors.textTertiary }]}>{[transferTime(row.sent_at), '#' + row.id, total, row.kind === 'return' ? 'ortga qaytish' : ''].filter(Boolean).join(' · ')}</Text>
     </View>
-    <View style={[styles.status, { backgroundColor: look.bg }]}><Text style={[styles.statusText, { color: look.ink }]}>{transferStatusLabels[row.status]}</Text></View>
+    <StatusChip status={row.status} />
+  </View>;
+}
+
+/** What a transfer carried, who sent and received it, and what this shop may still do with it. */
+function TransferDetails({ row, tenantId, isOwner, onAction }: { row: TransferRow; tenantId?: number; isOwner: boolean; onAction: (kind: InventoryAction) => void }) {
+  const { colors } = useTheme();
+  const incoming = row.destination_tenant === tenantId;
+  const who = (label: string, name?: string, at?: string | null) => name ? <Text style={{ color: colors.textSecondary }}>{label}: {safeDisplayText(name, '')}{at ? ' · ' + transferTime(at) : ''}</Text> : null;
+  return <View style={styles.details}>
+    <View style={styles.detailsHead}>
+      <Text style={[styles.lineTitle, { flex: 1, color: colors.text }]}>{safeDisplayText(row.source_tenant_name, '')} → {safeDisplayText(row.destination_tenant_name, '')}</Text>
+      <StatusChip status={row.status} />
+    </View>
+    {who('Jo‘natdi', row.created_by_name, row.sent_at) || <Text style={{ color: colors.textSecondary }}>Jo‘natildi: {transferTime(row.sent_at)}</Text>}
+    {who('Qabul qildi', row.received_by_name, row.received_at)}
+    {row.items.map(item => <View key={item.id} style={[styles.item, { borderColor: colors.border }]}>
+      <Text style={{ color: colors.text, fontWeight: '600' }}>{safeDisplayText(goodsTitle(item.source_product_name, item.source_variant_name), '')}</Text>
+      <Text style={{ color: colors.textSecondary }}>Jo‘natildi: {quantityLabel(item.quantity_sent)} {item.unit || ''}{row.status === 'pending' ? '' : ` · keldi: ${quantityLabel(item.quantity_received)} ${item.unit || ''}`}</Text>
+      {Number(item.quantity_returned) || Number(item.quantity_return_in_transit)
+        ? <Text style={{ color: colors.textSecondary }}>Ortga qaytgan: {quantityLabel(item.quantity_returned)} · ortga yo‘lda: {quantityLabel(item.quantity_return_in_transit)}</Text> : null}
+      {item.discrepancy_reason ? <Notice error>{'Sababi: ' + item.discrepancy_reason}</Notice> : null}
+    </View>)}
+    {row.note ? <Notice>{'Izoh: ' + row.note}</Notice> : null}
+    {row.discrepancy_resolution ? <Notice>{'Tafovut yopildi: ' + row.discrepancy_resolution}</Notice> : null}
+    {incoming && row.status === 'pending' ? <Button title="Qabul qilish" size="lg" onPress={() => onAction('receive')} /> : null}
+    {incoming && row.kind === 'internal' && row.status !== 'pending' ? <Button title="Ortga qaytarish" variant="secondary" onPress={() => onAction('return')} /> : null}
+    {isOwner && row.source_tenant === tenantId && row.status === 'discrepancy'
+      ? <Button title="Tafovutni yopish" variant="danger" onPress={() => onAction('close-discrepancy')} /> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
+  content: { padding: 16, gap: 18, paddingBottom: 32 },
   card: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 14 },
   route: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  arrow: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   end: { flex: 1, alignItems: 'center', gap: 4 },
   endIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   endLabel: { fontSize: 12, fontWeight: '600' },
   endName: { fontSize: 15, lineHeight: 20, fontWeight: '700', textAlign: 'center' },
   hint: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
   section: { gap: 10 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionTitle: { fontSize: 17, fontWeight: '800' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderRadius: 20 },
@@ -175,6 +200,7 @@ const styles = StyleSheet.create({
   lineMeta: { fontSize: 12 },
   status: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   statusText: { fontSize: 12, fontWeight: '700' },
-  details: { gap: 12 },
-  item: { gap: 5, paddingVertical: 8, borderBottomWidth: 1 },
+  details: { gap: 10 },
+  detailsHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  item: { gap: 4, paddingVertical: 8, borderBottomWidth: 1 },
 });
