@@ -101,6 +101,7 @@ class CounterpartyCreateSerializer(serializers.Serializer):
 class CounterpartyUpdateSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     name = serializers.CharField(max_length=150, required=False)
+    phone_number = serializers.CharField(max_length=20, required=False)
     note = serializers.CharField(required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 

@@ -111,7 +111,7 @@ export function pageInfo(pathname, isAdmin = false) {
     case '/debts':
       return {
         title: 'Mijoz nasiyalari',
-        subtitle: 'Kontragentlar, qarz to‘lovlari, filial tanlovi va xaridlar tarixi',
+        subtitle: 'Mijozlar: qo‘shish, tahrirlash, arxiv va o‘chirish; qarz to‘lovlari va xaridlar tarixi',
       };
     case '/b2b':
       return {

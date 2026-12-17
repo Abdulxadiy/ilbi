@@ -104,6 +104,8 @@ export const SEARCH_PLACES = [
     to: '/debts', params: { bolim: 'tolovlar' }, keywords: 'qarz tolov jurnal nasiya qaytardi' },
   { id: 'debts-new-customer', kind: 'action', role: 'shop', title: 'Yangi mijoz qo‘shish', where: ['Mijoz nasiyalari'],
     to: '/debts', params: { workspace_action: 'new_customer' }, perm: 'sales.manage_counterparty', keywords: 'mijoz kontragent xaridor' },
+  { id: 'debts-archive', kind: 'tab', role: 'shop', title: 'Arxivdagi mijozlar', where: ['Mijoz nasiyalari'],
+    to: '/debts', params: { workspace_action: 'archive' }, perm: 'sales.manage_counterparty', keywords: 'arxiv mijoz qaytarish ochirish tiklash' },
   { id: 'debts-import', kind: 'action', role: 'shop', title: 'Mijozlar va nasiyani fayldan yuklash', where: ['Mijoz nasiyalari'],
     to: '/debts', params: { workspace_action: 'import' }, perm: 'sales.manage_counterparty', keywords: 'excel xlsx import mijoz qarz' },
   { id: 'b2b-inbox', kind: 'tab', role: 'shop', title: 'Kiruvchi B2B fakturalar', where: ['B2B tranzaksiyalar'],

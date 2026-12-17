@@ -18,6 +18,10 @@ import {
   FileText,
   Upload,
   Archive,
+  ArchiveRestore,
+  BookUser,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { getAuthenticationGeneration, salesApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
@@ -35,6 +39,8 @@ import DebtDueDateField from '../components/common/DebtDueDateField';
 import DebtLimitCard from '../components/sales/DebtLimitCard';
 import DebtPaymentJournal from '../components/debts/DebtPaymentJournal';
 import CustomerLegacyReceipts from '../components/debts/CustomerLegacyReceipts';
+import CustomerDeleteModal from '../components/debts/CustomerDeleteModal';
+import { useOwnerRights } from '../hooks/useOwnerRights';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../context/TenantContext';
@@ -51,10 +57,14 @@ export default function Debts() {
   const canManageCp = activeTenant?.is_owner || activeTenant?.permissions?.includes("sales.manage_counterparty");
   // The owner, or the owner's deputy (o‘rinbosar) in this shop.
   const canCorrectDebt = ownerRightsIn(user, activeTenant) && user.terms_accepted === true;
+  // Deleting a customer for good cannot be undone: the owner and the deputy only.
+  const { actsAsOwner } = useOwnerRights();
+  const canDeleteCp = canManageCp && actsAsOwner;
   const [editingCp, setEditingCp] = useState(null);
+  const [deletingCp, setDeletingCp] = useState(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
 
-  const [counterpartyFilter, setCounterpartyFilter] = useState('all'); // 'all' | 'debtors' | 'credit' | 'settled'
+  const [counterpartyFilter, setCounterpartyFilter] = useState('all'); // 'all' | 'debtors' | 'credit' | 'settled' | 'archived'
   const [counterpartySearch, setCounterpartySearch] = useState('');
 
   // New Counterparty Modal
@@ -115,7 +125,8 @@ export default function Debts() {
   }, { replace: true });
 
   const search = useDebouncedValue(counterpartySearch.trim());
-  const listParams = { search, balance_status: counterpartyFilter };
+  const showingArchive = counterpartyFilter === 'archived';
+  const listParams = showingArchive ? { search, active: 'false' } : { search, balance_status: counterpartyFilter };
   const list = usePaginatedList(salesApi.getCounterparties, listParams, { tenantId: activeTenant?.id });
   const counterparties = list.items;
   const loading = list.loading;
@@ -145,7 +156,7 @@ export default function Debts() {
   const handleCreateCounterparty = async (e) => {
     e.preventDefault();
     if (!newCpName.trim()) {
-      toast.warning('Kontragent nomini kiriting');
+      toast.warning('Mijoz ismini kiriting');
       return;
     }
     setSubmittingCp(true);
@@ -157,9 +168,13 @@ export default function Debts() {
         note: newCpNote.trim(),
         debt_due_date: newCpDueDate || null,
       };
-      if (editingCp) await salesApi.updateCounterparty(editingCp.id, { name: data.name, note: data.note, debt_due_date: data.debt_due_date });
-      else await salesApi.createCounterparty(data);
-      toast.success('Kontragent saqlandi');
+      if (editingCp) {
+        const saved = await salesApi.updateCounterparty(editingCp.id, {
+          name: data.name, phone_number: data.phone_number, note: data.note, debt_due_date: data.debt_due_date,
+        });
+        if (saved?.id && selectedCpDetail?.id === saved.id) setSelectedCpDetail(saved);
+      } else await salesApi.createCounterparty(data);
+      toast.success(editingCp ? 'Mijoz ma’lumotlari saqlandi' : 'Mijoz qo‘shildi');
       window.dispatchEvent(new CustomEvent('refresh_notifications'));
       setEditingCp(null);
       setNewCpCode('');
@@ -170,7 +185,7 @@ export default function Debts() {
       setNewCpDueDate('');
       loadCounterparties();
     } catch (err) {
-      toast.error(err.message || 'Kontragent yaratishda xatolik');
+      toast.error(err.message || 'Mijozni saqlab bo‘lmadi');
     } finally {
       setSubmittingCp(false);
     }
@@ -197,11 +212,52 @@ export default function Debts() {
     setDebtModalOpen(true);
   };
 
+  // Add / edit / archive / restore / delete a customer.
+  const openNewCustomer = () => {
+    setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode(''); setNewCpModalOpen(true);
+  };
+  const openEditCustomer = (cp) => {
+    setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number || ''); setNewCpNote(cp.note || '');
+    setNewCpDueDate(cp.debt_due_date || ''); setNewCpCode(''); setNewCpModalOpen(true);
+  };
+  const balanceOpen = (cp) => Number(cp.debt_balance_uzs || 0) !== 0 || Number(cp.debt_balance_usd || 0) !== 0;
+  const handleArchiveCustomer = async (cp) => {
+    if (balanceOpen(cp)) {
+      toast.warning(`${cp.name}: avval qarz yoki ortiqcha to‘lovni yoping, keyin arxivlang.`);
+      return;
+    }
+    if (!await confirm({
+      title: 'Mijozni arxivlash',
+      message: `${cp.name} arxivga olinadi: ro‘yxatda va kassada ko‘rinmaydi, cheklari va to‘lov tarixi to‘liq saqlanadi. Xohlagan payt «Arxiv» bo‘limidan qaytarasiz.`,
+      confirmText: 'Arxivlash', cancelText: 'Bekor qilish',
+    })) return;
+    try {
+      await salesApi.deleteCounterparty(cp.id);
+      setDeletingCp(null);
+      if (cpDetailModalOpen && selectedCpDetail?.id === cp.id) setCpDetailModalOpen(false);
+      await loadCounterparties();
+      toast.success(`${cp.name} arxivlandi`);
+    } catch (error) { toast.error(error.message); }
+  };
+  const handleRestoreCustomer = async (cp) => {
+    try {
+      await salesApi.restoreCounterparty(cp.id);
+      await loadCounterparties();
+      toast.success(`${cp.name} arxivdan qaytarildi`);
+    } catch (error) { toast.error(error.message); }
+  };
+  const handleCustomerDeleted = async (result) => {
+    const name = deletingCp?.name || result?.name || 'Mijoz';
+    if (cpDetailModalOpen && selectedCpDetail?.id === deletingCp?.id) setCpDetailModalOpen(false);
+    setDeletingCp(null);
+    await loadCounterparties();
+    toast.success(`${name} butunlay o‘chirildi`);
+  };
+
   useWorkspaceAction(({ action, search, id, signal }) => {
     if (search !== null) { setCounterpartySearch(search); setCounterpartyFilter('all'); }
-    if (action === 'new_customer' && canManageCp) {
-      setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode(''); setNewCpModalOpen(true);
-    }
+    if (action === 'new_customer' && canManageCp) openNewCustomer();
+    if (action === 'archive') setCounterpartyFilter('archived');
     if (action === 'import' && canManageCp) setImportModalOpen(true);
     if (id) salesApi.getCounterparty(id, { signal }).then(cp => {
       if (signal.aborted) return;
@@ -335,7 +391,7 @@ export default function Debts() {
       </div>
 
       <div className="glass-card" role="tablist" aria-label="Nasiya bo‘limi" style={{ padding: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {[['customers', 'Mijozlar va qarzlar', CreditCard], ['journal', 'Qarz to‘lovlari jurnali', History]].map(([value, label, Icon]) => (
+        {[['customers', 'Mijozlar va qarzlar', BookUser], ['journal', 'Qarz to‘lovlari jurnali', History]].map(([value, label, Icon]) => (
           <button key={value} type="button" role="tab" aria-selected={section === value}
             className={section === value ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 14px' }}
             onClick={() => showSection(value)}>
@@ -424,6 +480,26 @@ export default function Debts() {
           >
             Hisob Toza ({settledCount})
           </button>
+          <button
+            type="button"
+            onClick={() => setCounterpartyFilter('archived')}
+            title="Arxivlangan mijozlar: qaytarish yoki butunlay o‘chirish"
+            style={{
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-xs)',
+              border: 'none',
+              background: showingArchive ? 'var(--text-secondary)' : 'var(--bg-chip)',
+              color: showingArchive ? 'var(--bg-card)' : 'var(--text-secondary)',
+              fontSize: 12.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Archive size={13} /> Arxiv ({summary.archived_count || 0})
+          </button>
         </div>
 
         {/* Right side: Search + Add */}
@@ -461,9 +537,10 @@ export default function Debts() {
           {canManageCp && <button type="button" className="btn btn-secondary" onClick={() => setImportModalOpen(true)}>
             <Upload size={15} /> <span>Fayldan yuklash</span>
           </button>}
-          <button
+          {canManageCp && <button
             type="button"
-            onClick={() => { setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode(''); setNewCpModalOpen(true); }}
+            data-add-customer
+            onClick={openNewCustomer}
             style={{
               padding: '8px 16px',
               borderRadius: 'var(--radius-xs)',
@@ -479,8 +556,8 @@ export default function Debts() {
             }}
           >
             <UserPlus size={15} />
-            <span>Yangi Kontragent</span>
-          </button>
+            <span>Mijoz qo‘shish</span>
+          </button>}
         </div>
       </div>}
 
@@ -549,6 +626,15 @@ export default function Debts() {
                           <span style={{ color: 'var(--primary)', borderBottom: '1px dashed var(--primary)' }}>
                             {cp.name}
                           </span>
+                          {cp.is_active === false && (
+                            <span style={{
+                              fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 4,
+                              background: 'var(--bg-chip)', color: 'var(--text-secondary)',
+                              display: 'inline-flex', alignItems: 'center', gap: 4,
+                            }}>
+                              <Archive size={11} /> Arxivda
+                            </span>
+                          )}
                           {hasDebt && (
                             <span
                               style={{
@@ -747,16 +833,33 @@ export default function Debts() {
                       {/* Actions */}
                       <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                         <div className="table-actions-wrap">
-                          {canManageCp && <>
-                            <button type="button" className="table-action-btn" onClick={() => {
-                              setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number); setNewCpNote(cp.note || ''); setNewCpDueDate(cp.debt_due_date || ''); setNewCpModalOpen(true);
-                            }}>Tahrirlash</button>
-                            {isSettled && <button type="button" className="table-action-btn" onClick={async () => {
-                              if (!await confirm({ title: 'Kontragentni arxivlash', message: `${cp.name} arxivlansinmi? Xarid va to‘lov tarixi saqlanadi.`, confirmText: 'Arxivlash', cancelText: 'Bekor qilish' })) return;
-                              try { await salesApi.deleteCounterparty(cp.id); await loadCounterparties(); toast.success('Kontragent arxivlandi'); }
-                              catch (error) { toast.error(error.message); }
-                            }}>Arxivlash</button>}
+                          {canManageCp && cp.is_active !== false && <>
+                            <button type="button" className="table-action-btn" data-customer-edit
+                              title="Ism, telefon, izoh va qarz muddatini tahrirlash" aria-label={`${cp.name}: tahrirlash`}
+                              onClick={() => openEditCustomer(cp)}>
+                              <Pencil size={13} /> <span className="action-label-wide">Tahrirlash</span>
+                            </button>
+                            <button type="button" className="table-action-btn" data-customer-archive
+                              title="Arxivlash: ro‘yxatdan olinadi, tarix saqlanadi, keyin qaytarsa bo‘ladi" aria-label={`${cp.name}: arxivlash`}
+                              onClick={() => handleArchiveCustomer(cp)}>
+                              <Archive size={13} /> <span className="action-label-wide">Arxivlash</span>
+                            </button>
                           </>}
+                          {canManageCp && cp.is_active === false && (
+                            <button type="button" className="table-action-btn" data-customer-restore
+                              title="Arxivdan qaytarish" aria-label={`${cp.name}: arxivdan qaytarish`}
+                              onClick={() => handleRestoreCustomer(cp)}>
+                              <ArchiveRestore size={13} /> <span>Qaytarish</span>
+                            </button>
+                          )}
+                          {canDeleteCp && (
+                            <button type="button" className="table-action-btn" data-customer-delete-open
+                              title="Butunlay o‘chirish (qaytarib bo‘lmaydi)" aria-label={`${cp.name}: butunlay o‘chirish`}
+                              style={{ color: 'var(--accent-rose)', borderColor: 'rgba(var(--danger-rgb), 0.3)' }}
+                              onClick={() => setDeletingCp(cp)}>
+                              <Trash2 size={13} /> <span className="action-label-wide">O‘chirish</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleOpenCounterpartyPurchases(cp, 'debt_sales')}
@@ -832,7 +935,16 @@ export default function Debts() {
               ) : (
                 <tr>
                   <td colSpan={7} style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Kontragentlar topilmadi
+                    {showingArchive
+                      ? 'Arxivda mijoz yo‘q'
+                      : counterpartyFilter === 'all' && !search && canManageCp
+                        ? <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+                            <span>Hali mijoz qo‘shilmagan</span>
+                            <button type="button" className="btn btn-primary" onClick={openNewCustomer}>
+                              <UserPlus size={15} /> Mijoz qo‘shish
+                            </button>
+                          </div>
+                        : 'Mijozlar topilmadi'}
                   </td>
                 </tr>
               )}
@@ -843,7 +955,7 @@ export default function Debts() {
 
       {/* Modal 1: Create Counterparty */}
       {section === 'customers' && <Pagination currentPage={list.page} totalItems={list.total} onPageChange={list.setPage} />}
-      <Modal isOpen={newCpModalOpen} onClose={() => setNewCpModalOpen(false)} title={editingCp ? "Kontragentni tahrirlash" : "Yangi Mijoz / Kontragent Qo‘shish"}>
+      <Modal isOpen={newCpModalOpen} onClose={() => setNewCpModalOpen(false)} title={editingCp ? `Mijozni tahrirlash: ${editingCp.name}` : 'Yangi mijoz qo‘shish'}>
         <form onSubmit={handleCreateCounterparty} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <label htmlFor="debts-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
@@ -885,12 +997,12 @@ export default function Debts() {
 
           <div>
             <label htmlFor="debts-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-              Telefon Raqami
+              Telefon Raqami <span style={{ color: 'var(--accent-rose)' }}>*</span>
             </label>
             <PhoneInput
               id="debts-phone-number"
               placeholder="+998 90 123 45 67"
-              disabled={Boolean(editingCp)}
+              required
               data-api-field="phone_number" value={newCpPhone}
               onChange={(e) => setNewCpPhone(e.target.value)}
               className="input-field"
@@ -931,6 +1043,9 @@ export default function Debts() {
           </div>
         </form>
       </Modal>
+
+      <CustomerDeleteModal key={deletingCp?.id ?? 'none'} customer={deletingCp} onClose={() => setDeletingCp(null)}
+        onDeleted={handleCustomerDeleted} onArchive={handleArchiveCustomer} />
 
       {/* Modal 2: Record Debt Payment */}
       <Modal isOpen={debtModalOpen} onClose={() => setDebtModalOpen(false)} title={`Qarz To‘lovini Qabul Qilish (${selectedCp?.name})`}>
@@ -1601,7 +1716,30 @@ export default function Debts() {
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {canManageCp && selectedCpDetail && selectedCpDetail.is_active !== false && <>
+                <button type="button" className="btn btn-secondary" onClick={() => openEditCustomer(selectedCpDetail)}>
+                  <Pencil size={14} /> Tahrirlash
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => handleArchiveCustomer(selectedCpDetail)}>
+                  <Archive size={14} /> Arxivlash
+                </button>
+              </>}
+              {canManageCp && selectedCpDetail?.is_active === false && (
+                <button type="button" className="btn btn-secondary" onClick={async () => {
+                  await handleRestoreCustomer(selectedCpDetail);
+                  setCpDetailModalOpen(false);
+                }}>
+                  <ArchiveRestore size={14} /> Arxivdan qaytarish
+                </button>
+              )}
+              {canDeleteCp && selectedCpDetail && (
+                <button type="button" className="btn btn-danger" onClick={() => setDeletingCp(selectedCpDetail)}>
+                  <Trash2 size={14} /> O‘chirish
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setCpDetailModalOpen(false)}

@@ -10,7 +10,7 @@ import {
   Printer,
   RotateCcw,
   Calendar,
-  CreditCard,
+  BookUser,
   Building2,
   FileText,
   ArrowUpRight,
@@ -370,7 +370,7 @@ export default function Sales() {
               transition: 'all 0.15s ease',
             }}
           >
-            <CreditCard size={15} style={{ color: 'var(--accent-amber)' }} />
+            <BookUser size={15} style={{ color: 'var(--accent-amber)' }} />
             <span>Mijoz nasiyalari</span>
             <ArrowUpRight size={13} style={{ color: 'var(--text-muted)' }} />
           </Link>
