@@ -135,7 +135,7 @@ try {
   await browser.evaluate(`[...document.querySelectorAll('dialog[open] button')].find(node => node.textContent.trim() === 'Yopish').click()`);
   await wait(`!document.querySelector('dialog[open]')`);
   await clickButton('Mijozlar va qarzlar');
-  await wait(`!document.querySelector('[data-testid="debt-journal"]') && document.body.innerText.includes('Kontragentlar topilmadi')`);
+  await wait(`!document.querySelector('[data-testid="debt-journal"]') && document.body.innerText.includes('Hali mijoz qo‘shilmagan')`);
   assert.equal(await browser.evaluate('location.search'), '');
   console.log('PASS a customer opens their own payments, and the customers tab comes back');
 

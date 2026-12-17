@@ -4,7 +4,7 @@ import {
   Package,
   Boxes,
   Receipt,
-  CreditCard,
+  BookUser,
   Building2,
   Coins,
   ShieldCheck,
@@ -197,8 +197,8 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
           {
             to: '/debts', group: 'sales',
             label: 'Mijoz nasiyalari',
-            keywords: 'qarz nasiya kontragent',
-            icon: CreditCard,
+            keywords: 'qarz nasiya kontragent mijozlar mijoz qoshish tahrirlash arxiv ochirish',
+            icon: BookUser,
           },
           {
             to: '/b2b', group: 'sales',

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, BarChart3, CreditCard, Package, ShoppingCart } from 'lucide-react';
+import { ArrowUpRight, BarChart3, BookUser, Package, ShoppingCart } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useOwnerRights } from '../../hooks/useOwnerRights';
 import { getNavigation } from '../layout/navigation';
@@ -11,7 +11,7 @@ import IlbiLoader from '../common/IlbiLoader';
 const ACTIONS = [
   { to: '/pos', label: 'Yangi savdo', hint: 'Kassani ochish', icon: ShoppingCart },
   { to: '/catalog', label: 'Mahsulotlar', hint: 'Katalog va narxlar', icon: Package },
-  { to: '/debts', label: 'Nasiyalar', hint: 'Qarz va to‘lovlar', icon: CreditCard },
+  { to: '/debts', label: 'Nasiyalar', hint: 'Qarz va to‘lovlar', icon: BookUser },
   { to: '/reports', label: 'Hisobotlar', hint: 'Kunma-kun natija', icon: BarChart3 },
 ];
 

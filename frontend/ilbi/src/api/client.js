@@ -1029,10 +1029,19 @@ export const salesApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  // DELETE on the customer only archives it (history kept, can be restored).
   deleteCounterparty: (id) =>
     request(`/sales/counterparties/${id}/`, {
       method: 'DELETE',
     }),
+  restoreCounterparty: (id) =>
+    request(`/sales/counterparties/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active: true }),
+    }),
+  // Delete for good (owner or deputy): GET says what would happen, POST does it.
+  getCounterpartyDeletePlan: (id, options = {}) => request(`/sales/counterparties/${id}/delete/`, options),
+  deleteCounterpartyForGood: (id) => request(`/sales/counterparties/${id}/delete/`, { method: 'POST' }),
 
   getCounterpartySales: (counterpartyId, params = {}, options = {}) => {
     const qs = new URLSearchParams(params).toString();
