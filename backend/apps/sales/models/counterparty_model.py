@@ -2,6 +2,15 @@ from decimal import Decimal
 from django.db import models
 from apps.core.models import BaseModel
 
+# A customer deleted for good while sales or debt payments still point at them keeps a
+# nameless row (sales and payments are PROTECT, and a cash shift's past totals must not
+# change). The row is marked by this phone prefix, like deleted user accounts
+# ("ochirilgan-<id>"): it frees the real number, and no list ever shows such a row.
+# A flag column is not an option: Counterparty is copied to the offline desktop app and
+# its column list is part of the sync schema signature (see CounterpartyDebtLimit).
+ERASED_PHONE_PREFIX = "ochirilgan-"
+ERASED_NAME = "O‘chirilgan mijoz"
+
 
 class Counterparty(BaseModel):
     name = models.CharField(max_length=150)

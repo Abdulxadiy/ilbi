@@ -3,11 +3,13 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from api.pagination import unpaginated
 from api.permissions import HasEmployeePermission
 from api.schema import optional_pagination
+from apps.accounts.services import deputy_service
 from api.v1.sales.serializers import (
     CounterpartyCreateSerializer,
     CounterpartyDueQuerySerializer,
@@ -21,6 +23,7 @@ from api.v1.sales.serializers import (
 )
 from apps.sales import payments
 from apps.sales.models import Counterparty, DebtPayment, Sale
+from apps.sales.models.counterparty_model import ERASED_PHONE_PREFIX
 from apps.sales.services import (
     CounterpartyService,
     CounterpartyServiceError,
@@ -73,6 +76,9 @@ class CounterpartyListCreateView(SalesAPIView):
                 total_credit_uzs=Sum('debt_balance_uzs', filter=Q(debt_balance_uzs__lt=0)),
                 total_credit_usd=Sum('debt_balance_usd', filter=Q(debt_balance_usd__lt=0)),
             )
+            summary['archived_count'] = Counterparty.objects.filter(tenant=self.tenant, is_active=False).exclude(
+                phone_number__startswith=ERASED_PHONE_PREFIX,
+            ).count()
             summary['total_credit_uzs'] = -(summary['total_credit_uzs'] or 0)
             summary['total_credit_usd'] = -(summary['total_credit_usd'] or 0)
             summary.update(
@@ -125,7 +131,7 @@ class CounterpartyDetailView(SalesAPIView):
         serializer = CounterpartyUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         try:
-            cp = CounterpartyService.update(cp, **serializer.validated_data)
+            cp = CounterpartyService.update(cp, **serializer.validated_data, actor=request.user)
         except CounterpartyServiceError as exc:
             return Response({"detail": str(exc)}, status=400)
         return Response(CounterpartyOutputSerializer(cp).data)
@@ -134,10 +140,40 @@ class CounterpartyDetailView(SalesAPIView):
     def delete(self, request, pk):
         cp = get_object_or_404(Counterparty, pk=pk, tenant=self.tenant)
         try:
-            CounterpartyService.archive(cp)
+            CounterpartyService.archive(cp, actor=request.user)
         except CounterpartyServiceError as exc:
             return Response({"detail": str(exc)}, status=400)
         return Response({'detail': 'Kontragent arxivlandi.'}, status=status.HTTP_200_OK)
+
+
+class CounterpartyDeleteView(SalesAPIView):
+    """Delete a customer for good (DELETE on the detail address only archives).
+
+    GET says what would happen (or why it cannot be done now), POST does it. Only the
+    owner and the owner's deputy may do this: unlike archiving it cannot be undone.
+    """
+
+    permission_classes = [HasEmployeePermission]
+    required_permission = 'sales.manage_counterparty'
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not deputy_service.acts_as_owner(request.user, self.tenant, self.employee):
+            raise PermissionDenied("Mijozni butunlay o‘chirish faqat do‘kon egasi yoki o‘rinbosarga ruxsat etilgan.")
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def get(self, request, pk):
+        cp = get_object_or_404(Counterparty, pk=pk, tenant=self.tenant)
+        return Response(CounterpartyService.delete_plan(cp))
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        cp = get_object_or_404(Counterparty, pk=pk, tenant=self.tenant)
+        try:
+            plan = CounterpartyService.delete(cp, actor=request.user)
+        except CounterpartyServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({**plan, "detail": "Mijoz butunlay o‘chirildi."})
 
 
 class DebtPaymentListCreateView(SalesAPIView):

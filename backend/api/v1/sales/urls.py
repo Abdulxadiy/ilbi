@@ -13,6 +13,7 @@ from api.v1.sales.views.b2b_views import (
     B2BReturnReceiveView,
 )
 from api.v1.sales.views.counterparty_views import (
+    CounterpartyDeleteView,
     CounterpartyDetailView,
     CounterpartyListCreateView,
     CounterpartySalesListView,
@@ -93,6 +94,7 @@ urlpatterns = [
          DebtAdjustmentCommitView.as_view(), name="debt-adjustment-commit"),
     path("counterparties/", CounterpartyListCreateView.as_view(), name="counterparty-list-create"),
     path("counterparties/<int:pk>/", CounterpartyDetailView.as_view(), name="counterparty-detail"),
+    path("counterparties/<int:pk>/delete/", CounterpartyDeleteView.as_view(), name="counterparty-delete"),
     path(
         "counterparties/<int:counterparty_id>/sales/",
         CounterpartySalesListView.as_view(),

@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.sales.models import Counterparty
+from apps.sales.models.counterparty_model import ERASED_PHONE_PREFIX
 
 DUE_SOON_DAYS = 7
 DUE_STATUSES = ('overdue', 'today', 'soon', 'future', 'undated')
@@ -15,9 +16,15 @@ def counterparty_business_date():
 
 
 def filtered_counterparties(tenant, params, *, today=None):
-    qs = Counterparty.objects.filter(tenant=tenant)
-    if params.get('active', 'true').lower() == 'true':
+    # A customer deleted for good never shows again, not even under "all" or the archive.
+    qs = Counterparty.objects.filter(tenant=tenant).exclude(
+        is_active=False, phone_number__startswith=ERASED_PHONE_PREFIX,
+    )
+    active = (params.get('active') or 'true').lower()
+    if active == 'true':
         qs = qs.filter(is_active=True)
+    elif active == 'false':
+        qs = qs.filter(is_active=False)
     search = (params.get('search') or '').strip()
     if search:
         qs = qs.filter(Q(name__icontains=search) | Q(phone_number__icontains=search) | Q(note__icontains=search))
