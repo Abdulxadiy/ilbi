@@ -45,7 +45,7 @@ describe('Real B2B screen and safe action forms', () => {
     await fireEvent.changeText(screen.getByLabelText('Miqdor: Rice'), '1.250');
     expect(screen.getByLabelText('Miqdor: Rice').props['aria-invalid']).toBe(false);
     await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
-    await screen.findByText('Mavjud tovar yoki yangi tovar uchun kategoriya tanlang.');
+    await screen.findByText('Mavjud tovarni, kategoriyani tanlang yoki yangi kategoriya nomini yozing.');
     expect(withFinancialIdentity).not.toHaveBeenCalled();
   });
   test('category mapping sends selected destination and local-ack retry never re-posts acceptance', async () => {
@@ -53,7 +53,7 @@ describe('Real B2B screen and safe action forms', () => {
     jest.mocked(confirmFinancialIdentity).mockRejectedValueOnce(Error('Disk unavailable'));
     const screen = await render(<ThemeProvider><B2BActionSheet sale={parseB2BSale(sale)} kind="accept" onClose={jest.fn()} onDone={done} /></ThemeProvider>);
     await fireEvent.changeText(screen.getByLabelText('Miqdor: Rice'), '1.250');
-    await fireEvent.press(screen.getByText('Yangi tovar kategoriyasi: Rice: Tanlang'));
+    await fireEvent.press(screen.getByText('Kategoriya: Rice: Tanlang'));
     await fireEvent.press(await screen.findByLabelText('Grocery'));
     await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
     await screen.findByText('Disk unavailable');
@@ -61,6 +61,16 @@ describe('Real B2B screen and safe action forms', () => {
     await fireEvent.press(screen.getByText('Mahalliy tasdiqni saqlash'));
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
     expect(jest.mocked(request).mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+  });
+  test('a category named while accepting is created there: the goods need no category of the sender', async () => {
+    const screen = await render(<ThemeProvider><B2BActionSheet sale={parseB2BSale(sale)} kind="accept" onClose={jest.fn()} onDone={jest.fn()} /></ThemeProvider>);
+    await fireEvent.changeText(screen.getByLabelText('Miqdor: Rice'), '1.250');
+    await fireEvent.press(screen.getByText('Kategoriya: Rice: Tanlang'));
+    await fireEvent.press(await screen.findByLabelText('Grocery'));
+    await fireEvent.changeText(screen.getByLabelText('Yoki yangi kategoriya: Rice'), '  Yangi   donlar ');
+    expect(screen.getByText('Kategoriya: Rice: Tanlang')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Amalni tasdiqlash'));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/sales/b2b/10/accept/', { method: 'POST', body: { operation_id: 'original-key', items: [{ sale_item_id: 51, accepted_quantity: '1.250', target_category_name: 'Yangi donlar' }] } }));
   });
   test('reject requires a visible reason and explains physical return before sending', async () => {
     const screen = await render(<ThemeProvider><B2BActionSheet sale={parseB2BSale(sale)} kind="reject" onClose={jest.fn()} onDone={jest.fn()} /></ThemeProvider>);
