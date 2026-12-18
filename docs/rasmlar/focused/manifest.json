@@ -198,6 +198,7 @@
         "Ta’minotchi",
         "Faktura raqami",
         "Tovarni qo‘shing (skaner ham)",
+        "Miqdor va kirim narxi",
         "Omborga o‘tkazish"
       ],
       "captured": "2026-12-18",
@@ -411,6 +412,7 @@
       "file": "pos_cart.webp",
       "route": "/pos",
       "annotations": [
+        "Skaner yoki qidiruv",
         "Kategoriya",
         "Qator chegirmasi",
         "Aksiya o‘zi qo‘llandi",
@@ -500,6 +502,7 @@
       "file": "search.webp",
       "route": "/dashboard",
       "annotations": [
+        "So‘z yozing",
         "Natijani bosing"
       ],
       "captured": "2026-12-18",
@@ -581,7 +584,8 @@
       "route": "/support",
       "annotations": [
         "Holat filtri",
-        "Men olganlar"
+        "Men olganlar",
+        "Suhbatni qabul qilish"
       ],
       "captured": "2026-12-18",
       "data": "synthetic"
@@ -590,6 +594,7 @@
       "file": "support_reply.webp",
       "route": "/support",
       "annotations": [
+        "Javob yozing",
         "Rasm qo‘shish",
         "Yuborish",
         "Kim yozgani",
@@ -634,6 +639,7 @@
       "route": "/inventory/transfers",
       "annotations": [
         "Qaysi filialga",
+        "Tovarni qidiring",
         "Izoh (ixtiyoriy)",
         "Jo‘natish"
       ],

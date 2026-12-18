@@ -34,15 +34,15 @@ Bitta egada bir nechta do‘kon bo‘lishi mumkin. Tasdiqlangan sotuvchi profili
 
 1. Holat filtri bilan kutilayotgan murojaatlarni tanlang.
 2. **Menga biriktirilgan** — o‘zingiz olgan suhbatlar.
-
-Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
+3. Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
 
 ![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.webp)
 
-1. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
-2. Javobni yozib **Yuborish**ni bosing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
-3. **Mijoz profili** — kim yozgani: mehmon, do‘kon egasi yoki xodim va qaysi do‘kondan. Mehmon yozgan ism tasdiqlangan ma’lumot emas.
-4. Masala tugagach **Murojaatni yopish**ni bosing. Qayta ochilgan suhbat yana kutilayotgan navbatga tushadi.
+1. Javobni yozing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
+2. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
+3. **Yuborish**ni bosing.
+4. **Mijoz profili** — kim yozgani: mehmon, do‘kon egasi yoki xodim va qaysi do‘kondan. Mehmon yozgan ism tasdiqlangan ma’lumot emas.
+5. Masala tugagach **Murojaatni yopish**ni bosing. Qayta ochilgan suhbat yana kutilayotgan navbatga tushadi.
 
 Telegramdagi havola faqat panelga olib keladi; javob shu yerda yoziladi. Operatorga keladigan bildirishnomada suhbat matni va rasmlar bo‘lmaydi. Chat foydalanuvchisidan parol yoki OTP so‘ramang.
 

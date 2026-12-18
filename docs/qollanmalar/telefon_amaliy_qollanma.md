@@ -1,6 +1,6 @@
 # Telefon ilovasi: rasmli qo‘llanma
 
-Yangilangan: **2026-12-18** (telefon ilovasi 2.2.3). Rasmlar ilovaning o‘zidan, faqat sun’iy demo ma’lumotlar bilan olingan. Rasmdagi raqamli doira shu rasm ostidagi qadam raqamiga mos keladi; kattalashtirish uchun rasmni bosing. Ilovani kirgandan keyin saytdagi **Yuklab olish** sahifasidan oling (Android). Ayrim bo‘limlar ruxsatga bog‘liq: ko‘rinmasa, do‘kon egasidan so‘rang.
+Yangilangan: **2026-12-18** (telefon ilovasi 2.2.4). Rasmlar ilovaning o‘zidan, faqat sun’iy demo ma’lumotlar bilan olingan. Rasmdagi raqamli doira shu rasm ostidagi qadam raqamiga mos keladi; kattalashtirish uchun rasmni bosing. Ilovani kirgandan keyin saytdagi **Yuklab olish** sahifasidan oling (Android). Ayrim bo‘limlar ruxsatga bog‘liq: ko‘rinmasa, do‘kon egasidan so‘rang.
 
 ## 1. Kirish
 
