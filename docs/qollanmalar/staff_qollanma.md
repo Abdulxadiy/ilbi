@@ -1,6 +1,6 @@
 # Xodim: ish qoidalari va ruxsatlar
 
-Yangilangan: **2026-12-07**. Ekrandagi qadamlar **Xodimlar: Amaliy Yo‘riqnoma**da berilgan.
+Yangilangan: **2026-12-18**. Ekrandagi qadamlar **Xodimlar: Amaliy Vizual Qo‘llanma**da, telefon uchun **Telefon ilovasi: Amaliy Vizual Qo‘llanma**da berilgan.
 
 ## 1. Kirish va do‘kon
 
@@ -16,7 +16,8 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | --- | --- |
 | Katalog va mahsulotlarni ko‘rish | Katalogni ko‘rish ruxsati |
 | Mahsulot yaratish/import | Mahsulot qo‘shish; kerak bo‘lsa kategoriya, variant va kirim ruxsati |
-| Ombor kirimi/tuzatish/transfer | Har bir amal uchun tegishli ombor ruxsati |
+| Ombor kirimi/tuzatish | Har bir amal uchun tegishli ombor ruxsati |
+| Filialga tovar jo‘natish va kelganini qabul qilish | Filiallar o‘rtasida tovarlarni jo‘natish va qabul qilish ruxsati |
 | Tannarx va tannarxli eksport | Tannarxni ko‘rish ruxsati |
 | Ombor tahlili (buyurtma tavsiyasi, ABC va boshqalar) | Qoldiqlarni ko‘rish; summalar uchun tannarx, ta’minotchi nomlari uchun ta’minotchilarni ko‘rish ruxsati |
 | Tovar me’yori va buyurtma qoidasini o‘zgartirish | Minimal qoldiq va buyurtma sozlamalari ruxsati |
@@ -35,7 +36,8 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | POS’da savdo | Savdo ruxsati, ochiq smena va do‘konning sotuvchi profili |
 | Eski savdolar (oldingi dastur cheklari, faqat ko‘rish) | Savdolar tarixini ko‘rish ruxsati |
 | Chekni qaytarish | Bekor qilish vakolati va 7 kunlik muddat |
-| Haqiqiy qarz to‘lovi | `sales.record_debt_payment` |
+| Haqiqiy qarz to‘lovi, mijozga boshlang‘ich qarz yozish | `sales.record_debt_payment` |
+| Mijoz qo‘shish, tahrirlash, arxivlash | Kontragentlarni boshqarish ruxsati (butunlay o‘chirish faqat egasi yoki o‘rinbosarda) |
 | Smena va kassa | Kassani ko‘rish/boshqarish ruxsatlari |
 
 Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga tegishli.
@@ -52,7 +54,7 @@ Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga t
 8. To‘plamni yig‘ish yoki ajratish ombor hujjati bilan bo‘ladi, kassada emas. Hujjatda bitta qator: to‘plam va soni; qolganini tarkib aytadi. Tarkib o‘zgargan qoralamani yakunlash uchun avval uni ochib, yangi tarkibni ko‘rib, qaytadan saqlaysiz.
 9. Tarozi kodini kassada oddiy shtrix-kod kabi skanerlang: tovar va og‘irlik savatga o‘zi tushadi, miqdorni qo‘lda o‘zgartirmang. Tovar topilmasa, kartasida PLU yozilganini va tarozi sozlamasini tekshiring. O‘tkazma narxini faqat bank o‘tkazmasi bilan sotishda yoqing.
 
-Chakana POS so‘mda ishlaydi; USD kalkulyatori to‘lov emas. Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing: shu chekdagi narxlar do‘kon kursida dollarga aylanadi, chek, to‘lov va nasiya dollarda yoziladi, savdo tugagach kassa o‘zi so‘mga qaytadi. USD savdoda bonus ball va aksiya ishlamaydi. Dollar kategoriyadagi tovarlar har doim dollarda sotiladi, USD savdo yoqilmasa ham: savatda faqat ular bo‘lsa chek dollarda, so‘mdagi tovarlar bilan birga bo‘lsa ikkita chek chiqadi (dollarda va so‘mda); bunday savatda aralash to‘lov, bonus ball va chek chegirmasi yo‘q. Kassa yuqorisida “Bu do‘konda savdo hali yopiq” chiqsa, do‘kon egasiga ayting: do‘konga tasdiqlangan sotuvchi profili kerak. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Qo‘llanmadagi POS misollari demo muhitidan olingan.
+Kassa odatda so‘mda ishlaydi. Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing: shu chekdagi narxlar do‘kon kursida dollarga aylanadi, chek, to‘lov va nasiya dollarda yoziladi, savdo tugagach kassa o‘zi so‘mga qaytadi. USD savdoda bonus ball va aksiya ishlamaydi. Dollar kategoriyadagi tovarlar har doim dollarda sotiladi, USD savdo yoqilmasa ham: savatda faqat ular bo‘lsa chek dollarda, so‘mdagi tovarlar bilan birga bo‘lsa ikkita chek chiqadi (dollarda va so‘mda); bunday savatda aralash to‘lov, bonus ball va chek chegirmasi yo‘q. Kassa yuqorisida “Bu do‘konda savdo hali yopiq” chiqsa, do‘kon egasiga ayting: do‘konga tasdiqlangan sotuvchi profili kerak. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Qo‘llanmadagi POS misollari demo muhitidan olingan.
 
 Kirimda miqdor va tannarxni fakturaga solishtiring. Partiya va yaroqlilik sanasini kerak bo‘lsa kiriting. Ombordagi tuzatish, cheksiz qaytarish va chek bo‘yicha qaytarish — turli amallar; birini ikkinchisi o‘rniga ishlatmang.
 

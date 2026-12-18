@@ -1,35 +1,48 @@
 # Administrator: boshqaruv va operatorning rasmli yo‘riqnomasi
 
-Yangilangan: **2026-10-16**. Rasmlar avvalgi asosiy oqimlardan, faqat sun’iy demo ma’lumotlar bilan olingan. Yangi admin amallari 6–8-bo‘limlarda. Kattalashtirish uchun rasmni bosing.
+Yangilangan: **2026-12-18** (ILBI v2.1.14). Rasmlar hozirgi interfeysdan, faqat sun’iy demo ma’lumotlar bilan olingan. Rasmdagi raqam shu rasm ostidagi qadamga mos keladi; kattalashtirish uchun rasmni bosing.
 
 ## 1. Kirish
 
 ![Login — identifikator va parol](../rasmlar/focused/login_fields.webp)
 
 1. Shaxsiy username, telefon yoki emailni kiriting.
-2. Parol va Telegramdan kelgan OTP’ni kiriting. Admin ham umumiy kirish himoyalariga bo‘ysunadi.
+2. Parolni kiriting.
+3. **Meni eslab qol**ni faqat shaxsiy qurilmada belgilang.
+4. Parol esdan chiqsa, tiklash havolasidan foydalaning.
+5. **Davom etish**ni bosing va Telegramdan kelgan kodni kiriting. Admin ham umumiy kirish himoyalariga bo‘ysunadi.
+6. **Kirmasdan yordam** — mehmonlar operatorga shu yerdan yozadi.
 
 ## 2. Do‘kon va sotuvchi
 
-1. **Do‘konlar (Tenants)**dan do‘kon va egani yarating. Emailni tekshiring; taklif havolasi shu manzilga yuboriladi.
-2. Mavjud do‘konning egasini almashtirish yoki faolligini o‘zgartirishdan oldin aynan to‘g‘ri do‘konni tanlaganingizni tekshiring.
-3. **Sotuvchi Tekshiruvi**dan yuborilgan profillarni ko‘ring. Tasdiqlashda kelajakdagi muddatni, rad etishda aniq sababni kiriting.
+![Do‘konlar sahifasi](../rasmlar/focused/admin_tenants.webp)
+
+1. **Yangi do‘kon va ega** — do‘kon va uning egasini yarating. Emailni tekshiring; taklif havolasi shu manzilga yuboriladi.
+2. Do‘konni nomi yoki egasi bo‘yicha qidiring.
+3. **Havolani yuborish** — egaga taklif havolasini qayta yuborish.
+4. **Muzlatish** — do‘konni vaqtincha to‘xtatish. Egani almashtirish yoki to‘xtatishdan oldin aynan to‘g‘ri do‘konni tanlaganingizni tekshiring.
+
+**Sotuvchi tekshiruvi**dan yuborilgan profillarni ko‘ring. Tasdiqlashda kelajakdagi muddatni, rad etishda aniq sababni kiriting.
 
 Bitta egada bir nechta do‘kon bo‘lishi mumkin. Tasdiqlangan sotuvchi profili shu profil biriktirilgan do‘konlarda kassa savdosini ochadi, lekin fiskal integratsiya o‘rnini bosmaydi: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi, ILBI cheki savdo nusxasi.
 
 ## 3. Yordam navbatidan suhbatni olish
 
-**Yordam: Murojaatlar**ni oching. Holat filtri bilan kutilayotgan murojaatlarni tanlang; **Menga biriktirilgan** orqali o‘zingiz olganlarini ko‘ring.
+**Yordam: murojaatlar**ni oching.
 
-![Operator paneli — suhbatni qabul qilish](../rasmlar/focused/support_operator.webp)
+![Operator paneli — murojaatlar navbati](../rasmlar/focused/support_operator.webp)
 
-1. Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
+1. Holat filtri bilan kutilayotgan murojaatlarni tanlang.
+2. **Menga biriktirilgan** — o‘zingiz olgan suhbatlar.
+
+Mavzu, til va yozishmalarni o‘qib **Suhbatni qabul qilish**ni bosing. Boshqa operator avvalroq olgan bo‘lsa, tizim buni bildiradi.
 
 ![Operator javobi — yuborish va skrinshot biriktirish](../rasmlar/focused/support_reply.webp)
 
-1. Javobni yozib **Yuborish**ni bosing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
-2. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
-3. Masala tugagach **Murojaatni yopish**ni bosing. Qayta ochilgan suhbat yana kutilayotgan navbatga tushadi.
+1. Tushuntirish uchun rasm kerak bo‘lsa **Rasm qo‘shish**ni tanlang. PNG/JPEG/WebP, 2 MB gacha.
+2. Javobni yozib **Yuborish**ni bosing. Suhbat tili foydalanuvchi tanlovida ko‘rsatiladi.
+3. **Mijoz profili** — kim yozgani: mehmon, do‘kon egasi yoki xodim va qaysi do‘kondan. Mehmon yozgan ism tasdiqlangan ma’lumot emas.
+4. Masala tugagach **Murojaatni yopish**ni bosing. Qayta ochilgan suhbat yana kutilayotgan navbatga tushadi.
 
 Telegramdagi havola faqat panelga olib keladi; javob shu yerda yoziladi. Operatorga keladigan bildirishnomada suhbat matni va rasmlar bo‘lmaydi. Chat foydalanuvchisidan parol yoki OTP so‘ramang.
 
@@ -37,8 +50,10 @@ Telegramdagi havola faqat panelga olib keladi; javob shu yerda yoziladi. Operato
 
 ![Xodimlar paneli — qo‘shish va taklif havolasi](../rasmlar/focused/employees_actions.webp)
 
-1. **Xodim qo‘shish**ni tegishli do‘kon va vakolat doirasida ishlating.
-2. Hisob emaili to‘g‘ri bo‘lsa taklif havolasini yuboring. Bloklash, arxivlash, tiklash va bo‘shatish turli amallar; tarixni saqlagan holda keraklisini tanlang.
+1. **Yangi xodim**ni tegishli do‘kon va vakolat doirasida ishlating.
+2. Hisob emaili to‘g‘ri bo‘lsa **taklif** havolasini yuboring.
+3. **Ruxsatlar** — xodim nima qila olishi.
+4. Bloklash, arxivlash, tiklash va bo‘shatish turli amallar; tarixni saqlagan holda keraklisini tanlang.
 
 Bloklangan hisobni ochishdan oldin shaxs va murojaatni tekshiring. Mehmon chatidagi ism tasdiqlangan hisob ma’lumoti emas.
 
@@ -52,7 +67,17 @@ Bitta rasm bitta vazifani tushuntirsin. Kichik tugma uchun butun ekran tasvirini
 
 ## 6. Boshqaruv paneli va barcha hisoblar
 
-**Boshqaruv paneli** platformaning umumiy holatini bitta sahifada ko‘rsatadi:
+**Boshqaruv paneli** platformaning umumiy holatini bitta sahifada ko‘rsatadi.
+
+![Boshqaruv paneli](../rasmlar/focused/admin_dashboard.webp)
+
+1. **E’tibor talab qiladi** — avval shu ro‘yxatni ko‘ring.
+2. Kartani bosib tegishli bo‘limga o‘ting.
+3. **Server holati**.
+4. **Zaxira nusxa**.
+5. **Kirishlar va xavfsizlik**.
+
+Batafsil:
 
 - **E’tibor talab qiladi**: o‘tmagan server tekshiruvi, olinmagan zaxira, so‘nggi 24 soatdagi xatolar, javob kutayotgan murojaatlar va tekshiruvdagi sotuvchi profillari. Hech narsa bo‘lmasa “Hammasi joyida” yoziladi.
 - **Kartalar**: do‘konlar, hisoblar, 24 soatdagi cheklar soni, kutayotgan murojaatlar, sotuvchi tekshiruvi. Kartaga bosib tegishli bo‘limga o‘ting.
@@ -69,7 +94,14 @@ Administrator sahifasida do‘kon bo‘limlari (kassa, katalog, ombor, hisobotla
 
 Brauzerdagi kirish harakatsiz qolsa o‘zi yopiladi: foydalanuvchida 120 daqiqa, administratorda 30 daqiqadan keyin (bir daqiqa oldin ogohlantiradi). Har kim o‘z kirishlarini **Mening profilim → Faol kirishlar**da ko‘radi va boshqa qurilmalarni chiqara oladi. Administrator istalgan hisobni hamma qurilmadan chiqarishi mumkin: **Hisoblar va kirish → Kirishlar** tugmasi, sabab va o‘z parolingiz bilan. Amal audit jurnaliga yoziladi.
 
-**Hisoblar & Kirish**da ism, username, telefon yoki email orqali qidiring. Rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
+![Hisoblar va kirish](../rasmlar/focused/admin_accounts.webp)
+
+1. Hisobni ism, username, telefon yoki email orqali toping.
+2. Kalit belgisi — login raqami va Telegramni qo‘lda yangilash (7-bo‘lim).
+3. **Kirishlar** — hisobni hamma qurilmadan chiqarish.
+4. **Bloklash** — sabab va o‘z parolingiz bilan.
+
+**Hisoblar va kirish**da qidirib bo‘lgach rol va faollik filtrini qo‘llang. Hisobning do‘konlari tugmasidan tegishli jamoaga o‘ting. Yangi do‘kon egasi **Do‘konlar**, xodim esa **Xodimlar** orqali yaratiladi; mavjud hisobni takroran yaratish shart emas.
 
 Hisobni bloklash barcha do‘konlardagi kirishga ta’sir qiladi. Sabab va o‘z admin parolingiz talab qilinadi; tarix o‘chmaydi. Administrator hisobini bu oynadan bloklash mumkin emas. Jamoaning a’zoligi, ruxsatlari, arxivlash va ishdan bo‘shatish o‘z amallari bilan boshqariladi.
 
@@ -78,7 +110,7 @@ Hisobni bloklash barcha do‘konlardagi kirishga ta’sir qiladi. Sabab va o‘z
 Bu amalni faqat **platforma admini** bajaradi. Xodimni odatdagi tahrirlash oynasidagi **aloqa raqami** login va Telegramni o‘zgartirmaydi.
 
 1. Avval murojaatchining hisob egasi ekanini va yangi raqamga egaligini tekshiring. Mehmonning ism/telefon yozgani buning isboti emas; undan parol yoki OTP so‘ramang.
-2. **Hisoblar & Kirish**da to‘g‘ri hisobni topib kalit belgisini bosing. Shu tugma admin uchun xodimlar ro‘yxatida ham bor.
+2. **Hisoblar va kirish**da to‘g‘ri hisobni topib kalit belgisini bosing. Shu tugma admin uchun xodimlar ro‘yxatida ham bor.
 3. Yangi login telefon raqamini va shaxsiy Telegram chat ID sini kiriting. Chat IDni botdagi `/status`dan oling. Guruh ID si login uchun yaramaydi.
 4. Telegramni butunlay uzib, keyin botdan qayta ulash kerak bo‘lsa, tegishli katakni belgilang.
 5. Sababni yozing, egalik tekshirilganini belgilang va **o‘zingizning administrator parolingizni** kiriting. **Tekshirib yangilash**ni bosing.
@@ -89,10 +121,15 @@ Tiklash amali sabab va admin bilan platforma auditida qayd etiladi. O‘zgartiri
 
 ## 8. Yordam xabarlarini Telegramda olish
 
-1. **Xizmatlar va sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
-2. **Telegram orqali xabardor qilish**ni yoqing.
-3. Shaxsiy chat, guruh yoki ikkalasini tanlang. Shaxsiy chat uchun adminning login raqami botga ulangan bo‘lishi kerak. Guruh uchun botni qo‘shib, yozish ruxsatini bering va manfiy raqamli guruh chat ID sini kiriting.
-4. Sozlamalarni saqlang. **Sinov xabari**ni bosib, Telegramdan kelganini tekshiring. “Navbatga qo‘yildi” tasdiq xabarni yetkazib bo‘ldi degani emas.
+**Xizmatlar va sozlamalar → Platforma bildirishnomalari**ni oching. Do‘kon tanlash talab qilinmaydi.
+
+![Platforma bildirishnomalari](../rasmlar/focused/platform_notifications.webp)
+
+1. **Telegram orqali xabardor qilish**ni yoqing.
+2. Shaxsiy chat, guruh yoki ikkalasini tanlang. Shaxsiy chat uchun adminning login raqami botga ulangan bo‘lishi kerak. Guruh uchun botni qo‘shib, yozish ruxsatini bering va manfiy raqamli guruh chat ID sini kiriting.
+3. **Sinov xabari**ni bosib, Telegramdan kelganini tekshiring. “Navbatga qo‘yildi” tasdiq xabarni yetkazib bo‘ldi degani emas.
+4. Sozlamalarni **saqlang**.
+5. **Platforma xabarlari** — faqat administratorga boradigan ogohlantirishlar: platforma holati, xatoliklar va admin ishlari. Ular alohida manzilga yuborilishi mumkin.
 
 Yangi yordam murojaati yoki mijozning keyingi xabari uchun xabarnoma va murojaat havolasi keladi. Suhbat matni, rasm va maxfiy ma’lumotlar Telegramga ko‘chirilmaydi; javobni yordam markazida yozing. Admin qo‘ng‘iroqchasi o‘qilmagan yordam xabarlarini ko‘rsatadi va murojaatlar oynasini ochadi.
 

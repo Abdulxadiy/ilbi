@@ -1,6 +1,6 @@
 # Do‘kon egasi: vakolatlar va ish qoidalari
 
-Yangilangan: **2026-12-07**. Tugmalar va rasmli qadamlar uchun **Owner: Amaliy Yo‘riqnoma**ni oching. Bu hujjat kundalik qarorlar va cheklovlarni tushuntiradi.
+Yangilangan: **2026-12-18**. Tugmalar va rasmli qadamlar uchun **Do‘kon Egasi: Amaliy Vizual Qo‘llanma**ni, telefon uchun **Telefon ilovasi: Amaliy Vizual Qo‘llanma**ni oching. Bu hujjat kundalik qarorlar va cheklovlarni tushuntiradi.
 
 ## 1. Do‘kon va sotuvchi
 
@@ -16,7 +16,7 @@ Kategoriyalar ikki darajali: asosiy kategoriya va quyi kategoriya. Quyi kategori
 
 **Valyutani kurs bilan almashtirish.** Qoldig‘i bor dollar kategoriyasini so‘mga (yoki aksincha) o‘tkazish uchun **Kategoriyalarni boshqarish → Tahrirlash** (asosiy kategoriya) → **Valyutani almashtirish** panelida kursni yozing (1 USD = ? UZS) va **Hisoblab ko‘rish**ni bosing. Tovarlar soni, ombor qiymati oldin va keyin, bir nechta narx misoli chiqadi. Tasdiqlasangiz sotuv, minimal va hamkor narxlari, partiya va ombor tannarxi, harakatlar va narx tarixi shu kurs bilan qayta hisoblanadi; quyi kategoriyalar ham o‘tadi, amal audit jurnaliga yoziladi. Faqat egasi yoki o‘rinbosar qila oladi, Windows dasturida internet kerak. Kategoriyadagi biror tovar sotilgan, do‘konlar orasida ko‘chirilgan, ombor hujjatida, to‘plamda yoki aksiyada bo‘lsa, o‘tkazish rad etiladi va sababi ko‘rsatiladi.
 
-Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx ombor kirimidan olinadi; sotuv narxi tannarxning o‘rnini bosmaydi. USD katalogi mavjudligi USD’da chakana chek chiqarish mumkinligini anglatmaydi.
+Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx ombor kirimidan olinadi; sotuv narxi tannarxning o‘rnini bosmaydi. Dollar kategoriyadagi tovarlar kassada dollarda sotiladi (3-bo‘limdagi **USD savdo**ga qarang).
 
 **Fayldan yuklash:** Excel/CSV, 1 000 qatorgacha, 8 MB gacha. Majburiy ustunlar: `mahsulot`, `kategoriya`, `sotuv_narxi`. Shtrix-kodni matn, sanani `YYYY-MM-DD` sifatida kiriting. Avval tekshiring, keyin tasdiqlang. Xato qator bo‘lsa import saqlanmaydi. Tekshiruv natijasi bir soat amal qiladi; mavjud variantlar ustiga yozilmaydi.
 
@@ -61,9 +61,9 @@ Summalar faqat tannarxni ko‘rish ruxsati bo‘lgan xodimga, ta’minotchi noml
 
 ## 3. POS va cheklar
 
-Hozirgi chakana POS faqat **UZS** bilan ishlaydi. USD kalkulyatori hisoblash uchun; u valyuta to‘lovi yoki ikkinchi chek yaratmaydi.
+Kassa odatda so‘mda (UZS) ishlaydi. Dollarda sotish uchun quyidagi **USD savdo** va dollar kategoriyasi qoidalari amal qiladi.
 
-**Sozlamalar → Valyuta & Kurs** bo‘limida **CBU kursidan avtomatik foydalanish**ni yoqib, saqlasangiz, shu do‘kon USD hisoblashlarida Markaziy bankning amal qilayotgan kursidan foydalanadi. Qo‘lda kurs kiritish bloklanadi. O‘chirib saqlasangiz, avval saqlagan ichki kursingiz qaytadi va uni tahrirlash mumkin bo‘ladi. Har bir do‘kon bu rejimni alohida tanlaydi.
+**Xizmatlar va sozlamalar → Valyuta va kurs** bo‘limida **CBU kursidan avtomatik foydalanish**ni yoqib, saqlasangiz, shu do‘kon USD hisoblashlarida Markaziy bankning amal qilayotgan kursidan foydalanadi. Qo‘lda kurs kiritish bloklanadi. O‘chirib saqlasangiz, avval saqlagan ichki kursingiz qaytadi va uni tahrirlash mumkin bo‘ladi. Har bir do‘kon bu rejimni alohida tanlaydi.
 
 USD, EUR va RUB rasmiy kurslari yonida amal qilish sanasi va oxirgi muvaffaqiyatli tekshiruv vaqti ko‘rsatiladi; EUR/RUB ma’lumot uchun. CBU bilan aloqa uzilsa, oxirgi olingan kurs qoladi. Hali USD kursi olinmagan bo‘lsa, avtomatik rejim yoqilmaydi. Kurs o‘zgarishi avvalgi operatsiyalarni qayta hisoblamaydi.
 
@@ -77,7 +77,7 @@ Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ha
 
 **Bonus ballar** (menyuda) — mijoz chekdan ball yig‘adi va keyingi chekni shu ballar bilan to‘lashi mumkin. Qoida: chek summasi qaysi oraliqda bo‘lsa, shu oraliqning foizi (masalan 50 000 so‘mdan yuqori cheklarga 2%). Ball **pul emas, to‘lov qismi**: ball bilan to‘langan chek aralash to‘lov deb yoziladi, kassa pulini oshirmaydi va savdo pul tarkibiga kirmaydi. Ball faqat pulga to‘langan qismdan yig‘iladi. Chekning ko‘pi bilan qancha qismi ball bilan to‘lanishini siz belgilaysiz. Chek qaytarilsa, ishlatilgan ball mijozga qaytadi va yig‘ilgan ball ulushiga qarab ayiriladi (qoldiq yetmasa, farq kechiriladi va shunday yoziladi). Qoidalar va mijozlar hisoboti «Bonus qoidalarini boshqarish» ruxsati bilan, kassada ball bilan to‘lash esa alohida «Bonus ball bilan to‘lash» ruxsati bilan ishlaydi. Bu bo‘lim internet orqali ishlaydi.
 
-**USD savdo** (kassada) — mijoz dollarda to‘lasa, kassir **USD savdo** tugmasini yoqadi: savat va katalogdagi narxlar do‘kon kursida (Xizmatlar va sozlamalar → Valyuta kursi) dollarga aylanadi, narxni dollarda o‘zgartirish mumkin. Chek, to‘lov (naqd, karta, nasiya, aralash) va mijoz qarzi dollarda yoziladi, kassa va smena hisobotida USD ustunida ko‘rinadi, kurs chekda saqlanadi va chop etiladi. Faqat shu chek uchun: savdo tugagach yoki savat tozalansa kassa o‘zi so‘mga qaytadi. Xodimga alohida «USD’da sotish» ruxsati kerak. USD savdoda bonus ball, aksiya va boshqa do‘konga (B2B) savdo bo‘lmaydi; katalogdagi narxlar o‘zgarmaydi. **Dollar kategoriyadagi tovarlar** (kategoriyasi USD qilib yaratilgan, ichki kategoriyalari bilan) har doim dollarda sotiladi, USD savdo yoqilmasa ham, alohida ruxsatsiz: savatda faqat ular bo‘lsa chek dollarda, so‘mdagi tovarlar bilan birga bo‘lsa ikkita chek chiqadi (dollarda va so‘mda). USD savdo ularning narxiga tegmaydi.
+**USD savdo** (kassada) — mijoz dollarda to‘lasa, kassir **USD savdo** tugmasini yoqadi: savat va katalogdagi narxlar do‘kon kursida (Xizmatlar va sozlamalar → Valyuta va kurs) dollarga aylanadi, narxni dollarda o‘zgartirish mumkin. Chek, to‘lov (naqd, karta, nasiya, aralash) va mijoz qarzi dollarda yoziladi, kassa va smena hisobotida USD ustunida ko‘rinadi, kurs chekda saqlanadi va chop etiladi. Faqat shu chek uchun: savdo tugagach yoki savat tozalansa kassa o‘zi so‘mga qaytadi. Xodimga alohida «USD’da sotish» ruxsati kerak. USD savdoda bonus ball, aksiya va boshqa do‘konga (B2B) savdo bo‘lmaydi; katalogdagi narxlar o‘zgarmaydi. **Dollar kategoriyadagi tovarlar** (kategoriyasi USD qilib yaratilgan, ichki kategoriyalari bilan) har doim dollarda sotiladi, USD savdo yoqilmasa ham, alohida ruxsatsiz: savatda faqat ular bo‘lsa chek dollarda, so‘mdagi tovarlar bilan birga bo‘lsa ikkita chek chiqadi (dollarda va so‘mda). USD savdo ularning narxiga tegmaydi.
 
 **Qaytarish:** savdodan keyin 7 kun ichida, sabab bilan, to‘liq yoki qisman. Qaytarish ombor, qarz va qaytarilgan to‘lov hisobiga ta’sir qiladi. Savdoni yashirish yoki tarixni o‘chirish uchun ishlatilmaydi.
 

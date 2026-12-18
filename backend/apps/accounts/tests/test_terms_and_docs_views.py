@@ -67,6 +67,8 @@ def test_docs_list_by_role():
     staff_doc_keys = [d["key"] for d in res_staff.data["documents"]]
     assert "staff_qollanma" in staff_doc_keys
     assert "ommaviy_oferta" in staff_doc_keys
+    # The phone-app guide is for everyone who signs in to the app.
+    assert "telefon_amaliy_qollanma" in staff_doc_keys
     assert "owner_qollanma" not in staff_doc_keys
     assert "platform_admin_qollanma" not in staff_doc_keys
 
@@ -78,6 +80,7 @@ def test_docs_list_by_role():
     owner_doc_keys = [d["key"] for d in res_owner.data["documents"]]
     assert "owner_qollanma" in owner_doc_keys
     assert "staff_qollanma" in owner_doc_keys
+    assert "telefon_amaliy_qollanma" in owner_doc_keys
     assert "platform_admin_qollanma" not in owner_doc_keys
 
     # Admin list

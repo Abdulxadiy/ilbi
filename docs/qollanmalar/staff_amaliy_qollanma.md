@@ -1,67 +1,130 @@
 # Xodim: kundalik ishlar bo‘yicha rasmli yo‘riqnoma
 
-Yangilangan: **2026-10-14**. Rasmlar hozirgi interfeysning kerakli qismlaridan, faqat demo ma’lumotlar bilan olingan. Katta ko‘rish uchun rasm ustiga bosing. Ayrim tugmalar egasi bergan ruxsatga bog‘liq.
+Yangilangan: **2026-12-18** (ILBI v2.1.14). Rasmlar hozirgi interfeysdan, faqat sun’iy demo ma’lumotlar bilan olingan. Rasmdagi raqam shu rasm ostidagi qadamga mos keladi; kattalashtirish uchun rasmni bosing. Ayrim tugma va bo‘limlar do‘kon egasi bergan ruxsatga bog‘liq: ko‘rinmasa, egasidan so‘rang. Telefon ilovasi uchun alohida **Telefon ilovasi: rasmli qo‘llanma** bor.
 
 ## 1. Tizimga kirish
 
-![Login maydonlari — foydalanuvchi nomi va parol](../rasmlar/focused/login_fields.webp)
+![Kirish oynasi](../rasmlar/focused/login_fields.webp)
 
-1. Username, telefon yoki emailingizni kiriting.
-2. Shaxsiy parolingizni kiriting va davom eting. Telegram ulanishi so‘ralsa, ekrandagi bot havolasini ochib kontaktingizni ulashing, keyin kelgan OTP’ni kiriting.
+1. Login, telefon yoki emailingizni yozing.
+2. Shaxsiy parolingizni yozing.
+3. **Meni eslab qol** — faqat o‘zingizning qurilmangizda belgilang.
+4. Parol esdan chiqsa, shu havola orqali tiklang.
+5. **Davom etish**ni bosing. Telegramdan tasdiqlash kodi so‘ralsa, ekrandagi bot havolasini ochib kontaktingizni ulashing va kelgan kodni kiriting.
+6. Kira olmasangiz, **kirmasdan yordam** orqali operatorga yozing.
 
-Parol esdan chiqsa login oynasidagi tiklash amalidan foydalaning. Yordam markazi login qilmasdan ham ochiladi.
+Parol va kodni hech kimga, operatorga ham, yubormang. Brauzer 2 soat harakatsiz qolsa, kirish o‘zi yopiladi.
 
-## 2. Tovarni sotish
+## 2. Kerakli joyni tez topish
 
-1. POS qidiruviga nom yoki shtrix-kod yozing; skaner bilan ham qo‘shish mumkin.
-2. Savatdagi variant, miqdor va narxni tekshiring. Hamkor narxi faqat tegishli holatda qo‘llanadi.
+![Yon menyu va qidiruv](../rasmlar/focused/menu_tabs.webp)
 
-![POS — savatni tekshirgandan keyin to‘lovga o‘tish](../rasmlar/focused/pos_cart.webp)
+1. Yon menyu tepasidagi belgilar guruhni tanlaydi: **Savdo**, **Ombor va katalog**, **Hisobot va nazorat**, **Boshqaruv**.
+2. Qidiruvga (yoki **Ctrl + K**) **smena**, **qarz**, **kirim**, tovar nomi, mijoz telefoni yoki chek raqamini yozing va **Enter**ni bosing.
+3. Tepadagi do‘kon nomini tekshiring: bir necha do‘konda ishlasangiz, kerakli do‘konni tanlang.
+4. **Yangi** — yangi sotuv (kassa) yoki eslatma.
 
-1. Savat tayyor bo‘lgach **To‘lovga O‘tish**ni bosing.
+## 3. Tovarni sotish
 
-![To‘lov oynasi — usul va naqd summa](../rasmlar/focused/pos_payment.webp)
+Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili tasdiqlanmagan bo‘lsa, kassa tepasida sababi yoziladi: bu haqda egasiga ayting.
 
-1. Naqd, karta yoki nasiya turini tanlang. Nasiya uchun mijozni tanlang.
-2. Naqd summani haqiqiy olingan pulga mos kiriting; qaytimni tekshiring va tasdiqlang.
+![Kassa savati](../rasmlar/focused/pos_cart.webp)
 
-Hozir chakana POS UZS bilan ishlaydi. Savdo do‘konning sotuvchi profili tasdiqlangach ochiladi; ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Bu rasmlar demo muhitidan. USD kalkulyatori to‘lov amalga oshirmaydi.
+1. Kategoriyani tanlang yoki skaner, qidiruv bilan tovar qo‘shing.
+2. Qatordagi narx yoki chegirmani o‘zgartirish — «Chegirma berish» ruxsati bilan, do‘kon belgilagan chegaragacha.
+3. Aksiya bo‘lsa, kassa uni o‘zi qo‘llaydi.
+4. **Chek chegirmasi** — butun chekka.
+5. Savat tayyor bo‘lgach **To‘lovga o‘tish**ni bosing.
 
-## 3. Tovar qabul qilish
+![To‘lov oynasi](../rasmlar/focused/pos_payment.webp)
 
-Ombor vakolati bo‘lsa **Ombor → + Tovar Kirimi**ni oching.
+1. Naqd, karta yoki nasiyani tanlang.
+2. **Aralash** — bitta chek bir necha to‘lov turi bilan.
+3. Nasiya uchun mijozni tanlang (qarz limiti tekshiriladi).
+4. Mijozdan olingan pulni yozing va qaytimni tekshiring.
+5. **Tasdiqlash**ni bosing.
 
-![Kirim — tovar qidirish va omborga tasdiqlash](../rasmlar/focused/inventory_intake.webp)
+![Aralash to‘lov](../rasmlar/focused/pos_mixed.webp)
 
-1. Tovar nomi yoki shtrix-kod orqali topib Enter bosing. Miqdor va tannarxni kiriting; kerak bo‘lsa partiya va yaroqlilik sanasini belgilang.
-2. Barcha qatorlarni faktura bilan tekshirib **Partiyani Tasdiqlash**ni bosing. Qoralama bilan tasdiqlangan kirimni aralashtirmang.
+1. **Aralash**ni tanlang.
+2. Naqd qismini yozing.
+3. Qolganini bir bosishda karta yoki nasiyaga to‘ldiring.
+4. Qolgan summa 0 bo‘lgach **Tasdiqlash**.
 
-**Partiyalar va yaroqlilik** bo‘limidan muddatlarni tekshiring. Cheksiz qaytarish, chek bo‘yicha qaytarish, tuzatish va hisobdan chiqarish turli amallardir.
+Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing (buning uchun «USD’da sotish» ruxsati kerak). ILBI cheki savdo nusxasi, fiskal chek emas.
 
-## 4. Qarz to‘lovini olish
+## 4. Chekni topish va qaytarish
 
-Faqat egasi tegishli ruxsat bergan bo‘lsa **Qarzlar → Qarz To‘lash**ni ishlating.
+![Savdolar tarixi](../rasmlar/focused/sales_history.webp)
 
-![Qarz to‘lovi — haqiqiy summa va tasdiqlash](../rasmlar/focused/debt_payment.webp)
+1. Chek raqami, mijoz yoki kassir bo‘yicha qidiring.
+2. Davrni tanlang.
+3. **Excel** (ruxsat bo‘lsa).
+4. Chekni oching: chop etish, A4, ulashish va PDF.
+5. **Qaytarish** — 7 kun ichida, sabab bilan, to‘liq yoki qisman. Yangi savdo kiritishdan oldin tarixni tekshiring.
 
-1. Summani kiriting, naqd/karta va pul tushgan do‘konni tanlang.
-2. Saqlang va to‘lov tarixini tekshiring. Xatoni tuzatish uchun egaga murojaat qiling.
+## 5. Tovar qabul qilish (kirim)
 
-## 5. Kun yakuni
+Ombor vakolati bo‘lsa **Ombor hujjatlari → Yangi kirim**.
 
-![Smenani yopish — haqiqiy naqdni kiritish](../rasmlar/focused/shift_close.webp)
+![Kirim hujjati](../rasmlar/focused/inventory_intake.webp)
 
-1. Kassadagi pullarni sanang; olingan natijani kiriting. Farq bo‘lsa sababini yozing.
-2. Smenani yoping va hisobotni tekshiring. Qayta yopishga urinmang; aloqa uzilsa avval holatini yangilang.
+1. Ta’minotchini tanlang.
+2. Faktura raqamini yozing.
+3. Tovarni skanerlang yoki nomini yozib qo‘shing; miqdor, tannarx, kerak bo‘lsa partiya va yaroqlilik sanasini kiriting.
+4. Fakturaga solishtirib **Omborga o‘tkazish**ni bosing. Qoralama omborga o‘tmagan bo‘ladi.
 
-## 6. Operatorga yozish
+## 6. Inventarizatsiyada sanash
 
-**Yordam markazi → Yangi murojaat**. Mavzu, muammo kuzatilgan sahifa va qilgan amalingizni yozing. Rasm qo‘shishda faqat tushuntirilayotgan joyni ko‘rsating, maxfiy ma’lumotlarni olib tashlang.
+![Inventarizatsiya](../rasmlar/focused/stocktake.webp)
 
-Xabar va javob shu chatda saqlanadi. Telefon: **+998 77 021 21 49**; Telegram: **@abdulxadiy_0**. Parol va OTP’ni hech kimga yubormang.
+1. Tovarni skanerlang yoki nomini yozing.
+2. Sanagan miqdoringizni kiriting. Ko‘r sanashda tizimdagi qoldiq ko‘rinmaydi: faqat qo‘lingizdagini sanang.
+3. **Sanalmaganlar** — qolgan tovarlar.
+4. **Yakunlash**ni egasi yoki vakolatli xodim bosadi.
 
-## 7. Kerakli joyni tez topish
+## 7. Filialdan kelgan tovarni qabul qilish
 
-Yon menyu tepasidagi belgilar bo‘limlar guruhini almashtiradi (masalan, **Savdo** — kassa va savdolar, **Ombor va katalog** — tovarlar va ombor). Ochiq sahifaning guruhi o‘zi tanlanadi.
+Ruxsat bo‘lsa, **Filialga o‘tkazish** sahifasida sizga kelgan tovarlar tepada turadi.
 
-Yon menyudagi qidiruv oynasiga (yoki **Ctrl + K**) so‘z yozing: **smena**, **qarz**, **kirim**, tovar nomi, mijoz telefoni yoki chek raqami. Bo‘limlar, ularning ichidagi amallar va do‘kon yozuvlari chiqadi; faqat sizga ruxsat berilgan joylar ko‘rinadi. Natijani bosing yoki **Enter**ni bosing.
+![Kelgan o‘tkazmalar](../rasmlar/focused/transfer_list.webp)
+
+1. **Qabul qilish kerak** ro‘yxatini ko‘ring.
+2. O‘tkazmani ochib, nima kelganini tekshiring.
+3. **Qabul qilish**ni bosing.
+
+![Qabul qilish oynasi](../rasmlar/focused/transfer_receive.webp)
+
+1. Kelgan miqdorni sanab yozing; kam bo‘lsa, sababini yozing.
+2. Yangi tovar uchun kategoriya tanlang yoki yangisini yarating.
+3. **Qabul qilish** — tovar shundan keyin omborga qo‘shiladi.
+
+## 8. Qarz to‘lovini olish
+
+Ruxsat bo‘lsa **Mijoz nasiyalari** → mijoz → **Qarz to‘lovi**.
+
+![Qarz to‘lovi](../rasmlar/focused/debt_payment.webp)
+
+1. Haqiqiy olingan summani yozing.
+2. Naqd yoki karta.
+3. Pul tushgan do‘kon.
+4. **Saqlash** va to‘lov tarixini tekshiring. Xatoni tuzatish uchun egaga murojaat qiling.
+
+## 9. Kun yakuni: smenani yopish
+
+![Kassa va smena](../rasmlar/focused/shift_page.webp)
+
+1. **Kassaga kirim** — savdodan tashqari qo‘shilgan naqd.
+2. **Xarajat / chiqim** — kassadan olingan pul, sababi bilan.
+3. **Smenani yopish**.
+4. **Z-hisobotlar** — yopilgan smenalar.
+
+![Smenani yopish](../rasmlar/focused/shift_close.webp)
+
+1. Kassadagi pulni sanab yozing; farq darhol ko‘rinadi.
+2. Farq bo‘lsa, sababini yozing.
+3. **Yopish va Z-chek**. Qayta yopishga urinmang: aloqa uzilsa, avval sahifani yangilab holatni tekshiring.
+
+## 10. Operatorga yozish
+
+**Yordam markazi → Yangi murojaat**. Mavzu, muammo kuzatilgan sahifa va qilgan amalingizni yozing. Rasm qo‘shsangiz, faqat tushuntirilayotgan joyni ko‘rsating, maxfiy ma’lumotni yashiring. Telefon: **+998 77 021 21 49**; Telegram: **@abdulxadiy_0**.
