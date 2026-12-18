@@ -19,7 +19,7 @@ function installQuietShop() {
   window.fetch = async (input, options = {}) => {
     const path = new URL(input, location.origin).pathname;
     const json = value => new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } });
-    if (path === '/api/v1/sales/pos-settings/') return json({ cart_alert_target: 'none', can_manage: true, max_discount_percent: '10', can_give_discount: true, discount_limit_percent: null });
+    if (path === '/api/v1/sales/pos-settings/') return json({ sale_message_target: 'both', debt_message_target: 'both', can_manage: true, max_discount_percent: '10', can_give_discount: true, discount_limit_percent: null });
     if (path === '/api/v1/catalog/cards/scale/') return json({ prefixes: ['20', '21'], code_length: 5, items: [] });
     if (path.startsWith('/api/v1/workspace/') || path.startsWith('/api/v1/analytics/') || path.startsWith('/api/v1/sales/') || path.startsWith('/api/v1/tenants/current/telegram')) return json({ results: [], count: 0 });
     return previous(input, options);

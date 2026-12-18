@@ -18,9 +18,9 @@ from .protocol import allowed, preconditions, record_changes, title_for
 from .transport import Vault, cloud_request, server_url
 
 # Cross-store actions and external services require live confirmation. Warehouse
-# documents, supplier cards, customer credit limits, till settings and carts emptied
-# without a sale live only in the cloud (they are not in the desktop replica), so the
-# register reads and writes them there, never in its empty local tables.
+# documents, supplier cards, customer credit limits and till settings live only in
+# the cloud (they are not in the desktop replica), so the register reads and writes
+# them there, never in its empty local tables.
 LIVE_ONLY_PREFIXES = (
     "support/",
     "platform/",
@@ -30,7 +30,6 @@ LIVE_ONLY_PREFIXES = (
     "sales/b2b/",
     "sales/debt-limits/",
     "sales/pos-settings/",
-    "sales/cart-alerts/",
     "analytics/daily-summary/",
     "analytics/period-report/",
     # Stock norms live on the server only; the reports and the shortage list read them.

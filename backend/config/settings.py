@@ -192,8 +192,6 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'api.schema.IlbiAutoSchema',
     'DEFAULT_THROTTLE_RATES': {
         'tenant_create': '5/day',
-        # A cashier reports each cart emptied without a sale (F-16).
-        'cart_alert': '120/hour',
     },
 }
 
@@ -232,6 +230,8 @@ SPECTACULAR_SETTINGS = {
         'DebtPaymentTypeEnum': [('cash', 'Naqd'), ('card', 'Karta'), ('none', 'Hisob tuzatish')],
         'DebtAdjustmentKindEnum': ['credit_refund', 'correction'],
         'ReportTargetEnum': 'apps.tenants.models.Tenant.TARGET_CHOICES',
+        # Where a shop's sale and debt messages go (its group, the owner, or both).
+        'MessageTargetEnum': 'apps.sales.models.pos_settings_model.MESSAGE_TARGET_CHOICES',
         'WarehouseDocumentKindEnum': 'apps.inventory.models.WarehouseDocument.KIND_CHOICES',
         'WarehouseDocumentStatusEnum': 'apps.inventory.models.WarehouseDocument.STATUS_CHOICES',
         # Stock movements keep their old enum name next to the supplier payment's direction.

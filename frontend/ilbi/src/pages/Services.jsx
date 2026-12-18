@@ -27,7 +27,7 @@ import ReceiptSettingsPanel from '../components/common/ReceiptSettingsPanel';
 import { receiptDefaults } from '../utils/receiptTax';
 import { useTenant } from '../context/TenantContext';
 import PlatformSettings from '../components/platform/PlatformSettings';
-import CartAlertSettings from '../components/sales/CartAlertSettings';
+import MessageTargetSettings from '../components/sales/MessageTargetSettings';
 import DiscountLimitSettings from '../components/sales/DiscountLimitSettings';
 import ScaleSettings from '../components/sales/ScaleSettings';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
@@ -586,10 +586,11 @@ function TenantServices() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Telegram guruh yoki kanal integratsiyasi
+                  {tenant?.name ? `«${tenant.name}» do‘konining Telegram guruhi` : 'Do‘konning Telegram guruhi'}
                 </h3>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-                  Kunlik savdo va smena Z-hisobotlarini avtomatik qabul qiluvchi guruh yoki kanal ID si
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.5, maxWidth: 640 }}>
+                  Shu do‘konning hisobotlari, savdo va nasiya xabarlari shu guruh yoki kanalga boradi. Har bir filialning
+                  o‘z guruhi bo‘lishi mumkin: boshqa filial guruhini sozlash uchun yuqorida o‘sha do‘konni tanlang.
                 </div>
               </div>
               <button
@@ -1016,7 +1017,7 @@ function TenantServices() {
                     Savdolar haqida Telegramda xabardor qilish
                   </span>
                   <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                    Kassada amalga oshirilgan yirik va muhim savdolar haqida Telegramga tezkor xabar yuborish.
+                    Har bir savdodan so‘ng chek raqami, summa va to‘lov turi bilan qisqa xabar. Qayerga borishi «Savdo va nasiya xabarlari» bo‘limida tanlanadi.
                   </span>
                 </div>
               </label>
@@ -1042,10 +1043,10 @@ function TenantServices() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Nasiya va qarz to‘lovlari haqida xabar berish
+                    Nasiya ogohlantirishlari
                   </span>
                   <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                    Mijoz nasiyasi yozilganda yoki qarz to‘langanda Telegram manziliga xabar yetkaziladi.
+                    Mijozning umumiy qarzi har 10 mln so‘m yoki 1 000 $ chegarasidan oshganda ogohlantirish. Qayerga borishi «Savdo va nasiya xabarlari» bo‘limida tanlanadi.
                   </span>
                 </div>
               </label>
@@ -1065,8 +1066,8 @@ function TenantServices() {
             </div>
           </div>
 
-          {/* Card: carts emptied at the till without a sale (F-16); the shop's own staff only */}
-          {!isAdmin && <CartAlertSettings key={activeTenantId} />}
+          {/* Card: where this shop's sale and debt messages go; the shop's own staff only */}
+          {!isAdmin && <MessageTargetSettings key={activeTenantId} revision={tenant?.settings_revision} />}
         </div>
       )}
 

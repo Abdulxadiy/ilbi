@@ -150,7 +150,7 @@ def balance_of(counterparty) -> Decimal:
 
 def spendable(counterparty, total: Decimal, tenant=None) -> Decimal:
     """The most bonus a receipt of ``total`` may take from this customer."""
-    from apps.sales.services.cart_alert_service import pos_settings
+    from apps.sales.services.pos_settings_service import pos_settings
 
     balance = balance_of(counterparty)
     if balance <= 0:

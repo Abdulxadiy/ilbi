@@ -17,7 +17,6 @@ from rest_framework.test import APIClient
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.cashbox.tasks import send_daily_report_for_tenant_task
 from apps.inventory.tasks import send_low_stock_report_for_tenant_task
-from apps.sales.services.cart_alert_service import alert_destinations
 from apps.sales.services.debt_service import DebtService
 from apps.sales.tasks import notify_sale_task
 from apps.support.models import SupportTelegramSettings
@@ -183,10 +182,14 @@ class TestEveryShopSender:
         assert notify_sale_task(sale.id) is False
         delay.assert_not_called()
 
-    def test_cleared_cart_alert(self, linked):
+    @patch("apps.sales.tasks.send_async_telegram_message_task.delay")
+    def test_new_sale_with_the_admin_chat_as_the_shop_group(self, delay, linked):
         legacy_group(linked, ADMIN_CHAT)
+        type(linked).objects.filter(pk=linked.pk).update(notify_on_sale=True)
+        sale = SaleFactory(tenant=linked, total_amount=Decimal("15000.00"))
 
-        assert alert_destinations(linked, "both") == [OWNER_CHAT]
+        assert notify_sale_task(sale.id) is True
+        assert sent_to(delay) == [OWNER_CHAT]
 
 
 class TestSettingsScreen:

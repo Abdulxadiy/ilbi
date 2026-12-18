@@ -1,4 +1,3 @@
-import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -7,11 +6,12 @@ from django.db import models
 
 
 TARGET_PERSONAL, TARGET_GROUP, TARGET_BOTH, TARGET_NONE = "personal", "group", "both", "none"
-TARGET_CHOICES = [
-    (TARGET_PERSONAL, "Faqat Shaxsiy chat"),
-    (TARGET_GROUP, "Faqat Guruh yoki Kanal"),
-    (TARGET_BOTH, "Ikkalasiga ham"),
-    (TARGET_NONE, "Yuborilmasin"),
+# Where a sale or debt message goes. Whether it is sent at all is the shop's
+# notify_on_sale / notify_on_debt switch, so there is no "none" here.
+MESSAGE_TARGET_CHOICES = [
+    (TARGET_BOTH, "Guruhga va shaxsiy chatga"),
+    (TARGET_GROUP, "Faqat guruh yoki kanalga"),
+    (TARGET_PERSONAL, "Faqat shaxsiy chatga"),
 ]
 
 
@@ -24,9 +24,10 @@ class PosSettings(models.Model):
     """
 
     tenant = models.OneToOneField("tenants.Tenant", on_delete=models.CASCADE, primary_key=True, related_name="pos_settings")
-    # F-16: where a cart emptied without payment is reported on Telegram. Off until the
-    # owner turns it on; the audit log records every such cart either way.
-    cart_alert_target = models.CharField(max_length=10, choices=TARGET_CHOICES, default=TARGET_NONE)
+    # Each shop (branch) has its own Telegram group; a sale or debt message of this shop
+    # goes there and/or to the owner's own chat, like the shop's reports.
+    sale_message_target = models.CharField(max_length=10, choices=MESSAGE_TARGET_CHOICES, default=TARGET_BOTH)
+    debt_message_target = models.CharField(max_length=10, choices=MESSAGE_TARGET_CHOICES, default=TARGET_BOTH)
     # F-03: the most any one line may be discounted by staff with sales.give_discount
     # (the owner has no limit). The desktop register gets it with each snapshot.
     max_discount_percent = models.DecimalField(
@@ -50,33 +51,3 @@ class PosSettings(models.Model):
 
     class Meta:
         verbose_name = "Kassa sozlamalari"
-
-
-class AbandonedCart(models.Model):
-    """A till cart that was emptied without a sale (F-16).
-
-    The register sends it once with its own key, so a retry after a lost answer
-    records and reports it only once. Product names and prices are copied as the
-    cashier saw them.
-    """
-
-    REASON_CLEARED = "cleared"
-    REASON_EMPTIED = "emptied"
-    REASON_CHOICES = [
-        (REASON_CLEARED, "Savat tozalandi"),
-        (REASON_EMPTIED, "Tovarlar birma-bir olib tashlandi"),
-    ]
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="+")
-    client_key = models.UUIDField()
-    cashier = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
-    reason = models.CharField(max_length=10, choices=REASON_CHOICES)
-    items = models.JSONField(default=list)
-    total_uzs = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
-    alert_target = models.CharField(max_length=10, choices=TARGET_CHOICES, default=TARGET_NONE)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["tenant", "client_key"], name="abandoned_cart_once_per_key")]
-        ordering = ["-created_at"]

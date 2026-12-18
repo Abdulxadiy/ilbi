@@ -39,7 +39,7 @@ from api.v1.sales.views.bonus_views import (
     BonusSettingsView,
     PosBonusView,
 )
-from api.v1.sales.views.pos_views import CartAlertView, PosSettingsView
+from api.v1.sales.views.pos_views import PosSettingsView
 from api.v1.sales.views.promotion_views import (
     PosPromotionListView,
     PosPromotionQuoteView,
@@ -120,7 +120,7 @@ urlpatterns = [
     path("debt-payments/export/", DebtPaymentJournalExportView.as_view(), name="debt-payment-journal-export"),
     # Credit limits live in the cloud only: the desktop forwards this prefix live.
     path("debt-limits/<int:counterparty_id>/", CounterpartyDebtLimitView.as_view(), name="counterparty-debt-limit"),
-    # Till settings and carts emptied without a sale (F-16): cloud only, like the limits.
+    # Till settings (where sale and debt messages go, discount limit): cloud only, like the limits.
     path("pos-settings/", PosSettingsView.as_view(), name="pos-settings"),
     # F-11: the shop's promotions (live only on desktop) and what the till asks about a cart.
     path("promotions/", PromotionListCreateView.as_view(), name="promotion-list-create"),
@@ -136,7 +136,6 @@ urlpatterns = [
     path("bonus/report/export/", BonusReportExportView.as_view(), name="bonus-report-export"),
     path("bonus/customer/<int:pk>/", BonusCustomerView.as_view(), name="bonus-customer"),
     path("bonus/pos/", PosBonusView.as_view(), name="bonus-pos"),
-    path("cart-alerts/", CartAlertView.as_view(), name="cart-alerts"),
     # B2B
     path("b2b/mapping/<str:kind>/", B2BMappingListView.as_view(), name="b2b-mapping"),
     path("b2b/capabilities/", B2BCapabilitiesView.as_view(), name="b2b-capabilities"),

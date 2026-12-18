@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "2.1.15",
+  "version": "2.1.16",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -34,7 +34,7 @@
     "test:stocktake": "node tests/stocktake.browser.mjs",
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
     "test:customers": "node tests/customers.browser.mjs",
-    "test:cart-alert": "node tests/cartAlert.browser.mjs",
+    "test:branch-messages": "node tests/branchMessages.browser.mjs",
     "test:platform-alerts": "node tests/platformAlerts.browser.mjs",
     "test:admin-pages": "node tests/adminPages.browser.mjs",
     "test:daily-summary": "node tests/dailySummary.browser.mjs",

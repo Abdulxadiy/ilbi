@@ -47,7 +47,7 @@ export function installDiscountFixture() {
   const money = cents => (cents / 100).toFixed(2);
   const cents = value => Math.round(Number(value) * 100);
   const settings = () => ({
-    cart_alert_target: 'none', can_manage: role === 'owner', owner_telegram_linked: false, telegram_group_set: false,
+    sale_message_target: 'both', debt_message_target: 'both', can_manage: role === 'owner', owner_telegram_linked: false, telegram_group_set: false,
     max_discount_percent: qa.limit, can_give_discount: role !== 'cashier', discount_limit_percent: role === 'owner' ? null : qa.limit,
     can_sell_in_usd: role === 'owner',
   });
