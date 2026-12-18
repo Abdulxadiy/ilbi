@@ -30,11 +30,12 @@ Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili
 
 ![Kassa savati](../rasmlar/focused/pos_cart.webp)
 
-1. Kategoriyani tanlang yoki skaner, qidiruv bilan tovar qo‘shing.
-2. Qatordagi narx yoki chegirmani o‘zgartirish — «Chegirma berish» ruxsati bilan, do‘kon belgilagan chegaragacha.
-3. Aksiya bo‘lsa, kassa uni o‘zi qo‘llaydi.
-4. **Chek chegirmasi** — butun chekka.
-5. Savat tayyor bo‘lgach **To‘lovga o‘tish**ni bosing.
+1. Tovarni skaner yoki qidiruv bilan qo‘shing.
+2. Yoki kategoriyani tanlab, tovar kartasidagi **+** tugmasini bosing.
+3. Qatordagi narx yoki chegirmani o‘zgartirish — «Chegirma berish» ruxsati bilan, do‘kon belgilagan chegaragacha.
+4. Aksiya bo‘lsa, kassa uni o‘zi qo‘llaydi.
+5. **Chek chegirmasi** — butun chekka.
+6. Savat tayyor bo‘lgach **To‘lovga o‘tish**ni bosing.
 
 ![To‘lov oynasi](../rasmlar/focused/pos_payment.webp)
 
@@ -71,8 +72,9 @@ Ombor vakolati bo‘lsa **Ombor hujjatlari → Yangi kirim**.
 
 1. Ta’minotchini tanlang.
 2. Faktura raqamini yozing.
-3. Tovarni skanerlang yoki nomini yozib qo‘shing; miqdor, tannarx, kerak bo‘lsa partiya va yaroqlilik sanasini kiriting.
-4. Fakturaga solishtirib **Omborga o‘tkazish**ni bosing. Qoralama omborga o‘tmagan bo‘ladi.
+3. Tovarni skanerlang yoki nomini yozib qo‘shing.
+4. Har qatorda miqdor va kirim narxini yozing; kerak bo‘lsa partiya va yaroqlilik sanasini ham.
+5. Fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. Qoralama omborga o‘tmagan bo‘ladi.
 
 ## 6. Inventarizatsiyada sanash
 

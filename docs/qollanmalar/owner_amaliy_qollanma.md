@@ -17,7 +17,8 @@ Yangilangan: **2026-12-18** (ILBI v2.1.14). Rasmlar hozirgi interfeysdan, sun’
 
 ![Qidiruv natijalari](../rasmlar/focused/search.webp)
 
-1. Masalan **chegirma**, **kurs**, **telegram**, **z-hisobot**, **kirim** deb yozing va natijani bosing: sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi. Kirill yozuvi va o‘/o, x/h farqi xalaqit bermaydi. Har bir xodim faqat o‘z ruxsati ochadigan joylarni ko‘radi.
+1. So‘z yozing: masalan **chegirma**, **kurs**, **telegram**, **z-hisobot**, **kirim**.
+2. Natijani bosing: sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi. Kirill yozuvi va o‘/o, x/h farqi xalaqit bermaydi. Har bir xodim faqat o‘z ruxsati ochadigan joylarni ko‘radi.
 
 Yangi do‘konda savdo boshlash uchun: **Mening do‘konlarim** → sotuvchi profilini yuboring (YTT yoki MChJ, STIR) → platforma administratori tasdiqlaydi → profilni do‘konga biriktiring → kassada smenani oching.
 
@@ -94,8 +95,9 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 
 1. Ta’minotchini tanlang: uning oldidagi qarzingiz shu kirim bilan ortadi.
 2. Faktura raqami va sanasini yozing.
-3. Tovarni skanerlang yoki nomini yozib qo‘shing. Miqdor, tannarx va kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini kiriting. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
-4. Qatorlar va jami summani fakturaga solishtirib **Omborga o‘tkazish**ni bosing. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
+3. Tovarni skanerlang yoki nomini yozib qo‘shing.
+4. Har qatorda miqdor va kirim narxini (tannarx) yozing; kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini ham. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
+5. Qatorlar va jami summani fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
 
 ## 6. Ombor: qoldiqlar, kam qolganlar va partiyalar
 
@@ -132,9 +134,10 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 
 ![Tovar jo‘natish](../rasmlar/focused/transfer_send.webp)
 
-1. Qaysi filialga jo‘natishni tanlang (bitta bo‘lsa, o‘zi tanlanadi). Tovarlarni nomi yoki shtrix-kodi bilan qidirib qo‘shing, miqdorini yozing.
-2. Kerak bo‘lsa izoh yozing (masalan, kim olib boradi).
-3. **Jo‘natish**ni bosing. Tovar sizning omboringizdan darhol chiqadi va filial qabul qilguncha «Yo‘lda» turadi. Filialga xabar boradi.
+1. Qaysi filialga jo‘natishni tanlang (bitta bo‘lsa, o‘zi tanlanadi).
+2. Tovarlarni nomi yoki shtrix-kodi bilan qidirib qo‘shing (faqat omborda bori chiqadi) va miqdorini yozing.
+3. Kerak bo‘lsa izoh yozing (masalan, kim olib boradi).
+4. **Jo‘natish**ni bosing. Tovar sizning omboringizdan darhol chiqadi va filial qabul qilguncha «Yo‘lda» turadi. Filialga xabar boradi.
 
 ![O‘tkazmalar ro‘yxati](../rasmlar/focused/transfer_list.webp)
 
@@ -177,11 +180,12 @@ Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktiri
 
 ![Kassa savati](../rasmlar/focused/pos_cart.webp)
 
-1. Kategoriyani tanlang yoki skaner, qidiruv bilan tovar qo‘shing. Tarozi kodi skanerlansa, og‘irlik o‘zi yoziladi.
-2. Qator chegirmasi — tovar narxini yoki foiz chegirmani o‘zgartirish. Xodim do‘kon belgilagan chegaragacha chegirma beradi.
-3. Aksiya qoidasi bo‘lsa, kassa uni o‘zi qo‘llaydi va qatorda ko‘rsatadi.
-4. **Chek chegirmasi** — butun chekka foiz yoki summa.
-5. **To‘lovga o‘tish**ni bosing.
+1. Tovarni skaner yoki qidiruv bilan qo‘shing. Tarozi kodi skanerlansa, og‘irlik o‘zi yoziladi.
+2. Yoki kategoriyani tanlab, tovar kartasidagi **+** tugmasini bosing.
+3. Qator chegirmasi — tovar narxini yoki foiz chegirmani o‘zgartirish. Xodim do‘kon belgilagan chegaragacha chegirma beradi.
+4. Aksiya qoidasi bo‘lsa, kassa uni o‘zi qo‘llaydi va qatorda ko‘rsatadi.
+5. **Chek chegirmasi** — butun chekka foiz yoki summa.
+6. **To‘lovga o‘tish**ni bosing.
 
 ![To‘lov oynasi](../rasmlar/focused/pos_payment.webp)
 

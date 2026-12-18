@@ -997,9 +997,11 @@ export default function POS() {
               </div>
             </div>
           )}
-          {/* Top Controls: Search Bar & Action Buttons */}
-          <div style={{ display: 'flex', gap: isMobile ? 8 : 12, alignItems: 'center', flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-            <div style={{ flex: isMobile ? '1 1 100%' : 1, position: 'relative' }}>
+          {/* Top Controls: Search Bar & Action Buttons. The search keeps room for the
+              scanner text: when the buttons do not fit beside it (narrow window, open
+              sidebar), they move to their own line instead of squeezing the search. */}
+          <div style={{ display: 'flex', gap: isMobile ? 8 : 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ flex: isMobile ? '1 1 100%' : '1 1 340px', minWidth: 0, position: 'relative' }}>
               <Search
                 size={18}
                 color="var(--text-muted)"
@@ -1026,7 +1028,7 @@ export default function POS() {
               />
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', width: isMobile ? '100%' : 'auto', flex: isMobile ? '1 1 100%' : 'none' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto', flex: isMobile ? '1 1 100%' : '0 1 auto' }}>
               {/* Camera Barcode Scanner Button */}
               <button
                 type="button"

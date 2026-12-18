@@ -8,9 +8,9 @@ Do‘kon ochish yoki imkoniyatlar haqida so‘rash uchun akkaunt shart emas. Log
 
 ## Operatorga murojaat
 
-![Mehmon murojaati — mavzu va yuborish](../rasmlar/focused/support_guest.webp)
-
 **Yangi murojaat**ni bosing va tilni tanlang: o‘zbek, rus yoki ingliz.
+
+![Mehmon murojaati — mavzu va yuborish](../rasmlar/focused/support_guest.webp)
 
 1. Ismingizni yozing.
 2. Mavzuni tanlang yoki yozing.
