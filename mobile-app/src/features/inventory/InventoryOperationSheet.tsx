@@ -19,6 +19,7 @@ import { InventoryBatchPicker } from './InventoryBatchPicker';
 import { parseReceivePlan, parseTransferOptions, plainQuantity, receiveItems, receiveProblems, sendProblems } from './transfers';
 import { TransferReceiveForm, TransferSendForm } from './TransferForms';
 import { failureDetails } from '../../api/errors';
+import { showQuantity } from '../../domain/quantity';
 
 export const inventoryLabels: Record<InventoryAction, string> = {
   intake: 'Tovar kirimi', 'batch-intake': 'Tezkor ko‘p qatorli kirim', adjust: 'Qoldiqni tuzatish',
@@ -194,7 +195,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
         </>}
         {kind === 'return' && body.items.map((row: any, index: number) => <View key={row.original_item_id} style={{ gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.border }}>
           <Text style={{ color: colors.text, fontWeight: '600' }}>{row.name}</Text>
-          <Notice>Qabul: {row.quantity_received} · qaytarilgan: {row.quantity_returned} · yo‘lda: {row.quantity_return_in_transit}</Notice>
+          <Notice>Qabul: {showQuantity(row.quantity_received)} · qaytarilgan: {showQuantity(row.quantity_returned)} · yo‘lda: {showQuantity(row.quantity_return_in_transit)}</Notice>
           <Input label={`Qator ${index + 1}: qaytarish miqdori (0 = qaytarmaslik)`} value={row.quantity} editable={!locked} keyboardType="decimal-pad" error={form.errors[`items.${index}.quantity`]} onChangeText={value => editRow(index, { quantity: value }, 'quantity')} />
         </View>)}
         {kind === 'return' && field('Qaytarish sababi', 'note')}

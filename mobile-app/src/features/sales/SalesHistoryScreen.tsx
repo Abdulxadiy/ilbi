@@ -18,7 +18,7 @@ import { useFormErrors } from '../../hooks/useFormErrors';
 import { getServerScope } from '../../api/environment';
 import { formatAmount } from '../reports/model';
 import { SaleVoidSheet, type VoidTarget } from './SaleVoidSheet';
-import { quantityMilli } from '../../domain/quantity';
+import { quantityMilli, showQuantity } from '../../domain/quantity';
 import { parseSavedSale, saleStatuses, type SavedSale } from './model';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { rangeLabel, rangeParams, type DayRange, type RangeChoice } from '../../domain/dateRange';
@@ -122,8 +122,8 @@ function SaleDetails({ sale, canVoid, voidSupported, onRetryCapability, onVoid }
     {canVoid && eligible && voidSupported ? <Button title="Savdoni to‘liq qaytarish" variant="danger" onPress={() => onVoid({ sale })} /> : null}
     {sale.items.map(line => <View key={line.id} style={{ padding: 16, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, gap: 8 }}>
       <Text style={{ color: colors.text, fontWeight: '600' }}>{line.product_name}</Text>
-      <Notice>{line.product_variant_name || ''} · {line.quantity} {line.unit} × {formatAmount(line.unit_price)} {sale.currency}</Notice>
-      <Notice>Qaytarilgan: {line.voided_quantity} {line.unit}</Notice>
+      <Notice>{line.product_variant_name || ''} · {showQuantity(line.quantity)} {line.unit} × {formatAmount(line.unit_price)} {sale.currency}</Notice>
+      <Notice>Qaytarilgan: {showQuantity(line.voided_quantity)} {line.unit}</Notice>
       {canVoid && eligible && voidSupported && quantityMilli(line.quantity) > quantityMilli(line.voided_quantity, true) ? <Button title={line.product_name + ': qisman qaytarish'} variant="secondary" size="sm" onPress={() => onVoid({ sale, line })} /> : null}
     </View>)}
   </>;

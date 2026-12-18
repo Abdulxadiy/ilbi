@@ -19,6 +19,8 @@ import { useAuth } from '../auth/AuthContext';
 import { usePermissions } from '../auth/usePermissions';
 import { CatalogProduct, parseProduct, productPhotos, VariantDraft, variantDraft, variantPayload } from './editorModel';
 import { CatalogVariant } from './model';
+import { showQuantity } from '../../domain/quantity';
+import { formatAmount } from '../reports/model';
 import { failureDetails } from '../../api/errors';
 
 function VariantFields({ value, onChange, disabled = false, errors = {}, clearField }: { value: VariantDraft; onChange: (value: VariantDraft) => void; disabled?: boolean; errors?: FieldErrors; clearField?: (key: string) => void }) {
@@ -213,10 +215,10 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
                   )}
                 </View>
                 <Text style={[prodStyles.variantMeta, { color: colors.textSecondary }]}>
-                  {variant.unit} · Qoldiq: {variant.stock_quantity} · {variant.price_recommended} {variant.currency}
+                  {variant.unit} · Qoldiq: {showQuantity(variant.stock_quantity)} · {formatAmount(variant.price_recommended)} {variant.currency}
                 </Text>
                 <Text style={[prodStyles.variantSubMeta, { color: colors.textMuted }]}>
-                  Ulgurji: {variant.price_partner} · Minimal tavsiya: {variant.price_min}
+                  Ulgurji: {formatAmount(variant.price_partner)} · Minimal tavsiya: {formatAmount(variant.price_min)}
                 </Text>
               </View>
             </View>
