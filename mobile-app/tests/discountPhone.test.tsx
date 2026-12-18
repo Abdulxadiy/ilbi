@@ -267,7 +267,7 @@ describe('reports, staff and settings (F-03)', () => {
       .toMatchObject({ canDiscount: true, limit: '12.50', promotionsRunning: 2 });
     expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: null }))
       .toMatchObject({ canDiscount: true, limit: null, promotionsRunning: 0 });
-    expect(parseDiscountPolicy({ cart_alert_target: 'none' })).toBeNull();
+    expect(parseDiscountPolicy({ sale_message_target: 'both' })).toBeNull();
     expect(parseDiscountPolicy({ can_give_discount: true, discount_limit_percent: '1000' })).toBeNull();
     expect(parseDiscountLimitSettings({ max_discount_percent: '10.00', can_manage: false })).toEqual({ max_discount_percent: '10.00', can_manage: false });
     expect(() => parseDiscountLimitSettings({ max_discount_percent: '101.00', can_manage: true })).toThrow('chegirma chegarasini');
@@ -277,7 +277,7 @@ describe('reports, staff and settings (F-03)', () => {
     let limit = '10.00';
     jest.mocked(request).mockImplementation(async (_path: string, options?: { method?: string; body?: { max_discount_percent: string } }) => {
       if (options?.method === 'PATCH') limit = options.body!.max_discount_percent;
-      return { cart_alert_target: 'none', can_manage: true, owner_telegram_linked: false, telegram_group_set: false, max_discount_percent: limit, can_give_discount: true, discount_limit_percent: null };
+      return { sale_message_target: 'both', debt_message_target: 'both', can_manage: true, owner_telegram_linked: false, telegram_group_set: false, max_discount_percent: limit, can_give_discount: true, discount_limit_percent: null };
     });
     const screen = await render(<ThemeProvider><DiscountLimitSection /></ThemeProvider>);
     const input = await screen.findByLabelText('Eng katta chegirma (foiz)');

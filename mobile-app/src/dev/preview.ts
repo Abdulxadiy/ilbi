@@ -2,7 +2,7 @@ import { createPreviewCore } from './previewCore';
 import { planCart, type DiscountRequest } from '../features/cart/discounts';
 import { createPreviewB2B } from './previewB2B';
 import { createPreviewCashbox } from './previewCashbox';
-import { createPreviewCartAlerts } from './previewCartAlerts';
+import { createPreviewPosSettings } from './previewPosSettings';
 import { createPreviewDailySummary } from './previewDailySummary';
 import { createPreviewPeriodReport } from './previewPeriodReport';
 import { createPreviewStocktake } from './previewStocktake';
@@ -84,7 +84,7 @@ const coreRequest = createPreviewCore({ user: previewUser, customers, sales, pro
 const b2bRequest = createPreviewB2B(previewUser.id, previewUser.tenants[0].id);
 const cashboxRequest = createPreviewCashbox(previewUser.id, previewUser.tenants[0].id);
 const stocktakeRequest = createPreviewStocktake(products, previewUser.id);
-const cartAlertRequest = createPreviewCartAlerts();
+const posSettingsRequest = createPreviewPosSettings();
 const dailySummaryRequest = createPreviewDailySummary();
 const periodReportRequest = createPreviewPeriodReport();
 const currencyRequest = createPreviewCurrency(categories, products, sales);
@@ -96,8 +96,8 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   const body = typeof options.body === 'string' ? JSON.parse(options.body) : options.body || {};
   const stocktakeResult = stocktakeRequest(url, method, body);
   if (stocktakeResult.handled) return stocktakeResult.data;
-  const cartAlertResult = cartAlertRequest(url, method, body);
-  if (cartAlertResult.handled) return cartAlertResult.data;
+  const posSettingsResult = posSettingsRequest(url, method, body);
+  if (posSettingsResult.handled) return posSettingsResult.data;
   const dailySummaryResult = dailySummaryRequest(url, method);
   if (dailySummaryResult.handled) return dailySummaryResult.data;
   const periodReportResult = periodReportRequest(url, method);

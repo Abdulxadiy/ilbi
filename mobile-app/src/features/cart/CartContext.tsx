@@ -6,8 +6,6 @@ import { isDesignPreview } from '../../dev/preview';
 import { useAuth } from '../auth/AuthContext';
 import { cartDraftKey, newDraft, readCartDraft, emptyPayment, type PaymentDraft } from './drafts';
 import { failureDetails } from '../../api/errors';
-import * as Crypto from 'expo-crypto';
-import { cartAlertItems, parseWatch, queueCartAlert, sendCartAlerts, watchCart, type CartAlertItem, type CartAlertReason, type WatchLine } from './cartAlert';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
 import { mixedCurrencyProblem } from './currency';
 
@@ -116,8 +114,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { user, activeTenant } = useAuth();
   const userId = user?.id, tenantId = activeTenant?.id;
   const scope = userId && tenantId ? cartDraftKey(userId, tenantId) : null;
-  // `watch` is what the cart has held since it was last empty (F-16), kept with the draft.
-  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; watch: WatchLine[]; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, watch: [], discount: null });
+  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, discount: null });
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [restoreVersion, retryRestore] = useState(0);
@@ -137,13 +134,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setState({ scope, ready: true, id: identity.id, partner: identity.partner || false, payment: identity.payment,
           items: draft?.items ?? (isDesignPreview ? CANONICAL_CART_ITEMS.map(i => ({ ...i })) : []),
           customer: draft?.customer ?? (isDesignPreview ? { ...CANONICAL_CUSTOMER } : null),
-          watch: parseWatch(draft?.watch),
           discount: parseDiscountRequest(draft?.discount),
         });
         setPersistenceError(null);
       } catch (error) {
         if (active) {
-          setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, watch: [], discount: null });
+          setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, discount: null });
           setPersistenceError(failureDetails(error).message || 'Savat qoralamasi yuklanmadi. Qayta urinib ko‘ring.');
         }
       }
@@ -154,7 +150,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!scope || !userId || !tenantId || state.scope !== scope || !state.ready) return;
     if (skipInitialWrite.current) { skipInitialWrite.current = false; return; }
-    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner, watch: state.watch, discount: state.discount }));
+    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner, discount: state.discount }));
     const pending = writes.current.catch(() => {}).then(async () => {
       setSaving(true);
       try {
@@ -170,23 +166,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [scope, state, userId, tenantId]);
 
   const ready = state.scope === scope && state.ready;
-  // Reports wait on the phone until the server has them; once a shop's cart is restored, try again.
-  useEffect(() => { if (ready && userId && tenantId) void sendCartAlerts(userId, tenantId).catch(() => {}); }, [ready, userId, tenantId]);
-  const current = ready ? state : { items: [], customer: null, watch: [] as WatchLine[], discount: null };
+  const current = ready ? state : { items: [], customer: null, discount: null };
   const items = current.items, customer = current.customer;
-  // Each change also remembers what the cart held, unless it starts the cart afresh.
-  const mutate = (update: (previous: typeof state) => typeof state, watched = true) => {
+  const mutate = (update: (previous: typeof state) => typeof state) => {
     if (!ready) throw Error('Savat yuklanishini kuting yoki qoralamani qayta tiklang.');
-    setState(previous => {
-      if (previous.scope !== scope || !previous.ready) return previous;
-      const next = update(previous);
-      return watched ? { ...next, watch: watchCart(watchCart(previous.watch, previous.items), next.items) } : next;
-    });
-  };
-  const report = (reason: CartAlertReason, lines: CartAlertItem[]) => {
-    if (!userId || !tenantId || !lines.length) return;
-    void queueCartAlert(userId, tenantId, { client_key: Crypto.randomUUID(), reason, items: lines })
-      .then(() => sendCartAlerts(userId, tenantId)).catch(() => {});
+    setState(previous => (previous.scope !== scope || !previous.ready ? previous : update(previous)));
   };
   const retryPersistence = () => {
     if (!ready) retryRestore(value => value + 1);
@@ -196,10 +180,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const removeItem = (variantId: number) => {
     if (ready && items.length > 0 && items.every(i => i.variantId === variantId)) {
-      // The last line goes: the cart is empty without a sale.
-      const lines = cartAlertItems(current.watch, items);
-      mutate(previous => ({ ...previous, items: [], watch: [], discount: null }), false);
-      report('emptied', lines);
+      // The last line goes: an empty cart keeps no receipt discount.
+      mutate(previous => ({ ...previous, items: [], discount: null }));
       return;
     }
     mutate(previous => ({ ...previous, items: previous.items.filter(i => i.variantId !== variantId) }));
@@ -224,15 +206,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) return;
     mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, unitPrice } : i) }));
   };
-  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, partner: false, payment: fresh.payment, items: [], customer: null, watch: [], discount: null }), false); };
-  // Discounts are not cart changes for F-16: the watch keeps what the cart held.
-  const setItemDiscount = (variantId: number, discount: DiscountRequest | null) => mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, discount } : i) }), false);
-  const setReceiptDiscount = (discount: DiscountRequest | null) => mutate(previous => ({ ...previous, discount: previous.items.length ? discount : null }), false);
-  const discardCart = () => {
-    const lines = ready ? cartAlertItems(current.watch, items) : [];
-    clearCart();
-    report('cleared', lines);
-  };
+  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, partner: false, payment: fresh.payment, items: [], customer: null, discount: null })); };
+  const setItemDiscount = (variantId: number, discount: DiscountRequest | null) => mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, discount } : i) }));
+  const setReceiptDiscount = (discount: DiscountRequest | null) => mutate(previous => ({ ...previous, discount: previous.items.length ? discount : null }));
+  // The cashier empties the cart without a sale; nothing is reported anywhere.
+  const discardCart = () => { clearCart(); };
   const setPayment = (patch: Partial<PaymentDraft>) => mutate(previous => ({ ...previous, payment: { ...previous.payment, ...patch } }));
   const setCustomer = (value: SelectedCustomer | null) => mutate(previous => ({ ...previous, customer: value, payment: { ...previous.payment, dueDate: previous.customer?.id === value?.id ? previous.payment.dueDate : value?.debtDueDate || '' } }));
   const loadCanonicalFixture = () => {

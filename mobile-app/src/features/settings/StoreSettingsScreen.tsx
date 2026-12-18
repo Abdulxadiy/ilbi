@@ -18,7 +18,7 @@ import { parseTaxSettings, taxLine } from '../../domain/tax';
 import { saveStoreSection, sendStoreAction, storeActions, type StoreAction } from './storeCommands';
 import { convertStoreCurrency, parseStoreSettings, sectionSupported, settingsDraft, storeFields, storeSections, type StoreDraft, type StoreSection, type StoreSettings } from './storeModel';
 import { failureDetails } from '../../api/errors';
-import { CartAlertSection } from './CartAlertSection';
+import { MessageTargetSection } from './MessageTargetSection';
 import { DiscountLimitSection } from './DiscountLimitSection';
 
 export function StoreSettingsScreen() {
@@ -115,7 +115,7 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
       {draft.auto_usd_rate && !snapshot.rates.USD ? <Notice error>CBU dollar kursi serverda hali yo‘q. Avtomatik rejim saqlanmaydi.</Notice> : null}
     </>}
     {section === 'schedule' && <Notice>Hisobot vaqti: Toshkent (UTC+5). Haftada 1=Dushanba, 7=Yakshanba; oy sanasi 1–31. Hisobotlar serverdagi reja asosida yuboriladi.</Notice>}
-    {section === 'telegram' && <Notice>Guruh IDsi: −100… yoki @kanal_nomi. Saqlash xabar yubormaydi. Telefonning push ruxsati Bildirishnomalar bo‘limida alohida yoqiladi.</Notice>}
+    {section === 'telegram' && <Notice>Bu «{snapshot.name}» do‘konining o‘z guruhi: har bir filialning o‘z guruhi bo‘lishi mumkin. Guruh IDsi: −100… yoki @kanal_nomi. Saqlash xabar yubormaydi. Telefonning push ruxsati Bildirishnomalar bo‘limida alohida yoqiladi.</Notice>}
     {storeSections[section].fields.map(field => {
       if (field === 'low_stock_weekday' && draft.low_stock_frequency !== 'weekly' || field === 'low_stock_day_of_month' && draft.low_stock_frequency !== 'monthly') return null;
       const definition = storeFields[field], disabled = busy || readOnly || field === 'usd_rate' && draft.auto_usd_rate === true;
@@ -125,7 +125,7 @@ function StoreEditor({ initial, onReload }: { initial: StoreSettings; onReload: 
     })}
     {error ? <Notice error>{error}</Notice> : null}{message ? <Notice>{message}</Notice> : null}
     <Button title="Bo‘limni saqlash" loading={busy} disabled={readOnly} onPress={save} />
-    {section === 'telegram' && <CartAlertSection />}
+    {section === 'telegram' && <MessageTargetSection revision={snapshot.revision || undefined} />}
     {section === 'receipt' && <DiscountLimitSection />}
     {['identity', 'receipt', 'tax'].includes(section) && <View accessibilityLabel="Yangi chek ko‘rinishining namunasi" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, alignSelf: 'center', width: '100%', maxWidth: draft.receipt_paper_width === '80mm' ? 380 : 300, gap: 8 }}>
       <Text style={{ color: colors.text, fontWeight: '700', textAlign: 'center' }}>Chek namunasi</Text>
