@@ -185,6 +185,18 @@ export const SEARCH_PLACES = [
   { id: 'employees-permissions', kind: 'card', title: 'Xodim ruxsatlari', where: ['Xodimlar'],
     to: '/employees', anchor: 'employees-list', keywords: 'ruxsat vakolat huquq rol bloklash ishdan boshatish' },
 
+  { id: 'payroll-sheet', kind: 'tab', role: 'shop', title: 'Oylik varaqasi', where: ['Xodimlar oyligi'],
+    to: '/payroll', perm: 'payroll.view_payroll', boost: 1,
+    keywords: 'oylik maosh ish haqi zarplata vedomost varaqa avans berish oyni yopish' },
+  { id: 'payroll-terms', kind: 'tab', role: 'shop', title: 'Oylik shartlari', where: ['Xodimlar oyligi'],
+    to: '/payroll', params: { tab: 'terms' }, perm: 'payroll.view_payroll',
+    keywords: 'oylik sharti belgilangan oylik kunbay foiz stavka savdodan foiz' },
+  { id: 'payroll-journal', kind: 'tab', role: 'shop', title: 'Oylik yozuvlari jurnali', where: ['Xodimlar oyligi'],
+    to: '/payroll', params: { tab: 'journal' }, perm: 'payroll.view_payroll',
+    keywords: 'avans bonus jarima tolov jurnal excel' },
+  { id: 'my-pay', kind: 'card', role: 'shop', title: 'Mening oyligim', where: ['Mening oyligim'],
+    to: '/my-pay', keywords: 'oylik maosh ish haqi avans mening' },
+
   // ── Shop settings (the owner, the deputy, a clerk with the settings permission; the admin
   //    for a shop they pick) ─────────────────────────────────────────────────────────────────
   { id: 'services-rate', kind: 'setting', title: 'Valyuta kursi (1 USD)', where: [SERVICES, 'Valyuta va kurs'],

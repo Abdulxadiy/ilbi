@@ -27,6 +27,8 @@ import {
   PackageOpen,
   Archive,
   ArrowRightLeft,
+  Wallet,
+  HandCoins,
 } from 'lucide-react';
 
 
@@ -91,6 +93,8 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   // Sending goods to another shop of the same owner ("Filialga o‘tkazish") needs the transfer
   // permission. An owner with one shop has nowhere to send, so the row comes with the second
   // shop, as in the phone app; staff see it by the permission alone.
+  // Staff pay is private: the owner, the deputy and whoever holds "Xodimlar oyligini ko‘rish".
+  const canSeePayroll = isOwner || userPerms.includes('*') || userPerms.includes('payroll.view_payroll');
   const canTransfer =
     (isOwner || userPerms.includes('*') || userPerms.includes('inventory.transfer_stock')) &&
     (user?.role !== 'owner' || (user?.tenants?.length || 0) > 1);
@@ -234,6 +238,9 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
           },
         ]
       : []),
+    ...(!isAdmin && canSeePayroll
+      ? [{ to: '/payroll', group: 'manage', label: 'Xodimlar oyligi', icon: Wallet, keywords: 'oylik maosh ish haqi zarplata avans bonus jarima kunbay foiz' }]
+      : []),
     ...(isAdmin || isOwner || userPerms.includes('tenants.manage_settings')
       ? [{ to: '/services', group: 'manage', label: 'Xizmatlar va sozlamalar', icon: Sliders, keywords: 'valyuta kurs telegram chek' }] : []),
     {
@@ -252,6 +259,9 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
       label: 'Yuklab olish',
       icon: Download,
     },
+    ...(!isAdmin && !isOwner && user?.role === 'staff'
+      ? [{ to: '/my-pay', group: 'help', label: 'Mening oyligim', icon: HandCoins, keywords: 'oylik maosh ish haqi avans' }]
+      : []),
     {
       to: '/profile', group: 'help',
       label: 'Mening profilim',

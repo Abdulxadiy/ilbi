@@ -147,6 +147,8 @@ export const ROLE_PRESETS = [
     color: 'var(--accent-cyan)',
     description: 'Moliyaviy hisobotlar, kassa nazorati, qarzlar, analitika va tovar tannarxi',
     permissions: [
+      'view_payroll',
+      'manage_payroll',
       'manage_shift',
       'view_cashbox',
       'record_income',
@@ -189,6 +191,8 @@ export const ROLE_PRESETS = [
     color: 'var(--accent-amber)',
     description: 'Do‘kondagi barcha bo‘limlar va operatsiyalar. Xodim yollash va ruxsat berish faqat ega va o‘rinbosarda qoladi',
     permissions: [
+      'view_payroll',
+      'manage_payroll',
       'manage_shift',
       'view_cashbox',
       'record_income',

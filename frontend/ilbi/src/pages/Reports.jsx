@@ -229,8 +229,8 @@ export default function Reports() {
             <SummaryCard title="Savdo" value={totals.sales} currency={report.currency}
               note={`${formatNumber(totals.receipts, 0)} ta chek · qaytarildi ${formatMoney(totals.returned, report.currency)}`} />
             <SummaryCard title="Yalpi foyda" value={totals.gross_profit} currency={report.currency} note="Savdo − sotilgan tovar tannarxi" />
-            <SummaryCard title="Xarajat va hisobdan chiqarish" value={Number(totals.expenses) + Number(totals.write_offs)} currency={report.currency}
-              note={`Xarajat ${formatMoney(totals.expenses, report.currency)} · chiqarildi ${formatMoney(totals.write_offs, report.currency)}`} />
+            <SummaryCard title="Xarajat, ish haqi va hisobdan chiqarish" value={Number(totals.expenses) + Number(totals.salaries || 0) + Number(totals.write_offs)} currency={report.currency}
+              note={`Xarajat ${formatMoney(totals.expenses, report.currency)} · ish haqi ${formatMoney(totals.salaries || 0, report.currency)} · chiqarildi ${formatMoney(totals.write_offs, report.currency)}`} />
             <SummaryCard title="Sof foyda" value={totals.net_profit} currency={report.currency} tone="var(--success, #047857)"
               note={`${dayDate(report.date_from)} – ${dayDate(report.date_to)}`} />
           </div>

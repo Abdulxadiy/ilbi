@@ -33,14 +33,14 @@ test('menejer preset includes management permissions', () => {
   assert.ok(menejer.permissions.includes('manage_counterparty'));
 });
 
-// Every permission a shop can give (36). Hiring and granting stay with the owner and the deputy.
+// Every permission a shop can give (38, with the two staff-pay rights). Hiring and granting stay with the owner and the deputy.
 const ALL_ASSIGNABLE = new Set(ROLE_PRESETS.flatMap((preset) => preset.permissions));
 
 test('administrator preset holds every assignable permission', () => {
   const admin = ROLE_PRESETS.find((p) => p.key === 'administrator');
   assert.equal(admin.label, 'Administrator');
-  assert.equal(admin.permissions.length, 36);
-  assert.equal(new Set(admin.permissions).size, 36);
+  assert.equal(admin.permissions.length, 38);
+  assert.equal(new Set(admin.permissions).size, 38);
   for (const code of ALL_ASSIGNABLE) assert.ok(admin.permissions.includes(code), code);
   for (const code of ['count_stock', 'manage_stock_norms', 'give_discount', 'manage_promotions', 'use_bonus', 'manage_bonus', 'pay_supplier', 'manage_settings']) {
     assert.ok(admin.permissions.includes(code), code);

@@ -981,6 +981,24 @@ export const suppliersApi = {
   correct: (id, data) => request(`/inventory/supplier-directory/${id}/corrections/`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
+// Xodimlar oyligi: pay terms, the month's sheet, bonuses and fines, advances and pay. Cloud only;
+// the desktop forwards it live. Writes carry a one-time request_key so a retry is never paid twice.
+export const payrollApi = {
+  sheet: (params = {}, options = {}) => request(`/payroll/sheet/?${queryString(params)}`, options),
+  closeMonth: month => request(`/payroll/months/${month}/close/`, { method: 'POST', body: JSON.stringify({}) }),
+  reopenMonth: (month, reason) => request(`/payroll/months/${month}/reopen/`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  employees: (options = {}) => request('/payroll/employees/', options),
+  employee: (id, options = {}) => request(`/payroll/employees/${id}/`, options),
+  setTerm: (id, data) => request(`/payroll/employees/${id}/terms/`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteTerm: termId => request(`/payroll/terms/${termId}/`, { method: 'DELETE' }),
+  setDays: (id, data) => request(`/payroll/employees/${id}/days/`, { method: 'POST', body: JSON.stringify(data) }),
+  adjust: (id, data) => request(`/payroll/employees/${id}/adjustments/`, { method: 'POST', body: JSON.stringify(data) }),
+  pay: (id, data) => request(`/payroll/employees/${id}/payments/`, { method: 'POST', body: JSON.stringify(data) }),
+  correct: (id, data) => request(`/payroll/employees/${id}/corrections/`, { method: 'POST', body: JSON.stringify(data) }),
+  entries: (params = {}, options = {}) => request(`/payroll/entries/?${queryString(params)}`, options),
+  mine: (params = {}, options = {}) => request(`/payroll/me/?${queryString(params)}`, options),
+};
+
 export const salesApi = {
   getSales: (pageOrParams = 1, search = '', options = {}) => {
     const params = typeof pageOrParams === 'object' ? pageOrParams : { page: pageOrParams, search };
