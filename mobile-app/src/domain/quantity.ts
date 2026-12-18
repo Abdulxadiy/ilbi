@@ -7,4 +7,10 @@ export function quantityMilli(value: string | number, allowZero = false): bigint
   return units;
 }
 export const parseQuantity = (value: string | number) => Number(quantityMilli(value)) / 1000;
+// A quantity from the server for reading: "39.000" → "39", "1250.500" → "1 250,5".
+// Never throws, unlike formatQuantity: an odd value is shown as it came.
+export const showQuantity = (value: unknown) => {
+  const number = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN;
+  return Number.isFinite(number) ? number.toLocaleString('ru-RU', { maximumFractionDigits: 3 }) : String(value ?? '');
+};
 export const formatQuantity = (value: string | number) => (Number(quantityMilli(value, true)) / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 3 });

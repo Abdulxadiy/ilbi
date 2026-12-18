@@ -22,6 +22,7 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 
 import { parseVariant, scaleQuantityOf, variantToCart, type CatalogVariant } from './model';
+import { showQuantity } from '../../domain/quantity';
 import { failureDetails } from '../../api/errors';
 import { CurrencySheet } from './CurrencySheet';
 import { currencyName } from './CurrencyConversionPanel';
@@ -245,7 +246,7 @@ export const CatalogScreen: React.FC = () => {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': batafsil'} onPress={() => navigation.navigate('Product', { id: String(item.product) })} style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>{item.product_name}</Text>
               <Text style={[styles.productSubtext, { color: colors.textSecondary }]}>
-                {item.unit} • Qoldiq: {item.stock_quantity}
+                {item.unit} • Qoldiq: {showQuantity(item.stock_quantity)}
               </Text>
               <Text style={[styles.priceTag, { color: colors.text }]}>
                 {Number(item.price_recommended).toLocaleString('ru-RU')} {item.currency === 'UZS' ? 'so‘m' : item.currency}
