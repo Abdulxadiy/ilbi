@@ -244,7 +244,8 @@ def test_the_screen_gets_plain_strings_and_the_notes(tenant, owner):
         "date": today.isoformat(), "receipts": 1, "intake": "0.00", "supplier_returns": "0.00", "supplier_paid": "0.00",
         "sales": "4500.50", "returned": "0.00", "cash": "4500.50", "card": "0.00", "debt": "0.00", "bonus": "0.00",
         "debt_collected": "0.00",
-        "discount": "0.00", "promotion": "0.00", "gross_profit": "3000.50", "expenses": "0.00", "write_offs": "0.00",
+        "discount": "0.00", "promotion": "0.00", "gross_profit": "3000.50", "expenses": "0.00", "salaries": "0.00",
+        "write_offs": "0.00",
         "net_profit": "3000.50",
     }]
     assert body["totals"]["sales"] == "4500.50" and "date" not in body["totals"]

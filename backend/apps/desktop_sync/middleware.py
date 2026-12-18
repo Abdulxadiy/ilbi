@@ -50,6 +50,8 @@ LIVE_ONLY_PREFIXES = (
     "sales/bonus/",
     # Eski savdolar: receipts imported from the previous till program live on the server only.
     "sales/legacy-sales/",
+    # Staff pay lives on the server only; a cash payout's till expense reaches the register by sync.
+    "payroll/",
     "internal/",
 )
 

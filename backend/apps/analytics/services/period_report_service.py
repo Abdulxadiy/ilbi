@@ -244,9 +244,14 @@ class PeriodReportService:
             {"key": "profit", "title": "Foyda", "rows": [
                 row("gross_profit", "Yalpi foyda", totals["gross_profit"], "Savdo (QQSsiz) − sotilgan tovar tannarxi."),
                 row("margin", "Marja", _share(totals["gross_profit"], sales), "Yalpi foyda ÷ Savdo.", kind="percent"),
-                row("expenses", "Xarajat", totals["expenses"], "Kassa chiqimlari, ta’minotchiga to‘lovlarsiz."),
+                row("expenses", "Xarajat", totals["expenses"], "Kassa chiqimlari, ta’minotchiga to‘lov va ish haqisiz."),
+                *([row("salaries", "Ish haqi to‘landi", totals["salaries"],
+                       "Xodimlarga berilgan avans va oylik: kassadan, karta yoki bank orqali.")]
+                  if totals["salaries"] else []),
                 row("write_offs", "Hisobdan chiqarildi", totals["write_offs"], "Buzilgan, muddati o‘tgan tovarlar tannarxi."),
-                row("net_profit", "Sof foyda", totals["net_profit"], "Yalpi foyda − Xarajat − Hisobdan chiqarildi."),
+                row("net_profit", "Sof foyda", totals["net_profit"],
+                    "Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi." if totals["salaries"]
+                    else "Yalpi foyda − Xarajat − Hisobdan chiqarildi."),
             ]},
             {"key": "payments", "title": "To‘lov turlari", "rows": [
                 row(payment["key"], payment["label"], payment["amount"],
