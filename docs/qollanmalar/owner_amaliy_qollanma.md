@@ -1,139 +1,317 @@
 # Do‘kon egasi: rasmli ish yo‘riqnomasi
 
-Yangilangan: **2026-10-14**. Rasmlar amaldagi interfeysdan, sun’iy demo ma’lumotlar bilan olingan. Strelka yonidagi raqam shu rasm ostidagi qadamni ko‘rsatadi. Rasmni bosib kattalashtirish mumkin.
+Yangilangan: **2026-12-18** (ILBI v2.1.14). Rasmlar hozirgi interfeysdan, sun’iy demo do‘kon ma’lumotlari bilan olingan. Rasmdagi raqam shu rasm ostidagi qadam raqamiga mos keladi. Rasmni bosib kattalashtirish mumkin. Telefon ilovasi uchun alohida **Telefon ilovasi: rasmli qo‘llanma** bor.
 
-## 1. Ishni to‘g‘ri do‘kondan boshlang
+## 1. Menyu, do‘kon tanlash va qidiruv
 
-![Faol do‘kon tanlagichi — boshqa do‘konga o‘tish](../rasmlar/focused/tenant_switch.webp)
+![Yon menyu — bo‘lim guruhlari, qidiruv, faol do‘kon va tez amallar](../rasmlar/focused/menu_tabs.webp)
 
-1. Yuqoridagi do‘kon nomini bosing va ishlayotgan do‘koningizni tanlang.
-2. Katalog, ombor, qarz va kassadagi ma’lumotlar shu tanlovga bog‘liq. Amal qilishdan oldin nomni tekshiring.
+1. Yon menyu tepasidagi belgilar bo‘limlar guruhini tanlaydi: **Savdo** (kassa, savdolar tarixi, eski savdolar, mijoz nasiyalari, kassa va smena, aksiyalar, bonuslar, B2B), **Ombor va katalog** (katalog, narxlar, to‘plamlar, ombor, filialga o‘tkazish, ombor hujjatlari, inventarizatsiya, ombor tahlili, ta’minotchilar), **Hisobot va nazorat** (hisobotlar, tarix, audit jurnali), **Boshqaruv** (do‘konlarim, xodimlar, sozlamalar). Ochiq sahifaning guruhi o‘zi tanlanadi.
+2. Qidiruv oynasi (yoki **Ctrl + K**) bo‘limlarni, ularning ichidagi tab va sozlamalarni, ikki harfdan keyin esa do‘koningizning tovarlari, mijozlari va cheklarini ham topadi.
+3. Tepadagi do‘kon nomi — hozir ishlayotgan do‘kon. Katalog, ombor, kassa, qarz va hisobotlar shu do‘konga tegishli.
+4. **Yangi** tugmasi: yangi sotuv (kassa) yoki xodimga topshiriq / eslatma biriktirish.
 
-Yangi sotuvchi profilini **Mening do‘konlarim**dan yuboring. Profil tasdiqlanishi, amal qilish muddati va do‘konga bog‘langanini tekshiring.
+![Do‘kon tanlagichi](../rasmlar/focused/tenant_switch.webp)
 
-## 2. Mahsulot yaratish
+1. Do‘kon nomini bosing va ishlayotgan do‘koningizni tanlang. Amal qilishdan oldin nomni tekshiring.
 
-![Katalogdagi import va yangi mahsulot tugmalari](../rasmlar/focused/catalog_tools.webp)
+![Qidiruv natijalari](../rasmlar/focused/search.webp)
 
-1. Ko‘p tovarni birga kiritish uchun **Fayldan yuklash**ni tanlang.
-2. Bitta yangi tovar uchun **Yangi Tovar**ni bosing.
+1. Masalan **chegirma**, **kurs**, **telegram**, **z-hisobot**, **kirim** deb yozing va natijani bosing: sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi. Kirill yozuvi va o‘/o, x/h farqi xalaqit bermaydi. Har bir xodim faqat o‘z ruxsati ochadigan joylarni ko‘radi.
 
-![Yangi mahsulot oynasi — nom va kategoriya maydonlari](../rasmlar/focused/catalog_create.webp)
+Yangi do‘konda savdo boshlash uchun: **Mening do‘konlarim** → sotuvchi profilini yuboring (YTT yoki MChJ, STIR) → platforma administratori tasdiqlaydi → profilni do‘konga biriktiring → kassada smenani oching.
 
-1. Mahsulot nomini yozing.
-2. Kategoriyani tanlang. Birlik, hamkor, minimal va sotuv narxlarini tekshiring. Boshlang‘ich qoldiq kerak bo‘lsa, kirim tanlovini yoqib miqdor va tannarx kiriting; aks holda tovar omborsiz yaratiladi.
-3. **Mahsulotni Yaratish**ni bosing va katalogdan natijani tekshiring.
+## 2. Katalog: tovar qo‘shish, import va yorliq
 
-**Fiskal rekvizitlar (ixtiyoriy)** qismida mahsulotga mos MXIK (IKPU) va qadoq kodini kiriting.
-Kodlarni [Soliq katalogi](https://tasnif.soliq.uz/)dan tekshiring; shtrix-kod alohida maydon hisoblanadi.
-Keyin ularni mahsulotning **Tahrirlash** oynasidan to‘ldirish yoki tozalash mumkin.
-Yangi savdoda mahsulot nomi, varianti, birligi va kodlari chek uchun alohida saqlanadi;
-katalogdagi keyingi tahrir ushbu chekni o‘zgartirmaydi. Kiritilgan MXIK/qadoq kodi chek nusxasida ham ko‘rsatiladi.
-Eski cheklarga hozirgi katalogdan yangi fiskal rekvizitlar yozilmaydi.
+![Katalog asboblari](../rasmlar/focused/catalog_tools.webp)
 
-## 3. Excel/CSV import
+1. **Excel / CSV** — ko‘p tovarni fayldan kiritish.
+2. **Yorliqlar** — ko‘p tovarga birdan shtrix-kod yorlig‘i.
+3. **Yangi mahsulot** — bitta yangi tovar.
+4. **Narxni tez o‘zgartirish** — tovar qatoridagi narxni shu yerning o‘zida tahrirlash.
 
-![Import oynasi — shablon, fayl va tekshirish](../rasmlar/focused/catalog_import.webp)
+![Yangi mahsulot oynasi](../rasmlar/focused/catalog_create.webp)
 
-1. **Shablonni yuklash**ni bosing va aynan shu ustunlardan foydalaning.
+1. Tovar nomini yozing.
+2. Kategoriyani tanlang. Tovar narxi kategoriyaning valyutasida (so‘m yoki dollar) yuritiladi.
+3. Sotuv, minimal va hamkor narxlarini kiriting. Boshlang‘ich qoldiq kerak bo‘lsa, kirimni yoqib miqdor va tannarxni yozing; aks holda tovar omborsiz yaratiladi.
+4. **Saqlash**ni bosing va katalogdan natijani tekshiring.
+
+Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artikul, qadoq (masalan, «quti» = 12 dona), o‘tkazma narxi, tarozi tovari va PLU, **Fiskal rekvizitlar** (MXIK/IKPU va qadoq kodi; kodlarni [Soliq katalogi](https://tasnif.soliq.uz/)dan tekshiring). Savdoda tovar nomi va kodlari chek uchun alohida saqlanadi: katalogdagi keyingi tahrir eski chekni o‘zgartirmaydi.
+
+![Excel/CSV import oynasi](../rasmlar/focused/catalog_import.webp)
+
+1. **Shablon**ni yuklab oling va aynan shu ustunlardan foydalaning.
 2. To‘ldirilgan faylni tanlang. Limit: 1 000 qator, 8 MB. Sana `YYYY-MM-DD`, shtrix-kod matn ko‘rinishida bo‘lsin.
-3. **Qatorlarni tekshirish**ni bosing. Xatolarni faylda tuzatib qayta yuklang. Tekshiruv muvaffaqiyatli bo‘lgach **Tasdiqlash va saqlash**ni bosing. Tekshirishning o‘zi katalogga yozmaydi.
+3. Avval **tekshiring**: tekshiruvning o‘zi katalogga yozmaydi. Xatolarni faylda tuzatib qayta yuklang, keyin tasdiqlab saqlang.
 
-## 4. Shtrix-kod yorlig‘i
-
-Mahsulot kartasidagi **Yorliq chop etish**ni bosing.
-
-![Yorliq oynasi — qog‘oz, o‘lcham va chop etish](../rasmlar/focused/catalog_labels.webp)
+![Yorliq chop etish oynasi](../rasmlar/focused/catalog_labels.webp)
 
 1. A4 yoki yorliq printerini tanlang.
-2. Eni, bo‘yi va nusxalar sonini kiriting. Faqat shtrix-kod kerak bo‘lsa nom va narx belgilashlarini o‘chiring.
-3. Namunani tekshirib **Chop etish**ni bosing. Brauzerda 100% masshtabni qo‘llang.
+2. Tayyor o‘lchamlardan birini (60×40, 58×40, 40×30 mm va boshqalar) tanlang yoki o‘zingiz kiriting.
+3. Tovarlarni nomi yoki shtrix-kodi bilan qidirib (skaner ham bo‘ladi) qo‘shing va nusxalar sonini yozing. Narx tushgan bo‘lsa, eski narx ustidan chizilib chiqadi.
+4. Namunani tekshirib **Chop etish**ni bosing. Brauzerda 100% masshtabni qo‘llang.
 
-## 5. Tovar kirimi va partiyalar
+**Dollardagi kategoriyani so‘mga o‘tkazish:** **Katalog → Kategoriyalar → Tahrirlash** (asosiy kategoriya) → **Valyutani almashtirish** panelida kursni yozib **Hisoblab ko‘rish**ni bosing, natijani tekshirib tasdiqlang. Faqat egasi yoki o‘rinbosar qiladi.
 
-**Ombor → + Tovar Kirimi**ni oching.
+## 3. Narxlar: ommaviy qayta baholash
 
-![Kirim oynasi — qidiruv, qatorlar va tasdiqlash](../rasmlar/focused/inventory_intake.webp)
+**Ombor va katalog → Narxlar → Qayta baholash**.
 
-1. Tovarni skanerlang yoki nomini yozib **Enter** bosing. Qatordagi miqdor va tannarxni fakturaga mos kiriting. Kerak bo‘lsa partiya va yaroqlilik sanasini yozing.
-2. Qatorlar va jami summani tekshirib **Partiyani Tasdiqlash**ni bosing. “Qoralama saqlandi” yozuvi kirim omborga o‘tdi degani emas.
+![Narxlarni qayta baholash](../rasmlar/focused/prices_revalue.webp)
 
-![Omborning partiyalar va yaroqlilik bo‘limi](../rasmlar/focused/inventory_batches.webp)
+1. O‘zgartiriladigan tovarlarni belgilang (bir martada 500 tagacha).
+2. Usulni tanlang: foizga yoki summaga oshirish/kamaytirish.
+3. Foiz yoki summani yozing.
+4. **Jadvalga qo‘llash**ni bosing: eski va yangi narx yonma-yon chiqadi.
+5. Tekshirib **Saqlash**ni bosing. Siz ko‘rgan narx shu orada boshqa joyda o‘zgargan bo‘lsa, saqlash to‘xtaydi va yangi narx ko‘rsatiladi.
 
-1. **Partiyalar va yaroqlilik**ni ochib, kerakli mahsulot va muddat filtrini tanlang. Muddati o‘tgan yoki yaqinlashayotgan partiyalarni tekshiring.
+**Narx tarixi** tabida har bir o‘zgarish kim, qachon, eski va yangi narx hamda sababi (qo‘lda, qayta baholash, kirim, import) bilan yoziladi.
 
-O‘zingizning do‘konlaringiz (filiallar) orasidagi ko‘chirish **Filialga o‘tkazish** orqali (chap menyu → Ombor); boshqa sotuvchiga savdo **B2B** orqali yuritiladi. Qabul/rad etish va jismoniy qaytarish alohida amallar: rad etish tovar jismonan qaytdi degani emas.
+## 4. To‘plamlar
 
-Filialga jo‘natish: qaysi filialga ekanini tanlang, tovarni nomi yoki shtrix-kodi bilan qidirib qo‘shing, miqdorini yozing va **Jo‘natish**ni bosing. Tovar filial **Qabul qilish**ni bosguncha «Yo‘lda» turadi. Qabul qiluvchi har bir qatorda kelgan miqdorni tekshiradi; filialda yo‘q tovar uchun mavjud kategoriyani tanlaydi yoki yangisini yozadi. Ortga qaytarilgan tovar ham xuddi shunday qabul qilinadi.
+**Ombor va katalog → To‘plamlar**. To‘plam — tarkibi yozilgan oddiy tovar (masalan, «Sovg‘a to‘plami» = 2 choy + 1 shokolad).
 
-## 6. POS’da to‘lovga o‘tish
+![To‘plamlar sahifasi](../rasmlar/focused/bundles.webp)
 
-Bu misol demo muhitidan. Kassa savdosi do‘konga tasdiqlangan sotuvchi profili biriktirilgach ochiladi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi.
+1. **Yangi to‘plam** — to‘plam tovarini tanlab, tarkibini yozing. Sahifa nechta to‘plam yig‘ish mumkinligini va tannarxini o‘zi hisoblaydi.
+2. **Omborda yig‘ish** — tarkibdagi tovarlar ombordan chiqib, to‘plam qoldig‘i ortadi (ombor hujjati bilan).
+3. **Qayta ajratish** — to‘plam tarkibiga qaytadi.
+4. **Tarkib** — qaysi tovardan nechta ketishi.
 
-![POS savati — to‘lovga o‘tish tugmasi](../rasmlar/focused/pos_cart.webp)
+## 5. Ombor hujjatlari: kirim, qaytarish, hisobdan chiqarish
 
-1. Skaner yoki qidiruv bilan tovar qo‘shing. Savatdagi mahsulot, miqdor va narxlarni tekshirib **To‘lovga O‘tish**ni bosing.
+**Ombor va katalog → Ombor hujjatlari**. Hujjat avval qoralama bo‘ladi va yakunlangandagina qoldiqqa o‘tadi. Yakunlangan hujjat o‘zgartirilmaydi, faqat bekor qilinadi (qoldiq qaytadi).
 
-![To‘lov oynasi — usul va qabul qilingan summa](../rasmlar/focused/pos_payment.webp)
+![Ombor hujjatlari ro‘yxati](../rasmlar/focused/documents_list.webp)
 
-1. Haqiqiy to‘lov usulini tanlang: naqd, karta yoki nasiya. Nasiya bo‘lsa mijozni tanlang.
-2. Naqd to‘lovda olingan summani kiriting, qaytimni tekshiring va tasdiqlang. USD kalkulyatori alohida hisoblash vositasi.
+1. **Yangi kirim** (KR-) — ta’minotchidan kelgan tovar.
+2. **Ta’minotchiga qaytarish** (QT-).
+3. **Hisobdan chiqarish** (HC-) — buzilgan, yo‘qolgan tovar.
+4. **Excel** — ro‘yxatni faylga olish. Hujjatni A4 da chop etish ham mumkin.
 
-**Savdolar**dan chek tafsilotini ochish, chiqarish va tegishli vakolat bilan 7 kun ichida sababli to‘liq/qisman qaytarish mumkin. Xatoda yangi savdo kiritishdan oldin tarixni tekshiring.
+![Kirim hujjati](../rasmlar/focused/inventory_intake.webp)
 
-Kassa, **Savdolar**, **Tarix** va A4 fakturada **Ulashish** tugmasi mavjud. Webda chek havolasini nusxalang yoki brauzer qo‘llasa ilova orqali ulashing. **PDF faylini yuklab olish** hujjatni bevosita brauzerdan yuklab beradi. Ochiq elektron chek sahifasida ham **PDF yuklab olish** tugmasi mavjud. Windows/Linux ilovasida **PDF faylini saqlash** orqali fayl tanlangan joyga saqlanadi; tayyor faylni boshqa ilovaga biriktirib ulashing. Fakturadagi qo‘yilgan imzolar PDF nusxasiga ham kiradi.
+1. Ta’minotchini tanlang: uning oldidagi qarzingiz shu kirim bilan ortadi.
+2. Faktura raqami va sanasini yozing.
+3. Tovarni skanerlang yoki nomini yozib qo‘shing. Miqdor, tannarx va kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini kiriting. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
+4. Qatorlar va jami summani fakturaga solishtirib **Omborga o‘tkazish**ni bosing. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
 
-Offline chek havolasi serverga sinxronlangandan keyin ishlaydi. Hali yuborilmagan chek yoki internet bo‘lmaganda PDF nusxasini saqlash mumkin.
+## 6. Ombor: qoldiqlar, kam qolganlar va partiyalar
 
-## 7. Qarz to‘lovi
+![Ombor sahifasi tablari](../rasmlar/focused/inventory_tabs.webp)
 
-**Qarzlar**dan mijozni topib **Qarz To‘lash**ni bosing.
+1. **Qoldiqlar** — har tovarning hozirgi miqdori va qiymati.
+2. **Kam qolganlar** — minimal qoldiqdan kam tovarlar.
+3. **Harakatlar** — kirim, savdo, qaytarish, tuzatish va ko‘chirishlar.
+4. **Yaroqlilik muddati** — partiyalar va muddatlar.
+5. **Excel** — joriy filtr bo‘yicha faylga olish (20 000 qatorgacha).
 
-![Qarz to‘lovi oynasi — summa va saqlash](../rasmlar/focused/debt_payment.webp)
+![Partiyalar va yaroqlilik](../rasmlar/focused/inventory_batches.webp)
 
-1. Haqiqiy olingan summani kiriting; valyuta, naqd/karta va pul tushgan do‘konni tekshiring.
-2. **To‘lovni Saqlash**ni bosing va tarixga yozilganini tekshiring. Bu amal ruxsatli xodimga ham berilishi mumkin; tuzatish egaga tegishli.
+1. Tovar yoki partiyani qidiring.
+2. Muddat filtrini tanlang: muddati o‘tgan yoki yaqinlashayotganlar.
+3. Yaroqlilik sanasini tekshiring va muddati o‘tgan tovarni hisobdan chiqaring.
 
-Fayldan yoki oldingi dasturdan kelgan qarz **Boshlang‘ich qarz** deb yoziladi; boshqa tuzatishlar qarz qo‘shilganini yoki kamaytirilganini aytadi. Qarz chegarasi haqidagi bildirishnomaning **Ochish** tugmasi shu mijozni ochadi.
+## 7. Inventarizatsiya
 
-## 8. Smenani yopish
+**Ombor va katalog → Inventarizatsiya → Yangi**. Sanoq barcha tovarlar, bitta kategoriya yoki bitta ta’minotchi bo‘yicha bo‘ladi; bir necha xodim bir vaqtda sanaydi.
 
-**Kassa va smena → Smenani Yopish (Z-Report)**ni oching.
+![Inventarizatsiya sanog‘i](../rasmlar/focused/stocktake.webp)
 
-![Smenani yopish — sanalgan naqd va hisobot](../rasmlar/focused/shift_close.webp)
+1. Tovarni skanerlang yoki nomini yozing.
+2. Sanalgan miqdorni kiriting. Farq soni va summasi o‘zi hisoblanadi.
+3. **Sanalmaganlar** — hali sanalmagan tovarlar ro‘yxati.
+4. **Yakunlash** — faqat farqi bor tovarlar qoldig‘i tuzatiladi; sanoqdan keyingi savdolar yo‘qolmaydi. Dalolatnomani chop etish mumkin.
 
-1. Kassadagi haqiqiy naqdni sanab kiriting. Tafovut chiqsa sababini yozing.
-2. **Smenani Yopish & Z-Chek**ni bosing va hisobotni tekshiring. Telegramga yuborish do‘kon sozlamalariga bog‘liq.
+«Inventarizatsiyada sanash» ruxsati bor xodim tizimdagi qoldiqni ko‘rmay sanaydi (ko‘r sanash).
 
-Ochilgan Z-hisobotdagi **Ulashish** orqali uning PDF nusxasini ham saqlash mumkin.
+## 8. Filialga o‘tkazish
 
-## 9. Xodim va yordam
+**Ombor va katalog → Filialga o‘tkazish** — o‘z do‘konlaringiz o‘rtasida tovar jo‘natish. Bu savdo yoki qarz emas. Boshqa sotuvchiga tovar **B2B** orqali sotiladi.
 
-**Xizmatlar va sozlamalar → Chek va soliqlar** bo‘limida do‘konning soliq rejimi, QQS maqomi va stavkasi,
-narxga QQS kiritilganligi yoki ustiga qo‘shilishi, AOS hamda foyda solig‘i sozlanadi. AOS va foyda solig‘i
-sotuvchining sozlamalari sifatida saqlanadi; xaridor to‘loviga qo‘shilmaydi va bitta chekdan hisoblanmaydi.
-Chekning manzili, telefon va matnlari, 58/80 mm qog‘ozi, kassir/mijoz nomi va mahsulot bo‘yicha QQS ko‘rinishi
-ham shu yerda boshqariladi. STIR va rasmiy nom biriktirilgan sotuvchi profilidan olinadi.
+![Tovar jo‘natish](../rasmlar/focused/transfer_send.webp)
 
-Saqlashdan oldin jonli namunani tekshiring. O‘zgarishlar yangi savdolarga qo‘llanadi; eski savdoning summalari
-va saqlangan chek sozlamalari o‘zgarmaydi. Soliq ma’lumoti saqlanmagan eski cheklar qayta hisoblanmaydi.
-Bu sozlamalar fiskal provayderga ulanishni almashtirmaydi.
+1. Qaysi filialga jo‘natishni tanlang (bitta bo‘lsa, o‘zi tanlanadi). Tovarlarni nomi yoki shtrix-kodi bilan qidirib qo‘shing, miqdorini yozing.
+2. Kerak bo‘lsa izoh yozing (masalan, kim olib boradi).
+3. **Jo‘natish**ni bosing. Tovar sizning omboringizdan darhol chiqadi va filial qabul qilguncha «Yo‘lda» turadi. Filialga xabar boradi.
 
-Xodimga boshqarishni topshirish uchun ruxsatlar ichidagi **Do‘kon sozlamalarini boshqarish**
-(`tenants.manage_settings`)ni bering. Bu ruxsat chek/soliq, kurs va bildirishnoma sozlamalariga,
-shu jumladan sozlangan hisobotlarni qo‘lda jo‘natishga ham amal qiladi; boshqa do‘konga kirish bermaydi.
+![O‘tkazmalar ro‘yxati](../rasmlar/focused/transfer_list.webp)
 
-![Xodimlar — qo‘shish va email taklifi](../rasmlar/focused/employees_actions.webp)
+1. **Qabul qilish kerak** — sizga kelib, yo‘lda turgan o‘tkazmalar sahifaning tepasida.
+2. O‘tkazmani ochib nima kelganini ko‘ring. Pastda **Hammasi / Kelganlar / Jo‘natilganlar** tarixi.
+3. **Qabul qilish**ni bosing.
 
-1. **Xodim qo‘shish** orqali shaxsiy telefon, lavozim va zarur ruxsatlarni belgilang.
-2. Email mavjud bo‘lsa **Emailga yuborish** orqali xavfsiz taklifni yuboring. Ruxsat tahriri, bloklash, arxivlash va ishdan bo‘shatish tugmalarini vazifasiga mos ishlating.
+![Qabul qilish oynasi](../rasmlar/focused/transfer_receive.webp)
 
-**Yordam markazi** orqali o‘zbekcha, ruscha yoki inglizcha murojaat yozishingiz va zarur skrinshotni yuborishingiz mumkin. Operator: **+998 77 021 21 49**, **@abdulxadiy_0**. AI hozircha ulanmagan.
+1. Har qatorda kelgan miqdorni tekshiring. Kam kelgan bo‘lsa, sababini yozing.
+2. Tovar qayerga tushishini tekshiring: omborda bor tovar qoldig‘iga qo‘shiladi; yangi tovar uchun kategoriya tanlang yoki **+ Yangi kategoriya** yarating.
+3. **Qabul qilish**ni bosing. Shundan keyingina tovar sizning omboringizga qo‘shiladi.
 
-## 10. Yon menyu va platforma ichidan qidirish
+«Ortga qaytarish» faqat tovarni qabul qilgan do‘konda chiqadi; qaytgan tovar ham xuddi shunday qabul qilinadi.
 
-Yon menyu tepasidagi belgilar bo‘limlar guruhini tanlaydi: **Savdo** (kassa, savdolar, nasiyalar, smena), **Ombor va katalog**, **Hisobot va nazorat**, **Boshqaruv**. Ochiq sahifa qaysi guruhda bo‘lsa, o‘sha belgi o‘zi tanlanadi; tanlov shu kompyuterda eslab qolinadi. **Ish stoli** belgilar ustida, yordam va profil pastda doim ko‘rinadi.
+## 9. Ombor tahlili
 
-Yon menyudagi qidiruv oynasi (yoki **Ctrl + K**) bo‘limlar bilan birga ularning ichidagi kartalar, tablar, sozlamalar va amallarni topadi. Masalan, **chegirma** deb yozsangiz **Kassadagi chegirma chegarasi** (Xizmatlar va sozlamalar → Chek va soliqlar) chiqadi; **kurs**, **telegram**, **z-hisobot**, **kirim** kabi so‘zlar ham ishlaydi. Natijani bosganda sahifa ochiladi, kerakli tab tanlanadi va karta bir lahza yoritiladi.
+![Ombor tahlili](../rasmlar/focused/analysis.webp)
 
-Ikki harfdan keyin **Yozuvlar** ostida do‘koningizning tovarlari, mijozlari va cheklari ham chiqadi. Har bir xodim faqat o‘z ruxsatlari ochadigan joylarni ko‘radi. Telefon ilovasida menyudagi qidiruv do‘kon sozlamalarining bo‘limlarini (kurs, chek, Telegram, hisobot jadvali) va ichki ekranlarni ham topadi.
+1. Tahlil turini tanlang: **Buyurtma tavsiyasi**, **Qoldiq va harakat** (istalgan sanadagi qoldiq), **ABC tahlil**, **Tugab qolgan kunlar**, **Muzlagan mablag‘**, **Sotilmayotgan**.
+2. **Excel** — har bir tahlilni faylga olish. Buyurtma tavsiyasida har ta’minotchi uchun **Kirim qoralamasi** tugmasi bor: qoralamani tekshirib o‘zingiz yakunlaysiz.
+3. **Sozlash** — necha kunlik savdoga qarab hisoblash, yetkazib berish va buyurtma kunlari. Har tovarga minimal qoldiqni ham shu yerda qo‘yish mumkin.
+
+Tavsiya sotuv tarixidan hisoblanadi: yangi do‘konda bir-ikki hafta savdo bo‘lgach aniqlashadi.
+
+## 10. Ta’minotchilar
+
+![Ta’minotchilar](../rasmlar/focused/suppliers.webp)
+
+1. **Yangi ta’minotchi** — nomi, telefon va to‘lov muddati.
+2. **Excel** — ro‘yxat va qarzlar.
+3. **To‘lov yozish** — ta’minotchiga to‘langan pul. Ochiq smenada kassadan to‘lansa, kassa chiqimi bo‘lib yoziladi.
+4. **Akt-sverka** — tanlangan davr uchun solishtirma dalolatnoma.
+
+Kirim ta’minotchi oldidagi qarzni oshiradi, qaytarish va to‘lov kamaytiradi.
+
+## 11. Kassa (POS): sotish va to‘lov
+
+Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktirilgan bo‘lishi va ochiq smena. Profil yo‘q yoki muddati tugagan bo‘lsa, kassa tepasida sababi yoziladi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi.
+
+![Kassa savati](../rasmlar/focused/pos_cart.webp)
+
+1. Kategoriyani tanlang yoki skaner, qidiruv bilan tovar qo‘shing. Tarozi kodi skanerlansa, og‘irlik o‘zi yoziladi.
+2. Qator chegirmasi — tovar narxini yoki foiz chegirmani o‘zgartirish. Xodim do‘kon belgilagan chegaragacha chegirma beradi.
+3. Aksiya qoidasi bo‘lsa, kassa uni o‘zi qo‘llaydi va qatorda ko‘rsatadi.
+4. **Chek chegirmasi** — butun chekka foiz yoki summa.
+5. **To‘lovga o‘tish**ni bosing.
+
+![To‘lov oynasi](../rasmlar/focused/pos_payment.webp)
+
+1. To‘lov turini tanlang: naqd, karta yoki nasiya.
+2. **Aralash** — bitta chekni naqd, karta va nasiyaga bo‘lish.
+3. Mijozni tanlang. Nasiya uchun mijoz shart; uning qarz limiti tekshiriladi. Bonus ball ham mijoz tanlanganda ishlaydi.
+4. Mijozdan olingan pulni yozing va qaytimni tekshiring.
+5. **Tasdiqlash**ni bosing.
+
+![Aralash to‘lov](../rasmlar/focused/pos_mixed.webp)
+
+1. **Aralash** turini tanlang.
+2. Naqd qismini yozing.
+3. Qolgan summani bir bosishda karta yoki nasiyaga to‘ldiring.
+4. Qolgan summa 0 bo‘lgach **Tasdiqlash**ni bosing.
+
+**Dollar savdo.** Mijoz dollarda to‘lasa, kassadagi **USD savdo** tugmasini yoqing: narxlar do‘kon kursida dollarga aylanadi, chek, to‘lov va qarz dollarda yoziladi (faqat shu chek uchun). Dollar kategoriyadagi tovarlar har doim dollarda sotiladi; savatda dollar va so‘mdagi tovar birga bo‘lsa, ikkita chek chiqadi. Kurs **Xizmatlar va sozlamalar → Valyuta va kurs**da.
+
+**1-Narx** tugmasi savatdagi narxlarni hamkor (ulgurji) narxiga, **O‘tkazma narxi** esa bank o‘tkazmasi narxiga o‘tkazadi; bunday narxi yozilmagan tovar oddiy narxda qoladi.
+
+## 12. Savdolar tarixi va qaytarish
+
+![Savdolar tarixi](../rasmlar/focused/sales_history.webp)
+
+1. Chek raqami, mijoz yoki kassir bo‘yicha qidiring.
+2. Davrni tanlang (bugun, kecha, 7 kun, oy yoki istalgan oraliq).
+3. **Excel** — tanlangan davrdagi savdolar.
+4. Chekni oching: 58/80 mm chek, A4 faktura, **Ulashish** va **PDF** shu yerda.
+5. **Qaytarish** — 7 kun ichida, sabab bilan, to‘liq yoki qisman. Pul chegirma va aksiyadan keyingi narxda qaytadi.
+
+## 13. Eski savdolar
+
+**Savdo → Eski savdolar** — oldingi dasturingizdan ko‘chirilgan cheklar (faqat ko‘rish uchun: ombor, kassa, nasiya va hisobotlarga qo‘shilmaydi).
+
+![Eski savdolar](../rasmlar/focused/legacy_sales.webp)
+
+1. Chek raqami, tovar, shtrix-kod, mijoz yoki kassir bo‘yicha qidiring.
+2. **Eski dasturdan yuklash** — .json fayl (faqat egasi yoki o‘rinbosar). Bir fayl qayta yuklansa, cheklar takrorlanmaydi.
+3. **Excel** — ro‘yxatni faylga olish.
+
+## 14. Mijoz nasiyalari: mijozlar va qarz
+
+![Mijoz nasiyalari](../rasmlar/focused/customers.webp)
+
+1. Filtr — masalan, faqat qarzdorlar yoki arxiv.
+2. **Mijoz qo‘shish** — yangi mijoz.
+3. **Qarz to‘lovi** — mijozdan pul olish.
+4. Qatordagi amallar: tahrirlash, arxivlash, butunlay o‘chirish (o‘chirish faqat egasi yoki o‘rinbosarda).
+
+![Mijoz qo‘shish](../rasmlar/focused/customer_add.webp)
+
+1. Ism yoki firma nomi.
+2. Telefon (bir do‘konda bir raqam bitta mijozda bo‘ladi).
+3. **Boshlang‘ich qarz** (ixtiyoriy) — eski daftardan qolgan qarz: savdosiz yoziladi, kassaga tushum bo‘lmaydi.
+4. **Saqlash**.
+
+![Qarz to‘lovi](../rasmlar/focused/debt_payment.webp)
+
+1. Haqiqiy olingan summani yozing (so‘m yoki dollar qarz uchun alohida).
+2. Naqd yoki karta.
+3. Pul qaysi do‘konga tushganini tanlang.
+4. **Saqlash** va to‘lov tarixini tekshiring. Tuzatish — alohida amal, egaga tegishli.
+
+Qarz yoki ortiqcha to‘lovi bor mijoz arxivlanmaydi va o‘chirilmaydi. Arxivdagi mijoz **Arxiv** filtrida **Qaytarish** bilan qaytariladi.
+
+## 15. Kassa va smena
+
+![Kassa va smena](../rasmlar/focused/shift_page.webp)
+
+1. **Kassaga kirim** — savdodan tashqari qo‘shilgan naqd.
+2. **Xarajat / chiqim** — kassadan olingan pul, sababi bilan.
+3. **Smenani yopish**.
+4. **Z-hisobotlar** — yopilgan smenalar hisobotlari (PDF bilan ulashish mumkin).
+
+![Smenani yopish](../rasmlar/focused/shift_close.webp)
+
+1. Kassadagi naqd pulni sanab yozing. Kutilgan summa bilan farqi darhol ko‘rinadi.
+2. Farq bo‘lsa, sababini yozing.
+3. **Yopish va Z-chek**ni bosing. Telegramga yuborish sozlamaga bog‘liq.
+
+## 16. Aksiyalar va bonus ballar
+
+![Yangi aksiya](../rasmlar/focused/promotion_new.webp)
+
+1. Aksiya nomi.
+2. Turi: tovar sovg‘a qilish («2 + 1 sovg‘a») yoki foiz chegirma.
+3. Qaysi tovar yoki kategoriyaga.
+4. Muddat, kunlar va minimal savdo summasi.
+5. **Saqlash**. Kassa aksiyani o‘zi qo‘llaydi; chekda ishlatilgan aksiya o‘chirilmaydi, to‘xtatiladi.
+
+![Bonus ballar](../rasmlar/focused/bonus.webp)
+
+1. **Bonus qoidalari** — chek summasiga qarab foiz ball (bir necha pog‘ona bo‘ladi) va bitta chekda ball bilan to‘lash mumkin bo‘lgan ulush.
+2. Mijozlar tabida kimda qancha ball borligi.
+3. **Yangi qoida**.
+
+Ball pul emas: kassa hisobotlarida alohida ustunda turadi. Ball bilan to‘langan qism yangi ball keltirmaydi.
+
+## 17. Hisobotlar
+
+![Hisobotlar](../rasmlar/focused/reports.webp)
+
+1. **Kunma-kun** — har kun uchun savdo, cheklar, qaytarish, naqd, karta, nasiya, chegirma, foyda, xarajat va kirim.
+2. **Davr hisoboti** — tanlangan davr bo‘yicha jami.
+3. Istalgan oraliqni kalendardan tanlang (bir so‘rovda 366 kungacha). UZS va USD alohida.
+4. **Excel** — hisobotni faylga olish.
+
+**Tarix** — barcha amallar bitta lentada; **Audit jurnali** — muhim o‘zgarishlar kim tomonidan qilinganini ko‘rsatadi.
+
+## 18. Xodimlar
+
+![Xodimlar](../rasmlar/focused/employees_actions.webp)
+
+1. **Yangi xodim** — shaxsiy telefon, lavozim shabloni (Kassir, Omborchi, Menejer…) va ruxsatlar.
+2. **Taklif yuborish** — emailga xavfsiz taklif havolasi.
+3. **Ruxsatlar** — xodim nima qila olishini aniq belgilang.
+4. Bloklash, arxivlash, ishdan bo‘shatish — turli amallar; tarix saqlanadi.
+
+Ishonchli xodimni **o‘rinbosar** qilish mumkin (qatordagi «…» → **O‘rinbosar qilish**, o‘z parolingiz bilan): u shu do‘konda siz qila oladigan deyarli hamma ishni qiladi, har bir amali «Sizning ismingiz nomidan …» deb yoziladi.
+
+## 19. Sozlamalar: chek va soliqlar
+
+![Chek va soliqlar sozlamasi](../rasmlar/focused/settings_receipt.webp)
+
+1. Sozlama bo‘limlari: **Valyuta va kurs**, **Telegram va bildirishnomalar**, **Chek va soliqlar** (tarozi sozlamasi ham shu yerda), **Avtomatlashtirish va xizmatlar**.
+2. Soliq rejimi, QQS maqomi va stavkasi, narxga QQS kiritilganmi; AOS va foyda solig‘i (sotuvchining sozlamasi, xaridor to‘loviga qo‘shilmaydi). Kassadagi chegirma chegarasi ham shu yerda.
+3. Jonli namuna — chek qanday chiqishini saqlashdan oldin ko‘ring (manzil, telefon, matnlar, 58/80 mm qog‘oz).
+
+O‘zgarishlar faqat yangi savdolarga qo‘llanadi; eski cheklar o‘zgarmaydi. Bu sozlamalar fiskal provayderga ulanishni almashtirmaydi. Xodimga bu bo‘limni topshirish uchun **Do‘kon sozlamalarini boshqarish** ruxsatini bering.
+
+## 20. Yordam
+
+**Yordam markazi**da o‘zbekcha, ruscha yoki inglizcha yozing va kerak bo‘lsa skrinshot qo‘shing. Operator: **+998 77 021 21 49**, Telegram **@abdulxadiy_0**. Parol va OTP kodini hech kimga yubormang.

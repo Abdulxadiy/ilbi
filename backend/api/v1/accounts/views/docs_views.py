@@ -52,6 +52,12 @@ DOCS_MAP = {
         "roles": ["staff", "owner", "platform_admin"],
         "category": "practical",
     },
+    "telefon_amaliy_qollanma": {
+        "file": "qollanmalar/telefon_amaliy_qollanma.md",
+        "title": "Telefon ilovasi: Amaliy Vizual Qo'llanma",
+        "roles": ["staff", "owner", "platform_admin"],
+        "category": "practical",
+    },
     # 2. Tizim Reglamenti va Me'yoriy Qoidalar
     "platform_admin_qollanma": {
         "file": "qollanmalar/platform_admin_qollanma.md",

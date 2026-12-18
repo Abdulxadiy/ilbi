@@ -15,6 +15,7 @@ import {
   Globe,
   CheckCircle,
   Check,
+  Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOwnerRights } from '../hooks/useOwnerRights';
@@ -81,6 +82,13 @@ export default function Documentation() {
       key: 'staff_amaliy_qollanma',
       label: 'Xodimlar: Amaliy Yo‘riqnoma (Rasmli)',
       icon: Users,
+      category: 'practical',
+      badge: 'Rasmli',
+    },
+    {
+      key: 'telefon_amaliy_qollanma',
+      label: 'Telefon ilovasi: Amaliy Yo‘riqnoma (Rasmli)',
+      icon: Smartphone,
       category: 'practical',
       badge: 'Rasmli',
     },

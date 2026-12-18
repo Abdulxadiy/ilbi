@@ -221,6 +221,8 @@ export const SEARCH_PLACES = [
     to: '/profile', anchor: 'profile-sessions', keywords: 'sessiya qurilma chiqish telefon kompyuter brauzer' },
   { id: 'docs-guide', kind: 'tab', title: 'Amaliy qo‘llanma', where: ['Qo‘llanma va hujjatlar'],
     to: '/docs', tab: 'guide', keywords: 'qollanma yoriqnoma instruksiya rasm' },
+  { id: 'docs-phone', kind: 'tab', title: 'Telefon ilovasi qo‘llanmasi', where: ['Qo‘llanma va hujjatlar'],
+    to: '/docs', tab: 'telefon_amaliy_qollanma', keywords: 'telefon mobil ilova android qollanma yoriqnoma' },
   { id: 'docs-offer', kind: 'tab', title: 'Ommaviy oferta', where: ['Qo‘llanma va hujjatlar'],
     to: '/docs', tab: 'ommaviy_oferta', keywords: 'oferta shartnoma' },
   { id: 'docs-privacy', kind: 'tab', title: 'Maxfiylik siyosati', where: ['Qo‘llanma va hujjatlar'],

@@ -1,6 +1,6 @@
 # ILBI hujjatlari
 
-Yangilangan: **2026-10-21**. Qo‘llanmalar hozirgi kod va interfeysga moslashtirilgan. Rasmli yo‘riqnomalar faqat sun’iy demo ma’lumotlarni ko‘rsatadi.
+Yangilangan: **2026-12-18** (v2.1.14). Qo‘llanmalar va rasmlar hozirgi kod va interfeysga (sayt v2.1.13, telefon ilovasi 2.2.3) moslashtirilgan. Rasmli yo‘riqnomalar faqat sun’iy demo ma’lumotlarni ko‘rsatadi.
 
 ## Kerakli hujjatni tanlang
 
@@ -9,6 +9,7 @@ Yangilangan: **2026-10-21**. Qo‘llanmalar hozirgi kod va interfeysga moslashti
 | Do‘kon egasi | [Amaliy yo‘riqnoma](qollanmalar/owner_amaliy_qollanma.md) | [Vakolatlar](qollanmalar/owner_qollanma.md) |
 | Xodim | [Amaliy yo‘riqnoma](qollanmalar/staff_amaliy_qollanma.md) | [Ish qoidalari](qollanmalar/staff_qollanma.md) |
 | Administrator/operator | [Amaliy yo‘riqnoma](qollanmalar/platform_admin_amaliy_qollanma.md) | [Boshqaruv qoidalari](qollanmalar/platform_admin_qollanma.md) |
+| Telefon ilovasi foydalanuvchisi (ega va xodim) | [Telefon ilovasi — rasmli qo‘llanma](qollanmalar/telefon_amaliy_qollanma.md) | Kirish, savdo, cheklar, smena, qarz, ombor, o‘tkazma, hisobot |
 | Mehmon va yangi mijoz | [O‘zbekcha](qollanmalar/yordam_uz.md), [Русский](qollanmalar/yordam_ru.md), [English](qollanmalar/yordam_en.md) | [Foydalanish qoidalari](hujjatlar/foydalanish_qoidalari.md) |
 | Windows / Linux ilovasi foydalanuvchisi | [Ilovani sozlash — rasmli qo‘llanma](qollanmalar/desktop_qollanma_uz.md) | O‘rnatish, offline parol, sinxronlash, qo‘shimcha kassalar va yangilash |
 

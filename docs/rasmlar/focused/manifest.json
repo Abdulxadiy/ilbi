@@ -1,25 +1,88 @@
 {
-  "captured": "2026-10-15",
-  "source": "ILBI React UI + isolated synthetic PostgreSQL fixtures",
+  "captured": "2026-12-18",
+  "source": "ILBI v2.1.13 web (Ametist) va telefon ilovasi 2.2.3, alohida sun’iy demo bazasi (Playwright, 1440–1600 px; telefon 390 px @2x)",
   "images": [
     {
-      "file": "catalog_tools.webp",
-      "route": "/catalog",
+      "file": "admin_accounts.webp",
+      "route": "/accounts",
       "annotations": [
-        "Excel / CSV",
-        "Yangi mahsulot"
+        "Hisobni toping",
+        "Login raqami va Telegram",
+        "Kirishlar (chiqarib yuborish)",
+        "Bloklash"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "admin_dashboard.webp",
+      "route": "/dashboard",
+      "annotations": [
+        "E’tibor talab qiladi",
+        "Kartani bosib o‘ting",
+        "Server",
+        "Zaxira",
+        "Kirishlar"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "admin_tenants.webp",
+      "route": "/tenants",
+      "annotations": [
+        "Yangi do‘kon va ega",
+        "Qidirish",
+        "Egaga taklif havolasi",
+        "To‘xtatib qo‘yish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "analysis.webp",
+      "route": "/inventory/analysis",
+      "annotations": [
+        "Tahlil turini tanlang",
+        "Excel",
+        "Norma va muddat"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "bonus.webp",
+      "route": "/sales/bonus",
+      "annotations": [
+        "Bonus qoidalari",
+        "Kimda qancha ball",
+        "Yangi qoida"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "bundles.webp",
+      "route": "/catalog/bundles",
+      "annotations": [
+        "Yangi to‘plam",
+        "Omborda yig‘ish",
+        "Qayta ajratish",
+        "Tarkib"
+      ],
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
       "file": "catalog_create.webp",
       "route": "/catalog",
       "annotations": [
-        "Mahsulot nomi",
-        "Kategoriya"
+        "Tovar nomi",
+        "Kategoriya",
+        "Narxlar",
+        "Saqlash"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
@@ -30,7 +93,7 @@
         "Faylni tanlang",
         "Avval tekshiring"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
@@ -39,47 +102,46 @@
       "annotations": [
         "Qog‘oz turi",
         "O‘lcham",
+        "Tovarlarni qo‘shing",
         "Chop etish"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
-      "file": "inventory_intake.webp",
-      "route": "/inventory",
+      "file": "catalog_tools.webp",
+      "route": "/catalog",
       "annotations": [
-        "Qidirish + Enter",
-        "Kirimni tasdiqlash"
+        "Excel / CSV",
+        "Ko‘p tovarga yorliq",
+        "Bitta yangi tovar",
+        "Narxni tez o‘zgartirish"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
-      "file": "inventory_batches.webp",
-      "route": "/inventory",
+      "file": "customer_add.webp",
+      "route": "/debts",
       "annotations": [
-        "Partiyalar bo‘limi"
+        "Ism yoki firma",
+        "Telefon",
+        "Boshlang‘ich qarz (ixtiyoriy)",
+        "Saqlash"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
-      "file": "pos_cart.webp",
-      "route": "/pos",
+      "file": "customers.webp",
+      "route": "/debts",
       "annotations": [
-        "To‘lov oynasi"
+        "Filtr: qarzdorlar",
+        "Yangi mijoz",
+        "Qarz to‘lovi",
+        "Tahrirlash, arxiv, o‘chirish"
       ],
-      "captured": "2026-10-15",
-      "data": "synthetic"
-    },
-    {
-      "file": "pos_payment.webp",
-      "route": "/pos",
-      "annotations": [
-        "To‘lov usuli",
-        "Qabul qilingan pul"
-      ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
@@ -87,19 +149,23 @@
       "route": "/debts",
       "annotations": [
         "To‘lov summasi",
-        "Haqiqiy to‘lovni saqlash"
+        "Naqd yoki karta",
+        "Pul tushgan do‘kon",
+        "Saqlash"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
-      "file": "shift_close.webp",
-      "route": "/shifts",
+      "file": "documents_list.webp",
+      "route": "/inventory/documents",
       "annotations": [
-        "Sanab kiritilgan naqd",
-        "Yopish va hisobot"
+        "Yangi kirim",
+        "Ta’minotchiga qaytarish",
+        "Hisobdan chiqarish",
+        "Excel"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
@@ -107,57 +173,471 @@
       "route": "/employees",
       "annotations": [
         "Yangi xodim",
-        "Taklif yuborish"
+        "Taklif yuborish",
+        "Ruxsatlar",
+        "Bloklash, arxiv"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
-      "file": "tenant_switch.webp",
-      "route": "/catalog",
+      "file": "inventory_batches.webp",
+      "route": "/inventory",
       "annotations": [
-        "Faol do‘kon"
+        "Tovar yoki partiyani qidiring",
+        "Muddat filtri",
+        "Yaroqlilik sanasi"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "inventory_intake.webp",
+      "route": "/inventory/documents/new/intake",
+      "annotations": [
+        "Ta’minotchi",
+        "Faktura raqami",
+        "Tovarni qo‘shing (skaner ham)",
+        "Omborga o‘tkazish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "inventory_tabs.webp",
+      "route": "/inventory",
+      "annotations": [
+        "Qoldiqlar",
+        "Kam qolganlar",
+        "Harakatlar",
+        "Yaroqlilik muddati",
+        "Excel"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "legacy_sales.webp",
+      "route": "/sales/archive",
+      "annotations": [
+        "Eski chekni qidiring",
+        "Eski dasturdan yuklash",
+        "Excel"
+      ],
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
       "file": "login_fields.webp",
       "route": "/login",
       "annotations": [
-        "Login / telefon / email",
-        "Shaxsiy parol"
+        "Login, telefon yoki email",
+        "Parol",
+        "Meni eslab qol",
+        "Parol esdan chiqsa",
+        "Davom etish",
+        "Kirmasdan yordam"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "menu_tabs.webp",
+      "route": "/dashboard",
+      "annotations": [
+        "Bo‘lim guruhlari",
+        "Qidiruv (Ctrl + K)",
+        "Faol do‘kon",
+        "Tez amallar"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_cart.webp",
+      "route": "telefon: Savdo",
+      "annotations": [
+        "Mijoz (nasiya uchun)",
+        "Yana tovar qo‘shish",
+        "To‘lovga o‘tish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_checkout.webp",
+      "route": "telefon: Savdo → To‘lov",
+      "annotations": [
+        "To‘lov turi",
+        "Mijoz bergan pul",
+        "Aralash to‘lov",
+        "Yakunlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_debts.webp",
+      "route": "telefon: Menyu → Qarzlar",
+      "annotations": [
+        "Mijozni topish",
+        "Filtrlar",
+        "To‘lov qabul qilish",
+        "Ko‘chirma"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_home.webp",
+      "route": "telefon: Bosh",
+      "annotations": [
+        "Bugungi savdo",
+        "Smenani yopish",
+        "Do‘kon",
+        "Savdo (savat)",
+        "Menyu"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_login.webp",
+      "route": "telefon: Kirish",
+      "annotations": [
+        "Login yoki telefon",
+        "Parol",
+        "Meni eslab qol",
+        "Kirish",
+        "Yordam"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_menu.webp",
+      "route": "telefon: Menyu",
+      "annotations": [
+        "Do‘konni almashtirish",
+        "Qidiruv",
+        "Bo‘limlar"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_products.webp",
+      "route": "telefon: Tovar",
+      "annotations": [
+        "Nomi yoki shtrix-kod",
+        "Kamera",
+        "Yangi tovar",
+        "Savatga",
+        "Tovar kartasi"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_receipts.webp",
+      "route": "telefon: Cheklar",
+      "annotations": [
+        "Chek, mijoz, sotuvchi",
+        "Sana",
+        "Excel",
+        "Chekni ochish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_reports.webp",
+      "route": "telefon: Menyu → Hisobotlar",
+      "annotations": [
+        "Davr",
+        "Valyuta"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_shift.webp",
+      "route": "telefon: Menyu → Kassa va smena",
+      "annotations": [
+        "Smenani yopish",
+        "Kirim",
+        "Xarajat"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_stock.webp",
+      "route": "telefon: Menyu → Ombor",
+      "annotations": [
+        "Qidiruv",
+        "Saralash",
+        "Kirim va boshqa amallar",
+        "Tovar qoldig‘i"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "p_transfer.webp",
+      "route": "telefon: Menyu → Filialga o‘tkazish",
+      "annotations": [
+        "Tovar jo‘natish",
+        "Kelganni qabul qilish",
+        "Kelgan / jo‘natilgan"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "platform_notifications.webp",
+      "route": "/services",
+      "annotations": [
+        "Yoqing",
+        "Shaxsiy chat yoki guruh",
+        "Sinov xabari",
+        "Saqlash",
+        "Admin xabarlari"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "pos_cart.webp",
+      "route": "/pos",
+      "annotations": [
+        "Kategoriya",
+        "Qator chegirmasi",
+        "Aksiya o‘zi qo‘llandi",
+        "Chek chegirmasi",
+        "To‘lovga o‘tish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "pos_mixed.webp",
+      "route": "/pos",
+      "annotations": [
+        "Aralash",
+        "Naqd qismi",
+        "Qolgani bir bosishda",
+        "Tasdiqlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "pos_payment.webp",
+      "route": "/pos",
+      "annotations": [
+        "To‘lov turi",
+        "Naqd + karta + nasiya",
+        "Mijoz (nasiya uchun shart)",
+        "Olingan pul",
+        "Tasdiqlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "prices_revalue.webp",
+      "route": "/catalog/prices",
+      "annotations": [
+        "Tovarlarni belgilang",
+        "Usul",
+        "Foiz yoki summa",
+        "Jadvalga qo‘llash",
+        "Saqlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "promotion_new.webp",
+      "route": "/sales/promotions",
+      "annotations": [
+        "Aksiya nomi",
+        "Turi: sovg‘a yoki foiz",
+        "Qaysi tovar",
+        "Muddat",
+        "Saqlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "reports.webp",
+      "route": "/reports",
+      "annotations": [
+        "Kunma-kun",
+        "Davr hisoboti",
+        "Istalgan oraliq",
+        "Excel"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "sales_history.webp",
+      "route": "/sales",
+      "annotations": [
+        "Chek, mijoz yoki kassir",
+        "Davr",
+        "Excel",
+        "Chekni ochish",
+        "Qaytarish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "search.webp",
+      "route": "/dashboard",
+      "annotations": [
+        "Natijani bosing"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "settings_receipt.webp",
+      "route": "/services",
+      "annotations": [
+        "Sozlama bo‘limlari",
+        "Soliq rejimi",
+        "Jonli namuna"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "shift_close.webp",
+      "route": "/shifts",
+      "annotations": [
+        "Sanalgan naqd pul",
+        "Farq sababi",
+        "Yopish va Z-chek"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "shift_page.webp",
+      "route": "/shifts",
+      "annotations": [
+        "Kassaga kirim",
+        "Xarajat / chiqim",
+        "Smenani yopish",
+        "Z-hisobotlar"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "stocktake.webp",
+      "route": "/inventory/stocktakes",
+      "annotations": [
+        "Skanerlang yoki nomini yozing",
+        "Sanalgan miqdor",
+        "Sanalmaganlar",
+        "Yakunlash"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "suppliers.webp",
+      "route": "/suppliers",
+      "annotations": [
+        "Yangi ta’minotchi",
+        "Excel",
+        "To‘lov yozish",
+        "Akt-sverka"
+      ],
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
       "file": "support_guest.webp",
       "route": "/support",
       "annotations": [
-        "Murojaat mavzusi",
-        "Operatorga yuborish"
+        "Ismingiz",
+        "Mavzu",
+        "Savolingiz (rasm ham qo‘shsa bo‘ladi)",
+        "Roziligingiz",
+        "Yuborish"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
       "file": "support_operator.webp",
       "route": "/support",
       "annotations": [
-        "Suhbatni qabul qiling"
+        "Holat filtri",
+        "Men olganlar"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
       "data": "synthetic"
     },
     {
       "file": "support_reply.webp",
       "route": "/support",
       "annotations": [
-        "Javob yuborish",
-        "Skrinshot biriktirish"
+        "Rasm qo‘shish",
+        "Yuborish",
+        "Kim yozgani",
+        "Tugagach yoping"
       ],
-      "captured": "2026-10-15",
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "tenant_switch.webp",
+      "route": "/catalog",
+      "annotations": [
+        "Ishlayotgan do‘koningizni tanlang"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "transfer_list.webp",
+      "route": "/inventory/transfers",
+      "annotations": [
+        "Kelgan o‘tkazmalar",
+        "Nima kelganini ko‘ring",
+        "Qabul qilish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "transfer_receive.webp",
+      "route": "/inventory/transfers",
+      "annotations": [
+        "Kelgan miqdorni tekshiring",
+        "Qaysi tovarga qo‘shiladi",
+        "Qabul qilish"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "transfer_send.webp",
+      "route": "/inventory/transfers",
+      "annotations": [
+        "Qaysi filialga",
+        "Izoh (ixtiyoriy)",
+        "Jo‘natish"
+      ],
+      "captured": "2026-12-18",
       "data": "synthetic"
     }
   ]

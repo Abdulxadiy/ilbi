@@ -13,7 +13,7 @@
       },
       "dimensions": {
         "width": 972,
-        "height": 411
+        "height": 412
       },
       "arrows": [
         {
@@ -25,7 +25,7 @@
           "dy": 0
         }
       ],
-      "sha256": "1e1edbde886de3fbb2c6375a5697aa96c062ac6afb7ef316fb3310795f274188"
+      "sha256": "c7592337a6d7048551cc64d6df3ca029a6ba728f9cf7373d67318a93f41bcf5a"
     },
     {
       "file": "07-extra-register.png",
@@ -38,7 +38,7 @@
       },
       "dimensions": {
         "width": 972,
-        "height": 501
+        "height": 502
       },
       "arrows": [
         {
@@ -58,20 +58,20 @@
           "dy": 0
         }
       ],
-      "sha256": "87c817db134db8704a16f4c27bb124f3c18408c29c6068f3ec84a64b8500b12f"
+      "sha256": "2fa24a1f063ab67c834286cd6596231c520b3639077b7787984d620c0df6e472"
     },
     {
       "file": "02-prepare.png",
       "source": "SyncCenter.jsx: owner preparing the synthetic store",
       "crop": {
         "x": 35,
-        "y": 17.90625,
+        "y": 14.90625,
         "width": 850,
-        "height": 684.171875
+        "height": 690.171875
       },
       "dimensions": {
         "width": 1275,
-        "height": 1026
+        "height": 1035
       },
       "arrows": [
         {
@@ -99,20 +99,20 @@
           "dy": 0
         }
       ],
-      "sha256": "eba71eb1efec920e7238ea3fa21afee816f535292ce532f749e213ca1205de44"
+      "sha256": "7660fc4b447be195f402c5018a5feb4d22c8c1b0721f6252f0530ddd8153715b"
     },
     {
       "file": "03-offline-login.png",
       "source": "Login.jsx: production shared login form with synthetic account",
       "crop": {
         "x": 212,
-        "y": 207,
+        "y": 161,
         "width": 496,
-        "height": 415.5
+        "height": 461.375
       },
       "dimensions": {
         "width": 744,
-        "height": 623
+        "height": 692
       },
       "arrows": [
         {
@@ -140,7 +140,7 @@
           "dy": 0
         }
       ],
-      "sha256": "d548982adf41a4ca4f0f39e16bc2894a62183c41ae845487610ef6fc076a59de"
+      "sha256": "dfcf2c794404fea7dd40d3056c8e8ef6505ce36632fb5a4fbb859446b69dd6ec"
     },
     {
       "file": "04-queue.png",
@@ -173,7 +173,7 @@
           "dy": 0
         }
       ],
-      "sha256": "c87a6515544718d0c3be8eaea3ad3032210438e5ba06d0732ac379875f287c37"
+      "sha256": "45ea2c7949957e86927463e3fa5818fe8e9761d2c5760fc8354a07450fe121a4"
     },
     {
       "file": "05-priority.png",
@@ -206,7 +206,7 @@
           "dy": 0
         }
       ],
-      "sha256": "c602db063c2a30373f2e2bcd9c97034deecc7dbc2e1b5af2a5702744db15e519"
+      "sha256": "5155608968693ae7e4740e23306774c67e641fcd5f66e8dbc9bcd31565e50cf2"
     },
     {
       "file": "06-retry.png",
@@ -219,7 +219,7 @@
       },
       "dimensions": {
         "width": 1275,
-        "height": 794
+        "height": 795
       },
       "arrows": [
         {
@@ -239,7 +239,7 @@
           "dy": 0
         }
       ],
-      "sha256": "db3114babd74feee77647a0b0e7ada8203441e2c2936efef64e1707fad37f2d2"
+      "sha256": "57a8b0881e3435e8aa28b1b821b899ebac296b240e7167ffa825ae870349f0f7"
     }
   ]
 }

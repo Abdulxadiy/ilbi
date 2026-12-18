@@ -1,6 +1,6 @@
 # ILBI: getting started and support
 
-Updated: **2026-10-14**.
+Updated: **2026-12-18**.
 
 ## Want to connect your shop?
 
@@ -23,7 +23,7 @@ Sign in with your username, phone or email and password, then enter the Telegram
 
 After sign-in, role guides explain the workflows available to you. Owners manage their shops; employees use the permissions granted by their owner. Detailed role guides are currently in Uzbek. The support interface is available in English, Russian and Uzbek.
 
-Retail POS currently records transactions in UZS only. Production sales are blocked until the fiscal integration is ready. Sales screenshots in the guides use a synthetic demo environment.
+The till sells in UZS by default; a single receipt can be switched to USD, and goods in a USD category are always sold in USD. Sales open once the shop has an approved seller profile attached. The ILBI receipt is a sales copy, not a fiscal receipt: the seller issues the fiscal receipt from their own online cash register or virtual till. ILBI runs in the browser, as a Windows and Linux desktop app and as an Android phone app (the **Yuklab olish** page after sign-in). Sales screenshots in the guides use a synthetic demo environment.
 
 ## Your support data
 

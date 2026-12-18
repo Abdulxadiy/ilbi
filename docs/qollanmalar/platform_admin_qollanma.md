@@ -1,6 +1,6 @@
 # Platforma administratori: boshqaruv va yordam xizmati
 
-Yangilangan: **2026-10-14**. Amaliy ekranlar **Admin: Amaliy Yo‘riqnoma**da.
+Yangilangan: **2026-12-18**. Amaliy ekranlar **Platform Admin: Amaliy Vizual Qo‘llanma**da.
 
 ## 1. Rol chegarasi
 
@@ -12,7 +12,7 @@ Administrator oddiy do‘kon xodimi sifatida ishga olinmaydi. Yangi administrato
 
 **Do‘konlar**da do‘kon yaratish, egasini almashtirish, faolligini boshqarish mumkin. Egasi uchun email taklif/parol havolasi ishlatiladi. Bitta egada bir nechta do‘kon bo‘lishi mumkin; ularni eski “filial” modeliga tenglashtirmang.
 
-**Sotuvchi Tekshiruvi**da yuborilgan profilni tekshiring. Tasdiqlashda kelajakdagi amal qilish muddati, rad etishda sabab talab qilinadi. Tasdiqlash shu profil biriktirilgan do‘konlarda kassa savdosini ochadi, muddat tugaganda savdo yana yopiladi. Profil tasdig‘i fiskal provayder tasdig‘i o‘rnini bosmaydi: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi, ILBI cheki savdo nusxasi.
+**Sotuvchi tekshiruvi**da yuborilgan profilni tekshiring. Tasdiqlashda kelajakdagi amal qilish muddati, rad etishda sabab talab qilinadi. Tasdiqlash shu profil biriktirilgan do‘konlarda kassa savdosini ochadi, muddat tugaganda savdo yana yopiladi. Profil tasdig‘i fiskal provayder tasdig‘i o‘rnini bosmaydi: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi, ILBI cheki savdo nusxasi.
 
 Faollikni o‘zgartirish do‘konga kirish va amallarga ta’sir qiladi. Saqlanib qolgan tarixni o‘chirishga teng emas. Egasini almashtirishdan oldin hisob va yangi egani tekshiring.
 
@@ -33,7 +33,7 @@ Login, Telegram ulanishi va bir martalik kod talablariga administrator ham bo‘
 
 ## 4. Operator sifatida ishlash
 
-1. **Yordam: Murojaatlar** yoki `/support`ni oching.
+1. **Yordam: murojaatlar** yoki `/support`ni oching.
 2. **Operator kutilmoqda** holatidagi suhbatni tanlang. Til, mavzu va avvalgi xabarlarni o‘qing.
 3. **Suhbatni qabul qilish**ni bosing. Bir suhbatni bir vaqtda bitta operator oladi.
 4. Shu oynada javob yozing. Zarur bo‘lsa PNG/JPEG/WebP rasm qo‘shing; kiruvchi fayl 2 MB gacha.
@@ -53,7 +53,7 @@ Rasmli qo‘llanmalar uchun faqat demo ma’lumotli, kerakli qismga yaqinlashtir
 
 **Audit** muhim amallar tarixini beradi. Yordam chatining qabul qilish/yopish/qayta ochish voqealari suhbatning o‘zida saqlanadi.
 
-Telegram xabari uchun backend, Celery worker, Redis va bot ulanishini tekshiring. Telegram xatosi chat xabarini yo‘qotmaydi. Kunlik hisobot va transfer muddatlari uchun Celery Beat ham kerak. O‘rnatish bo‘yicha loyiha README’sidan foydalaning.
+Telegram xabari uchun backend, Celery worker, Redis va bot ulanishini tekshiring. Telegram xatosi chat xabarini yo‘qotmaydi. Kunlik hisobot va filialga o‘tkazma muddatlari uchun Celery Beat ham kerak. O‘rnatish bo‘yicha loyiha README’sidan foydalaning.
 
 ## 6. Kontaktlar
 
