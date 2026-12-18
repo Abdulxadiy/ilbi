@@ -123,7 +123,7 @@ def scale_settings(tenant) -> tuple[list[str], int]:
         prefixes = [p for p in stored.get("prefixes") or [] if isinstance(p, str)]
         length = stored.get("code_length")
         return prefixes, length if length in (4, 5, 6) else 5
-    from apps.sales.services.cart_alert_service import pos_settings
+    from apps.sales.services.pos_settings_service import pos_settings
 
     row = pos_settings(tenant)
     return parse_prefixes(row.scale_prefixes), row.scale_code_length
@@ -179,7 +179,7 @@ def policy(tenant) -> dict:
         .order_by("id")
         .values_list("barcode", "product_variant_id")[:POLICY_LIMIT]
     )
-    from apps.sales.services.cart_alert_service import pos_settings
+    from apps.sales.services.pos_settings_service import pos_settings
 
     row = pos_settings(tenant)
     plu = {

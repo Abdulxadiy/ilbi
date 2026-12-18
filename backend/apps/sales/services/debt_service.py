@@ -276,21 +276,22 @@ class DebtService:
         if not getattr(tenant, "notify_on_debt", True):
             return
 
-        # The owner's own chat only; never a platform admin's.
-        from apps.tg_bot.recipients import shop_report_chats
-        chats = shop_report_chats(tenant, "personal")
+        # This shop's own group and/or the owner's chat, as the shop chose; never a platform admin's.
+        from apps.sales.services.pos_settings_service import debt_message_chats
+        chats = debt_message_chats(tenant)
         if not chats:
             return
-        chat_id = chats[0]
 
         text = cls.format_telegram_debt_warning(counterparty, currency, balance)
 
         from apps.sales.tasks import send_async_telegram_message_task
         # Queued once the sale commits, never sent from inside its transaction; robust=True logs a
         # queue failure instead of failing a sale that is already saved.
-        transaction.on_commit(
-            lambda: send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML"), robust=True
-        )
+        for chat_id in chats:
+            transaction.on_commit(
+                lambda chat_id=chat_id: send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML"),
+                robust=True,
+            )
 
     @classmethod
     def check_threshold_and_notify(cls, counterparty: Counterparty):

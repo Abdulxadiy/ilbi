@@ -1075,17 +1075,12 @@ export const salesApi = {
       body: JSON.stringify({ limit_uzs: limitUzs }),
     }),
   removeDebtLimit: (counterpartyId) => request(`/sales/debt-limits/${counterpartyId}/`, { method: 'DELETE' }),
-  // Till settings and carts emptied without a sale, F-16. Cloud only; the desktop forwards them live.
+  // Till settings (where sale and debt messages go, discount limit). Cloud only; the desktop forwards them live.
   getPosSettings: (options = {}) => request('/sales/pos-settings/', options),
   updatePosSettings: (data) =>
     request('/sales/pos-settings/', {
       method: 'PATCH',
       body: JSON.stringify(data),
-    }),
-  sendCartAlert: (alert) =>
-    request('/sales/cart-alerts/', {
-      method: 'POST',
-      body: JSON.stringify(alert),
     }),
   // Promotions (F-11). The list is kept in the cloud (the desktop forwards it live); the till's
   // list and its cart quote are answered by the register itself from what the cloud last sent.

@@ -50,12 +50,12 @@ def send_async_telegram_message_task(chat_id: str, text: str, parse_mode: str | 
 @shared_task(name='apps.sales.tasks.notify_sale_task')
 def notify_sale_task(sale_id):
     from apps.sales.models import Sale
-    from apps.tg_bot.recipients import shop_report_chats
+    from apps.sales.services.pos_settings_service import sale_message_chats
     sale = Sale.objects.select_related('tenant__owner').filter(pk=sale_id).first()
     if sale is None or not sale.tenant.notify_on_sale:
         return False
-    # The owner's own chat only; never a platform admin's.
-    chats = shop_report_chats(sale.tenant, "personal")
+    # This shop's own group and/or the owner's chat, as the shop chose; never a platform admin's.
+    chats = sale_message_chats(sale.tenant)
     if not chats:
         return False
     text = f"🧾 Yangi savdo: {sale.tenant.name}\nChek: {sale.receipt_number}\nSumma: {format_money(sale.total_amount, sale.currency)}\nTo‘lov: {payments.label(sale)}"
@@ -69,24 +69,6 @@ def notify_sale_task(sale_id):
     if points.get("earned"):
         text += f"\nBonus yig‘ildi: {format_money(points['earned'], sale.currency)}"
     # Plain text: shop names may hold characters that Markdown would read as formatting.
-    send_async_telegram_message_task.delay(chats[0], text, parse_mode=None)
-    return True
-
-
-@shared_task(name="apps.sales.tasks.send_cart_alert_task")
-def send_cart_alert_task(cart_id: str):
-    """Report a till cart emptied without a sale (F-16) to the chats the shop chose."""
-    from apps.sales.models import AbandonedCart
-    from apps.sales.services.cart_alert_service import alert_destinations, cart_alert_text
-
-    cart = AbandonedCart.objects.select_related("tenant__owner", "cashier").filter(pk=cart_id).first()
-    if cart is None:
-        return 0
-    chats = alert_destinations(cart.tenant, cart.alert_target)
-    if not chats:
-        logger.info("No Telegram chat for the abandoned-cart alert of tenant %s", cart.tenant_id)
-        return 0
-    text = cart_alert_text(cart)
     for chat_id in chats:
-        send_async_telegram_message_task.delay(chat_id, text, parse_mode="HTML")
-    return len(chats)
+        send_async_telegram_message_task.delay(chat_id, text, parse_mode=None)
+    return True

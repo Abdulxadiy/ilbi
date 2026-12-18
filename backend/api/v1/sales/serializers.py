@@ -13,6 +13,7 @@ from apps.sales.models import (
     Sale,
     SaleItem,
 )
+from apps.sales.models.pos_settings_model import MESSAGE_TARGET_CHOICES
 from apps.sales.services.counterparty_queries import DUE_STATUSES
 from apps.sales.services.debt_limit_service import limit_of
 
@@ -702,23 +703,38 @@ class DebtLimitOutputSerializer(serializers.Serializer):
 class PosSettingsSerializer(serializers.Serializer):
     """Send only the settings to change."""
 
-    cart_alert_target = serializers.ChoiceField(choices=["personal", "group", "both", "none"], required=False)
+    # Where this shop's sale and debt messages go: its own group, the owner, or both.
+    sale_message_target = serializers.ChoiceField(choices=MESSAGE_TARGET_CHOICES, required=False)
+    debt_message_target = serializers.ChoiceField(choices=MESSAGE_TARGET_CHOICES, required=False)
     # F-03: the most any one line may be discounted by staff (the owner has no limit).
     max_discount_percent = serializers.DecimalField(
         max_digits=5, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100"), required=False
     )
 
     def validate(self, attrs):
+        if not attrs and "cart_alert_target" in self.initial_data:
+            # Phone apps up to 2.2.4 still offer the removed cleared-cart message.
+            raise serializers.ValidationError(
+                {"cart_alert_target": "To‘lovsiz savat xabari olib tashlandi. Ilovani yangilang."}
+            )
         if not attrs:
             raise serializers.ValidationError("O‘zgartiriladigan sozlamani yuboring.")
         return attrs
 
 
 class PosSettingsOutputSerializer(serializers.Serializer):
-    cart_alert_target = serializers.ChoiceField(choices=["personal", "group", "both", "none"])
+    sale_message_target = serializers.ChoiceField(choices=MESSAGE_TARGET_CHOICES)
+    debt_message_target = serializers.ChoiceField(choices=MESSAGE_TARGET_CHOICES)
+    # The shop's own switches for these messages (edited with the shop's settings).
+    notify_on_sale = serializers.BooleanField()
+    notify_on_debt = serializers.BooleanField()
+    # The owner's other shops that send to this same group, for a warning.
+    telegram_group_shared_with = serializers.ListField(child=serializers.CharField())
+    # Always "none": phone apps up to 2.2.4 refuse a reply without it. The message is gone.
+    cart_alert_target = serializers.CharField()
     max_discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
     can_manage = serializers.BooleanField()
-    # Hints for the settings screen: where an alert could actually go today.
+    # Hints for the settings screen: where a message could actually go today.
     owner_telegram_linked = serializers.BooleanField()
     telegram_group_set = serializers.BooleanField()
     # For the till: whether this user may give a discount, and up to what percent of a
@@ -733,22 +749,3 @@ class PosSettingsOutputSerializer(serializers.Serializer):
     can_sell_in_usd = serializers.BooleanField()
     bonus_rules_running = serializers.IntegerField()
     bonus_max_spend_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
-
-
-class CartAlertItemSerializer(serializers.Serializer):
-    product_variant_id = serializers.IntegerField(min_value=1)
-    quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.001"))
-    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True)
-
-
-class CartAlertInputSerializer(serializers.Serializer):
-    client_key = serializers.UUIDField()
-    reason = serializers.ChoiceField(choices=["cleared", "emptied"])
-    items = CartAlertItemSerializer(many=True, allow_empty=False, max_length=100)
-
-
-class CartAlertOutputSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
-    created = serializers.BooleanField()
-    total_uzs = serializers.DecimalField(max_digits=16, decimal_places=2)
-    telegram = serializers.CharField()

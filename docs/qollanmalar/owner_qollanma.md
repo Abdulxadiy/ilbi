@@ -117,6 +117,8 @@ v2.1.1 dan boshlab tayyor shablon (Kassir, Omborchi, Menejer va boshqalar) bilan
 
 **Xizmatlar va sozlamalar**da Telegram hisobotlari manzili, hisobot vaqti va bildirishnoma tanlovlarini tekshiring. Telegramga xabar borishi bot ulanishi, tanlangan manzil va xizmatlar ishlashiga bog‘liq. Guruhga yuboradigan ma’lumotlar tarkibini tekshirib tanlang.
 
+**Har bir filialning o‘z Telegram guruhi** bo‘lishi mumkin. Yuqorida do‘konni tanlang va **Xizmatlar va sozlamalar → Telegram va bildirishnomalar**da o‘sha do‘kon guruhining IDsini kiriting: shu do‘konning kunlik va Z-hisobotlari, kamaygan tovarlar, savdo va nasiya xabarlari shu guruhga boradi, boshqa filialniki esa o‘z guruhiga. Savdo va nasiya xabarlari qayerga borishini (**Ikkalasiga ham**, **Faqat Guruh / Kanalga**, **Faqat Shaxsiy Chatga**) **Savdo va nasiya xabarlari qayerga boradi** bo‘limida tanlaysiz. Bitta guruh ikki do‘konda ulangan bo‘lsa, sahifa buni ogohlantiradi.
+
 ## 6. Tarix
 
 Sidebar’dagi **Tarix** bo‘limi tanlangan do‘kondagi sotuvlar, tovar kirimi va ombor harakatlari, katalog o‘zgarishlari, qarz to‘lovlari, kassa kirim-chiqimlari, smena va audit amallarini bir joyda ko‘rsatadi. Eng yangi yozuv birinchi turadi; qidiruv, amal turi va sana bilan saralash mumkin. Har bir yozuvda bajargan shaxs va Toshkent vaqti ko‘rinadi.

@@ -1,8 +1,9 @@
 """Which Telegram chats receive a shop's own reports.
 
 A shop's reports (daily report, Z-report, low stock, debt warning, new sale,
-cleared cart, the settings test message) go to the shop owner's private chat
-and to the group the shop set. They never go to the platform administrator:
+the settings test message) go to the shop owner's private chat and to the
+group the shop set. Each shop (branch) has its own group, so one owner's shops
+can report to different groups. They never go to the platform administrator:
 the owner asked on 2026-12-06 that the admin's Telegram carry only messages
 meant for the admin (platform health, errors).
 
@@ -65,3 +66,14 @@ def shop_report_chats(tenant, target, *, group_id=None) -> list[str]:
         return []
     blocked = platform_admin_chats()
     return [chat for chat in chats if chat not in blocked]
+
+
+def shops_sharing_group(tenant) -> list[str]:
+    """Names of the owner's other shops whose reports go to this shop's group too."""
+    group = _clean(tenant.telegram_group_id)
+    if not group:
+        return []
+    others = Tenant.objects.filter(owner_id=tenant.owner_id, is_active=True).exclude(pk=tenant.pk)
+    return sorted(
+        other.name for other in others.only("name", "telegram_group_id") if _clean(other.telegram_group_id) == group
+    )

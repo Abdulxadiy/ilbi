@@ -260,7 +260,7 @@ def test_till_settings_tell_each_user_what_they_may_give(tenant, owner):
     assert saved.status_code == 200, saved.data
     assert saved.data["max_discount_percent"] == "12.50"
     # Only what was sent changes.
-    assert saved.data["cart_alert_target"] == "none"
+    assert saved.data["sale_message_target"] == "both"
     log = AuditLog.objects.get(action=AuditAction.TENANT_UPDATE, target_model="PosSettings")
     assert log.changes == {"max_discount_percent": {"old": "10.00", "new": "12.50"}}
     assert "12.5%" in log.description

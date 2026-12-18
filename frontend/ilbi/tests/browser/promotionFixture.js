@@ -257,7 +257,7 @@ export function installPromotionFixture() {
   };
 
   const settings = () => ({
-    cart_alert_target: 'none', can_manage: role === 'owner', owner_telegram_linked: false, telegram_group_set: false,
+    sale_message_target: 'both', debt_message_target: 'both', can_manage: role === 'owner', owner_telegram_linked: false, telegram_group_set: false,
     max_discount_percent: '0.00', can_give_discount: true, discount_limit_percent: null,
     promotions_running: running(qa.rows).length,
   });

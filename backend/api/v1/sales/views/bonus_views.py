@@ -28,7 +28,7 @@ from apps.core.spreadsheets import MONEY_FORMAT, XLSX_MIME, excel_response
 from apps.sales import bonus
 from apps.sales.models import BonusRule, Counterparty
 from apps.sales.services.bonus_service import BonusService, BonusServiceError
-from apps.sales.services.cart_alert_service import pos_settings
+from apps.sales.services.pos_settings_service import pos_settings
 
 from ._base import SalesAPIView
 
@@ -217,11 +217,11 @@ class BonusSettingsView(SalesAPIView):
 
     @extend_schema(request=BonusSettingsSerializer, responses={200: OpenApiTypes.OBJECT})
     def patch(self, request):
-        from apps.sales.services.cart_alert_service import CartAlertService
+        from apps.sales.services.pos_settings_service import PosSettingsService
 
         serializer = BonusSettingsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = CartAlertService.update_settings(
+        row = PosSettingsService.update_settings(
             self.tenant, actor=request.user,
             bonus_max_spend_percent=serializer.validated_data["bonus_max_spend_percent"],
         )

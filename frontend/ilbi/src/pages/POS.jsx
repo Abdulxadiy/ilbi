@@ -62,7 +62,6 @@ import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { calculateTaxLine, taxExpectation } from '../utils/receiptTax';
 import { isDebtLimitError } from '../utils/debtLimit';
-import { cartAlertItems, queueCartAlert, readCartWatch, sendCartAlerts, watchCart, writeCartWatch } from '../utils/cartAlert';
 import { discountPayload, formatPercent, planCart } from '../utils/discounts.js';
 import { cartQuery, isPromotionsChanged, lineLabels, quoteHints, quoteLines, quoteOffs } from '../utils/promotions.js';
 import { usePromotionQuote } from '../hooks/usePromotionQuote';
@@ -227,39 +226,17 @@ export default function POS() {
     return getDefaultPrice(item.variant, isPartnerSale, isTransferPrice);
   }, [getDefaultPrice, isPartnerSale, isTransferPrice]);
 
-  // A cart emptied without a sale (F-16) is queued here and sent when the server can be reached;
-  // the shop's settings decide whether it also goes to Telegram.
-  const accountId = user?.id;
-  const tenantId = activeTenant?.id;
-  const sendQueuedCartAlerts = useCallback(() => {
-    void sendCartAlerts(accountId, tenantId, salesApi.sendCartAlert);
-  }, [accountId, tenantId]);
-  useEffect(() => { sendQueuedCartAlerts(); }, [sendQueuedCartAlerts]);
-  const reportEmptiedCart = useCallback((reason, items) => {
-    if (!items.length) return;
-    queueCartAlert(accountId, tenantId, { client_key: crypto.randomUUID(), reason, items });
-    sendQueuedCartAlerts();
-  }, [accountId, tenantId, sendQueuedCartAlerts]);
-
-  // Changes to the cart go through here, except keystrokes in a quantity or price field: the till
-  // remembers what the cart has held, so a cart emptied line by line is reported like a cleared one.
+  // Changes to the cart go through here, except keystrokes in a quantity or price field. A cart
+  // emptied line by line drops the receipt discount, as a cleared one does.
   const changeCart = useCallback((update) => {
-    let emptied = null;
+    let emptied = false;
     setCart((prev) => {
       const next = typeof update === 'function' ? update(prev) : update;
-      let watch = watchCart(watchCart(readCartWatch(accountId, tenantId), prev, getItemEffectivePrice), next, getItemEffectivePrice);
-      if (prev.length > 0 && next.length === 0) {
-        emptied = cartAlertItems(watch, [], getItemEffectivePrice);
-        watch = [];
-      }
-      writeCartWatch(accountId, tenantId, watch);
+      emptied = prev.length > 0 && next.length === 0;
       return next;
     });
-    if (emptied) {
-      reportEmptiedCart('emptied', emptied);
-      resetReceiptDiscount();
-    }
-  }, [accountId, tenantId, getItemEffectivePrice, reportEmptiedCart, setCart, resetReceiptDiscount]);
+    if (emptied) resetReceiptDiscount();
+  }, [setCart, resetReceiptDiscount]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -405,7 +382,7 @@ export default function POS() {
     );
   };
 
-  // A line's own discount ({ kind, value }), or null to take it off. Not a cart change for F-16.
+  // A line's own discount ({ kind, value }), or null to take it off.
   const setItemDiscount = (variantId, discount) => {
     setCart((prev) => prev.map((item) => (item.variant.id === variantId ? { ...item, discount } : item)));
   };
@@ -488,18 +465,15 @@ export default function POS() {
     if (cart.length === 0) return;
     const isConfirmed = await confirm({
       title: 'Savatni tozalash',
-      message: 'Savatdagi barcha tovarlarni o‘chirmoqchimisiz? To‘lovsiz tozalangan savat do‘kon jurnaliga yoziladi.',
+      message: 'Savatdagi barcha tovarlarni o‘chirmoqchimisiz?',
       confirmText: 'Ha, tozalash',
       cancelText: 'Bekor qilish',
       type: 'warning',
     });
     if (isConfirmed) {
-      const cleared = cartAlertItems(readCartWatch(accountId, tenantId), cart, getItemEffectivePrice);
-      writeCartWatch(accountId, tenantId, []);
       resetCart();
       resetReceiptDiscount();
       resetUsdSale();
-      reportEmptiedCart('cleared', cleared);
       resetPaymentMethod();
       resetMixedParts();
       resetPaidUZS();
@@ -869,7 +843,6 @@ export default function POS() {
       resetCart();
       resetReceiptDiscount();
       resetUsdSale();
-      writeCartWatch(accountId, tenantId, []);
       resetPaymentMethod();
       resetMixedParts();
       resetPaidUZS();
