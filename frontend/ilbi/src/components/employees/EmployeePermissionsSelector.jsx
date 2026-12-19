@@ -59,7 +59,8 @@ const CATEGORY_META = {
 
 const PERMISSION_DESCRIPTIONS = {
   view_payroll: 'Barcha xodimlarning oylik shartlari, oylik varaqasi va to‘lovlarini ko‘rish',
-  manage_payroll: 'Avans va oylik berish, bonus va jarima yozish, ishlagan kunlarni tuzatish, oyni yopish',
+  manage_payroll: 'Bonus va jarima yozish, ishlagan kunlarni tuzatish, oyni yopish',
+  pay_salary: 'Avans va oylik berish, kassadan naqd ham (chiqim xodimning ismi bilan yoziladi). Oylik varaqasini ko‘rishni ham beradi',
   manage_settings: 'Faol do‘konning chek, soliq, kurs va bildirishnoma sozlamalarini boshqarish',
   manage_shift: 'Smenani ochish, yakunlash va kassa hisobotini topshirish',
   record_expense: 'Kassadan naqd pul chiqimi (xarajat) kiritish',

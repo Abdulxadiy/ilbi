@@ -94,7 +94,7 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   // permission. An owner with one shop has nowhere to send, so the row comes with the second
   // shop, as in the phone app; staff see it by the permission alone.
   // Staff pay is private: the owner, the deputy and whoever holds "Xodimlar oyligini ko‘rish".
-  const canSeePayroll = isOwner || userPerms.includes('*') || userPerms.includes('payroll.view_payroll');
+  const canSeePayroll = isOwner || userPerms.includes('*') || userPerms.includes('payroll.view_payroll') || userPerms.includes('payroll.pay_salary');
   const canTransfer =
     (isOwner || userPerms.includes('*') || userPerms.includes('inventory.transfer_stock')) &&
     (user?.role !== 'owner' || (user?.tenants?.length || 0) > 1);

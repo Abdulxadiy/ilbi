@@ -322,7 +322,7 @@ Ishonchli xodimni **o‘rinbosar** qilish mumkin (qatordagi «…» → **O‘ri
 2. **Oyni yopish** — oy tugagach bosing: oylik yoziladi, qolgan pul keyingi oyga o‘tadi. Oylar tartib bilan yopiladi.
 3. Qatordagi tugmalar, chapdan: **pul berish** (avans yoki oylik, kassadan yoki kartadan), **bonus yoki jarima**, **ishlagan kunlar**, **boshlang‘ich qoldiq yoki tuzatish**, **hisob-kitob tarixi**.
 
-**Yozuvlar jurnali**da barcha avans, oylik, bonus va jarimalar sana, xodim va tur bo‘yicha saralanadi va Excelga yuklanadi. Kassadan berilgan pul smenada «Ish haqi» chiqimi bo‘lib ko‘rinadi, xodim ismisiz.
+**Yozuvlar jurnali**da barcha avans, oylik, bonus va jarimalar sana, xodim va tur bo‘yicha saralanadi va Excelga yuklanadi. Kassadan berilgan pul smenada va Z-hisobotda «Ish haqi» chiqimi bo‘lib, xodimning ismi bilan ko‘rinadi. Pul berishni boshqa xodimga topshirish uchun unga **Xodimlarga ish haqi berish** ruxsatini bering.
 
 ## 19. Sozlamalar: chek va soliqlar
 

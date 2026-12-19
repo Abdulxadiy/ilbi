@@ -602,9 +602,9 @@ class PayrollService:
     def pay(tenant, employee, *, actor, kind, amount, currency, method, month, note="", request=None, request_key=None):
         """Money given to the person: an advance against an open month, or the pay of any month.
 
-        Cash comes out of the open till shift as an expense (category "Ish haqi"), so the
-        Z-report and the drawer agree. The till row does not name the person: cashiers see
-        the till's expenses, and pay is private.
+        Cash comes out of the open till shift as an expense (category "Ish haqi") that names
+        the person, so the Z-report and the drawer agree and the shift report shows who was
+        given how much (owner, 2026-12-19).
         """
         _lock(tenant)
         _payroll_employee(tenant, employee)
@@ -629,7 +629,7 @@ class PayrollService:
             try:
                 expense = CashboxService.record_expense(
                     tenant=tenant, user=actor, amount=amount, currency=currency, category=CASH_EXPENSE_CATEGORY,
-                    note=f"{label} · {month_name(month)}" + (f" | {note}" if note else ""),
+                    note=f"{employee_name(employee)} · {label} · {month_name(month)}" + (f" | {note}" if note else ""),
                 )
             except CashboxServiceError as exc:
                 raise PayrollError({"method": str(exc)}) from None

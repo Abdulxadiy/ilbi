@@ -205,7 +205,7 @@ function SheetTab({ tenantId, onChanged, revision }) {
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{Number(row.paid) ? money(row.paid, row.currency) : <span style={muted}>—</span>}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700, color: balanceTone(row.to_pay) }}>{money(row.to_pay, row.currency)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {sheet.can_manage && (
+                      {sheet.can_pay && (
                         <button type="button" className="table-action-btn" title="Avans yoki oylik berish" aria-label={`${row.name}: pul berish`}
                           onClick={() => setMoney({ row, mode: 'pay', month: sheet.month, months: sheet.months, canPayCash: sheet.can_pay_cash })}><Wallet size={16} /></button>
                       )}
@@ -367,7 +367,7 @@ export default function Payroll() {
   const [revision, setRevision] = useState(0);
   const changed = useCallback(() => setRevision(value => value + 1), []);
 
-  if (!can('payroll.view_payroll')) {
+  if (!can('payroll.view_payroll') && !can('payroll.pay_salary')) {
     return <div className="glass-card" role="alert" style={{ padding: 24 }}>Xodimlar oyligini ko‘rish uchun ruxsat kerak. Do‘kon egasidan so‘rang.</div>;
   }
   const pick = id => setParams(id === 'sheet' ? {} : { tab: id }, { replace: true });

@@ -1,8 +1,10 @@
 """Xodimlar oyligi: the month's sheet, pay terms, bonuses and fines, advances and pay, the journal.
 
-Pay is private: everything here needs ``payroll.view_payroll`` (writes ``payroll.manage_payroll``),
-the terms, opening balances, corrections and reopening a month belong to the owner and the
-deputy, and each person sees their own pay only (``payroll/me/``). The platform admin sees none.
+Pay is private: reading needs ``payroll.view_payroll`` or ``payroll.pay_salary``; giving pay
+needs ``payroll.pay_salary``; bonuses, fines, worked days and closing need
+``payroll.manage_payroll``; the terms, opening balances, corrections and reopening a month belong
+to the owner and the deputy, and each person sees their own pay only (``payroll/me/``). The
+platform admin sees none.
 """
 from decimal import Decimal
 
@@ -52,6 +54,9 @@ from .serializers import (
 
 VIEW = "payroll.view_payroll"
 MANAGE = "payroll.manage_payroll"
+# Giving pay (advance or month pay, from the till too). Whoever gives pay reads the sheet.
+PAY = "payroll.pay_salary"
+READ = (VIEW, PAY)
 CENT = Decimal("0.01")
 
 
@@ -198,7 +203,7 @@ class PayrollSheetView(PayrollAPIView):
     reader's rights."""
 
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
@@ -214,14 +219,15 @@ class PayrollSheetView(PayrollAPIView):
             "today": timezone.localdate().isoformat(),
             "can_manage": _allowed(self, MANAGE),
             "owner_side": _owner_side(self),
-            "can_pay_cash": _allowed(self, "cashbox.record_expense"),
+            "can_pay": _allowed(self, PAY),
+            "can_pay_cash": _allowed(self, PAY),
         })
         return Response(data)
 
 
 class PayrollSheetExportView(PayrollAPIView):
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
     http_method_names = ["get", "head", "options"]
 
     @extend_schema(responses={(200, XLSX_MIME): OpenApiTypes.BINARY})
@@ -306,7 +312,7 @@ class PayrollEmployeesView(PayrollAPIView):
     """The shop's staff with their term today, the next one and what the ledger owes them."""
 
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
@@ -345,7 +351,7 @@ class PayrollEmployeesView(PayrollAPIView):
 
 class PayrollEmployeeDetailView(PayrollAPIView):
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request, employee_id):
@@ -447,8 +453,11 @@ class PayrollAdjustmentView(PayrollAPIView):
 
 
 class PayrollPaymentView(PayrollAPIView):
+    """Advance or month pay. Its own right: besides the owner, only the people given it pay staff,
+    from the till too (the till row names the person)."""
+
     permission_classes = [HasEmployeePermission]
-    required_permission = MANAGE
+    required_permission = PAY
 
     @extend_schema(request=PaymentInputSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request, employee_id):
@@ -456,8 +465,6 @@ class PayrollPaymentView(PayrollAPIView):
         serializer = PaymentInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if data["method"] == PayrollEntry.METHOD_CASH and not _allowed(self, "cashbox.record_expense"):
-            raise PermissionDenied("Kassadan pul berish uchun kassa chiqimini yozish ruxsati kerak.")
         try:
             entry = PayrollService.pay(self.tenant, employee, actor=request.user, request=request, **data)
         except PayrollError as exc:
@@ -504,7 +511,7 @@ class PayrollEntriesView(PayrollAPIView):
     """The journal: every ledger row, newest first. ``?date_from&date_to&employee&kind&page``."""
 
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
 
     @extend_schema(parameters=[EntryQuerySerializer], responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
@@ -516,7 +523,7 @@ class PayrollEntriesView(PayrollAPIView):
 
 class PayrollEntriesExportView(PayrollAPIView):
     permission_classes = [HasEmployeePermission]
-    required_permission = VIEW
+    required_permission = READ
     http_method_names = ["get", "head", "options"]
 
     @extend_schema(responses={(200, XLSX_MIME): OpenApiTypes.BINARY})

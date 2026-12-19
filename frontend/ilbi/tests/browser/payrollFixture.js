@@ -8,15 +8,17 @@
 export function installPayrollFixture() {
   const role = sessionStorage.getItem('payrollQA.role') || 'owner';
   if (role !== 'owner') {
-    // "accountant" sees the shop's pay; "seller" sees only their own.
-    const permissions = role === 'accountant'
-      ? ['payroll.view_payroll', 'sales.view_sale']
-      : ['sales.create_sale', 'sales.view_sale'];
+    // "accountant" sees the shop's pay; "payer" only gives pay; "seller" sees only their own.
+    const permissions = {
+      accountant: ['payroll.view_payroll', 'sales.view_sale'],
+      payer: ['payroll.pay_salary', 'sales.view_sale'],
+    }[role] || ['sales.create_sale', 'sales.view_sale'];
     const tenant = { id: 7, name: 'Birinchi do‘kon', is_owner: false, permissions };
     Object.assign(window.authQA.user, { role: 'staff', first_name: 'Dilshod', last_name: 'Karimov', tenants: [tenant], permissions });
     localStorage.setItem('ilbi_user', JSON.stringify(window.authQA.user));
   }
   const owner = role === 'owner';
+  const payer = owner || role === 'payer';
   const NAMES = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
   const monthName = key => `${NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
   const daysIn = key => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate();
@@ -149,7 +151,7 @@ export function installPayrollFixture() {
   });
   const fullSheet = key => ({
     ...sheet(key), months: monthList(), next_to_close: nextToClose(), today: '2026-12-19',
-    can_manage: owner, owner_side: owner, can_pay_cash: owner,
+    can_manage: owner, owner_side: owner, can_pay: payer, can_pay_cash: payer,
   });
 
   const previous = window.fetch;
@@ -162,9 +164,10 @@ export function installPayrollFixture() {
     const json = (value, status = 200) => new Response(value === null ? null : JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
     const fail = (detail, status = 400) => json(typeof detail === 'string' ? { detail } : detail, status);
     const key = url.searchParams.get('month') || '2026-12';
-    const staffOnly = !owner && role !== 'accountant';
+    const staffOnly = !owner && !['accountant', 'payer'].includes(role);
     if (staffOnly && path !== '/api/v1/payroll/me/') return fail('Ruxsat yo‘q.', 403);
-    if (!owner && method !== 'GET') return fail('Ruxsat yo‘q.', 403);
+    const paying = /\/payments\/$/.test(path);
+    if (method !== 'GET' && !(owner || (payer && paying))) return fail('Ruxsat yo‘q.', 403);
     let match;
 
     if (path === '/api/v1/payroll/sheet/' && method === 'GET') return json(fullSheet(key));

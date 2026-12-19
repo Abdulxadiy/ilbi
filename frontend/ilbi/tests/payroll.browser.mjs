@@ -103,7 +103,7 @@ try {
   await press('Dilshod Karimov: pul berish');
   await wait(`Boolean(document.querySelector('dialog[open] [data-testid="payroll-pay-form"]'))`);
   assert.match(await dialogText(), /Dekabr 2026: to‘lanadi 2 476 000 UZS/);
-  assert.match(await dialogText(), /Kassada xodim ismi ko‘rinmaydi/);
+  assert.match(await dialogText(), /xodimning ismi bilan yoziladi: smena hisobotida kimga qancha berilgani ko‘rinadi/);
   await type('dialog[open] [aria-label="Summa"]', '500000');
   await screenshot('02-avans-berish.png');
   await click('dialog[open] button[type="submit"]', 'Yozish');
@@ -218,6 +218,24 @@ try {
   assert.match(await text('[data-testid="payroll-terms"]'), /Shartni faqat do‘kon egasi yoki o‘rinbosar o‘zgartiradi/);
   assert.equal((await browser.evaluate(`payrollQA.requests.filter(row => row.method !== 'GET').length`)), 0);
   console.log('PASS an accountant sees the pay without any money buttons');
+
+  // A cashier given only «Xodimlarga ish haqi berish»: reads the sheet and gives pay, nothing else.
+  await open('payer', '/payroll', sheetReady('Dekabr 2026'));
+  assert.ok(await has('a[href="/payroll"]'), 'The pay right opens «Xodimlar oyligi»');
+  assert.ok(await has('[aria-label="Dilshod Karimov: pul berish"]'));
+  for (const label of ['Dilshod Karimov: bonus yoki jarima', 'Dilshod Karimov: ishlagan kunlar', 'Dilshod Karimov: tuzatish']) {
+    assert.equal(await has(`[aria-label="${label}"]`), false, label);
+  }
+  assert.equal(await browser.evaluate(`[...document.querySelectorAll('button')].some(node => node.textContent.includes('Oyni yopish'))`), false);
+  await press('Madina Yusupova: pul berish');
+  await wait(`Boolean(document.querySelector('dialog[open] [data-testid="payroll-pay-form"]'))`);
+  assert.equal(await browser.evaluate(`document.querySelector('dialog[open] [aria-label="To‘lov usuli"]').value`), 'cash');
+  await type('dialog[open] [aria-label="Summa"]', '300000');
+  await click('dialog[open] button[type="submit"]', 'Yozish');
+  await wait(`!document.querySelector('dialog[open]') && payrollQA.requests.some(row => row.method === 'POST' && row.path.endsWith('/employees/52/payments/'))`);
+  const [given] = await requests('POST', '/employees/52/payments/$');
+  assert.deepEqual([given.kind, given.amount, given.method], ['advance', '300000', 'cash']);
+  console.log('PASS a cashier with the pay right gives pay from the till and nothing else');
 
   // A seller: no shop pay, only their own.
   await open('seller', '/my-pay', `Boolean(document.querySelector('[data-testid="my-pay-line"]'))`);

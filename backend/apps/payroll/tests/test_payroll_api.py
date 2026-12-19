@@ -84,10 +84,17 @@ def test_staff_rights_follow_their_permissions(tenant, owner, person):
     assert viewer.post(f"{BASE}employees/{person.pk}/payments/", payment, format="json").status_code == 403
 
     manager = client_for(staff_with(tenant, "payroll.view_payroll", "payroll.manage_payroll"), tenant)
-    assert manager.post(f"{BASE}employees/{person.pk}/payments/", payment, format="json").status_code == 201
-    # Cash needs the till right as well.
-    cash = {**payment, "method": "cash"}
-    assert manager.post(f"{BASE}employees/{person.pk}/payments/", cash, format="json").status_code == 403
+    # Giving pay is a right of its own: counting the month does not include it.
+    assert manager.post(f"{BASE}employees/{person.pk}/payments/", payment, format="json").status_code == 403
+    bonus = {"kind": "bonus", "amount": "5", "month": f"{first:%Y-%m}"}
+    assert manager.post(f"{BASE}employees/{person.pk}/adjustments/", bonus, format="json").status_code == 201
+    payer = client_for(staff_with(tenant, "payroll.pay_salary"), tenant)
+    shown = payer.get(f"{BASE}sheet/", {"month": f"{first:%Y-%m}"})
+    assert shown.status_code == 200 and shown.data["can_pay"] and not shown.data["can_manage"]
+    assert payer.get(f"{BASE}employees/").status_code == 200
+    assert payer.post(f"{BASE}employees/{person.pk}/payments/", payment, format="json").status_code == 201
+    assert payer.post(f"{BASE}employees/{person.pk}/adjustments/", bonus, format="json").status_code == 403
+    assert payer.post(f"{BASE}months/{first:%Y-%m}/close/", {}, format="json").status_code == 403
     # Terms, corrections and reopening belong to the owner side.
     term = {"starts_on": first.isoformat(), "monthly_amount": "9"}
     assert manager.post(f"{BASE}employees/{person.pk}/terms/", term, format="json").status_code == 403

@@ -149,6 +149,7 @@ export const ROLE_PRESETS = [
     permissions: [
       'view_payroll',
       'manage_payroll',
+      'pay_salary',
       'manage_shift',
       'view_cashbox',
       'record_income',
@@ -193,6 +194,7 @@ export const ROLE_PRESETS = [
     permissions: [
       'view_payroll',
       'manage_payroll',
+      'pay_salary',
       'manage_shift',
       'view_cashbox',
       'record_income',

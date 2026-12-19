@@ -276,7 +276,7 @@ function MoneyForm({ target, onClose, onDone }) {
               </option>
             ))}
           </select>
-          {method === 'cash' && <small style={hint}>Pul ochiq kassa smenasidan “Ish haqi” chiqimi bo‘lib yoziladi. Kassada xodim ismi ko‘rinmaydi.</small>}
+          {method === 'cash' && <small style={hint}>Pul ochiq kassa smenasidan “Ish haqi” chiqimi bo‘lib, xodimning ismi bilan yoziladi: smena hisobotida kimga qancha berilgani ko‘rinadi.</small>}
           {fieldError(errors, 'method')}
         </label>
       )}

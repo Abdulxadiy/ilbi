@@ -10,13 +10,16 @@ from apps.analytics.services.daily_summary_service import DailySummaryService, c
 from apps.analytics.services.period_report_service import PeriodReportService
 from apps.analytics.tests.test_daily_summary import goods, local, sell
 from apps.cashbox.models import CashExpense, CashShift
+from apps.cashbox.services.cashbox_service import CashboxService
 from apps.core.models import AuditLog
 from apps.payroll.models import PayrollEntry, PayrollLine, PayrollMonth, PayTerm
 from apps.payroll.services import PayrollError, PayrollService
 from apps.payroll.services.payroll_service import (
+    employee_name,
     count_line,
     first_unclosed_month,
     month_end,
+    month_name,
     month_start,
     months_overview,
     sheet,
@@ -149,12 +152,26 @@ def test_bonus_fine_advance_and_payout_make_what_is_left_to_pay(tenant, owner, p
     assert (row["accrued"], row["bonuses"], row["fines"], row["paid"]) == (D("3000000"), D("200000"), D("50000"), D("1500000"))
     assert row["to_pay"] == D("1650000")
 
-    # Cash left the till as an expense of its own kind, without the person's name.
+    # Cash left the till as an expense of its own kind that names the person, so the shift
+    # report shows who was given how much.
     expense = advance.cash_expense
     assert expense.category == "Ish haqi" and expense.amount == D("1000000") and expense.shift_id
-    assert "Dilnoza" not in expense.note
+    assert expense.note.startswith(f"{employee_name(person)} · Avans · ")
     assert CashExpense.objects.filter(tenant=tenant).count() == 1
     assert AuditLog.objects.filter(tenant=tenant, action="payroll_payment").count() == 2
+
+
+def test_the_shift_report_says_who_was_paid_how_much(tenant, owner, person, two_months):
+    first, _ = two_months
+    PayrollService.pay(tenant, person, actor=owner, kind="advance", amount="750000", currency="UZS",
+                       method="cash", month=first, note="Bayramga")
+    status = CashboxService.get_current_shift_status(tenant)
+    [row] = status["expenses"]
+    assert row["category"] == "Ish haqi"
+    assert row["note"] == f"{employee_name(person)} · Avans · {month_name(first)} | Bayramga"
+    report = CashboxService.close_shift(tenant=tenant, user=owner, actual_cash_uzs=D("0"), actual_cash_usd=D("0"))
+    for text in (CashboxService.format_daily_telegram_report(report), CashboxService.format_daily_report_message(report)):
+        assert "Ish haqi" in text and employee_name(person) in text and "750,000.00" in text
 
 
 def test_cash_pay_needs_an_open_shift(tenant, owner, person, two_months):
