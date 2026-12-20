@@ -396,6 +396,28 @@
       "data": "synthetic"
     },
     {
+      "file": "payroll_sheet.webp",
+      "route": "/payroll",
+      "annotations": [
+        "Oyni tanlang",
+        "Oyni yopish",
+        "Amallar"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
+      "file": "payroll_term.webp",
+      "route": "/payroll?tab=terms",
+      "annotations": [
+        "Qaysi sanadan",
+        "Oylik, kunbay, foiz",
+        "Yangi shart"
+      ],
+      "captured": "2026-12-18",
+      "data": "synthetic"
+    },
+    {
       "file": "platform_notifications.webp",
       "route": "/services",
       "annotations": [

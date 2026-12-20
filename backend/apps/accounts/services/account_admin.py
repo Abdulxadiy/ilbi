@@ -33,7 +33,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
-from apps.accounts.models import AuthSession, Employee, User
+from apps.accounts.models import AuthSession, DeputyTerm, Employee, User
 from apps.accounts.services import auth_sessions, deputy_service, login_throttle, otp_services
 from apps.accounts.services.password_reset_service import USERNAME_RULE, invalidate_password_links, is_valid_username
 from apps.accounts.services.platform_accounts import log_platform_action, verify_admin
@@ -140,9 +140,24 @@ def _links_to_users():
                 yield model, field
 
 
+def _links_to_employments():
+    """Shop records that name one of the account's employments (staff pay), not the account."""
+    for model in apps.get_models():
+        if model is DeputyTerm:
+            continue
+        for field in model._meta.concrete_fields:
+            if field.many_to_one and field.related_model is Employee:
+                yield model, field
+
+
 def footprint(user):
     """Rows in shops' records that name the account (``{model name: count}``)."""
     found = {}
+    for model, field in _links_to_employments():
+        count = model._base_manager.filter(**{f"{field.name}__user": user}).count()
+        if count:
+            name = str(model._meta.verbose_name)
+            found[name] = found.get(name, 0) + count
     for model, field in _links_to_users():
         if (model._meta.label, field.name) in PERSONAL:
             continue

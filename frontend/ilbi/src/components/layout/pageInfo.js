@@ -138,6 +138,13 @@ export function pageInfo(pathname, isAdmin = false) {
         title: 'Do‘konlar boshqaruvi',
         subtitle: 'Platformadagi barcha do‘konlar va ularning faolligi',
       };
+    case '/payroll':
+      return {
+        title: 'Xodimlar oyligi',
+        subtitle: 'Oylik shartlari, oylik varaqasi, avans, bonus va jarima, oyni yopish',
+      };
+    case '/my-pay':
+      return { title: 'Mening oyligim', subtitle: 'Oylik shartim, shu oy hisoblangani, berilgani va qolgani' };
     case '/employees':
       return {
         title: 'Xodimlar',

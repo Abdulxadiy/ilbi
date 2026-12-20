@@ -40,6 +40,7 @@ export const COLUMN_GROUPS = [
     columns: [
       { key: 'gross_profit', label: 'Yalpi foyda' },
       { key: 'expenses', label: 'Xarajat' },
+      { key: 'salaries', label: 'Ish haqi' },
       { key: 'write_offs', label: 'Hisobdan chiqarildi' },
       { key: 'net_profit', label: 'Sof foyda', strong: true },
     ],

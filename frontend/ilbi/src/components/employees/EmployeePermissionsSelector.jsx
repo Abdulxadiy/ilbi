@@ -49,9 +49,18 @@ const CATEGORY_META = {
     color: 'var(--accent-cyan)',
     description: 'Ish stoli analitikasi, savdo ko‘rsatkichlari va davriy hisobotlar',
   },
+  payroll: {
+    name: 'Xodimlar oyligi',
+    icon: Briefcase,
+    color: 'var(--accent-emerald)',
+    description: 'Oylik varaqasi, avans, bonus va jarima. Boshqalarning oyligini ko‘rsatadi: ehtiyot bo‘lib bering',
+  },
 };
 
 const PERMISSION_DESCRIPTIONS = {
+  view_payroll: 'Barcha xodimlarning oylik shartlari, oylik varaqasi va to‘lovlarini ko‘rish',
+  manage_payroll: 'Bonus va jarima yozish, ishlagan kunlarni tuzatish, oyni yopish',
+  pay_salary: 'Avans va oylik berish, kassadan naqd ham (chiqim xodimning ismi bilan yoziladi). Oylik varaqasini ko‘rishni ham beradi',
   manage_settings: 'Faol do‘konning chek, soliq, kurs va bildirishnoma sozlamalarini boshqarish',
   manage_shift: 'Smenani ochish, yakunlash va kassa hisobotini topshirish',
   record_expense: 'Kassadan naqd pul chiqimi (xarajat) kiritish',

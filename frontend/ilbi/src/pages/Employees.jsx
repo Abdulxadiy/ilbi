@@ -1,8 +1,8 @@
 import IlbiLoader from '../components/common/IlbiLoader';
 import RemoteTenantSelect from '../components/common/RemoteTenantSelect';
 import React, { useEffect, useState } from 'react';
-import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound, MoreHorizontal, UserCog, UserMinus } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Search, UserPlus, UserX, Users, Mail, Pencil, Ban, ShieldCheck, Trash2, RotateCcw, KeyRound, MoreHorizontal, UserCog, UserMinus, Wallet } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { tenantApi } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../context/TenantContext';
@@ -398,6 +398,9 @@ export default function Employees() {
                           <Mail size={15} /> {actionLoadingId === employee.id ? 'Kutilmoqda...' : 'Emailga yuborish'}
                         </button>
                         <button className="btn btn-secondary" onClick={() => openEdit(employee)} disabled={!employee.actions?.edit || actionLoadingId === employee.id} title="Ma’lumotlarni tahrirlash" aria-label={`${name}: tahrirlash`}><Pencil size={15} /></button>
+                        {!isAdmin && !employee.is_owner && (
+                          <Link className="btn btn-secondary" to={`/payroll?tab=terms&employee=${employee.id}`} title="Oylik sharti va hisob-kitobi" aria-label={`${name}: oylik sharti`}><Wallet size={15} /></Link>
+                        )}
                         {isAdmin && <button className="btn btn-secondary" title="Login va Telegramni boshqarish" aria-label={`${name}: login va Telegram`} onClick={() => setIdentityUser(employee.user)}><KeyRound size={15} /></button>}
                         <button className="btn btn-secondary" onClick={() => setRiskyTarget(employee)}
                           disabled={actionLoadingId === employee.id || !(employee.actions?.block || employee.actions?.archive || employee.actions?.appoint_deputy || employee.actions?.revoke_deputy || canFire(employee))}

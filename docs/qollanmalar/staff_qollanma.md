@@ -39,6 +39,10 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | Haqiqiy qarz to‘lovi, mijozga boshlang‘ich qarz yozish | `sales.record_debt_payment` |
 | Mijoz qo‘shish, tahrirlash, arxivlash | Kontragentlarni boshqarish ruxsati (butunlay o‘chirish faqat egasi yoki o‘rinbosarda) |
 | Smena va kassa | Kassani ko‘rish/boshqarish ruxsatlari |
+| O‘z oyligini ko‘rish (**Mening oyligim**) | Ruxsat kerak emas: har bir xodim faqat o‘zinikini ko‘radi |
+| Xodimlar oyligini ko‘rish | «Xodimlar oyligini ko‘rish» |
+| Xodimlarga avans va oylik berish (kassadan naqd ham) | «Xodimlarga ish haqi berish»; kassa chiqimi xodimning ismi bilan yoziladi |
+| Bonus, jarima, ishlagan kunlar, oyni yopish | «Oylik hisoblash» (shartlarni faqat egasi yoki o‘rinbosar o‘zgartiradi) |
 
 Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga tegishli.
 

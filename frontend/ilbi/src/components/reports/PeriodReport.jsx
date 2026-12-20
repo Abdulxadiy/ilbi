@@ -39,10 +39,10 @@ export default function PeriodReport({ report, loading }) {
         <SummaryCard title="Savdo" value={totals.sales} currency={currency}
           note={`${formatNumber(totals.receipts, 0)} ta chek · o‘rtacha ${formatMoney(average, currency)}`} />
         <SummaryCard title="Yalpi foyda" value={totals.gross_profit} currency={currency} note={`Marja ${percentText(margin)}`} />
-        <SummaryCard title="Xarajat va hisobdan chiqarish" value={Number(totals.expenses) + Number(totals.write_offs)} currency={currency}
-          note={`Xarajat ${formatMoney(totals.expenses, currency)} · chiqarildi ${formatMoney(totals.write_offs, currency)}`} />
+        <SummaryCard title="Xarajat, ish haqi va hisobdan chiqarish" value={Number(totals.expenses) + Number(totals.salaries || 0) + Number(totals.write_offs)} currency={currency}
+          note={`Xarajat ${formatMoney(totals.expenses, currency)} · ish haqi ${formatMoney(totals.salaries || 0, currency)} · chiqarildi ${formatMoney(totals.write_offs, currency)}`} />
         <SummaryCard title="Sof foyda" value={totals.net_profit} currency={currency} tone="var(--success, #047857)"
-          note="Yalpi foyda − xarajat − hisobdan chiqarildi" />
+          note="Yalpi foyda − xarajat − ish haqi − hisobdan chiqarildi" />
       </div>
 
       <Panel title="Tovarlar" note={productsNote} testId="period-products">

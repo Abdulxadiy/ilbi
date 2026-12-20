@@ -127,6 +127,10 @@ Ruxsat bo‘lsa **Mijoz nasiyalari** → mijoz → **Qarz to‘lovi**.
 2. Farq bo‘lsa, sababini yozing.
 3. **Yopish va Z-chek**. Qayta yopishga urinmang: aloqa uzilsa, avval sahifani yangilab holatni tekshiring.
 
-## 10. Operatorga yozish
+## 10. Mening oyligim
+
+Menyuning pastidagi **Mening oyligim**: shu do‘kondagi oylik shartingiz, tanlangan oyda qancha hisoblangani (belgilangan qism, kunbay, foiz, bonus va jarima), qancha berilgani va qancha qolgani, barcha avans va to‘lovlaringiz. Boshqa xodimlarning oyligi bu yerda ko‘rinmaydi. Savol bo‘lsa, do‘kon egasiga murojaat qiling.
+
+## 11. Operatorga yozish
 
 **Yordam markazi → Yangi murojaat**. Mavzu, muammo kuzatilgan sahifa va qilgan amalingizni yozing. Rasm qo‘shsangiz, faqat tushuntirilayotgan joyni ko‘rsating, maxfiy ma’lumotni yashiring. Telefon: **+998 77 021 21 49**; Telegram: **@abdulxadiy_0**.

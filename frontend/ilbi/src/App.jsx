@@ -31,6 +31,8 @@ const LegacySales = lazy(() => import('./pages/LegacySales'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Payroll = lazy(() => import('./pages/Payroll'));
+const MyPay = lazy(() => import('./pages/MyPay'));
 const Stocktakes = lazy(() => import('./pages/Stocktakes'));
 const InventoryAnalysis = lazy(() => import('./pages/InventoryAnalysis'));
 const Sales = lazy(() => import('./pages/Sales'));
@@ -192,6 +194,8 @@ export default function App() {
                   <Route path="inventory/stocktakes/:documentId" element={<ShopRoute><Stocktakes /></ShopRoute>} />
                   <Route path="inventory/analysis" element={<ShopRoute><InventoryAnalysis /></ShopRoute>} />
                   <Route path="suppliers" element={<ShopRoute><Suppliers /></ShopRoute>} />
+                  <Route path="payroll" element={<ShopRoute><Payroll /></ShopRoute>} />
+                  <Route path="my-pay" element={<ShopRoute><MyPay /></ShopRoute>} />
                   <Route path="sales" element={<ShopRoute><Sales /></ShopRoute>} />
                   <Route path="debts" element={<ShopRoute><Debts /></ShopRoute>} />
                   <Route path="b2b" element={<ShopRoute><B2BTransactions /></ShopRoute>} />

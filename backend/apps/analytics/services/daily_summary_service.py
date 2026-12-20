@@ -36,7 +36,8 @@ SALE_STATUSES = (
 )
 MONEY_COLUMNS = (
     "intake", "supplier_returns", "supplier_paid", "sales", "returned", "cash", "card", "debt", "bonus",
-    "debt_collected", "discount", "promotion", "gross_profit", "expenses", "write_offs", "net_profit",
+    "debt_collected", "discount", "promotion", "gross_profit", "expenses", "salaries", "write_offs",
+    "net_profit",
 )
 # Column labels in the order a shop reads a day (also the Excel headers).
 LABELS = {
@@ -56,6 +57,7 @@ LABELS = {
     "promotion": "Aksiya",
     "gross_profit": "Yalpi foyda",
     "expenses": "Xarajat",
+    "salaries": "Ish haqi to‘landi",
     "write_offs": "Hisobdan chiqarildi (tannarx)",
     "net_profit": "Sof foyda",
 }
@@ -185,9 +187,20 @@ def returned_amount():
 
 
 def counted_expenses(tenant, currency, start, end):
-    """Cash expenses on their business date, without supplier payments (counted on their own)."""
+    """Cash expenses on their business date, without supplier payments and staff pay
+    (each counted in a column of its own)."""
     return CashExpense.objects.filter(
-        tenant=tenant, currency=currency, date__range=(start, end), supplier_payment__isnull=True
+        tenant=tenant, currency=currency, date__range=(start, end), supplier_payment__isnull=True,
+        payroll_payment__isnull=True,
+    ).order_by()
+
+
+def paid_salaries(tenant, currency, since, until):
+    """Advances and pay given to staff in the period, by any method (a positive sum per row)."""
+    from apps.payroll.models import PayrollEntry
+
+    return PayrollEntry.objects.filter(
+        tenant=tenant, currency=currency, occurred_at__range=(since, until), kind__in=PayrollEntry.PAID_KINDS,
     ).order_by()
 
 
@@ -247,6 +260,13 @@ class DailySummaryService:
         for row in expenses:
             add(row["date"], "expenses", row["amount"])
 
+        salaries = paid_salaries(tenant, currency, since, until).values(day=_local_day("occurred_at")).annotate(
+            amount=Sum("amount")
+        )
+        for row in salaries:
+            # A payment lowers what the shop owes the person: the row is negative.
+            add(row["day"], "salaries", -row["amount"])
+
         paid = (
             SupplierLedgerEntry.objects.filter(
                 tenant=tenant, currency=currency, occurred_at__range=(since, until),
@@ -295,7 +315,7 @@ class DailySummaryService:
         for row in days.values():
             for key in MONEY_COLUMNS:
                 row[key] = row[key].quantize(CENT)
-            row["net_profit"] = row["gross_profit"] - row["expenses"] - row["write_offs"]
+            row["net_profit"] = row["gross_profit"] - row["expenses"] - row["salaries"] - row["write_offs"]
             totals["receipts"] += row["receipts"]
             for key in MONEY_COLUMNS:
                 totals[key] += row[key]

@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'apps.desktop_sync',
     'apps.notifications',
     'apps.platform_alerts',
+    'apps.payroll',
 ]
 
 # Disabled until Firebase credentials, migrations, worker and acceptance are ready.
@@ -241,6 +242,8 @@ SPECTACULAR_SETTINGS = {
         'DiscountKindEnum': ['percent', 'amount'],
         # F-11: a promotion gives units free or takes a percent off.
         'PromotionKindEnum': ['gift', 'percent'],
+        # Staff pay: how a payout or advance left the shop.
+        'PayrollPaymentMethodEnum': 'apps.payroll.models.PayrollEntry.METHOD_CHOICES',
     },
 }
 

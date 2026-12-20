@@ -100,6 +100,13 @@ class AuditAction(models.TextChoices):
     TENANT_DELETE = "tenant_delete", "Do‘kon butunlay o‘chirildi"
     USER_DELETE = "user_delete", "Hisob butunlay o‘chirildi"
     LEGACY_SALE_IMPORT = "legacy_sale_import", "Eski savdolar yuklandi"
+    PAY_TERM_CHANGE = "pay_term_change", "Oylik sharti o‘zgartirildi"
+    PAYROLL_ENTRY = "payroll_entry", "Bonus yoki jarima yozildi"
+    PAYROLL_PAYMENT = "payroll_payment", "Xodimga oylik yoki avans berildi"
+    PAYROLL_CORRECTION = "payroll_correction", "Xodim oylik balansi tuzatildi"
+    PAYROLL_DAYS = "payroll_days", "Ishlagan kunlar o‘zgartirildi"
+    PAYROLL_CLOSE = "payroll_close", "Oylik varaqasi yopildi"
+    PAYROLL_REOPEN = "payroll_reopen", "Oylik varaqasi qayta ochildi"
 
 
 class ImmutableAuditLogQuerySet(models.QuerySet):

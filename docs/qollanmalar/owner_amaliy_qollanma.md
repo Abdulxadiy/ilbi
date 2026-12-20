@@ -306,6 +306,24 @@ Ball pul emas: kassa hisobotlarida alohida ustunda turadi. Ball bilan to‘langa
 
 Ishonchli xodimni **o‘rinbosar** qilish mumkin (qatordagi «…» → **O‘rinbosar qilish**, o‘z parolingiz bilan): u shu do‘konda siz qila oladigan deyarli hamma ishni qiladi, har bir amali «Sizning ismingiz nomidan …» deb yoziladi.
 
+### Xodimlar oyligi
+
+![Oylik sharti](../rasmlar/focused/payroll_term.webp)
+
+**Xodimlar oyligi → Oylik shartlari** (yoki **Xodimlar** sahifasida xodim qatoridagi hamyon belgisi) → **Shart qo‘yish**:
+
+1. **Qaysi sanadan** — shart shu kundan ishlaydi.
+2. **Belgilangan oylik**, **kunbay**, **foiz** — keraklisini to‘ldiring; foiz bo‘lsa, savdodan yoki yalpi foydadan ekanini tanlang.
+3. Pastda shart qanday yozilishi ko‘rinadi. **Shartni saqlash**.
+
+![Oylik varaqasi](../rasmlar/focused/payroll_sheet.webp)
+
+1. **Oy** — joriy oy hisob joriy holatda ko‘rinadi; yopilgan oy qulflangan.
+2. **Oyni yopish** — oy tugagach bosing: oylik yoziladi, qolgan pul keyingi oyga o‘tadi. Oylar tartib bilan yopiladi.
+3. Qatordagi tugmalar, chapdan: **pul berish** (avans yoki oylik, kassadan yoki kartadan), **bonus yoki jarima**, **ishlagan kunlar**, **boshlang‘ich qoldiq yoki tuzatish**, **hisob-kitob tarixi**.
+
+**Yozuvlar jurnali**da barcha avans, oylik, bonus va jarimalar sana, xodim va tur bo‘yicha saralanadi va Excelga yuklanadi. Kassadan berilgan pul smenada va Z-hisobotda «Ish haqi» chiqimi bo‘lib, xodimning ismi bilan ko‘rinadi. Pul berishni boshqa xodimga topshirish uchun unga **Xodimlarga ish haqi berish** ruxsatini bering.
+
 ## 19. Sozlamalar: chek va soliqlar
 
 ![Chek va soliqlar sozlamasi](../rasmlar/focused/settings_receipt.webp)

@@ -9,7 +9,7 @@ export const APP_ROUTES = [
   '/dashboard', '/accounts', '/pos', '/catalog', '/catalog/prices', '/catalog/bundles',
   '/sales/promotions', '/sales/bonus', '/sales/archive', '/inventory', '/inventory/transfers', '/inventory/documents',
   '/inventory/documents/new/:kind', '/inventory/documents/:documentId', '/inventory/stocktakes',
-  '/inventory/stocktakes/new', '/inventory/stocktakes/:documentId', '/inventory/analysis', '/suppliers',
+  '/inventory/stocktakes/new', '/inventory/stocktakes/:documentId', '/inventory/analysis', '/suppliers', '/payroll', '/my-pay',
   '/sales', '/debts', '/b2b', '/shifts', '/reports', '/history', '/tenants', '/seller-profiles/review',
   '/my-tenants', '/employees', '/services', '/audit', '/profile', '/docs', '/support',
 ];
