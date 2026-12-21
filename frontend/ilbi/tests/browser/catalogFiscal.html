@@ -29,8 +29,10 @@ const user={id:7,role:'owner',tenants:[tenant],permissions:[],username:'QA'};
 const auth={user,isAuthenticated:true,isOwner:true,isAdmin:false};
 window.fiscalQA={requests:[],variants:[]};
 const qa=window.fiscalQA;
-const category={id:1,name:'Sinov',kod:'01',currency:'UZS',parent:null,is_active:true};
+const category={id:1,name:'Sinov',currency:'UZS',parent:null,is_active:true};
 catalogApi.getCategories=async()=>[category];
+// «Yangi shtrix-kod»: the server hands out a free in-store code.
+catalogApi.newBarcode=async()=>({barcode:'2000000000015'});
 inventoryApi.getSuppliers=async()=>[];
 catalogApi.getVariants=async()=>({results:[...qa.variants],count:qa.variants.length});
 function capture(action,data){
@@ -50,7 +52,7 @@ catalogApi.updateProduct=async(id,data)=>{
   qa.variants=[{...qa.variants[0],...value,product_name:value.name}];
   return {id};
 };
-// Simulate a draft saved before the fiscal fields existed.
+// Simulate a draft saved before the fiscal fields existed (and with the removed 3-level code).
 captureLegacyDraftOwner(user.id, user);
 localStorage.removeItem('ilbi_account_draft:7:7:draft_product');
 localStorage.setItem('ilbi_draft_product:7',JSON.stringify({name:'Sinov mahsuloti',category_id:'1',unit:'dona',

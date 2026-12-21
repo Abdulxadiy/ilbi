@@ -6,7 +6,6 @@ def product_snapshot(variant):
         "version": 1,
         "product_name": variant.product.name,
         "product_variant_name": variant.name,
-        "product_code": variant.code,
         "product_sku": variant.sku,
         "product_barcode": variant.barcode,
         "unit": variant.unit,

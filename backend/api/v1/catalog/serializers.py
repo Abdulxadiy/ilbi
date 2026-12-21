@@ -31,18 +31,23 @@ class FiscalMetadataInputSerializer(serializers.Serializer):
 
 
 class CategoryOutputSerializer(serializers.ModelSerializer):
+    # The category code is gone (v2.1.19, catalog 0010). Phone apps up to 2.2.5 refuse a
+    # category without this key, so it stays, always empty, until those versions are retired.
+    kod = serializers.SerializerMethodField()
+
     class Meta:
         model = Category
         fields = ["id", "name", "kod", "parent", "currency", "is_active"]
         read_only_fields = fields
 
+    def get_kod(self, obj) -> str:
+        return ""
+
 
 class CategoryCreateSerializer(serializers.Serializer):
-    """Validates input for creating a Category. `kod` can be optionally
-    provided by caller or system-assigned (see CategoryService.create())."""
+    """Validates input for creating a Category (see CategoryService.create())."""
 
     name = serializers.CharField(max_length=150)
-    kod = serializers.CharField(max_length=20, required=False, allow_blank=True)
     parent_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), source="parent", required=False, allow_null=True
     )
@@ -55,7 +60,6 @@ class CategoryUpdateSerializer(serializers.Serializer):
     """Validates input for editing a Category. All fields optional."""
 
     name = serializers.CharField(max_length=150, required=False)
-    kod = serializers.CharField(max_length=20, required=False)
     parent_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), source="parent", required=False, allow_null=True
     )
@@ -125,7 +129,7 @@ class ProductVariantOutputSerializer(serializers.ModelSerializer):
         model = ProductVariant
         fields = [
             "id", "product", "product_name", "category_id", "category_name",
-            "name", "sku", "code", "barcode", "image", "images", "gallery_images", "unit",
+            "name", "sku", "barcode", "image", "images", "gallery_images", "unit",
             "mxik", "package_code",
             "currency", "price_partner", "price_min", "price_recommended",
             "stock_quantity", "expired_batches", "is_active", "card", "scale_quantity",
@@ -196,7 +200,6 @@ class ProductVariantCreateSerializer(FiscalMetadataInputSerializer):
     """Validates input for adding a variant to an existing Product."""
 
     name = serializers.CharField(max_length=150)
-    code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, default="dona")
     barcode = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
     image = serializers.ImageField(required=False, allow_null=True)
@@ -207,12 +210,9 @@ class ProductVariantCreateSerializer(FiscalMetadataInputSerializer):
 
 class ProductVariantUpdateSerializer(FiscalMetadataInputSerializer):
     """Validates input for editing an existing variant -- everything
-    optional, a PATCH may touch any subset. `code` is included here on
-    purpose: it's freely editable, including its price segment (see
-    ProductVariant.code docstring -- it never auto-resyncs)."""
+    optional, a PATCH may touch any subset."""
 
     name = serializers.CharField(max_length=150, required=False)
-    code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, required=False)
     barcode = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
     image = serializers.ImageField(required=False, allow_null=True)
@@ -248,7 +248,6 @@ class ProductCreateSerializer(FiscalMetadataInputSerializer):
     image = serializers.ImageField(required=False, allow_null=True)
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, default="dona")
     variant_name = serializers.CharField(max_length=150, required=False, default="Standart")
-    code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     barcode = serializers.CharField(max_length=64, required=False, allow_blank=True, allow_null=True)
     price_partner = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
     price_min = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
@@ -279,7 +278,6 @@ class ProductUpdateSerializer(FiscalMetadataInputSerializer):
     # Optional variant convenience fields
     variant_id = serializers.IntegerField(required=False)
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, required=False)
-    code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     barcode = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
     price_partner = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, min_value=Decimal("0"))
     price_min = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, min_value=Decimal("0"))

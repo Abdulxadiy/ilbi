@@ -282,7 +282,6 @@ class PromotionClaimSerializer(serializers.Serializer):
 class ReceiptProductSerializer(serializers.ModelSerializer):
     product_variant_name = serializers.CharField(source="receipt_product.product_variant_name", read_only=True)
     product_name = serializers.CharField(source="receipt_product.product_name", read_only=True)
-    product_code = serializers.CharField(source="receipt_product.product_code", read_only=True)
     product_sku = serializers.CharField(source="receipt_product.product_sku", read_only=True)
     product_barcode = serializers.CharField(source="receipt_product.product_barcode", read_only=True, allow_null=True)
     unit = serializers.CharField(source="receipt_product.unit", read_only=True)
@@ -304,7 +303,6 @@ class SaleItemOutputSerializer(SensitiveCostSerializerMixin, ReceiptProductSeria
             "product_variant",
             "product_name",
             "product_variant_name",
-            "product_code",
             "product_sku",
             "product_barcode",
             "receipt_product_snapshot_version",
@@ -536,7 +534,6 @@ class B2BIncomingSaleItemSerializer(ReceiptProductSerializer):
             "id",
             "product_name",
             "product_variant_name",
-            "product_code",
             "product_sku",
             "product_barcode",
             "unit",

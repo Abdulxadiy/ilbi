@@ -65,7 +65,6 @@ def test_low_stock_report_shows_typed_names_as_written(tenant):
     tenant.name = TYPED
     items = [{
         "full_name": TYPED,
-        "code": TYPED,
         "unit": "dona",
         "total_sold_last_month": 25.0,
         "current_stock": 2.0,
@@ -73,7 +72,7 @@ def test_low_stock_report_shows_typed_names_as_written(tenant):
 
     text = shown_text(DeficitService.format_telegram_deficit_report(tenant, items))
 
-    assert text.count(TYPED) == 3  # the shop, the product and its code
+    assert text.count(TYPED) == 2  # the shop and the product
 
 
 def test_debt_warning_shows_typed_names_as_written(tenant):

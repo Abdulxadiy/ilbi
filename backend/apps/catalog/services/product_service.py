@@ -1,6 +1,6 @@
 """Service layer for Product + ProductVariant. Encapsulates the rules
 that don't belong in views or models: the mandatory first variant, sku
-generation, code assembly, and cascading archive. See
+generation, and cascading archive. See
 Architectures/ilbi-yol-xaritasi.md, 9-bosqich, for the full
 design rationale."""
 
@@ -34,8 +34,7 @@ class ProductService:
     @staticmethod
     def _next_sku(tenant) -> str:
         """Next free, tenant-scoped, zero-padded sequential sku. Purely
-        internal -- never shown to or edited by the owner (mirrors
-        CategoryService._next_kod's collision-safe approach)."""
+        internal -- never shown to or edited by the owner."""
         from apps.tenants.models import Tenant
         # The shop row lock already serialises every sku allocation of this shop, so the
         # variants need neither locking nor reading in full: the unique (tenant, sku) index
@@ -51,24 +50,6 @@ class ProductService:
             candidate = f"{n:06d}"
         return candidate
 
-    @staticmethod
-    def _build_code(category, price_min: Decimal) -> str:
-        """
-        "{category.kod}/{price_min // 1000}", or
-        "{parent.kod}/{category.kod}/{price_min // 1000}" when
-        `category` is itself a subcategory (a product may also be
-        filed directly under a top-level category that has no
-        subcategories of its own).
-
-        This is a system default at creation time only -- the caller
-        may freely overwrite the resulting `code` afterwards (see
-        ProductVariant.code docstring), including the price segment.
-        """
-        price_segment = int(price_min) if getattr(category, "currency", "UZS") == "USD" else int(price_min // Decimal("1000"))
-        if category.parent_id is not None:
-            return f"{category.parent.kod}/{category.kod}/{price_segment}"
-        return f"{category.kod}/{price_segment}"
-
     @classmethod
     @transaction.atomic
     def create(
@@ -83,7 +64,6 @@ class ProductService:
         unit: str = "dona",
         image=None,
         variant_name: str = "Standart",
-        code: str = None,
         barcode: str = None,
         mxik: str = None,
         package_code: str = None,
@@ -108,13 +88,11 @@ class ProductService:
         product = Product.objects.create(
             tenant=tenant, name=name, category=category, image=image
         )
-        variant_code = code.strip() if code and code.strip() else cls._build_code(category, price_min)
         variant = ProductVariant.objects.create(
             tenant=tenant,
             product=product,
             name=variant_name,
             sku=cls._next_sku(tenant),
-            code=variant_code,
             barcode=barcode.strip() if barcode and barcode.strip() else None,
             unit=unit,
             price_partner=price_partner,
@@ -139,7 +117,6 @@ class ProductService:
         unit: str = "dona",
         barcode: str = None,
         image=None,
-        code: str = None,
         mxik: str = None,
         package_code: str = None,
         actor=None,
@@ -159,13 +136,11 @@ class ProductService:
         except ValidationError as exc:
             raise ProductServiceError(" ".join(exc.messages)) from exc
 
-        variant_code = code.strip() if code and code.strip() else cls._build_code(product.category, price_min)
         variant = ProductVariant.objects.create(
             tenant=product.tenant,
             product=product,
             name=name,
             sku=cls._next_sku(product.tenant),
-            code=variant_code,
             unit=unit,
             # Stored as None, never "" -- the partial unique constraint
             # on barcode only ever compares real, non-null values.

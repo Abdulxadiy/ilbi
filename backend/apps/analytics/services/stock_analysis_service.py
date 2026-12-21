@@ -167,7 +167,6 @@ def variant_scope(tenant, currency, *, category=None, search=None, active_only=T
             Q(product__name__icontains=search)
             | Q(name__icontains=search)
             | Q(sku__icontains=search)
-            | Q(code__icontains=search)
             | Q(barcode__icontains=search)
         )
     return variants.order_by()
@@ -178,7 +177,7 @@ def variant_rows(variants):
     return {
         row["id"]: row
         for row in variants.values(
-            "id", "sku", "code", "barcode", "unit", "is_active", "created_at",
+            "id", "sku", "barcode", "unit", "is_active", "created_at",
             "price_recommended",
             product_name=F("product__name"),
             variant_name=F("name"),
@@ -196,7 +195,6 @@ def describe(meta):
         "product": meta["product_name"],
         "variant": meta["variant_name"],
         "sku": meta["sku"],
-        "code": meta["code"] or "",
         "barcode": meta["barcode"] or "",
         "category": meta["category_name"] or "",
         "unit": meta["unit"],

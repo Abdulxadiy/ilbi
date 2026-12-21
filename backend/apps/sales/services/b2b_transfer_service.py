@@ -100,7 +100,7 @@ class B2BTransferService:
 
     @staticmethod
     def _find_local_variant(*, source_variant, tenant, currency):
-        """Reuse a destination variant only when an exact product code is unambiguous."""
+        """Reuse a destination variant only when an exact barcode is unambiguous."""
         if source_variant.barcode:
             matches = list(
                 ProductVariant.objects.filter(

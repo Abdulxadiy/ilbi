@@ -1,9 +1,9 @@
 """ProductVariant -- the actual sellable unit. Price, sku, and stock
 identity all live here, never on Product. See
 Architectures/ilbi-yol-xaritasi.md, 9-bosqich, for the full
-field-by-field design rationale (sku vs. code vs. barcode in
-particular -- three fields that sound similar but serve unrelated
-purposes)."""
+field-by-field design rationale (sku vs. barcode in particular).
+The owner-facing "3-level code" (category/subcategory/price) was
+removed on 2026-12-21 (v2.1.19, catalog 0010)."""
 
 from django.db import models
 
@@ -30,25 +30,15 @@ class ProductVariant(BaseModel):
     # Internal, machine-only identifier. Auto-incrementing per tenant
     # (ProductService._next_sku), never shown to or edited by the
     # owner. inventory/sales MUST reference variants via `sku` (or the
-    # row's own pk) -- never via `code`, which is not unique.
+    # row's own pk).
     sku = models.CharField(max_length=32, editable=False)
-
-    # Owner-facing display label, e.g. "32/45/12" -- assembled from
-    # Category.kod (+ subcategory.kod when applicable) and
-    # (price_min // 1000) at creation time (ProductService._build_code).
-    # Freely editable afterwards, INCLUDING the price segment -- it
-    # does NOT re-sync when price_min changes later (frozen by design,
-    # confirmed 2026-09). Deliberately NOT unique: a pure
-    # human-recognition label, nothing else may ever reference a
-    # variant by `code`.
-    code = models.CharField(max_length=64, blank=True)
 
     # Real physical barcode, optional -- many small shops don't have
     # one. Stored as NULL (never empty string) when absent, so the
     # partial unique constraint below only ever compares real values.
     barcode = models.CharField(max_length=64, null=True, blank=True)
 
-    # Fiscal catalog identifiers are independent of our SKU/code and physical barcode.
+    # Fiscal catalog identifiers are independent of our SKU and physical barcode.
     mxik = models.CharField(max_length=17, null=True, blank=True, validators=[validate_mxik])
     package_code = models.CharField(max_length=20, null=True, blank=True, validators=[validate_package_code])
 

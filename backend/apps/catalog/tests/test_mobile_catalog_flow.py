@@ -20,14 +20,14 @@ def test_mobile_product_variant_prices_and_lifecycle(owner, tenant):
     prices = {'price_recommended': '11.50', 'price_min': '10.00', 'price_partner': '9.75'}
     created = client.post('/api/v1/catalog/products/', {
         'name': 'Mobile rice', 'category_id': category.data['id'], 'variant_name': 'Small', 'unit': 'kg',
-        'code': '000123', 'barcode': '4780000000123', 'mxik': '00000000000000001', 'package_code': '0000123', **prices,
+        'barcode': '4780000000123', 'mxik': '00000000000000001', 'package_code': '0000123', **prices,
     }, format='json')
     assert created.status_code == 201, created.data
     product_id = created.data['id']
     first = created.data['variants'][0]
     assert first['product'] == product_id
     assert first['mxik'] == '00000000000000001' and first['package_code'] == '0000123'
-    assert first['code'] == '000123' and first['price_recommended'] == '11.50'
+    assert 'code' not in first and first['price_recommended'] == '11.50'
     second = client.post(f'/api/v1/catalog/products/{product_id}/variants/', {'name': 'Large', 'unit': 'kg', **prices}, format='json')
     assert second.status_code == 201, second.data
     changed = client.patch(f'/api/v1/catalog/variants/{first["id"]}/', {'price_recommended': '12.25', 'name': 'Small edited'}, format='json')

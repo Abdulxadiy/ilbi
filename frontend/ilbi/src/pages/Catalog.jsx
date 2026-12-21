@@ -41,6 +41,7 @@ import ProductLabelsModal from '../components/common/ProductLabelsModal';
 import VariantCardModal from '../components/common/VariantCardModal';
 import PriceInput from '../components/common/PriceInput';
 import FiscalMetadataFields from '../components/common/FiscalMetadataFields';
+import MoreFieldsToggle from '../components/common/MoreFieldsToggle';
 import CameraBarcodeScanner from '../components/common/CameraBarcodeScanner';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { useAccountDraftFile } from '../hooks/useAccountDraftFile';
@@ -56,7 +57,6 @@ const defaultProductForm = {
   category_id: '',
   unit: 'dona',
   variant_name: 'Standart',
-  code: '',
   barcode: '',
   mxik: '',
   package_code: '',
@@ -74,7 +74,6 @@ const defaultProductForm = {
 
 const defaultCategoryForm = {
   name: '',
-  kod: '',
   parent_id: '',
   currency: 'UZS',
 };
@@ -460,7 +459,6 @@ export default function Catalog() {
 
   const [editCategoryForm, setEditCategoryForm] = useState({
     name: '',
-    kod: '',
     parent_id: '',
     currency: 'UZS',
   });
@@ -471,7 +469,6 @@ export default function Catalog() {
     name: '',
     category_id: '',
     unit: 'dona',
-    code: '',
     barcode: '',
     mxik: '',
     package_code: '',
@@ -490,6 +487,22 @@ export default function Catalog() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+  // «⋯ Qo‘shimcha» in the product forms: null follows the form (open when a folded field has a
+  // value, e.g. a saved draft), a click decides for as long as the form stays open.
+  const [createMoreOpen, setCreateMoreOpen] = useState(null);
+  const [intakeMoreOpen, setIntakeMoreOpen] = useState(null);
+  const [editMoreOpen, setEditMoreOpen] = useState(null);
+  const [barcodeBusy, setBarcodeBusy] = useState(false);
+  // Closing a product form folds its «⋯ Qo‘shimcha» back for the next one.
+  const closeProductModal = () => {
+    setProductModalOpen(false);
+    setCreateMoreOpen(null);
+    setIntakeMoreOpen(null);
+  };
+  const closeEditProductModal = () => {
+    setEditProductModalOpen(false);
+    setEditMoreOpen(null);
+  };
 
   const loadCategories = useCallback(async () => {
     try {
@@ -583,42 +596,36 @@ export default function Catalog() {
   };
 
 
-  const calculateSuggestedCode = (catId, minPrice) => {
-    const cat = categories.find((c) => c.id === parseInt(catId, 10));
-    if (!cat) return '';
-    const thousands = Math.floor(Number(minPrice || 0) / (cat.currency === 'USD' ? 1 : 1000));
-    if (cat.parent) {
-      const parent = categories.find((p) => p.id === cat.parent);
-      return `${parent?.kod || '01'}/${cat.kod || '01'}/${thousands}`;
+  // «Yangi shtrix-kod»: a free in-store EAN-13 of this shop, for goods without their own code.
+  const fillNewBarcode = async (form, setForm) => {
+    if (form.barcode?.trim()) {
+      const replace = await confirm({
+        title: 'Yangi shtrix-kod',
+        message: `Hozirgi shtrix-kod (${form.barcode.trim()}) o‘rniga do‘kon uchun yangisi yozilsinmi? Saqlamaguningizcha hech narsa o‘zgarmaydi.`,
+        confirmText: 'Yangisini yozish',
+        cancelText: 'Bekor qilish',
+        type: 'info',
+      });
+      if (!replace) return;
     }
-    return `${cat.kod || '01'}/${thousands}`;
+    setBarcodeBusy(true);
+    try {
+      const { barcode } = await catalogApi.newBarcode();
+      setForm((prev) => ({ ...prev, barcode }));
+      toast.success(`Yangi shtrix-kod yozildi: ${barcode}`);
+    } catch (err) {
+      toast.error(err.message || 'Shtrix-kod yaratilmadi');
+    } finally {
+      setBarcodeBusy(false);
+    }
   };
 
   const handleProductCategoryChange = (catId) => {
-    const newCode = calculateSuggestedCode(catId, productForm.price_min);
-    setProductForm((prev) => ({
-      ...prev,
-      category_id: catId,
-      code: prev.code && prev.category_id ? prev.code : newCode,
-    }));
+    setProductForm((prev) => ({ ...prev, category_id: catId }));
   };
 
   const handleProductMinPriceChange = (val) => {
-    setProductForm((prev) => {
-      let newCode = prev.code;
-      if (prev.category_id && (!prev.code || prev.code.includes('/'))) {
-        const parts = prev.code.split('/');
-        const cat = categories.find((c) => c.id === parseInt(prev.category_id, 10));
-        const thousands = Math.floor(Number(val || 0) / (cat?.currency === 'USD' ? 1 : 1000));
-        if (parts.length >= 2) {
-          parts[parts.length - 1] = thousands;
-          newCode = parts.join('/');
-        } else {
-          newCode = calculateSuggestedCode(prev.category_id, val);
-        }
-      }
-      return { ...prev, price_min: val, code: newCode };
-    });
+    setProductForm((prev) => ({ ...prev, price_min: val }));
   };
 
   const handleParentCategoryChange = (e) => {
@@ -641,9 +648,9 @@ export default function Catalog() {
   const getCategoryLabel = (c) => {
     if (c.parent) {
       const parent = categories.find((p) => p.id === c.parent);
-      return `${parent ? parent.name + ' > ' : ''}${c.name} [${parent ? parent.kod + '/' : ''}${c.kod}] (${c.currency})`;
+      return `${parent ? parent.name + ' > ' : ''}${c.name} (${c.currency})`;
     }
-    return `${c.name} [${c.kod}] (${c.currency})`;
+    return `${c.name} (${c.currency})`;
   };
 
   // Create Product Submit
@@ -675,9 +682,6 @@ export default function Catalog() {
         formData.append('variant_name', productForm.variant_name || 'Standart');
         formData.append('mxik', productForm.mxik?.trim() || '');
         formData.append('package_code', productForm.package_code?.trim() || '');
-        if (productForm.code.trim()) {
-          formData.append('code', productForm.code.trim());
-        }
         if (productForm.barcode?.trim()) {
           formData.append('barcode', productForm.barcode.trim());
         }
@@ -712,7 +716,6 @@ export default function Catalog() {
           variant_name: productForm.variant_name || 'Standart',
           mxik: productForm.mxik?.trim() || null,
           package_code: productForm.package_code?.trim() || null,
-          code: productForm.code.trim() || undefined,
           barcode: productForm.barcode?.trim() || undefined,
           price_partner: parseFloat(productForm.price_partner || 0),
           price_min: parseFloat(productForm.price_min || 0),
@@ -758,7 +761,7 @@ export default function Catalog() {
       } else {
         toast.success(`"${productForm.name}" mahsuloti muvaffaqiyatli yaratildi!`);
       }
-      setProductModalOpen(false);
+      closeProductModal();
       resetProductForm();
       setProductImage(null);
       loadVariants();
@@ -783,9 +786,6 @@ export default function Catalog() {
         name: categoryForm.name.trim(),
         currency: categoryForm.currency,
       };
-      if (categoryForm.kod.trim()) {
-        payload.kod = categoryForm.kod.trim();
-      }
       if (categoryForm.parent_id) {
         payload.parent_id = parseInt(categoryForm.parent_id, 10);
       }
@@ -863,7 +863,6 @@ export default function Catalog() {
     setEditingCategory(cat);
     setEditCategoryForm({
       name: cat.name || '',
-      kod: cat.kod || '',
       parent_id: cat.parent ? String(cat.parent) : '',
       currency: cat.currency || 'UZS',
     });
@@ -882,9 +881,6 @@ export default function Catalog() {
         name: editCategoryForm.name.trim(),
         currency: editCategoryForm.currency,
       };
-      if (editCategoryForm.kod.trim()) {
-        payload.kod = editCategoryForm.kod.trim();
-      }
       if (editCategoryForm.parent_id) {
         payload.parent_id = parseInt(editCategoryForm.parent_id, 10);
         payload.clear_parent = false;
@@ -935,7 +931,6 @@ export default function Catalog() {
       name: v.product_name,
       category_id: v.category_id ? String(v.category_id) : '',
       unit: v.unit || 'dona',
-      code: v.code || '',
       barcode: v.barcode || '',
       mxik: v.mxik || '',
       package_code: v.package_code || '',
@@ -944,34 +939,16 @@ export default function Catalog() {
       price_recommended: v.price_recommended || '',
       current_image: v.image,
     });
+    setEditMoreOpen(Boolean(v.mxik || v.package_code));
     setEditProductModalOpen(true);
   };
 
   const handleEditProductCategoryChange = (catId) => {
-    const newCode = calculateSuggestedCode(catId, editProductForm.price_min);
-    setEditProductForm((prev) => ({
-      ...prev,
-      category_id: catId,
-      code: prev.code && prev.category_id ? prev.code : newCode,
-    }));
+    setEditProductForm((prev) => ({ ...prev, category_id: catId }));
   };
 
   const handleEditProductMinPriceChange = (val) => {
-    setEditProductForm((prev) => {
-      let newCode = prev.code;
-      if (prev.category_id && (!prev.code || prev.code.includes('/'))) {
-        const parts = prev.code.split('/');
-        const cat = categories.find((c) => c.id === parseInt(prev.category_id, 10));
-        const thousands = Math.floor(Number(val || 0) / (cat?.currency === 'USD' ? 1 : 1000));
-        if (parts.length >= 2) {
-          parts[parts.length - 1] = thousands;
-          newCode = parts.join('/');
-        } else {
-          newCode = calculateSuggestedCode(prev.category_id, val);
-        }
-      }
-      return { ...prev, price_min: val, code: newCode };
-    });
+    setEditProductForm((prev) => ({ ...prev, price_min: val }));
   };
 
   const handleSaveEditProduct = async (e) => {
@@ -990,9 +967,6 @@ export default function Catalog() {
         formData.append('mxik', editProductForm.mxik?.trim() || '');
         formData.append('package_code', editProductForm.package_code?.trim() || '');
         formData.append('unit', editProductForm.unit);
-        if (editProductForm.code.trim()) {
-          formData.append('code', editProductForm.code.trim());
-        }
         if (editProductForm.barcode.trim()) {
           formData.append('barcode', editProductForm.barcode.trim());
         }
@@ -1010,7 +984,6 @@ export default function Catalog() {
           mxik: editProductForm.mxik?.trim() || null,
           package_code: editProductForm.package_code?.trim() || null,
           unit: editProductForm.unit,
-          code: editProductForm.code.trim() || undefined,
           barcode: editProductForm.barcode.trim() || undefined,
           price_partner: parseFloat(editProductForm.price_partner || 0),
           price_min: parseFloat(editProductForm.price_min || 0),
@@ -1020,7 +993,7 @@ export default function Catalog() {
       }
 
       toast.success(`"${editProductForm.name}" mahsuloti muvaffaqiyatli yangilandi!`);
-      setEditProductModalOpen(false);
+      closeEditProductModal();
       setEditProductImage(null);
       loadVariants();
     } catch (err) {
@@ -1166,7 +1139,7 @@ export default function Catalog() {
           />
           <input
             type="text"
-            placeholder="Tovar nomi, 3 bosqichli kod yoki shtrix-kod bo‘yicha tezkor qidiruv..."
+            placeholder="Tovar nomi, SKU yoki shtrix-kod bo‘yicha tezkor qidiruv..."
             value={search}
             onChange={handleSearch}
             className="input-field"
@@ -1308,24 +1281,6 @@ export default function Catalog() {
                     <h4 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', lineHeight: 1.3, flex: 1 }}>
                       {v.product_name}
                     </h4>
-                    {v.code && (
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: 5,
-                          background: 'rgba(var(--primary-rgb), 0.12)',
-                          color: 'var(--primary)',
-                          fontFamily: 'monospace',
-                          whiteSpace: 'nowrap',
-                          border: '1px solid rgba(var(--primary-rgb), 0.22)',
-                        }}
-                        title="3 Bosqichli Kod (Kategoriya/Subkategoriya/Narx)"
-                      >
-                        Kod: {v.code}
-                      </span>
-                    )}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4, fontSize: 11.5, color: 'var(--text-secondary)' }}>
                     <span>
@@ -1517,7 +1472,7 @@ export default function Catalog() {
       {/* Create Product Modal */}
       <Modal
         isOpen={productModalOpen}
-        onClose={() => setProductModalOpen(false)}
+        onClose={closeProductModal}
         title="Yangi mahsulot qo‘shish"
         maxWidth={800}
       >
@@ -1572,77 +1527,38 @@ export default function Catalog() {
           </div>
 
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label htmlFor="catalog-code" style={{ fontSize: 13, fontWeight: 600 }}>
-                3 Bosqichli Kod (Kategoriya / Subkategoriya / Narx)
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  const code = calculateSuggestedCode(productForm.category_id, productForm.price_min);
-                  setProductForm((prev) => ({ ...prev, code }));
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title="Kategoriya va minimal narx bo‘yicha kodni qayta hisoblash"
-              >
-                <Sparkles size={13} />
-                <span>Avto-kod</span>
-              </button>
-            </div>
-            <input id="catalog-code" data-api-field="code"
-              type="text"
-              placeholder="Masalan: 01/02/11"
-              value={productForm.code}
-              onChange={(e) => setProductForm({ ...productForm, code: e.target.value })}
-              className="input-field"
-              style={{ fontFamily: 'monospace', fontWeight: 600 }}
-            />
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Format: {`{Ota kategoriya}/{Subkategoriya}/{Min narx // 1000}`} (erkin tahrirlash mumkin)
-            </span>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
               <label htmlFor="catalog-barcode-2" style={{ fontSize: 13, fontWeight: 600 }}>
                 Shtrix-kod (Barcode)
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setScannerTarget('product_barcode');
-                  setCameraScannerOpen(true);
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title="Telefon kamerasi orqali shtrix-kodni o‘qish"
-              >
-                <Camera size={13} />
-                <span>Kameradan o‘qish</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  className="field-label-action"
+                  disabled={barcodeBusy}
+                  onClick={() => fillNewBarcode(productForm, setProductForm)}
+                  title="Tovarning o‘z shtrix-kodi bo‘lmasa, do‘kon uchun yangisini yaratish"
+                >
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>{barcodeBusy ? 'Yaratilmoqda…' : 'Yangi shtrix-kod'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="field-label-action"
+                  onClick={() => {
+                    setScannerTarget('product_barcode');
+                    setCameraScannerOpen(true);
+                  }}
+                  title="Telefon kamerasi orqali shtrix-kodni o‘qish"
+                >
+                  <Camera size={13} aria-hidden="true" />
+                  <span>Kameradan o‘qish</span>
+                </button>
+              </div>
             </div>
             <input id="catalog-barcode-2" data-api-field="barcode"
               type="text"
-              placeholder="Masalan: 4780001234567 (ixtiyoriy yoki kameradan o‘qing)"
+              placeholder="Tovardagi shtrix-kod (ixtiyoriy): yozing, kameradan o‘qing yoki yangisini yarating"
               value={productForm.barcode || ''}
               onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })}
               className="input-field"
@@ -1650,7 +1566,33 @@ export default function Catalog() {
             />
           </div>
 
-          <FiscalMetadataFields value={productForm} onChange={setProductForm} idPrefix="create-product" />
+          {(() => {
+            const open = createMoreOpen ?? Boolean(productForm.mxik || productForm.package_code);
+            return (
+              <>
+                <MoreFieldsToggle
+                  open={open}
+                  onToggle={() => setCreateMoreOpen(!open)}
+                  label="Qo‘shimcha"
+                  hint="MXIK, qadoq kodi"
+                  controls="create-product-more"
+                />
+                {open && (
+                  <div id="create-product-more">
+                    <FiscalMetadataFields
+                      value={productForm}
+                      onChange={(next) => {
+                        // Once typed in (or cleared), the fold stays as it is until the form closes.
+                        setCreateMoreOpen((prev) => prev ?? true);
+                        setProductForm(next);
+                      }}
+                      idPrefix="create-product"
+                    />
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {(() => {
             const selectedCatObj = categories.find((c) => c.id === parseInt(productForm.category_id, 10));
@@ -1879,40 +1821,64 @@ export default function Catalog() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                        <div>
-                          <label id="catalog-intake-expires-on-label" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                            Yaroqlilik Muddati (Sanasi)
-                          </label>
-                          <CustomDatePicker aria-labelledby="catalog-intake-expires-on-label" data-api-field="intake_expires_on expires_on"
-                            value={productForm.intake_expires_on || ''}
-                            onChange={(val) => setProductForm((prev) => ({ ...prev, intake_expires_on: val }))}
-                            placeholder="Sanani tanlang..."
-                            fullWidth
-                            title="Partiyaning yaroqlilik sanasi (ixtiyoriy)"
-                          />
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                            Tugash sanasi (muddati o‘tgan tovarlar kassada ogohlantiriladi)
-                          </span>
-                        </div>
+                      {(() => {
+                        const open = intakeMoreOpen ?? Boolean(productForm.intake_expires_on || productForm.intake_batch_code);
+                        return (
+                          <>
+                            <MoreFieldsToggle
+                              open={open}
+                              onToggle={() => setIntakeMoreOpen(!open)}
+                              label="Qo‘shimcha"
+                              hint="yaroqlilik muddati, partiya"
+                              controls="create-product-intake-more"
+                            />
+                            {open && (
+                              <div id="create-product-intake-more">
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                                <div>
+                                  <label id="catalog-intake-expires-on-label" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                                    Yaroqlilik Muddati (Sanasi)
+                                  </label>
+                                  <CustomDatePicker aria-labelledby="catalog-intake-expires-on-label" data-api-field="intake_expires_on expires_on"
+                                    value={productForm.intake_expires_on || ''}
+                                    onChange={(val) => {
+                                      setIntakeMoreOpen((prev) => prev ?? true);
+                                      setProductForm((prev) => ({ ...prev, intake_expires_on: val }));
+                                    }}
+                                    placeholder="Sanani tanlang..."
+                                    fullWidth
+                                    title="Partiyaning yaroqlilik sanasi (ixtiyoriy)"
+                                  />
+                                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
+                                    Tugash sanasi (muddati o‘tgan tovarlar kassada ogohlantiriladi)
+                                  </span>
+                                </div>
 
-                        <div>
-                          <label htmlFor="catalog-intake-batch-code" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                            Partiya Raqami / Seriya
-                          </label>
-                          <input id="catalog-intake-batch-code" data-api-field="intake_batch_code batch_code"
-                            type="text"
-                            placeholder="Masalan: B-2026/09"
-                            maxLength={80}
-                            value={productForm.intake_batch_code || ''}
-                            onChange={(e) => setProductForm((prev) => ({ ...prev, intake_batch_code: e.target.value }))}
-                            className="input-field"
-                          />
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                            Partiya kodi (ixtiyoriy)
-                          </span>
-                        </div>
-                      </div>
+                                <div>
+                                  <label htmlFor="catalog-intake-batch-code" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                                    Partiya Raqami / Seriya
+                                  </label>
+                                  <input id="catalog-intake-batch-code" data-api-field="intake_batch_code batch_code"
+                                    type="text"
+                                    placeholder="Masalan: B-2026/09"
+                                    maxLength={80}
+                                    value={productForm.intake_batch_code || ''}
+                                    onChange={(e) => {
+                                      setIntakeMoreOpen((prev) => prev ?? true);
+                                      setProductForm((prev) => ({ ...prev, intake_batch_code: e.target.value }));
+                                    }}
+                                    className="input-field"
+                                  />
+                                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
+                                    Partiya kodi (ixtiyoriy)
+                                  </span>
+                                </div>
+                              </div>
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {parseFloat(productForm.intake_quantity || 0) > 0 && parseFloat(productForm.intake_cost_price || 0) > 0 && (
                         <div
@@ -2003,7 +1969,7 @@ export default function Catalog() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
             <div>
-              {(productForm.name || productForm.category_id || productForm.code || productForm.price_min || productForm.price_recommended || productImage) && (
+              {(productForm.name || productForm.category_id || productForm.price_min || productForm.price_recommended || productImage) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2028,7 +1994,7 @@ export default function Catalog() {
             <div style={{ display: 'flex', gap: 10 }}>
               <button
                 type="button"
-                onClick={() => setProductModalOpen(false)}
+                onClick={closeProductModal}
                 className="btn btn-secondary"
               >
                 Bekor Qilish
@@ -2067,7 +2033,7 @@ export default function Catalog() {
                   .filter((c) => !c.parent)
                   .map((c) => ({
                     value: c.id,
-                    label: `${c.name} [Kod: ${c.kod}] (${c.currency})`,
+                    label: `${c.name} (${c.currency})`,
                   })),
               ]}
               fullWidth
@@ -2091,24 +2057,7 @@ export default function Catalog() {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            <div>
-              <label htmlFor="catalog-kod" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                Kategoriya Kodi (Ixtiyoriy)
-              </label>
-              <input id="catalog-kod" data-api-field="kod"
-                type="text"
-                placeholder="Masalan: 01"
-                value={categoryForm.kod}
-                onChange={(e) => setCategoryForm({ ...categoryForm, kod: e.target.value })}
-                className="input-field"
-                style={{ fontFamily: 'monospace' }}
-              />
-              <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                Bo‘sh qolsa avtomatik beriladi
-              </span>
-            </div>
-
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 14 }}>
             <div>
               <label id="catalog-currency-label" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Valyuta <span style={{ color: 'var(--accent-rose)' }}>*</span>
@@ -2133,7 +2082,7 @@ export default function Catalog() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
             <div>
-              {(categoryForm.name || categoryForm.kod) && (
+              {categoryForm.name && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2316,7 +2265,7 @@ export default function Catalog() {
               </div>
 
               <form onSubmit={handleSaveEditCategory} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
                   <div>
                     <label htmlFor="catalog-name-3" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                       Kategoriya Nomi <span style={{ color: 'var(--accent-rose)' }}>*</span>
@@ -2327,20 +2276,6 @@ export default function Catalog() {
                       onChange={(e) => setEditCategoryForm({ ...editCategoryForm, name: e.target.value })}
                       className="input-field"
                       required
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="catalog-kod-2" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                      Kategoriya Kodi
-                    </label>
-                    <input id="catalog-kod-2" data-api-field="kod"
-                      type="text"
-                      value={editCategoryForm.kod}
-                      onChange={(e) => setEditCategoryForm({ ...editCategoryForm, kod: e.target.value })}
-                      className="input-field"
-                      style={{ fontFamily: 'monospace' }}
-                      placeholder="Masalan: 01"
                     />
                   </div>
                 </div>
@@ -2368,7 +2303,7 @@ export default function Catalog() {
                           .filter((c) => !c.parent && c.id !== editingCategory.id)
                           .map((c) => ({
                             value: c.id,
-                            label: `${c.name} [Kod: ${c.kod}] (${c.currency})`,
+                            label: `${c.name} (${c.currency})`,
                           })),
                       ]}
                       size="sm"
@@ -2468,19 +2403,7 @@ export default function Catalog() {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-                            <span
-                              style={{
-                                fontFamily: 'monospace',
-                                fontWeight: 700,
-                                fontSize: 12,
-                                background: 'rgba(59, 130, 246, 0.12)',
-                                color: 'var(--primary)',
-                                padding: '3px 8px',
-                                borderRadius: 6,
-                              }}
-                            >
-                              [{mainCat.kod}]
-                            </span>
+                            <FolderTree size={16} color="var(--primary)" aria-hidden="true" style={{ flexShrink: 0 }} />
                             <div>
                               <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>
                                 {mainCat.name}
@@ -2540,20 +2463,6 @@ export default function Catalog() {
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
                               <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>↳</span>
-                              <span
-                                style={{
-                                  fontFamily: 'monospace',
-                                  fontWeight: 600,
-                                  fontSize: 11,
-                                  background: 'rgba(255, 255, 255, 0.05)',
-                                  color: 'var(--text-secondary)',
-                                  padding: '2px 7px',
-                                  borderRadius: 6,
-                                  border: '1px solid var(--border-subtle)',
-                                }}
-                              >
-                                [{mainCat.kod}/{sub.kod}]
-                              </span>
                               <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-secondary)' }}>
                                 {sub.name}
                               </div>
@@ -2617,7 +2526,7 @@ export default function Catalog() {
       <Modal
         isOpen={editProductModalOpen}
         onClose={() => {
-          setEditProductModalOpen(false);
+          closeEditProductModal();
           setEditProductImage(null);
         }}
         title={`Mahsulotni Tahrirlash: ${editProductForm.name || ''}`}
@@ -2671,47 +2580,6 @@ export default function Catalog() {
                 fullWidth
               />
             </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label htmlFor="catalog-code-2" style={{ fontSize: 13, fontWeight: 600 }}>
-                3 Bosqichli Kod (Kategoriya / Subkategoriya / Narx)
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  const code = calculateSuggestedCode(editProductForm.category_id, editProductForm.price_min);
-                  setEditProductForm((prev) => ({ ...prev, code }));
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title="Kategoriya va minimal narx bo‘yicha kodni qayta hisoblash"
-              >
-                <Sparkles size={13} />
-                <span>Avto-kod</span>
-              </button>
-            </div>
-            <input id="catalog-code-2" data-api-field="code"
-              type="text"
-              placeholder="Masalan: 01/02/11"
-              value={editProductForm.code}
-              onChange={(e) => setEditProductForm({ ...editProductForm, code: e.target.value })}
-              className="input-field"
-              style={{ fontFamily: 'monospace', fontWeight: 600 }}
-            />
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Format: {`{Ota kategoriya}/{Subkategoriya}/{Min narx // 1000}`}
-            </span>
           </div>
 
           {(() => {
@@ -2769,32 +2637,34 @@ export default function Catalog() {
           })()}
 
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
               <label htmlFor="catalog-barcode-3" style={{ fontSize: 13, fontWeight: 600 }}>
                 Shtrix-Kod (Skaner uchun)
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setScannerTarget('edit_barcode');
-                  setCameraScannerOpen(true);
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title="Kameradan shtrix-kodni o‘qish"
-              >
-                <Camera size={13} />
-                <span>Kameradan o‘qish</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  className="field-label-action"
+                  disabled={barcodeBusy}
+                  onClick={() => fillNewBarcode(editProductForm, setEditProductForm)}
+                  title="Tovarning o‘z shtrix-kodi bo‘lmasa, do‘kon uchun yangisini yaratish"
+                >
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>{barcodeBusy ? 'Yaratilmoqda…' : 'Yangi shtrix-kod'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="field-label-action"
+                  onClick={() => {
+                    setScannerTarget('edit_barcode');
+                    setCameraScannerOpen(true);
+                  }}
+                  title="Kameradan shtrix-kodni o‘qish"
+                >
+                  <Camera size={13} aria-hidden="true" />
+                  <span>Kameradan o‘qish</span>
+                </button>
+              </div>
             </div>
             <input id="catalog-barcode-3" data-api-field="barcode"
               type="text"
@@ -2802,10 +2672,29 @@ export default function Catalog() {
               value={editProductForm.barcode}
               onChange={(e) => setEditProductForm({ ...editProductForm, barcode: e.target.value })}
               className="input-field"
+              style={{ fontFamily: 'monospace' }}
             />
           </div>
 
-          <FiscalMetadataFields value={editProductForm} onChange={setEditProductForm} idPrefix="edit-product" />
+          {(() => {
+            const open = Boolean(editMoreOpen);
+            return (
+              <>
+                <MoreFieldsToggle
+                  open={open}
+                  onToggle={() => setEditMoreOpen(!open)}
+                  label="Qo‘shimcha"
+                  hint="MXIK, qadoq kodi"
+                  controls="edit-product-more"
+                />
+                {open && (
+                  <div id="edit-product-more">
+                    <FiscalMetadataFields value={editProductForm} onChange={setEditProductForm} idPrefix="edit-product" />
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           <div>
             <label htmlFor="catalog-mahsulot-rasmi-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
@@ -2862,7 +2751,7 @@ export default function Catalog() {
             <button
               type="button"
               onClick={() => {
-                setEditProductModalOpen(false);
+                closeEditProductModal();
                 setEditProductImage(null);
               }}
               className="btn btn-secondary"

@@ -1,5 +1,5 @@
-"""Service layer for Category: creation with an auto-assigned `kod`,
-owner-driven editing, and archiving. The 2-level depth cap lives here
+"""Service layer for Category: creation, owner-driven editing, and
+archiving. The 2-level depth cap lives here
 (not on the model) -- see Architectures/ilbi-yol-xaritasi.md,
 9-bosqich."""
 
@@ -10,44 +10,16 @@ from apps.catalog.models import Category
 
 
 class CategoryServiceError(Exception):
-    """Raised for invalid Category operations (e.g. depth violation, duplicate kod)."""
+    """Raised for invalid Category operations (e.g. depth violation)."""
 
 
 class CategoryService:
-    @staticmethod
-    def _next_kod(tenant) -> str:
-        """
-        Return the next free sequential `kod` for this tenant.
-
-        `kod` is freely editable after creation (see update()), so a
-        plain count()+1 is not safe -- an owner may already have
-        hand-picked a number that collides with the "next" one. This
-        locks the tenant's existing rows (select_for_update) and walks
-        forward past any collision.
-        """
-        from apps.tenants.models import Tenant
-        Tenant.objects.select_for_update().get(pk=tenant.pk)
-        existing = set(
-            Category.objects.select_for_update()
-            .filter(tenant=tenant)
-            .values_list("kod", flat=True)
-        )
-        n = len(existing) + 1
-        candidate = f"{n:02d}"
-        while candidate in existing:
-            n += 1
-            candidate = f"{n:02d}"
-        return candidate
-
     @classmethod
     @transaction.atomic
     def create(
-        cls, *, tenant, name: str, parent: Category = None, currency: str = "UZS", kod: str = None
+        cls, *, tenant, name: str, parent: Category = None, currency: str = "UZS"
     ) -> Category:
-        """
-        Create a Category. `kod` can be provided by the caller or auto-assigned
-        (see _next_kod). Subcategories automatically inherit the parent's currency.
-        """
+        """Create a Category. Subcategories automatically inherit the parent's currency."""
         from apps.tenants.models import Tenant
         Tenant.objects.select_for_update().get(pk=tenant.pk)
         if parent is not None:
@@ -62,19 +34,7 @@ class CategoryService:
         elif currency not in ("UZS", "USD"):
             raise CategoryServiceError("currency must be 'UZS' or 'USD'.")
 
-        if kod is not None and kod.strip():
-            kod = kod.strip()
-            already_used = Category.objects.filter(tenant=tenant, kod=kod).exists()
-            if already_used:
-                raise CategoryServiceError(
-                    f"kod '{kod}' is already used by another category in this tenant."
-                )
-        else:
-            kod = cls._next_kod(tenant)
-
-        return Category.objects.create(
-            tenant=tenant, name=name, kod=kod, parent=parent, currency=currency
-        )
+        return Category.objects.create(tenant=tenant, name=name, parent=parent, currency=currency)
 
     @classmethod
     @transaction.atomic
@@ -107,12 +67,11 @@ class CategoryService:
         category: Category,
         *,
         name: str = None,
-        kod: str = None,
         parent: Category = None,
         clear_parent: bool = False,
         currency: str = None,
     ) -> Category:
-        """Owner-driven edit of name, kod, parent, and/or currency."""
+        """Owner-driven edit of name, parent, and/or currency."""
         from apps.tenants.models import Tenant
         from apps.catalog.models import ProductVariant
         from django.db.models import Q
@@ -127,20 +86,6 @@ class CategoryService:
                 raise CategoryServiceError("Harakat tarixi yoki qoldig‘i bor kategoriya valyutasini o‘zgartirib bo‘lmaydi.")
         if name is not None and name.strip():
             category.name = name.strip()
-
-        if kod is not None and kod.strip():
-            kod_clean = kod.strip()
-            if kod_clean != category.kod:
-                already_used = (
-                    Category.objects.filter(tenant=category.tenant, kod=kod_clean)
-                    .exclude(pk=category.pk)
-                    .exists()
-                )
-                if already_used:
-                    raise CategoryServiceError(
-                        f"kod '{kod_clean}' is already used by another category in this tenant."
-                    )
-                category.kod = kod_clean
 
         if clear_parent:
             category.parent = None

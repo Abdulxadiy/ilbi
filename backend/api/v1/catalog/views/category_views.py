@@ -1,4 +1,3 @@
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -35,7 +34,7 @@ class CategoryListCreateView(CatalogAPIView):
         search = request.query_params.get("search")
         if search:
             s = search.strip()
-            categories = categories.filter(Q(name__icontains=s) | Q(kod__icontains=s))
+            categories = categories.filter(name__icontains=s)
         currency = request.query_params.get("currency")
         if currency:
             categories = categories.filter(currency=currency.upper())

@@ -3,7 +3,7 @@ from .views.import_views import CatalogImportTemplateView, CatalogImportPreviewV
 from .views.bundle_views import BundleDetailView, BundleListCreateView
 from .views.currency_conversion_views import CategoryCurrencyConversionView
 from .views.card_views import ScaleExportView, ScaleView, VariantCardView
-from .views.label_views import GenerateVariantBarcodeView
+from .views.label_views import GenerateVariantBarcodeView, NewShopBarcodeView
 from .views.price_views import PriceHistoryExportView, PriceHistoryView, PriceRevalueView, PriceTableView
 
 from .views import (
@@ -28,6 +28,7 @@ urlpatterns = [
     path("import/preview/", CatalogImportPreviewView.as_view(), name="catalog-import-preview"),
     path("import/<int:job_id>/commit/", CatalogImportCommitView.as_view(), name="catalog-import-commit"),
     path("variants/<int:pk>/barcode/", GenerateVariantBarcodeView.as_view(), name="variant-generate-barcode"),
+    path("barcodes/new/", NewShopBarcodeView.as_view(), name="catalog-new-barcode"),
     path("cards/scale/", ScaleView.as_view(), name="catalog-scale"),
     path("cards/scale/export/", ScaleExportView.as_view(), name="catalog-scale-export"),
     path("cards/<int:pk>/", VariantCardView.as_view(), name="catalog-variant-card"),

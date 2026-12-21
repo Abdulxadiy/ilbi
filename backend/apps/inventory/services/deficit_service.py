@@ -92,7 +92,6 @@ class DeficitService:
             variants_qs = variants_qs.filter(
                 Q(product__name__icontains=q)
                 | Q(name__icontains=q)
-                | Q(code__icontains=q)
                 | Q(barcode__icontains=q)
                 | Q(sku__icontains=q)
             )
@@ -127,7 +126,6 @@ class DeficitService:
                     "product_name": variant.product.name,
                     "variant_name": variant.name,
                     "full_name": full_name,
-                    "code": variant.code or "",
                     "barcode": variant.barcode or "",
                     "sku": variant.sku or "",
                     "category_id": variant.product.category_id,
@@ -171,7 +169,6 @@ class DeficitService:
 
         for idx, item in enumerate(deficit_items[:25], start=1):
             name = item["full_name"]
-            code_str = f" | Kod: <code>{escape_html(item['code'])}</code>" if item.get("code") else ""
             sold = item["total_sold_last_month"]
             stock = item["current_stock"]
             unit = item["unit"]
@@ -181,7 +178,7 @@ class DeficitService:
             else:
                 stock_str = f"⚠️ <b>{_number(stock)} {escape_html(unit)}</b> qolgan"
 
-            lines.append(f"<b>{idx}. {escape_html(name)}</b>{code_str}")
+            lines.append(f"<b>{idx}. {escape_html(name)}</b>")
             if item.get("min_quantity") is not None:
                 lines.append(f"   • Minimal qoldiq: <code>{_number(item['min_quantity'])} {escape_html(unit)}</code>")
             lines.append(f"   • 30 kundagi sotuv: <code>{_number(sold)} {escape_html(unit)}</code>")

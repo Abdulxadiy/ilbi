@@ -1505,12 +1505,6 @@ input[type="number"] {
   color: var(--text-muted);
 }
 
-.pos-tile-code {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-weight: 700;
-  color: var(--primary);
-}
-
 .pos-tile-prices {
   margin: auto 0 0;
   padding-top: 4px;
@@ -1802,6 +1796,96 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .input-field::placeholder {
   color: var(--text-muted);
+}
+
+/* «⋯ Qo‘shimcha»: folds a form's rarely used fields (MXIK, qadoq kodi, partiya). */
+.more-fields-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-card);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.more-fields-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.more-fields-toggle:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.more-fields-toggle[aria-expanded="true"] {
+  border-style: solid;
+  color: var(--text-primary);
+}
+
+.more-fields-toggle-label {
+  flex-shrink: 0;
+}
+
+.more-fields-toggle-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.more-fields-toggle-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+.more-fields-toggle-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-fields-toggle, .more-fields-toggle-chevron { transition: none; }
+}
+
+/* A small text action beside a field's label: «Kameradan o‘qish», «Yangi shtrix-kod». */
+.field-label-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.field-label-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.field-label-action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-light);
 }
 
 /* Shared by the browser and packaged desktop renderer; inline field styles

@@ -36,7 +36,6 @@ TEAL = "007F86"
 CENTERED_COLUMNS = {
     "SKU",
     "Shtrix-kod",
-    "Mahsulot kodi",
     "Birlik",
     "Qoldiq",
     "Valyuta",

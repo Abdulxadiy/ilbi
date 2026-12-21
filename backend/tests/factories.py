@@ -154,17 +154,13 @@ class EmployeeFactory(DjangoModelFactory):
 
 
 class CategoryFactory(DjangoModelFactory):
-    """A top-level Category (no parent) by default. `kod` is a plain
-    sequence here for factory simplicity -- production code always
-    goes through CategoryService.create() for the real collision-safe
-    generation (see apps/catalog/services/category_service.py)."""
+    """A top-level Category (no parent) by default."""
 
     class Meta:
         model = Category
 
     tenant = factory.SubFactory(TenantFactory)
     name = factory.Sequence(lambda n: f"Category {n}")
-    kod = factory.Sequence(lambda n: f"{n:02d}")
     parent = None
     is_active = True
 
@@ -199,7 +195,6 @@ class ProductVariantFactory(DjangoModelFactory):
     product = factory.SubFactory(ProductFactory)
     name = "Standart"
     sku = factory.Sequence(lambda n: f"{n:06d}")
-    code = ""
     unit = "dona"
     price_partner = Decimal("8000.00")
     price_min = Decimal("10000.00")

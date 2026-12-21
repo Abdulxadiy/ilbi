@@ -27,7 +27,6 @@ def variant(tenant, owner):
         tenant=tenant,
         product=product,
         name="Qop",
-        code="01/02/10",
         barcode="0012345678901",
         mxik=MXIK,
         package_code="0001234",
@@ -54,7 +53,6 @@ def test_catalog_changes_cannot_rewrite_new_receipts_and_replay(tenant, owner, v
         "version": 1,
         "product_name": "Sement",
         "product_variant_name": "Qop",
-        "product_code": "01/02/10",
         "product_sku": variant.sku,
         "product_barcode": "0012345678901",
         "unit": "kg",
@@ -63,7 +61,7 @@ def test_catalog_changes_cannot_rewrite_new_receipts_and_replay(tenant, owner, v
     }
     variant.product.name = "Yangi mahsulot"
     variant.product.save(update_fields=["name"])
-    variant.name, variant.code, variant.barcode = "Yangi variant", "other", "99999999"
+    variant.name, variant.barcode = "Yangi variant", "99999999"
     variant.mxik, variant.package_code = "12345678901234567", "0009"
     variant.price_recommended = 9999
     variant.save()
@@ -125,3 +123,24 @@ def test_legacy_rows_are_readable_without_backfilling_fiscal_history(tenant, own
         assert data["mxik"] is data["package_code"] is None
     item.refresh_from_db()
     assert item.product_snapshot is None
+
+
+def test_migration_drops_the_three_level_code_from_saved_receipt_lines(tenant, owner, variant):
+    import importlib
+
+    from django.apps import apps as django_apps
+    from django.db import connection
+
+    sale = sell(tenant, owner, variant)
+    item = sale.items.get()
+    kept = deepcopy(item.product_snapshot)
+    SaleItem.objects.filter(pk=item.pk).update(product_snapshot={**kept, "product_code": "01/02/10"})
+
+    migration = importlib.import_module("apps.sales.migrations.0038_receipt_lines_without_code")
+    with connection.schema_editor() as editor:
+        migration.drop_code(django_apps, editor)
+        migration.drop_code(django_apps, editor)
+
+    item.refresh_from_db()
+    assert item.product_snapshot == kept
+    assert "product_code" not in SaleItemOutputSerializer(item).data

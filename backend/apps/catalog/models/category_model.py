@@ -19,7 +19,6 @@ class Category(BaseModel):
     """
 
     name = models.CharField(max_length=150)
-    kod = models.CharField(max_length=20)
 
     parent = models.ForeignKey(
         "self",
@@ -45,11 +44,6 @@ class Category(BaseModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["tenant", "kod"], name="unique_category_kod_per_tenant"
-            ),
-        ]
         verbose_name_plural = "categories"
 
     def __str__(self):

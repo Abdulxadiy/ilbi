@@ -851,7 +851,7 @@ export default function InvoiceA4Modal({
                       it.product_variant_name && it.product_variant_name !== it.product_name
                         ? ` (${it.product_variant_name})`
                         : '';
-                    const code = it.product_code || it.product_sku || '—';
+                    const code = it.product_barcode || it.product_sku || '—';
                     const unit = it.unit || 'dona';
                     const qty = Number(it.quantity || 0);
                     const unitPrice = Number(it.unit_price || 0);

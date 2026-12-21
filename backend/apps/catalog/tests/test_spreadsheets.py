@@ -258,11 +258,36 @@ def test_existing_barcode_is_not_replaced(client, tenant, existing_code):
 def test_numeric_barcode_generator_skips_collisions(client, tenant, monkeypatch):
     ProductVariantFactory(tenant=tenant, barcode="2000000000015")
     candidates = iter([1, 2])
-    monkeypatch.setattr("api.v1.catalog.views.label_views.secrets.randbelow", lambda _: next(candidates))
+    monkeypatch.setattr("apps.catalog.services.card_service.secrets.randbelow", lambda _: next(candidates))
     variant = ProductVariantFactory(tenant=tenant, barcode=None)
     result = client.post(f"/api/v1/catalog/variants/{variant.pk}/barcode/")
     assert result.status_code == 200, result.data
     assert result.data["barcode"] == "2000000000022"
+
+
+def test_new_product_form_gets_a_free_shop_barcode_without_saving_anything(client, tenant, monkeypatch):
+    # «Yangi shtrix-kod» in the new-product form: a free in-store EAN-13, nothing written.
+    ProductVariantFactory(tenant=tenant, barcode="2000000000015")
+    extra_owner = ProductVariantFactory(tenant=tenant)
+    from apps.catalog.models import VariantBarcode
+
+    VariantBarcode.objects.create(tenant=tenant, product_variant=extra_owner, barcode="2000000000022")
+    candidates = iter([1, 2, 3])
+    monkeypatch.setattr("apps.catalog.services.card_service.secrets.randbelow", lambda _: next(candidates))
+    before = ProductVariant.objects.count()
+    result = client.post("/api/v1/catalog/barcodes/new/")
+    assert result.status_code == 200, result.data
+    assert result.data == {"barcode": "2000000000039"}
+    assert ProductVariant.objects.count() == before
+
+
+def test_new_shop_barcode_needs_a_catalog_editing_right(tenant):
+    cashier = StaffFactory()
+    EmployeeFactory(user=cashier, tenant=tenant)
+    api = APIClient()
+    api.force_authenticate(cashier)
+    api.credentials(HTTP_X_TENANT_ID=str(tenant.pk))
+    assert api.post("/api/v1/catalog/barcodes/new/").status_code == 403
 
 
 def import_job(tenant, user, names):

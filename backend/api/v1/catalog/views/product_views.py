@@ -93,7 +93,6 @@ class ProductListCreateView(CatalogAPIView):
                 Q(name__icontains=search)
                 | Q(variants__name__icontains=search)
                 | Q(variants__sku__icontains=search)
-                | Q(variants__code__icontains=search)
                 | Q(variants__barcode__icontains=search)
             ).distinct()
 
@@ -210,7 +209,7 @@ class ProductDetailView(CatalogAPIView):
             return Response({"detail": "Qoldig‘i bor mahsulot valyutasini o‘zgartirib bo‘lmaydi."}, status=400)
         variant_id = values.pop("variant_id", None)
         fields = {key: values.pop(key) for key in (
-            "unit", "code", "barcode", "mxik", "package_code", "price_partner", "price_min", "price_recommended",
+            "unit", "barcode", "mxik", "package_code", "price_partner", "price_min", "price_recommended",
         ) if key in values}
         variant = get_object_or_404(product.variants, pk=variant_id) if variant_id is not None else product.variants.first()
         if variant is not None and "unit" in fields and fields["unit"] != variant.unit and variant_has_history(variant):
@@ -470,7 +469,7 @@ class ProductVariantListView(CatalogAPIView):
     GET /api/v1/catalog/variants/
     POS va savdo uchun tovar variantlarini qidirish va filterlash.
     Filtrlar:
-      - search: nomi, mahsulot nomi, sku, code, barcode bo'yicha qidiruv
+      - search: nomi, mahsulot nomi, sku, barcode bo'yicha qidiruv
       - barcode: shtrix-kod bo'yicha aniq qidiruv
       - sku: SKU bo'yicha qidiruv
       - category: kategoriya ID si
@@ -529,7 +528,7 @@ class ProductVariantListView(CatalogAPIView):
             value = lookup.strip()
             extra = card_service.variant_ids_for(self.tenant, [value])
             found = qs.filter(
-                Q(barcode__iexact=value) | Q(code__iexact=value) | Q(sku__iexact=value) | Q(pk__in=extra.values())
+                Q(barcode__iexact=value) | Q(sku__iexact=value) | Q(pk__in=extra.values())
             )
             if not found.exists():
                 # F-07: a barcode a label scale printed carries the PLU and the weight.
@@ -551,7 +550,6 @@ class ProductVariantListView(CatalogAPIView):
                 Q(name__icontains=search)
                 | Q(product__name__icontains=search)
                 | Q(sku__icontains=search)
-                | Q(code__icontains=search)
                 | Q(barcode__icontains=search)
                 | Q(pk__in=card_service.variant_ids_matching(self.tenant, search))
             )

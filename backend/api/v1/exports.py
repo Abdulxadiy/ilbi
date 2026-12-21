@@ -226,7 +226,7 @@ class StockExportView(SelectedExportView):
         headers = ["Mahsulot", "Variant", "Kategoriya", "SKU", "Shtrix-kod", "Birlik", "Qoldiq", "Valyuta"]
         if cost_allowed:
             headers.append("Tannarx")
-        headers += ["Mahsulot kodi", "Hamkor narxi", "Minimal narx", "Tavsiya etilgan narx", "Sotuv qiymati", "Holat"]
+        headers += ["Hamkor narxi", "Minimal narx", "Tavsiya etilgan narx", "Sotuv qiymati", "Holat"]
         if cost_allowed:
             headers.append("Tannarx qiymati")
         # F-28, F-07: last, so the columns people already know keep their places.
@@ -248,7 +248,6 @@ class StockExportView(SelectedExportView):
                 if cost_allowed:
                     row.append(record.last_cost_price)
                 row += [
-                    v.code,
                     v.price_partner,
                     v.price_min,
                     v.price_recommended,
@@ -265,7 +264,7 @@ class StockExportView(SelectedExportView):
             amount_columns[headers.index("Tannarx qiymati")] = "Tannarx qiymati"
         formats = {header: MONEY_FORMAT for header in headers if "narx" in header.lower() or "qiymati" in header}
         formats.update({
-            "SKU": "@", "Shtrix-kod": "@", "Qo‘shimcha shtrix-kodlar": "@", "Artikul": "@", "Mahsulot kodi": "@",
+            "SKU": "@", "Shtrix-kod": "@", "Qo‘shimcha shtrix-kodlar": "@", "Artikul": "@",
             "Qoldiq": QUANTITY_FORMAT,
         })
         selected = request.method == "POST"
