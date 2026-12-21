@@ -30,6 +30,7 @@ const Bonus = lazy(() => import('./pages/Bonus'));
 const LegacySales = lazy(() => import('./pages/LegacySales'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const WarehouseDocuments = lazy(() => import('./pages/WarehouseDocuments'));
+const GoodsReceiving = lazy(() => import('./pages/GoodsReceiving'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const Payroll = lazy(() => import('./pages/Payroll'));
 const MyPay = lazy(() => import('./pages/MyPay'));
@@ -186,6 +187,8 @@ export default function App() {
                   <Route path="sales/archive" element={<ShopRoute><LegacySales /></ShopRoute>} />
                   <Route path="inventory" element={<ShopRoute><Inventory /></ShopRoute>} />
                   <Route path="inventory/transfers" element={<ShopRoute><Inventory /></ShopRoute>} />
+                  <Route path="inventory/receiving" element={<ShopRoute><GoodsReceiving /></ShopRoute>} />
+                  <Route path="inventory/receiving/:documentId" element={<ShopRoute><GoodsReceiving /></ShopRoute>} />
                   <Route path="inventory/documents" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/new/:kind" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />
                   <Route path="inventory/documents/:documentId" element={<ShopRoute><WarehouseDocuments /></ShopRoute>} />

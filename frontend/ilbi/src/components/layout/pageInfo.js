@@ -28,6 +28,9 @@ export function searchInfo(pathname) {
 }
 
 export function pageInfo(pathname, isAdmin = false) {
+  if (pathname.startsWith('/inventory/receiving')) {
+    return { title: 'Tovar qabul qilish', subtitle: 'Yetkazib berilgan tovarni skanerlab, narxi va ustamasi bilan bitta jadvalda qabul qilish' };
+  }
   if (pathname.startsWith('/inventory/documents/')) {
     return { title: 'Ombor hujjati', subtitle: 'Qoralama, yakunlash, chop etish va Excel' };
   }

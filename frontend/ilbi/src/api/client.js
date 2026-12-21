@@ -944,6 +944,13 @@ export const documentsApi = {
     method: 'POST', body: JSON.stringify({ reason }),
   }),
   exportExcel: (id) => request(`/inventory/documents/${id}/export/`, { responseType: 'blob' }),
+  // «Tovar qabul qilish»: an empty Excel sheet to fill, and a filled one read back as lines (nothing is saved).
+  intakeTemplate: () => request('/inventory/documents/intake-template/', { responseType: 'blob' }),
+  intakeImport: (file) => {
+    const data = new FormData();
+    data.append('file', file);
+    return request('/inventory/documents/intake-import/', { method: 'POST', body: data });
+  },
 };
 
 // Stocktakes ("inventarizatsiya"): counting into a draft, the uncounted list and Excel.

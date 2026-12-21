@@ -29,6 +29,7 @@ import {
   ArrowRightLeft,
   Wallet,
   HandCoins,
+  PackagePlus,
 } from 'lucide-react';
 
 
@@ -95,6 +96,8 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
   // shop, as in the phone app; staff see it by the permission alone.
   // Staff pay is private: the owner, the deputy and whoever holds "Xodimlar oyligini ko‘rish".
   const canSeePayroll = isOwner || userPerms.includes('*') || userPerms.includes('payroll.view_payroll') || userPerms.includes('payroll.pay_salary');
+  // «Tovar qabul qilish» (v2.2.1): the fast receiving sheet follows the intake permission.
+  const canReceive = isOwner || userPerms.includes('*') || userPerms.includes('inventory.add_stock_intake');
   const canTransfer =
     (isOwner || userPerms.includes('*') || userPerms.includes('inventory.transfer_stock')) &&
     (user?.role !== 'owner' || (user?.tenants?.length || 0) > 1);
@@ -163,6 +166,14 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
                 label: 'Filialga o‘tkazish',
                 keywords: 'filial otkazma otkazish transfer dokonlararo kochirish jonatish qabul',
                 icon: ArrowRightLeft,
+              }]
+            : []),
+          ...(canReceive
+            ? [{
+                to: '/inventory/receiving', group: 'stock',
+                label: 'Tovar qabul qilish',
+                keywords: 'qabul kirim prixod nakladnoy yetkazib berish skaner ustama marja yangi mahsulot',
+                icon: PackagePlus,
               }]
             : []),
           {

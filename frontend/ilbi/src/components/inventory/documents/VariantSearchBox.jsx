@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Camera, Search } from 'lucide-react';
 import { catalogApi } from '../../../api/client';
 import { useTenant } from '../../../context/TenantContext';
@@ -11,7 +11,10 @@ import CameraBarcodeScanner from '../../common/CameraBarcodeScanner';
  * presses Enter: an exact code match is added at once, otherwise the first result.
  * `showStock={false}` hides the system's quantity (a blind stocktake count).
  */
-export default function VariantSearchBox({ onPick, disabled = false, autoFocus = false, showStock = true }) {
+export default function VariantSearchBox({
+  onPick, disabled = false, autoFocus = false, showStock = true,
+  placeholder = 'Tovar nomi, SKU yoki shtrix-kod (skaner bilan ham)', dropUp = false, className = '', ref = null,
+}) {
   const { activeTenant } = useTenant();
   const toast = useToast();
   const [query, setQuery] = useState('');
@@ -31,6 +34,8 @@ export default function VariantSearchBox({ onPick, disabled = false, autoFocus =
     return () => document.removeEventListener('mousedown', close);
   }, []);
   useEffect(() => { if (autoFocus) inputRef.current?.focus(); }, [autoFocus]);
+  // A parent may focus the box (the receiving sheet returns the cursor here after a row).
+  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
 
   const choose = (variant, scanned) => {
     onPick(variant, { scanned });
@@ -79,7 +84,7 @@ export default function VariantSearchBox({ onPick, disabled = false, autoFocus =
   };
 
   return (
-    <div ref={boxRef} style={{ position: 'relative', display: 'flex', gap: 8, alignItems: 'stretch' }}>
+    <div ref={boxRef} className={className || undefined} style={{ position: 'relative', display: 'flex', gap: 8, alignItems: 'stretch' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
         <Search size={16} aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
         <input
@@ -88,7 +93,7 @@ export default function VariantSearchBox({ onPick, disabled = false, autoFocus =
           style={{ paddingLeft: 36, width: '100%' }}
           value={query}
           disabled={disabled}
-          placeholder="Tovar nomi, SKU yoki shtrix-kod (skaner bilan ham)"
+          placeholder={placeholder}
           aria-label="Tovar qidirish"
           role="combobox"
           aria-expanded={open && results.length > 0}
@@ -105,7 +110,8 @@ export default function VariantSearchBox({ onPick, disabled = false, autoFocus =
             role="listbox"
             className="glass-card"
             style={{
-              position: 'absolute', zIndex: 30, top: 'calc(100% + 6px)', left: 0, right: 0, margin: 0, padding: 6,
+              position: 'absolute', zIndex: 30, ...(dropUp ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
+              left: 0, right: 0, margin: 0, padding: 6,
               listStyle: 'none', maxHeight: 340, overflowY: 'auto',
             }}
           >

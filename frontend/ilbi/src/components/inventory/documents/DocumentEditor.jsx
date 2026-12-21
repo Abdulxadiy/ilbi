@@ -201,7 +201,7 @@ function SupplierQuickAddForm({ onClose, onCreated }) {
   );
 }
 
-function SupplierQuickAdd({ isOpen, onClose, onCreated }) {
+export function SupplierQuickAdd({ isOpen, onClose, onCreated }) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Yangi ta’minotchi" maxWidth={460}>
       {isOpen && <SupplierQuickAddForm onClose={onClose} onCreated={onCreated} />}
