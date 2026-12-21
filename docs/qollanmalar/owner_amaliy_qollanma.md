@@ -99,6 +99,23 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 4. Har qatorda miqdor va asl narxni (kirim narxi) yozing; kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini ham. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
 5. Qatorlar va jami summani fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
 
+### Tovar qabul qilish: tezkor jadval
+
+**Ombor → Tovar qabul qilish** — yetkazib berilgan tovarni bitta jadvalda tez qabul qilish. Bu ham o‘sha kirim hujjati (KR-): ta’minotchi qarzi, Ombor hujjatlari ro‘yxati, Excel va chop etish o‘zgarmaydi.
+
+1. **Yangi qabul** — yuqorida do‘kon, ta’minotchi, faktura raqami va sanasi, to‘lov muddati, izoh.
+2. Pastdagi qidiruvda tovarni skanerlang yoki nomini yozing: tovar jadvalga oxirgi kirim narxi bilan tushadi, kursor «Soni» katagiga o‘tadi. Qayta skanerlansa, soni bittaga oshadi. **Enter** qatordagi keyingi katakka o‘tkazadi.
+3. Har qatorda: soni, asl narx, Ulgurji 2, Ulgurji 1, sotuv narxi, ustama % va marja %. Bo‘sh narx katagida hozirgi narx kulrang ko‘rinadi; yozilgan narx tovarning yangi narxi bo‘ladi.
+4. Yuqoridagi **Ustama ulgurji 2 / ulgurji 1 / sotuv** foizlari yozilmagan narxlarni asl narxdan o‘zi hisoblaydi; **Yaxlitlash** narxni yuqoriga yaxlitlaydi (masalan, 1 000 so‘mgacha). Qo‘lda yozilgan narx o‘zgarmaydi.
+5. Ro‘yxatda yo‘q tovar uchun **+** (Yangi mahsulot): nom, kategoriya, o‘lchov birligi va bir nechta shtrix-kod; kerak bo‘lsa ichki shtrix-kod yaratiladi. Qatordagi **✎** xuddi shu oynada tovarning nomi, kategoriyasi va shtrix-kodlarini o‘zgartiradi (qadoq, mavsum kabilar **Tovar kartasi**da); **✕** adashib qo‘shilgan qatorni olib tashlaydi.
+6. **⚙** — ustunlarni yoqish va o‘chirish (SKU, Artikul, MXIK, Qadoq soni, Partiya kodi, Yaroqlilik muddati, Izoh). Tanlov har xodim va do‘kon uchun eslab qolinadi.
+7. **Amallar → Fayldan yuklash** — Excel yoki CSV fayldan qatorlar (avval **Excel shablonni yuklab oling**). Faylda bitta xato bo‘lsa ham hech narsa qo‘shilmaydi, xato qatorlar ro‘yxati chiqadi.
+8. **Saqlash** — tovarlar omborga kirim qilinadi va yozilgan yangi narxlar tovarga o‘tadi. Keyin **To‘lov kiritish** bilan ta’minotchiga to‘lovni yozing. Tugatmagan ishni **Amallar → Qoralama sifatida saqlash** bilan qoldirib, ro‘yxatdan **Davom ettirish** mumkin.
+
+**Ustama va marja.** Ustama — asl narx ustiga qo‘shilgan foiz: (sotuv narxi − asl narx) ÷ asl narx × 100. Marja — sotuv narxining qancha qismi foyda: (sotuv narxi − asl narx) ÷ sotuv narxi × 100. Masalan, asl narx 8 000, sotuv narxi 25 000: ustama 212,5 %, marja 68 %. Ustama foizini yozsangiz, sotuv narxi o‘zi hisoblanadi.
+
+**Kim nimani ko‘radi.** Bo‘lim uchun «Kirim qilish» ruxsati kerak. Asl narx, ustama, marja va summalarni faqat «Asl narxni ko‘rish» ruxsati borlar ko‘radi; narxni o‘zgartirish uchun «Mahsulotni tahrirlash» ruxsati kerak. Ulgurji 2 ustuni faqat uni ko‘rish ruxsati borlarda chiqadi: boshqalarning jadvalida, ⚙ oynasida, shablonida va faylida u umuman yo‘q.
+
 ## 6. Ombor: qoldiqlar, kam qolganlar va partiyalar
 
 ![Ombor sahifasi tablari](../rasmlar/focused/inventory_tabs.webp)

@@ -10,7 +10,7 @@ export const SEASONS = [
 ];
 
 export const MAX_EXTRA_BARCODES = 20;
-const BARCODE_RE = /^[0-9A-Za-z\-._/+]{1,64}$/;
+export const BARCODE_RE = /^[0-9A-Za-z\-._/+]{1,64}$/;
 
 export function trimNumber(value) {
   const number = Number(value);

@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,6 +31,7 @@
     "test:phone-strips": "node tests/phoneStrips.browser.mjs",
     "test:inventory-lists": "node tests/inventoryLists.browser.mjs",
     "test:warehouse-documents": "node tests/warehouseDocuments.browser.mjs",
+    "test:receiving": "node tests/receiving.browser.mjs",
     "test:stocktake": "node tests/stocktake.browser.mjs",
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
     "test:customers": "node tests/customers.browser.mjs",
