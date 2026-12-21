@@ -28,7 +28,7 @@ export function parseDocumentSale(value: unknown, expectedId: number): SavedSale
   }
   if (sale.items.reduce((sum, item) => sum + cents(item.total_price), 0n) !== cents(sale.total_amount)) throw Error('Hujjat qatorlari asl savdo summasiga mos kelmadi.');
   // Deliberately exclude costs, raw fiscal/provider fields, journals and unrelated DTO fields.
-  const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_code', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount', 'promotion'].map(key => [key, item[key]])));
+  const items = sale.items.map(item => Object.fromEntries(['id', 'product_name', 'product_variant_name', 'product_sku', 'product_barcode', 'unit', 'mxik', 'package_code', 'quantity', 'voided_quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'status', 'receipt_product_snapshot_version', 'discount', 'promotion'].map(key => [key, item[key]])));
   const keys = ['id', 'receipt_number', 'currency', 'status', 'payment_type', 'payment_parts', 'created_at', 'total_amount', 'refunded_amount', 'net_amount', 'subtotal_amount', 'tax_amount', 'receipt_snapshot', 'tenant_name', 'sold_by_name', 'counterparty_name', 'is_partner_sale', 'b2b_target_tenant', 'b2b_target_tenant_name', 'public_token', 'cash_received', 'change', 'discount', 'promotion', 'bonus', '_preview'];
   return { ...Object.fromEntries(keys.map(key => [key, sale[key]])), items } as SavedSale;
 }
@@ -62,7 +62,7 @@ export function documentHtml(sale: SavedSale, format: DocumentFormat): string {
   const details = (parts: string[]) => parts.filter(Boolean).map(part => `<div>${esc(part)}</div>`).join('');
   const identifiers = (item: typeof view.items[number]) => [
     item.hasProductSnapshot ? '' : 'Eski qator: nom va kodlar joriy katalogdan bo‘lishi mumkin.',
-    item.variantName, item.code && 'Kod: ' + item.code, item.sku && 'SKU: ' + item.sku,
+    item.variantName, item.sku && 'SKU: ' + item.sku,
     item.barcode && 'Shtrix-kod: ' + item.barcode, item.mxik && 'MXIK: ' + item.mxik, item.packageCode && 'Qadoq: ' + item.packageCode,
   ];
   const lineDiscount = (item: typeof view.items[number]) =>

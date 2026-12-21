@@ -58,7 +58,7 @@ export function receiptView(sale: any) {
       productName: text(item.product_name), quantity: /^\d+(?:\.\d{1,3})?$/.test(String(item.quantity)) ? String(item.quantity) : '—',
       unitPrice: receiptMoney(item.unit_price), lineTotal: lineDeductions(item) ? sum(lineDeductions(item)!.gross) : receiptMoney(item.total_price),
       taxAmount: receiptMoney(item.tax_amount), taxRate: receiptMoney(item.tax_rate), unit: text(item.unit),
-      variantName: text(item.product_variant_name), code: text(item.product_code), sku: text(item.product_sku),
+      variantName: text(item.product_variant_name), sku: text(item.product_sku),
       barcode: text(item.product_barcode), mxik: text(item.mxik), packageCode: text(item.package_code),
       returnedQuantity: /^\d+(?:\.\d{1,3})?$/.test(String(item.voided_quantity)) ? String(item.voided_quantity) : '—',
       hasProductSnapshot: item.receipt_product_snapshot_version === 1,

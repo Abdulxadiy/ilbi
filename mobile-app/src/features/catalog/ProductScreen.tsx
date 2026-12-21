@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Archive, Box, Camera, Image as ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Archive, Box, Camera, ChevronDown, ChevronUp, Image as ImageIcon, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react-native';
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { pickImageUpload, type ImageSource } from '../../api/imageUpload';
 import { formError, type FieldErrors } from '../../api/validation';
@@ -23,8 +23,25 @@ import { showQuantity } from '../../domain/quantity';
 import { formatAmount } from '../reports/model';
 import { failureDetails } from '../../api/errors';
 
-function VariantFields({ value, onChange, disabled = false, errors = {}, clearField }: { value: VariantDraft; onChange: (value: VariantDraft) => void; disabled?: boolean; errors?: FieldErrors; clearField?: (key: string) => void }) {
+/** A free in-store barcode (EAN-13) from the server, for goods that have no code of their own. Nothing is saved yet. */
+async function newShopBarcode() {
+  const result: any = await request('/catalog/barcodes/new/', { method: 'POST' });
+  if (typeof result?.barcode !== 'string' || !/^\d{13}$/.test(result.barcode)) throw Error('Server yangi shtrix-kod bermadi.');
+  return result.barcode as string;
+}
+function VariantFields({ value, onChange, disabled = false, errors = {}, clearField }: { value: VariantDraft; onChange: Dispatch<SetStateAction<VariantDraft>>; disabled?: boolean; errors?: FieldErrors; clearField?: (key: string) => void }) {
+  const { colors } = useTheme();
   const input = (key: keyof VariantDraft, label: string, numeric = false, limit = 64) => <Input key={key} label={label} value={value[key]} editable={!disabled} error={errors[key]} onChangeText={text => { clearField?.(key); onChange({ ...value, [key]: text }); }} keyboardType={numeric ? 'decimal-pad' : 'default'} maxLength={limit} autoCapitalize="none" />;
+  // MXIK and qadoq kodi are for fiscal receipts only: folded unless the variant already has them or one has an error.
+  const [more, setMore] = useState(() => Boolean(value.mxik || value.package_code));
+  const showMore = more || Boolean(errors.mxik || errors.package_code);
+  const [barcodeBusy, setBarcodeBusy] = useState(false), [barcodeError, setBarcodeError] = useState('');
+  const fillBarcode = async () => {
+    setBarcodeBusy(true); setBarcodeError('');
+    try { const barcode = await newShopBarcode(); clearField?.('barcode'); onChange(current => ({ ...current, barcode })); }
+    catch (error) { setBarcodeError(failureDetails(error).message || 'Shtrix-kod yaratilmadi.'); }
+    finally { setBarcodeBusy(false); }
+  };
   return <>
     {input('name', 'Variant nomi', false, 150)}
     <ChoiceField label="O‘lchov birligi" value={value.unit} options={[{ value: 'dona', label: 'Dona' }, { value: 'kg', label: 'Kg' }, { value: 'litr', label: 'Litr' }, { value: 'metr', label: 'Metr' }]} error={errors.unit} onChange={unit => { clearField?.('unit'); onChange({ ...value, unit }); }} disabled={disabled} />
@@ -32,9 +49,17 @@ function VariantFields({ value, onChange, disabled = false, errors = {}, clearFi
     {input('price_partner', 'Ulgurji sotuv narxi', true)}
     {input('price_min', 'Minimal narx (tavsiya)', true)}
     <Notice>Yangi narx keyingi savdolardan ishlaydi; eski cheklar o‘zgarmaydi. Minimal narx faqat tavsiya.</Notice>
-    {input('code', 'Mahsulot kodi')}{input('barcode', 'Shtrix-kod')}
-    <Notice>SKU server tomonidan yaratiladi. Mahsulot kodi narx o‘zgarganda avtomatik o‘zgarmaydi.</Notice>
-    {input('mxik', 'MXIK (ixtiyoriy)', false, 17)}{input('package_code', 'Qadoq kodi (ixtiyoriy)', false, 20)}
+    {input('barcode', 'Shtrix-kod')}
+    {!disabled && !value.barcode.trim() ? <Button title="Yangi shtrix-kod yaratish" variant="secondary" size="sm" loading={barcodeBusy} icon={<Sparkles size={16} color={colors.secondaryActionText} />} accessibilityHint="Tovarning o‘z shtrix-kodi bo‘lmasa, do‘kon uchun yangisini yozadi" onPress={() => { void fillBarcode(); }} /> : null}
+    {barcodeError ? <Notice error>{barcodeError}</Notice> : null}
+    <Notice>SKU server tomonidan yaratiladi.</Notice>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={showMore ? 'Qo‘shimcha maydonlarni yopish' : 'Qo‘shimcha: MXIK, qadoq kodi'} accessibilityState={{ expanded: showMore }} onPress={() => setMore(!showMore)} style={[prodStyles.moreToggle, { borderColor: colors.border }]}>
+      <MoreHorizontal size={18} color={colors.textSecondary} />
+      <Text style={[prodStyles.moreLabel, { color: colors.text }]}>Qo‘shimcha</Text>
+      {!showMore ? <Text numberOfLines={1} style={[prodStyles.moreHint, { color: colors.textMuted }]}>MXIK, qadoq kodi</Text> : null}
+      {showMore ? <ChevronUp size={18} color={colors.textSecondary} /> : <ChevronDown size={18} color={colors.textSecondary} />}
+    </TouchableOpacity>
+    {showMore ? <>{input('mxik', 'MXIK (ixtiyoriy)', false, 17)}{input('package_code', 'Qadoq kodi (ixtiyoriy)', false, 20)}</> : null}
   </>;
 }
 function VariantEditor({ product, variant, onClose }: { product: CatalogProduct; variant: CatalogVariant | null; onClose: () => void }) {
@@ -329,6 +354,9 @@ export function ProductScreen({ id = null }: { id?: number | null }) {
 }
 
 const prodStyles = StyleSheet.create({
+  moreToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12 },
+  moreLabel: { fontSize: 14, fontWeight: '600' },
+  moreHint: { flex: 1, fontSize: 13 },
   imageCard: {
     borderRadius: 16,
     borderWidth: 1,

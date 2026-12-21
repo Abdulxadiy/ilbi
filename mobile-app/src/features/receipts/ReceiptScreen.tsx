@@ -247,7 +247,7 @@ const ReceiptBody: React.FC<{ params: { saleId?: string; mode?: string } }> = ({
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <Text style={styles.receiptItemName}>{item.productName}</Text>
                       {!item.hasProductSnapshot ? <Text style={styles.receiptItemCalc}>Eski qator: nom va kodlar joriy katalogdan bo‘lishi mumkin.</Text> : null}
-                      {[item.variantName, item.code && 'Kod: ' + item.code, item.sku && 'SKU: ' + item.sku, item.barcode && 'Shtrix-kod: ' + item.barcode, item.mxik && 'MXIK: ' + item.mxik, item.packageCode && 'Qadoq: ' + item.packageCode].filter(Boolean).map((line, key) => <Text key={key} style={styles.receiptItemCalc}>{line}</Text>)}
+                      {[item.variantName, item.sku && 'SKU: ' + item.sku, item.barcode && 'Shtrix-kod: ' + item.barcode, item.mxik && 'MXIK: ' + item.mxik, item.packageCode && 'Qadoq: ' + item.packageCode].filter(Boolean).map((line, key) => <Text key={key} style={styles.receiptItemCalc}>{line}</Text>)}
                       {Number(item.returnedQuantity) > 0 ? <Text style={styles.receiptItemCalc}>Qaytarilgan miqdor: {showQuantity(item.returnedQuantity)}</Text> : null}
                       <Text style={styles.receiptItemCalc}>
                         {showQuantity(item.quantity)} {item.unit} × {item.unitPrice}
