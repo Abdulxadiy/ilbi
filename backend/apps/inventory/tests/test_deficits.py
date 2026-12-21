@@ -43,7 +43,7 @@ def inventory_staff(tenant):
 class TestDeficitService:
     def test_deficit_service_criteria_and_dynamic_resolution(self, tenant):
         # Variant A: Sold 12 in last 30 days, stock = 3 -> DEFICIT
-        variant_a = ProductVariantFactory(tenant=tenant, name="Qizil", code="VAR-A")
+        variant_a = ProductVariantFactory(tenant=tenant, name="Qizil")
         Stock.objects.create(tenant=tenant, product_variant=variant_a, quantity=Decimal("3.000"))
 
         sale_a = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
@@ -55,7 +55,7 @@ class TestDeficitService:
         )
 
         # Variant B: Sold 15 in last 30 days, stock = 10 -> NOT deficit (sufficient stock)
-        variant_b = ProductVariantFactory(tenant=tenant, name="Ko'k", code="VAR-B")
+        variant_b = ProductVariantFactory(tenant=tenant, name="Ko'k")
         Stock.objects.create(tenant=tenant, product_variant=variant_b, quantity=Decimal("10.000"))
 
         sale_b = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
@@ -66,7 +66,7 @@ class TestDeficitService:
         )
 
         # Variant C: Sold 5 in last 30 days (less than 10), stock = 2 -> NOT deficit (not high demand)
-        variant_c = ProductVariantFactory(tenant=tenant, name="Yashil", code="VAR-C")
+        variant_c = ProductVariantFactory(tenant=tenant, name="Yashil")
         Stock.objects.create(tenant=tenant, product_variant=variant_c, quantity=Decimal("2.000"))
 
         sale_c = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
@@ -77,7 +77,7 @@ class TestDeficitService:
         )
 
         # Variant D: Sold 10 in last 30 days, stock = 5 -> DEFICIT (boundary condition stock <= 5)
-        variant_d = ProductVariantFactory(tenant=tenant, name="Oq", code="VAR-D")
+        variant_d = ProductVariantFactory(tenant=tenant, name="Oq")
         Stock.objects.create(tenant=tenant, product_variant=variant_d, quantity=Decimal("5.000"))
 
         sale_d = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
@@ -114,7 +114,6 @@ class TestDeficitService:
             {
                 "id": variant.id,
                 "full_name": "Futbolka (M-Razmer)",
-                "code": "FUT-01",
                 "unit": "dona",
                 "total_sold_last_month": 25.0,
                 "current_stock": 2.0,

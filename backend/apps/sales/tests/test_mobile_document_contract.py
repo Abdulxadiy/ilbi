@@ -30,7 +30,7 @@ def test_native_saved_document_contract(owner, tenant):
             ProductVariantFactory(
                 tenant=tenant, product__tenant=tenant, product__category=category,
                 product__name=f"Saved <product {index}>", name=f"Size {index}", unit="kg",
-                code=f"DOC/{currency}/{index}", barcode=f"00123456789{index}{0 if currency == 'UZS' else 1}",
+                barcode=f"00123456789{index}{0 if currency == 'UZS' else 1}",
                 mxik="03816001001000000", package_code="0001234", price_recommended="100.00",
             )
             for index in (1, 2)
@@ -73,7 +73,7 @@ def test_native_saved_document_contract(owner, tenant):
         for variant in group:
             variant.product.name = "Changed catalog product"
             variant.product.save(update_fields=["name"])
-            variant.code, variant.barcode, variant.mxik = "Changed", f"99999{variant.pk}", "12345678901234567"
+            variant.barcode, variant.mxik = f"99999{variant.pk}", "12345678901234567"
             variant.save()
     for name, sale_id in cases.items():
         detail = client.get(f"/api/v1/sales/{sale_id}/")
@@ -83,7 +83,7 @@ def test_native_saved_document_contract(owner, tenant):
         assert row["receipt_snapshot"]["receipt_paper_width"] == "80mm"
         assert row["items"][0]["product_name"] == "Saved <product 1>"
         assert row["items"][0]["mxik"] == "03816001001000000"
-        assert row["items"][0]["product_code"].startswith("DOC/")
+        assert row["items"][0]["product_barcode"].startswith("00123456789") and "product_code" not in row["items"][0]
         assert row["items"][0]["tax_rate"] == "12.00"
         purchases = client.get(
             f"/api/v1/sales/counterparties/{row['counterparty']}/sales/", {"search": "Saved <product 1>", "page": 1}

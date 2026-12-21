@@ -158,7 +158,7 @@ class BundleListCreateView(_BundleView):
 
     @extend_schema(
         parameters=[
-            OpenApiParameter("search", str, description="Bundle name, SKU or code."),
+            OpenApiParameter("search", str, description="Bundle name or SKU."),
             OpenApiParameter("variant", int, description="One bundle by its product variant."),
             OpenApiParameter("active", bool, description="Only running (or only stopped) recipes."),
             OpenApiParameter("page", int),
@@ -172,9 +172,7 @@ class BundleListCreateView(_BundleView):
         if search:
             recipes = recipes.filter(
                 product_variant__product__name__icontains=search
-            ) | recipes.filter(product_variant__sku__icontains=search) | recipes.filter(
-                product_variant__code__icontains=search
-            )
+            ) | recipes.filter(product_variant__sku__icontains=search)
         variant = positive_id(request.query_params.get("variant"), "variant")
         if variant:
             recipes = recipes.filter(product_variant_id=variant)

@@ -7,28 +7,11 @@ pytestmark = pytest.mark.django_db
 
 
 class TestCategoryCreate:
-    def test_kod_is_auto_assigned_sequentially(self, tenant):
-        first = CategoryService.create(tenant=tenant, name="Ichimliklar")
-        second = CategoryService.create(tenant=tenant, name="Oziq-ovqat")
-        assert first.kod == "01"
-        assert second.kod == "02"
-
-    def test_kod_generation_skips_a_manually_taken_number(self, tenant):
-        # Owner already hand-picked "02" via update() on some earlier
-        # category -- the next auto-assignment must not collide with it.
-        CategoryFactory(tenant=tenant, kod="01")
-        CategoryFactory(tenant=tenant, kod="02")
-        third = CategoryService.create(tenant=tenant, name="Kiyim")
-        assert third.kod == "03"
-
-    def test_kod_is_scoped_per_tenant(self):
-        # Two different tenants may both have kod "01" -- the unique
-        # constraint is (tenant, kod), not kod alone.
-        tenant_a = TenantFactory()
-        tenant_b = TenantFactory()
-        a = CategoryService.create(tenant=tenant_a, name="Ichimliklar")
-        b = CategoryService.create(tenant=tenant_b, name="Boshqa")
-        assert a.kod == b.kod == "01"
+    def test_two_categories_may_share_a_name_across_shops(self):
+        # Categories carry no code of their own any more (v2.1.19): nothing ties two shops' rows.
+        a = CategoryService.create(tenant=TenantFactory(), name="Ichimliklar")
+        b = CategoryService.create(tenant=TenantFactory(), name="Ichimliklar")
+        assert a.pk != b.pk and not hasattr(a, "kod")
 
     def test_subcategory_creation_succeeds(self, tenant):
         top = CategoryService.create(tenant=tenant, name="Ichimliklar")
@@ -65,23 +48,9 @@ class TestCategoryCreate:
 
 
 class TestCategoryUpdate:
-    def test_owner_can_change_kod(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="01")
-        updated = CategoryService.update(category, kod="99")
-        assert updated.kod == "99"
-
-    def test_changing_kod_to_an_already_used_one_is_rejected(self, tenant):
-        CategoryFactory(tenant=tenant, kod="01")
-        second = CategoryFactory(tenant=tenant, kod="02")
-        with pytest.raises(CategoryServiceError):
-            CategoryService.update(second, kod="01")
-
-    def test_a_category_may_keep_its_own_kod_unchanged(self, tenant):
-        # Passing the SAME kod back must not trip the "already used by
-        # ANOTHER category" check against itself.
-        category = CategoryFactory(tenant=tenant, kod="01")
-        updated = CategoryService.update(category, kod="01", name="Yangi nom")
-        assert updated.kod == "01"
+    def test_owner_can_rename_a_category(self, tenant):
+        category = CategoryFactory(tenant=tenant)
+        updated = CategoryService.update(category, name="Yangi nom")
         assert updated.name == "Yangi nom"
 
 

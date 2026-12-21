@@ -36,7 +36,7 @@ def test_owner_transfer_waits_for_the_branch_to_receive_it():
     the sender at once and reaches the branch when it receives them, in a category it picks."""
     owner, _, source, destination = paired_shops()
     source_variant = ProductVariantFactory(tenant=source)
-    destination_category = Category.objects.create(tenant=destination, name="Local category", kod="LOCAL", currency="UZS")
+    destination_category = Category.objects.create(tenant=destination, name="Local category", currency="UZS")
     StockService.intake(
         tenant=source, product_variant=source_variant, quantity=Decimal("8"),
         cost_price=Decimal("1"), created_by=owner,
@@ -88,7 +88,7 @@ def test_staff_transfer_waits_for_receipt_and_records_partial_discrepancy():
     EmployeeFactory(user=sender, tenant=source, is_owner=False)
     EmployeeFactory(user=receiver, tenant=destination, is_owner=False)
     source_variant = ProductVariantFactory(tenant=source)
-    destination_category = Category.objects.create(tenant=destination, name="Accessories", kod="ACC", currency="UZS")
+    destination_category = Category.objects.create(tenant=destination, name="Accessories", currency="UZS")
     StockService.intake(
         tenant=source, product_variant=source_variant, quantity=Decimal("8"),
         cost_price=Decimal("1"), created_by=owner,
@@ -155,7 +155,7 @@ def test_physical_return_is_separate_and_source_stock_returns_only_on_acceptance
     EmployeeFactory(user=sender, tenant=source, is_owner=False)
     EmployeeFactory(user=receiver, tenant=destination, is_owner=False)
     source_variant = ProductVariantFactory(tenant=source)
-    category = Category.objects.create(tenant=destination, name="Category", kod="CAT", currency="UZS")
+    category = Category.objects.create(tenant=destination, name="Category", currency="UZS")
     StockService.intake(
         tenant=source, product_variant=source_variant, quantity=Decimal("8"),
         cost_price=Decimal("1"), created_by=owner,
@@ -196,7 +196,7 @@ def test_physical_return_is_separate_and_source_stock_returns_only_on_acceptance
 def test_idempotency_key_replay_does_not_deduct_stock_twice():
     owner, _, source, destination = paired_shops()
     variant = ProductVariantFactory(tenant=source)
-    category = Category.objects.create(tenant=destination, name="Category", kod="CAT", currency="UZS")
+    category = Category.objects.create(tenant=destination, name="Category", currency="UZS")
     StockService.intake(
         tenant=source, product_variant=variant, quantity=Decimal("5"),
         cost_price=Decimal("1"), created_by=owner,
@@ -225,7 +225,7 @@ def test_transfer_api_resolves_same_profile_targets_and_records_actual_receive()
     sender_employee.permissions.add(transfer_permission)
     receiver_employee.permissions.add(transfer_permission)
     variant = ProductVariantFactory(tenant=source)
-    category = Category.objects.create(tenant=destination, name="Accessories", kod="ACC", currency="UZS")
+    category = Category.objects.create(tenant=destination, name="Accessories", currency="UZS")
     StockService.intake(
         tenant=source, product_variant=variant, quantity=Decimal("5"),
         cost_price=Decimal("1"), created_by=owner,
@@ -291,7 +291,7 @@ def test_one_owner_shops_without_seller_profile_move_goods_through_receipt():
         EmployeeFactory(user=owner, tenant=shop, is_owner=True)
     source_variant = ProductVariantFactory(tenant=source, price_recommended=Decimal("15000"), barcode="4780000000017")
     same_name = Category.objects.create(
-        tenant=destination, name=source_variant.product.category.name.upper(), kod="SAME",
+        tenant=destination, name=source_variant.product.category.name.upper(),
         currency=source_variant.currency,
     )
     StockService.intake(
@@ -370,7 +370,7 @@ def test_receiver_creates_one_new_category_for_new_goods():
     receive_all(transfer, destination, owner, new_category_name="  Yangi   kelganlar ")
     created = Category.objects.get(tenant=destination)
     assert created.name == "Yangi kelganlar"
-    assert created.currency == "UZS" and created.parent_id is None and created.kod
+    assert created.currency == "UZS" and created.parent_id is None
     arrived = Stock.objects.filter(tenant=destination).select_related("product_variant__product")
     assert sorted(stock.product_variant.barcode for stock in arrived) == ["4780000000101", "4780000000102"]
     assert {stock.product_variant.product.category_id for stock in arrived} == {created.id}
@@ -393,7 +393,7 @@ def test_receipt_refuses_a_category_in_the_other_currency():
     variant = ProductVariantFactory(tenant=source)
     StockService.intake(tenant=source, product_variant=variant, quantity=Decimal("2"),
                         cost_price=Decimal("3"), created_by=owner)
-    dollars = Category.objects.create(tenant=destination, name="Telefonlar", kod="TEL", currency="USD")
+    dollars = Category.objects.create(tenant=destination, name="Telefonlar", currency="USD")
     transfer = TenantTransferService.dispatch(
         source=source, destination_id=destination.id, actor=owner, request_key=uuid.uuid4(),
         items=[{"source_variant_id": variant.id, "quantity": Decimal("2")}],
@@ -411,9 +411,9 @@ def test_receive_plan_is_shown_only_to_the_receiving_shop():
     variant = ProductVariantFactory(tenant=source)
     StockService.intake(tenant=source, product_variant=variant, quantity=Decimal("2"),
                         cost_price=Decimal("3"), created_by=owner)
-    parent = Category.objects.create(tenant=destination, name="Aksessuarlar", kod="AKS", currency="UZS")
-    Category.objects.create(tenant=destination, name="Kabellar", kod="KAB", currency="UZS", parent=parent)
-    Category.objects.create(tenant=destination, name="Arxiv", kod="ARX", currency="UZS", is_active=False)
+    parent = Category.objects.create(tenant=destination, name="Aksessuarlar", currency="UZS")
+    Category.objects.create(tenant=destination, name="Kabellar", currency="UZS", parent=parent)
+    Category.objects.create(tenant=destination, name="Arxiv", currency="UZS", is_active=False)
     transfer = TenantTransferService.dispatch(
         source=source, destination_id=destination.id, actor=owner, request_key=uuid.uuid4(),
         items=[{"source_variant_id": variant.id, "quantity": Decimal("2")}],
@@ -463,7 +463,7 @@ def test_receiving_shop_staff_with_the_transfer_right_are_told():
 def test_owner_return_also_waits_for_the_first_shop_to_receive_it():
     owner, _, source, destination = paired_shops()
     variant = ProductVariantFactory(tenant=source)
-    category = Category.objects.create(tenant=destination, name="Qabul", kod="QAB", currency="UZS")
+    category = Category.objects.create(tenant=destination, name="Qabul", currency="UZS")
     StockService.intake(tenant=source, product_variant=variant, quantity=Decimal("5"),
                         cost_price=Decimal("3"), created_by=owner)
     transfer = TenantTransferService.dispatch(

@@ -92,7 +92,7 @@ class B2BMappingListView(SalesAPIView):
             ).select_related('product')
             if search:
                 rows = rows.filter(Q(name__icontains=search) | Q(product__name__icontains=search)
-                                   | Q(barcode__icontains=search) | Q(code__icontains=search))
+                                   | Q(barcode__icontains=search))
             if request.query_params.get('unit'):
                 rows = rows.filter(unit=request.query_params['unit'])
         paginator = StandardResultsSetPagination()

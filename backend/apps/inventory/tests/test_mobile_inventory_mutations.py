@@ -118,7 +118,7 @@ def shops(owner, tenant):
     tenant.seller_profile = profile; tenant.save(update_fields=['seller_profile'])
     destination = TenantFactory(owner=owner, seller_profile=profile)
     EmployeeFactory(user=owner, tenant=destination, is_owner=True)
-    target_category = Category.objects.create(tenant=destination, name='Target', kod='TARGET', currency='UZS')
+    target_category = Category.objects.create(tenant=destination, name='Target', currency='UZS')
     variant = ProductVariantFactory(tenant=tenant)
     StockService.intake(tenant=tenant, product_variant=variant, quantity=Decimal('10'), cost_price=Decimal('5'), created_by=owner)
     return destination, target_category, variant

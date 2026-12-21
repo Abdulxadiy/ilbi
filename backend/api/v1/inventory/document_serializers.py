@@ -181,7 +181,6 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
     product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
     variant_name = serializers.CharField(source="product_variant.name", read_only=True)
     sku = serializers.CharField(source="product_variant.sku", read_only=True)
-    code = serializers.CharField(source="product_variant.code", read_only=True)
     barcode = serializers.CharField(source="product_variant.barcode", read_only=True, allow_null=True)
     mxik = serializers.CharField(source="product_variant.mxik", read_only=True, allow_null=True)
     unit = serializers.CharField(source="product_variant.unit", read_only=True)
@@ -212,7 +211,6 @@ class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serial
             "product_name",
             "variant_name",
             "sku",
-            "code",
             "barcode",
             "mxik",
             "unit",

@@ -51,7 +51,6 @@ def filtered_stock_queryset(tenant, params, request=None):
             Q(product_variant__product__name__icontains=search)
             | Q(product_variant__name__icontains=search)
             | Q(product_variant__sku__icontains=search)
-            | Q(product_variant__code__icontains=search)
             | Q(product_variant__barcode__icontains=search)
             # Extra barcodes, as the till's and the catalog's search find them.
             | Q(product_variant_id__in=card_service.variant_ids_matching(tenant, search))

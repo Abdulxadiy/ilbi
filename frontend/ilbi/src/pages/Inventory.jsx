@@ -704,7 +704,7 @@ export default function Inventory() {
               />
               <input data-api-field="stockSearch"
                 type="text"
-                placeholder="Tovar nomi, SKU, shtrix-kod yoki 3 bosqichli kod..."
+                placeholder="Tovar nomi, SKU yoki shtrix-kod..."
                 value={inventoryFilters.stockSearch}
                 onChange={(e) => setInventoryFilters({ ...inventoryFilters, stockSearch: e.target.value })}
                 style={{
@@ -993,7 +993,7 @@ export default function Inventory() {
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                   <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Tovar Varianti</th>
-                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Tovar Kodi</th>
+                  <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Shtrix-kod</th>
                   <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Filial</th>
                   {canViewSupplier && (
                     <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Ta’minotchi</th>
@@ -1023,11 +1023,7 @@ export default function Inventory() {
                         </div>
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
-                        {item.code ? (
-                          <span style={{ color: 'var(--primary)', fontWeight: 700 }}>{item.code}</span>
-                        ) : (
-                          '—'
-                        )}
+                        {item.barcode || '—'}
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -1127,7 +1123,7 @@ export default function Inventory() {
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                 <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>Tovar Varianti</th>
-                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Tovar Kodi</th>
+                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Shtrix-kod</th>
                 <th style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap' }}>30 Kundagi Sotuv</th>
                 <th style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap' }}>Mavjud Qoldiq</th>
                 <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>Holat</th>
@@ -1165,11 +1161,7 @@ export default function Inventory() {
                         </div>
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
-                        {item.code ? (
-                          <span style={{ color: 'var(--primary)', fontWeight: 700 }}>{item.code}</span>
-                        ) : (
-                          '—'
-                        )}
+                        {item.barcode || '—'}
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'center' }}>
                         <span

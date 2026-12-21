@@ -11,7 +11,6 @@ class StockOutputSerializer(SensitiveCostSerializerMixin, SensitiveSupplierSeria
     product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
     variant_name = serializers.CharField(source="product_variant.name", read_only=True)
     sku = serializers.CharField(source="product_variant.sku", read_only=True)
-    code = serializers.CharField(source="product_variant.code", read_only=True)
     barcode = serializers.CharField(source="product_variant.barcode", read_only=True)
     category_id = serializers.IntegerField(source="product_variant.product.category_id", read_only=True)
     category_name = serializers.CharField(source="product_variant.product.category.name", read_only=True)
@@ -23,7 +22,7 @@ class StockOutputSerializer(SensitiveCostSerializerMixin, SensitiveSupplierSeria
         model = Stock
         fields = [
             "id", "product_variant", "quantity", "last_cost_price",
-            "product_name", "variant_name", "sku", "code", "barcode",
+            "product_name", "variant_name", "sku", "barcode",
             "category_id", "category_name", "unit", "currency", "supplier",
         ]
         read_only_fields = fields
@@ -63,7 +62,6 @@ class StockMovementOutputSerializer(SensitiveCostSerializerMixin, SensitiveSuppl
     created_by_name = serializers.CharField(source="created_by.username", read_only=True)
     product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
     variant_name = serializers.CharField(source="product_variant.name", read_only=True)
-    code = serializers.CharField(source="product_variant.code", read_only=True)
     unit = serializers.CharField(source="product_variant.unit", read_only=True)
     currency = serializers.CharField(source="product_variant.currency", read_only=True)
     # The kind as people say it, so a client never has to spell out the codes itself (the
@@ -79,7 +77,7 @@ class StockMovementOutputSerializer(SensitiveCostSerializerMixin, SensitiveSuppl
         model = StockMovement
         fields = [
             "id",
-            "product_variant", "product_name", "variant_name", "code", "unit", "currency",
+            "product_variant", "product_name", "variant_name", "unit", "currency",
             "type", "type_label", "direction", "quantity", "cost_price", "note", "supplier",
             "created_by", "created_by_name", "created_at",
         ]

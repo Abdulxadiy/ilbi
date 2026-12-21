@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 class TestProductCreate:
     def test_creating_a_product_always_creates_its_first_variant(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="10")
+        category = CategoryFactory(tenant=tenant)
         product = ProductService.create(
             tenant=tenant,
             name="Non",
@@ -25,7 +25,7 @@ class TestProductCreate:
         assert variant.price_min == Decimal("2500")
 
     def test_variant_sku_is_auto_assigned_and_unique_per_tenant(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="10")
+        category = CategoryFactory(tenant=tenant)
         p1 = ProductService.create(
             tenant=tenant, name="A", category=category,
             price_partner=Decimal("1000"), price_min=Decimal("1000"), price_recommended=Decimal("1000"),
@@ -36,30 +36,16 @@ class TestProductCreate:
         )
         assert p1.variants.first().sku != p2.variants.first().sku
 
-    def test_code_is_assembled_from_top_level_category(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="32", parent=None)
-        product = ProductService.create(
-            tenant=tenant, name="Kola", category=category,
-            price_partner=Decimal("8000"), price_min=Decimal("12000"), price_recommended=Decimal("15000"),
-        )
-        assert product.variants.first().code == "32/12"
-
-    def test_code_is_assembled_from_subcategory(self, tenant):
-        top = CategoryFactory(tenant=tenant, kod="32", parent=None)
-        sub = CategoryFactory(tenant=tenant, kod="45", parent=top)
+    def test_a_new_product_carries_no_three_level_code(self, tenant):
+        # The «3 bosqichli kod» was removed for good (v2.1.19, catalog 0010).
+        top = CategoryFactory(tenant=tenant, parent=None)
+        sub = CategoryFactory(tenant=tenant, parent=top)
         product = ProductService.create(
             tenant=tenant, name="Kola", category=sub,
             price_partner=Decimal("8000"), price_min=Decimal("12000"), price_recommended=Decimal("15000"),
         )
-        assert product.variants.first().code == "32/45/12"
-
-    def test_code_price_segment_truncates_below_1000_to_zero(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="32")
-        product = ProductService.create(
-            tenant=tenant, name="Sirg'a", category=category,
-            price_partner=Decimal("400"), price_min=Decimal("500"), price_recommended=Decimal("600"),
-        )
-        assert product.variants.first().code == "32/0"
+        variant = product.variants.get()
+        assert not hasattr(variant, "code") and not hasattr(sub, "kod")
 
     def test_category_from_a_different_tenant_is_rejected(self, tenant):
         other_tenants_category = CategoryFactory()
@@ -91,14 +77,13 @@ class TestNextSku:
 
 
 class TestAddVariant:
-    def test_add_variant_reuses_products_category_for_code(self, tenant):
-        category = CategoryFactory(tenant=tenant, kod="32")
+    def test_add_variant_assigns_a_sku(self, tenant):
+        category = CategoryFactory(tenant=tenant)
         product = ProductFactory(tenant=tenant, category=category)
         variant = ProductService.add_variant(
             product=product, name="L / Qizil",
             price_partner=Decimal("8000"), price_min=Decimal("9000"), price_recommended=Decimal("11000"),
         )
-        assert variant.code == "32/9"
         assert variant.sku  # auto-assigned, non-empty
 
     def test_duplicate_variant_name_within_same_product_is_rejected(self, tenant):

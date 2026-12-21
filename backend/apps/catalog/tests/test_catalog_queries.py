@@ -21,7 +21,6 @@ def test_product_list_uses_bounded_queries_for_many_variants(tenant, owner):
                 product=product,
                 name=f"Variant {index}",
                 sku=f"query-{index:04d}",
-                code="",
                 unit="dona",
                 price_partner=Decimal("1.00"),
                 price_min=Decimal("2.00"),

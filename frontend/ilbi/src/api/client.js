@@ -761,6 +761,8 @@ export const catalogApi = {
       method: 'POST',
       body: Object.keys(params).length ? JSON.stringify(params) : undefined,
     }),
+  // A free in-store barcode for a goods card being filled in; nothing is saved.
+  newBarcode: () => request('/catalog/barcodes/new/', { method: 'POST' }),
   getCategories: () => request('/catalog/categories/'),
   createCategory: (data) =>
     request('/catalog/categories/', {

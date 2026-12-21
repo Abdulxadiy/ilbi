@@ -22,8 +22,16 @@ try {
   }
   for (const multipart of [false, true]) {
     await browser.call('Page.navigate', { url: base + (multipart ? '?multipart' : '') });
+    // Rarely used fields wait behind «⋯ Qo‘shimcha»; the 3-level code is gone.
+    await wait('Boolean(document.querySelector("dialog[open] [aria-controls=create-product-more]"))');
+    assert.equal(await browser.evaluate('Boolean(document.querySelector("#create-product-mxik"))'), false);
+    assert.equal(await browser.evaluate('Boolean(document.querySelector("dialog[open] [data-api-field=code]"))'), false);
+    assert.doesNotMatch(await browser.evaluate('document.querySelector("dialog[open]").innerText'), /Bosqichli Kod|Avto-kod/);
+    await browser.evaluate('document.querySelector("dialog[open] [aria-controls=create-product-more]").click()');
     await wait('Boolean(document.querySelector("dialog[open] #create-product-mxik"))');
     assert.equal(await browser.evaluate('document.querySelector("#create-product-mxik").value'), '');
+    await browser.evaluate('[...document.querySelectorAll("dialog[open] button")].find(b=>b.innerText.includes("Yangi shtrix-kod")).click()');
+    await wait('document.querySelector("#catalog-barcode-2").value==="2000000000015"');
     await fill('create-product-mxik', '123');
     assert.equal(await browser.evaluate('document.querySelector("#create-product-mxik").checkValidity()'), false);
     await fill('create-product-mxik', '03816001001000000');
@@ -36,6 +44,8 @@ try {
     assert.equal(created.payload.mxik, '03816001001000000');
     assert.equal(created.payload.package_code, '0001234');
     assert.equal(created.payload.name, 'Sinov mahsuloti');
+    assert.equal(created.payload.barcode, '2000000000015');
+    assert.equal('code' in created.payload, false);
 
     await wait('Boolean(document.querySelector("button[title*=to‘liq]"))');
     await browser.evaluate('document.querySelector("button[title*=to‘liq]").click()');
@@ -44,6 +54,8 @@ try {
     assert.equal(await browser.evaluate('document.querySelector("#edit-product-package-code").value'), '0001234');
     await fill('edit-product-mxik', '');
     await fill('edit-product-package-code', '');
+    // Clearing both folded fields keeps them open until the form closes.
+    assert.equal(await browser.evaluate('Boolean(document.querySelector("#edit-product-mxik"))'), true);
     if (multipart) await addImage();
     await browser.resize(390, 900);
     assert.equal(await browser.evaluate(`(()=>{const fieldset=document.querySelector('dialog[open] fieldset');return fieldset.scrollWidth<=fieldset.clientWidth+1;})()`), true);
@@ -55,7 +67,7 @@ try {
     assert.equal(updated.payload.package_code, multipart ? '' : null);
     await browser.resize(1100, 1000);
   }
-  console.log('PASS real catalog create/edit forms: JSON/multipart, leading zeroes, explicit clearing, old drafts, validation and mobile fields.');
+  console.log('PASS real catalog create/edit forms: folded extra fields, new shop barcode, no 3-level code, JSON/multipart, leading zeroes, explicit clearing, old drafts, validation and mobile fields.');
 
   for (const legacy of [false, true]) {
     await browser.call('Page.navigate', { url: base + '?receipts' + (legacy ? '&legacy' : '') });

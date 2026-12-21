@@ -85,7 +85,7 @@ def test_stock_report_formats_identifiers_numbers_and_print_layout(client, inven
     assert sheet["A2"].value == f"{tenant.name} · Butun ombor" and sheet["A2"].data_type == "s"
     assert sheet["A3"].value.startswith("Tayyorlandi: ") and "(Toshkent vaqti)" in sheet["A3"].value
     assert sheet.freeze_panes == "B6"
-    assert sheet.auto_filter.ref == f"A5:S{len(inventory) + 5}"
+    assert sheet.auto_filter.ref == f"A5:R{len(inventory) + 5}"
     assert not sheet.sheet_view.showGridLines
     assert sheet["A5"].value == "Mahsulot"
     assert sheet["A5"].font.bold and sheet["A5"].font.color.rgb == "00FFFFFF"
@@ -105,10 +105,10 @@ def test_stock_report_formats_identifiers_numbers_and_print_layout(client, inven
     # Totals under the table, per unit and per currency, outside the filter range.
     totals = footer(sheet)
     assert totals["Qoldiq · dona"][6] == 5 and totals["Qoldiq · kg"][6] == 1.125
-    assert totals["Ombor qiymati · UZS"][13] == 4000.75 and totals["Ombor qiymati · USD"][13] == 13.95
-    assert totals["Ombor qiymati · UZS"][15] == 2101.5
+    assert totals["Ombor qiymati · UZS"][12] == 4000.75 and totals["Ombor qiymati · USD"][12] == 13.95
+    assert totals["Ombor qiymati · UZS"][14] == 2101.5
     total_row = sheet.max_row
-    assert sheet.print_area == f"'Ombor'!$A$1:$S${total_row}"
+    assert sheet.print_area == f"'Ombor'!$A$1:$R${total_row}"
     assert sheet[f"A{total_row}"].font.bold and sheet[f"A{total_row}"].border.top.style == "medium"
     summary = dict(book["Hisobot"].values)
     assert summary["Qatorlar soni"] == 3

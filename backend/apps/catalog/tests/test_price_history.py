@@ -106,7 +106,7 @@ def test_editing_a_price_is_recorded_once_with_the_cost(tenant, owner, apples):
     assert audit.changes == {"price_recommended": {"old": "12000.00", "new": "13500.00"}}
 
     # Saving other fields, or the same prices, writes nothing new.
-    client.patch(f"/api/v1/catalog/variants/{apples.pk}/", {"code": "OL-1", "price_recommended": "13500"}, format="json")
+    client.patch(f"/api/v1/catalog/variants/{apples.pk}/", {"name": "Olma", "price_recommended": "13500"}, format="json")
     assert PriceChange.objects.filter(product_variant=apples).count() == 1
 
 

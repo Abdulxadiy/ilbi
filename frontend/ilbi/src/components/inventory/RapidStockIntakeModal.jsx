@@ -182,14 +182,14 @@ export default function RapidStockIntakeModal({
       variant.name && variant.name !== variant.product_name && variant.name.toLowerCase() !== 'standart'
         ? variant.name
         : '';
-    const code = variant.code || variant.sku || '';
+    const sku = variant.sku || '';
     const barcode = variant.barcode || '';
     const unit = variant.unit || 'dona';
     const currency = variant.currency || 'UZS';
     const stock = Number(variant.stock_quantity ?? variant.quantity ?? 0);
     const costPrice = variant.cost_price || variant.base_cost || '';
 
-    return { name, sub, code, barcode, unit, currency, stock, costPrice };
+    return { name, sub, sku, barcode, unit, currency, stock, costPrice };
   }, []);
 
   // Add or increment item in draft
@@ -234,7 +234,7 @@ export default function RapidStockIntakeModal({
               id: variant.id,
               name: info.name,
               sub: info.sub,
-              code: info.code,
+              sku: info.sku,
               barcode: info.barcode,
               unit: info.unit,
               currency: info.currency,
@@ -936,9 +936,9 @@ export default function RapidStockIntakeModal({
                               #{info.barcode}
                             </span>
                           )}
-                          {info.code && (
+                          {info.sku && (
                             <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--primary)' }}>
-                              [{info.code}]
+                              [{info.sku}]
                             </span>
                           )}
                         </div>
@@ -1143,9 +1143,9 @@ export default function RapidStockIntakeModal({
                                   #{snap.barcode}
                                 </span>
                               )}
-                              {snap.code && (
+                              {snap.sku && (
                                 <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
-                                  [{snap.code}]
+                                  [{snap.sku}]
                                 </span>
                               )}
                             </div>

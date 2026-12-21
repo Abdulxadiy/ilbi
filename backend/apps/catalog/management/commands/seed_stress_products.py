@@ -10,13 +10,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.catalog.models import Category, Product, ProductVariant
-from apps.catalog.services import ProductService
 from apps.inventory.models import Stock, StockMovement
 from apps.tenants.models import Tenant
 
 CATEGORY_DEFINITIONS = [
     {
-        "kod": "30",
+        "key": "30",
         "name": "Ichimliklar va sharbatlar",
         "currency": "UZS",
         "unit": "dona",
@@ -51,7 +50,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (4000, 25000),
     },
     {
-        "kod": "31",
+        "key": "31",
         "name": "Oziq-ovqat va baqqollik",
         "currency": "UZS",
         "unit": "kg",
@@ -88,7 +87,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (6000, 85000),
     },
     {
-        "kod": "32",
+        "key": "32",
         "name": "Choy, qahva va nonushta",
         "currency": "UZS",
         "unit": "dona",
@@ -119,7 +118,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (12000, 140000),
     },
     {
-        "kod": "33",
+        "key": "33",
         "name": "Sut va sut mahsulotlari",
         "currency": "UZS",
         "unit": "dona",
@@ -140,7 +139,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (8000, 65000),
     },
     {
-        "kod": "34",
+        "key": "34",
         "name": "Shirinliklar va pishiriqlar",
         "currency": "UZS",
         "unit": "dona",
@@ -174,7 +173,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (5000, 75000),
     },
     {
-        "kod": "35",
+        "key": "35",
         "name": "Maishiy kimyo va tozalash",
         "currency": "UZS",
         "unit": "dona",
@@ -205,7 +204,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (14000, 160000),
     },
     {
-        "kod": "36",
+        "key": "36",
         "name": "Shaxsiy gigiyena",
         "currency": "UZS",
         "unit": "dona",
@@ -237,7 +236,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (10000, 85000),
     },
     {
-        "kod": "37",
+        "key": "37",
         "name": "Elektronika va aksessuarlar",
         "currency": "UZS",
         "unit": "dona",
@@ -275,7 +274,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (20000, 350000),
     },
     {
-        "kod": "01",
+        "key": "01",
         "name": "Chexollar",
         "currency": "UZS",
         "unit": "dona",
@@ -293,7 +292,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (25000, 120000),
     },
     {
-        "kod": "11",
+        "key": "11",
         "name": "Steklo",
         "currency": "UZS",
         "unit": "dona",
@@ -311,7 +310,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (15000, 70000),
     },
     {
-        "kod": "15",
+        "key": "15",
         "name": "Kabellar",
         "currency": "UZS",
         "unit": "metr",
@@ -327,7 +326,7 @@ CATEGORY_DEFINITIONS = [
         "price_min_range": (18000, 150000),
     },
     {
-        "kod": "06",
+        "key": "06",
         "name": "Televizor",
         "currency": "UZS",
         "unit": "dona",
@@ -434,17 +433,15 @@ class Command(BaseCommand):
         )
 
         # 1. Ensure categories exist and load them
-        categories_by_kod = {}
+        categories_by_key = {}
         for cat_def in CATEGORY_DEFINITIONS:
             category, _ = Category.objects.get_or_create(
                 tenant=tenant,
-                kod=cat_def["kod"],
-                defaults={
-                    "name": cat_def["name"],
-                    "currency": cat_def["currency"],
-                },
+                name=cat_def["name"],
+                parent=None,
+                defaults={"currency": cat_def["currency"]},
             )
-            categories_by_kod[cat_def["kod"]] = category
+            categories_by_key[cat_def["key"]] = category
 
         all_categories = list(Category.objects.filter(tenant=tenant))
         self.stdout.write(self.style.SUCCESS(f"Categories ready: {len(all_categories)} categories available."))
@@ -481,7 +478,7 @@ class Command(BaseCommand):
             for i in range(batch_start_idx, batch_end_idx):
                 item_idx = i + 1
                 cat_def = CATEGORY_DEFINITIONS[i % cat_count]
-                category = categories_by_kod[cat_def["kod"]]
+                category = categories_by_key[cat_def["key"]]
 
                 # Generate varied realistic name
                 brand = cat_def["brands"][(i // cat_count) % len(cat_def["brands"])]
@@ -505,9 +502,6 @@ class Command(BaseCommand):
                 # SKU
                 current_sku_num += 1
                 sku = f"{current_sku_num:06d}"
-
-                # Code
-                code = ProductService._build_code(category, price_min)
 
                 # Barcode
                 while True:
@@ -537,7 +531,6 @@ class Command(BaseCommand):
                 variants_meta.append(
                     {
                         "sku": sku,
-                        "code": code,
                         "barcode": candidate_barcode,
                         "unit": unit,
                         "price_partner": price_partner,
@@ -562,7 +555,6 @@ class Command(BaseCommand):
                             product=p,
                             name="Standart",
                             sku=v_meta["sku"],
-                            code=v_meta["code"],
                             barcode=v_meta["barcode"],
                             unit=v_meta["unit"],
                             price_partner=v_meta["price_partner"],

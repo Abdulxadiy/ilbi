@@ -10,9 +10,7 @@ def catalog_snapshot(obj, *, variant_id=None):
         return {}
     fields = (
         "name",
-        "kod",
         "unit",
-        "code",
         "barcode",
         "mxik",
         "package_code",

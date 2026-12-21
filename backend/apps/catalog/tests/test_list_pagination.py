@@ -33,7 +33,7 @@ def rows(tenant, owner):
     variants = []
     for index in range(31):
         product = ProductFactory(tenant=tenant, category=category, name=f'Item {index:03}')
-        variant = ProductVariantFactory(tenant=tenant, product=product, code=f'CODE-{index}', barcode=f'BAR-{index}')
+        variant = ProductVariantFactory(tenant=tenant, product=product, sku=f'SKU-{index}', barcode=f'BAR-{index}')
         variants.append(variant)
         Stock.objects.create(tenant=tenant, product_variant=variant, quantity=index + 1, last_cost_price=index + 1)
         StockMovement.objects.create(tenant=tenant, product_variant=variant, created_by=owner,
@@ -62,7 +62,7 @@ def test_variant_page_limits_related_queries_and_preserves_expiry(client, rows, 
     assert filtered['results'][0]['id'] == rows[30].pk
 
 
-@pytest.mark.parametrize('lookup', ['bar-30', 'code-30'])
+@pytest.mark.parametrize('lookup', ['bar-30', 'sku-30'])
 def test_scanner_finds_items_outside_first_page(client, rows, lookup):
     result = client.get(VARIANTS, {'page': 1, 'lookup': lookup}).data
     assert result['count'] == 1

@@ -95,22 +95,18 @@ class TestTenantIsolation:
 
 
 class TestCategoryCreateFlow:
-    def test_kod_can_be_provided_or_auto_assigned(self, api_client, staff_with_permission):
+    def test_a_category_has_no_code_of_its_own(self, api_client, staff_with_permission):
+        # The «3 bosqichli kod» is gone (v2.1.19): a code an older app still sends is ignored.
         api_client.force_authenticate(user=staff_with_permission)
-        # 1. Custom kod provided
         response = api_client.post(CATEGORIES_URL, {"name": "Ichimliklar", "kod": "99"})
         assert response.status_code == 201
-        assert response.data["kod"] == "99"
-
-        # 2. Kod omitted -> auto-assigned next sequential (len=1 -> 02)
-        response2 = api_client.post(CATEGORIES_URL, {"name": "Shirinliklar"})
-        assert response2.status_code == 201
-        assert response2.data["kod"] == "02"
+        assert response.data["kod"] == ""  # kept empty for phone apps up to 2.2.5
+        assert response.data["name"] == "Ichimliklar"
 
 
 class TestProductCreateFlow:
     def test_creating_a_product_returns_its_mandatory_first_variant(self, api_client, staff_with_permission, tenant):
-        category = CategoryFactory(tenant=tenant, kod="32")
+        category = CategoryFactory(tenant=tenant)
         api_client.force_authenticate(user=staff_with_permission)
 
         response = api_client.post(PRODUCTS_URL, {
@@ -124,7 +120,7 @@ class TestProductCreateFlow:
         assert response.status_code == 201
         assert len(response.data["variants"]) == 1
         assert response.data["variants"][0]["name"] == "Standart"
-        assert response.data["variants"][0]["code"] == "32/2"
+        assert "code" not in response.data["variants"][0]
         assert response.data["variants"][0]["stock_quantity"] == "0.000"
 
     def test_creating_a_product_with_initial_stock_intake(self, api_client, staff_with_permission, tenant):
@@ -134,7 +130,7 @@ class TestProductCreateFlow:
         Employee.objects.get(user=staff_with_permission, tenant=tenant, is_active=True).permissions.add(
             Permission.objects.get(category="inventory", codename="add_stock_intake")
         )
-        category = CategoryFactory(tenant=tenant, kod="32")
+        category = CategoryFactory(tenant=tenant)
         api_client.force_authenticate(user=staff_with_permission)
 
         response = api_client.post(PRODUCTS_URL, {
@@ -161,7 +157,7 @@ class TestProductCreateFlow:
         assert "Faktura #12345" in movement.note
 
     def test_archive_cascades_through_the_api(self, api_client, staff_with_permission, tenant):
-        category = CategoryFactory(tenant=tenant, kod="32")
+        category = CategoryFactory(tenant=tenant)
         api_client.force_authenticate(user=staff_with_permission)
         create_response = api_client.post(PRODUCTS_URL, {
             "name": "Non", "category_id": category.id,
@@ -175,8 +171,8 @@ class TestProductCreateFlow:
         assert archive_response.data["is_active"] is False
         assert archive_response.data["variants"][0]["is_active"] is False
 
-    def test_creating_a_product_with_custom_code(self, api_client, staff_with_permission, tenant):
-        category = CategoryFactory(tenant=tenant, kod="01")
+    def test_a_code_an_older_app_sends_is_ignored(self, api_client, staff_with_permission, tenant):
+        category = CategoryFactory(tenant=tenant)
         api_client.force_authenticate(user=staff_with_permission)
 
         response = api_client.post(PRODUCTS_URL, {
@@ -189,37 +185,20 @@ class TestProductCreateFlow:
         })
 
         assert response.status_code == 201
-        assert response.data["variants"][0]["code"] == "01/02/15"
+        assert "code" not in response.data["variants"][0]
+        assert api_client.get(f"{PRODUCTS_URL}?search=01/02/15").data == []
 
-    def test_search_product_by_code(self, api_client, staff_with_permission, tenant):
-        category = CategoryFactory(tenant=tenant, kod="01")
+    def test_search_category_by_name(self, api_client, staff_with_permission, tenant):
+        CategoryFactory(tenant=tenant, name="Meva")
         api_client.force_authenticate(user=staff_with_permission)
 
-        api_client.post(PRODUCTS_URL, {
-            "name": "Fanta",
-            "category_id": category.id,
-            "code": "01/03/18",
-            "price_partner": "10000",
-            "price_min": "12000",
-            "price_recommended": "14000",
-        })
-
-        res = api_client.get(f"{PRODUCTS_URL}?search=01/03/18")
+        res = api_client.get(f"{CATEGORIES_URL}?search=mev")
         assert res.status_code == 200
-        assert len(res.data) == 1
-        assert res.data[0]["name"] == "Fanta"
-
-    def test_search_category_by_kod(self, api_client, staff_with_permission, tenant):
-        CategoryFactory(tenant=tenant, name="Meva", kod="77")
-        api_client.force_authenticate(user=staff_with_permission)
-
-        res = api_client.get(f"{CATEGORIES_URL}?search=77")
-        assert res.status_code == 200
-        assert any(c["kod"] == "77" for c in res.data)
+        assert [c["name"] for c in res.data] == ["Meva"]
 
     def test_create_product_with_image_multipart(self, api_client, staff_with_permission, tenant):
         from django.core.files.uploadedfile import SimpleUploadedFile
-        category = CategoryFactory(tenant=tenant, kod="01")
+        category = CategoryFactory(tenant=tenant)
         api_client.force_authenticate(user=staff_with_permission)
 
         small_gif = (
@@ -234,7 +213,6 @@ class TestProductCreateFlow:
             "category_id": category.id,
             "unit": "dona",
             "variant_name": "Standart",
-            "code": "01/01/12",
             "price_partner": "9000",
             "price_min": "12000",
             "price_recommended": "15000",
@@ -279,14 +257,14 @@ class TestEditAndDeleteCategoryAndProduct:
         assert "subkategoriyalar mavjud" in res.data["detail"]
         assert Category.objects.filter(id=parent_cat.id).exists()
 
-    def test_patch_category_update_name_and_kod(self, api_client, staff_with_permission, tenant):
-        cat = CategoryFactory(tenant=tenant, name="Eski Nom", kod="05")
+    def test_patch_category_update_name(self, api_client, staff_with_permission, tenant):
+        cat = CategoryFactory(tenant=tenant, name="Eski Nom")
         api_client.force_authenticate(user=staff_with_permission)
 
         res = api_client.patch(f"{CATEGORIES_URL}{cat.id}/", {"name": "Yangi Nom", "kod": "95"})
         assert res.status_code == 200
         assert res.data["name"] == "Yangi Nom"
-        assert res.data["kod"] == "95"
+        assert res.data["kod"] == ""
 
     def test_delete_product_hard_deletes_when_no_sales(self, api_client, staff_with_permission, tenant):
         from tests.factories import ProductFactory, ProductVariantFactory

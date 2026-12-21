@@ -890,7 +890,7 @@ export default function B2BTransactions() {
                 return (
                   <div key={item.id} style={{ padding: 12, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)' }}>
                     <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
-                      {item.product_name || 'Tovar'} — {item.product_variant_name || item.product_code || 'Variant'}
+                      {item.product_name || 'Tovar'} — {item.product_variant_name || 'Variant'}
                       <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> · {availableQuantity} {item.unit || ''}</span>
                     </div>
                     {b2bAcceptVariantByItem[item.id] ? (

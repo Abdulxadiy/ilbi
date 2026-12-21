@@ -13,6 +13,7 @@ check digit. Nothing is read as a scale barcode until the shop names its prefixe
 from __future__ import annotations
 
 import re
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -81,6 +82,17 @@ def barcode_owner(tenant, code, *, exclude_variant_id=None):
         return row
     found = extra.select_related("product_variant__product").first()
     return found.product_variant if found else None
+
+
+def free_shop_barcode(tenant, *, exclude_variant_id=None) -> str:
+    """A new in-store EAN-13 (prefix 20, kept for a shop's own codes) no goods card of this
+    shop answers to yet. It is not reserved: the unique barcode index still guards the save."""
+    while True:
+        base = f"20{secrets.randbelow(10**10):010d}"
+        barcode = f"{base}{ean13_check(base)}"
+        taken = barcode_owner(tenant, barcode, exclude_variant_id=exclude_variant_id) is not None
+        if not taken and not VariantBarcode.objects.filter(tenant=tenant, barcode=barcode).exists():
+            return barcode
 
 
 def variant_ids_for(tenant, codes) -> dict[str, int]:

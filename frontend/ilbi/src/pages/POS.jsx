@@ -983,7 +983,7 @@ export default function POS() {
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Shtrix-kod, 3 bosqichli kod yoki tovar nomini yozing..."
+                placeholder="Shtrix-kod, SKU yoki tovar nomini yozing..."
                 value={searchQuery}
                 onChange={handleSearchChange}
                 onKeyDown={handleSearchKeyDown}
@@ -1416,14 +1416,9 @@ export default function POS() {
                     </span>
                   </div>
                   <div className="pos-tile-name">{title}</div>
-                  {(variantName || v.code) && (
+                  {variantName && (
                     <div className="pos-tile-meta">
-                      {variantName && <span>{variantName}</span>}
-                      {v.code && (
-                        <span className="pos-tile-code" title="3 bosqichli kod (kategoriya va narx bo‘yicha). Qidiruvda ham yozish mumkin.">
-                          Kod: {v.code}
-                        </span>
-                      )}
+                      <span>{variantName}</span>
                     </div>
                   )}
 

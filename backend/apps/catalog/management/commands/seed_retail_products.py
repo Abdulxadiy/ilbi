@@ -16,42 +16,42 @@ from apps.tenants.models import Tenant
 CATEGORIES_DATA = [
     {
         "name": "Ichimliklar va sharbatlar",
-        "kod": "30",
+        "key": "30",
         "currency": "UZS",
     },
     {
         "name": "Oziq-ovqat va baqqollik",
-        "kod": "31",
+        "key": "31",
         "currency": "UZS",
     },
     {
         "name": "Choy, qahva va nonushta",
-        "kod": "32",
+        "key": "32",
         "currency": "UZS",
     },
     {
         "name": "Sut va sut mahsulotlari",
-        "kod": "33",
+        "key": "33",
         "currency": "UZS",
     },
     {
         "name": "Shirinliklar va pishiriqlar",
-        "kod": "34",
+        "key": "34",
         "currency": "UZS",
     },
     {
         "name": "Maishiy kimyo va tozalash",
-        "kod": "35",
+        "key": "35",
         "currency": "UZS",
     },
     {
         "name": "Shaxsiy gigiyena",
-        "kod": "36",
+        "key": "36",
         "currency": "UZS",
     },
     {
         "name": "Elektronika va aksessuarlar",
-        "kod": "37",
+        "key": "37",
         "currency": "UZS",
     },
 ]
@@ -60,7 +60,7 @@ PRODUCTS_DATA = [
     # --- 1. Ichimliklar va sharbatlar (20 ta) ---
     {
         "name": "Coca-Cola Classic 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -71,7 +71,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Coca-Cola Classic 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("5500"),
         "price_partner": Decimal("6500"),
@@ -82,7 +82,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Coca-Cola Classic 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("8500"),
         "price_partner": Decimal("10000"),
@@ -93,7 +93,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Fanta Orange 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -104,7 +104,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Fanta Orange 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("5500"),
         "price_partner": Decimal("6500"),
@@ -115,7 +115,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Sprite 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -126,7 +126,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Sprite 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("5500"),
         "price_partner": Decimal("6500"),
@@ -137,7 +137,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Pepsi Cola 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("10500"),
         "price_partner": Decimal("12500"),
@@ -148,7 +148,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Pepsi Cola 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("5000"),
         "price_partner": Decimal("6000"),
@@ -159,7 +159,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Dinay Olma sharbati 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("9000"),
         "price_partner": Decimal("11000"),
@@ -170,7 +170,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Dinay Shaftoli sharbati 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("9000"),
         "price_partner": Decimal("11000"),
@@ -181,7 +181,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Dinay Olcha sharbati 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("9000"),
         "price_partner": Decimal("11000"),
@@ -192,7 +192,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bliss Anor sharbati 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("12000"),
         "price_partner": Decimal("14000"),
@@ -203,7 +203,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bliss Apelsin sharbati 1L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("12000"),
         "price_partner": Decimal("14000"),
@@ -214,7 +214,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Nestle Pure Life gazsiz suv 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("3500"),
         "price_partner": Decimal("4500"),
@@ -225,7 +225,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Nestle Pure Life gazsiz suv 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("2000"),
         "price_partner": Decimal("2800"),
@@ -236,7 +236,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Chortoq gazli mineral suv 0.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("4500"),
         "price_partner": Decimal("5500"),
@@ -247,7 +247,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Hydrolife toza suv 1.5L",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("3200"),
         "price_partner": Decimal("4000"),
@@ -258,7 +258,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Flash Up energetik ichimlik 450ml",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("6500"),
         "price_partner": Decimal("8000"),
@@ -269,7 +269,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Red Bull energetik ichimlik 250ml",
-        "category_kod": "30",
+        "category_key": "30",
         "unit": "dona",
         "cost_price": Decimal("18000"),
         "price_partner": Decimal("21000"),
@@ -282,7 +282,7 @@ PRODUCTS_DATA = [
     # --- 2. Oziq-ovqat va baqqollik (20 ta) ---
     {
         "name": "Makfa oliy navli bug'doy uni 2kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("22000"),
         "price_partner": Decimal("25000"),
@@ -293,7 +293,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Makfa oliy navli bug'doy uni 1kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("11500"),
         "price_partner": Decimal("13000"),
@@ -304,7 +304,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Makfa spagetti makaron 450g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("8500"),
         "price_partner": Decimal("10000"),
@@ -315,7 +315,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Makfa spiral makaron 450g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("8500"),
         "price_partner": Decimal("10000"),
@@ -326,7 +326,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Shedevr tozalangan kungaboqar yog'i 1L",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("16500"),
         "price_partner": Decimal("18500"),
@@ -337,7 +337,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Shedevr tozalangan kungaboqar yog'i 5L",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("78000"),
         "price_partner": Decimal("86000"),
@@ -348,7 +348,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Oila tanlovi paxta yog'i 1L",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("15000"),
         "price_partner": Decimal("17000"),
@@ -359,7 +359,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Lazzat Alanga guruchi 1kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "kg",
         "cost_price": Decimal("17000"),
         "price_partner": Decimal("19000"),
@@ -370,7 +370,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Lazzat Lazer elita guruchi 1kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "kg",
         "cost_price": Decimal("24000"),
         "price_partner": Decimal("27000"),
@@ -381,7 +381,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Xorazm oq tozalangan shakar 1kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "kg",
         "cost_price": Decimal("12000"),
         "price_partner": Decimal("13500"),
@@ -392,7 +392,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Osh tuzi yodlangan Oshxona 1kg",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("2000"),
         "price_partner": Decimal("2600"),
@@ -403,7 +403,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Rollton tovuqli tezpishar lapsha 60g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("2800"),
         "price_partner": Decimal("3500"),
@@ -414,7 +414,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Doshirak mol go'shtli lapsha 90g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("6500"),
         "price_partner": Decimal("8000"),
@@ -425,7 +425,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Baraka tabiiy tomat pastasi 800g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("18000"),
         "price_partner": Decimal("21000"),
@@ -436,7 +436,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Heinz klassik pomidorli ketchup 350g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("14000"),
         "price_partner": Decimal("16500"),
@@ -447,7 +447,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Calve zaytunli mayonez 400g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("13000"),
         "price_partner": Decimal("15000"),
@@ -458,7 +458,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bonduelle yashil no'xat 400g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("15000"),
         "price_partner": Decimal("17500"),
@@ -469,7 +469,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bonduelle shirin makkajo'xori 400g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("16000"),
         "price_partner": Decimal("18500"),
@@ -480,7 +480,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Greenfield Golden Ceylon choyi 100 paket",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("38000"),
         "price_partner": Decimal("43000"),
@@ -491,7 +491,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Ahmad Tea Earl Grey qora choy 100g",
-        "category_kod": "31",
+        "category_key": "31",
         "unit": "dona",
         "cost_price": Decimal("21000"),
         "price_partner": Decimal("24500"),
@@ -504,7 +504,7 @@ PRODUCTS_DATA = [
     # --- 3. Choy, qahva va nonushta (10 ta) ---
     {
         "name": "Tess Pleasure mevali choy 100g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("19000"),
         "price_partner": Decimal("22000"),
@@ -515,7 +515,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Nescafe Classic qahvasi 100g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("28000"),
         "price_partner": Decimal("32000"),
@@ -526,7 +526,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Jacobs Monarch eriydigan qahva 95g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("39000"),
         "price_partner": Decimal("44000"),
@@ -537,7 +537,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "MacCoffee Original 3in1 paketcha 20g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("1500"),
         "price_partner": Decimal("2000"),
@@ -548,7 +548,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Nesquik shokoladli kakao 250g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("26000"),
         "price_partner": Decimal("30000"),
@@ -559,7 +559,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Uvelka jo'xori yormasi 400g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("14000"),
         "price_partner": Decimal("16500"),
@@ -570,7 +570,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Nutella shokoladli pasta 350g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("48000"),
         "price_partner": Decimal("54000"),
@@ -581,7 +581,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Quyultirilgan sut Alekseevskoe 380g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("17000"),
         "price_partner": Decimal("20000"),
@@ -592,7 +592,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Tog' asali tabiiy toza 500g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("35000"),
         "price_partner": Decimal("41000"),
@@ -603,7 +603,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Pista mag'izli halva 300g",
-        "category_kod": "32",
+        "category_key": "32",
         "unit": "dona",
         "cost_price": Decimal("13000"),
         "price_partner": Decimal("15500"),
@@ -616,7 +616,7 @@ PRODUCTS_DATA = [
     # --- 4. Sut va sut mahsulotlari (10 ta) ---
     {
         "name": "Musaffo tabiiy sut 3.2% 1L",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("11500"),
         "price_partner": Decimal("13000"),
@@ -627,7 +627,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Musaffo tabiiy sut 2.5% 1L",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("10500"),
         "price_partner": Decimal("12000"),
@@ -638,7 +638,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Kamilka yangi qaymoq 200g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("12000"),
         "price_partner": Decimal("14000"),
@@ -649,7 +649,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "President sariyog'i 82% 200g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("29000"),
         "price_partner": Decimal("33000"),
@@ -660,7 +660,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "BioSut nordon qatiq 1L",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("9000"),
         "price_partner": Decimal("10500"),
@@ -671,7 +671,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Danone qulupnayli yogurt 290g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("9500"),
         "price_partner": Decimal("11000"),
@@ -682,7 +682,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Rastishka tvorogi 100g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("6500"),
         "price_partner": Decimal("7800"),
@@ -693,7 +693,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Hochland erigan pishloq 140g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("16000"),
         "price_partner": Decimal("18500"),
@@ -704,7 +704,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Rossiyskiy qattiq pishloq 1kg",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "kg",
         "cost_price": Decimal("85000"),
         "price_partner": Decimal("96000"),
@@ -715,7 +715,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Prostokvashino smetana 20% 300g",
-        "category_kod": "33",
+        "category_key": "33",
         "unit": "dona",
         "cost_price": Decimal("15000"),
         "price_partner": Decimal("17500"),
@@ -728,7 +728,7 @@ PRODUCTS_DATA = [
     # --- 5. Shirinliklar va pishiriqlar (15 ta) ---
     {
         "name": "Snickers shokolad batonchigi 50g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("6000"),
         "price_partner": Decimal("7200"),
@@ -739,7 +739,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Snickers Super shokolad 80g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("9500"),
         "price_partner": Decimal("11000"),
@@ -750,7 +750,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Twix shokolad batonchigi 55g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("6000"),
         "price_partner": Decimal("7200"),
@@ -761,7 +761,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bounty kokosli shokolad 57g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("6000"),
         "price_partner": Decimal("7200"),
@@ -772,7 +772,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Mars shokolad batonchigi 50g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("6000"),
         "price_partner": Decimal("7200"),
@@ -783,7 +783,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "KitKat shokoladli vafli 41.5g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("5500"),
         "price_partner": Decimal("6800"),
@@ -794,7 +794,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Alpen Gold sutli shokolad 85g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -805,7 +805,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Alpen Gold mayizli shokolad 85g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -816,7 +816,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Milka sutli shokolad 100g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("16000"),
         "price_partner": Decimal("18500"),
@@ -827,7 +827,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Orion Choco Pie pechenye 12 dona",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("24000"),
         "price_partner": Decimal("27500"),
@@ -838,7 +838,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Oreo vanilli pechenye 95g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("7500"),
         "price_partner": Decimal("9000"),
@@ -849,7 +849,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Barni ayiqcha biskviti 30g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("4000"),
         "price_partner": Decimal("5000"),
@@ -860,7 +860,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Raffaello bodomli konfet 150g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("36000"),
         "price_partner": Decimal("41000"),
@@ -871,7 +871,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Ferrero Rocher konfet to'plami 200g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("58000"),
         "price_partner": Decimal("66000"),
@@ -882,7 +882,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Crafers shokoladli vafli 200g",
-        "category_kod": "34",
+        "category_key": "34",
         "unit": "dona",
         "cost_price": Decimal("9000"),
         "price_partner": Decimal("10800"),
@@ -895,7 +895,7 @@ PRODUCTS_DATA = [
     # --- 6. Maishiy kimyo va tozalash (12 ta) ---
     {
         "name": "Ariel Oxi kir yuvish kukuni 3kg",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("68000"),
         "price_partner": Decimal("77000"),
@@ -906,7 +906,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Ariel Color kir yuvish kukuni 1.5kg",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("36000"),
         "price_partner": Decimal("41000"),
@@ -917,7 +917,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Tide Color kir yuvish kukuni 3kg",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("62000"),
         "price_partner": Decimal("70000"),
@@ -928,7 +928,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Fairy limonli idish yuvish geli 450ml",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("14500"),
         "price_partner": Decimal("17000"),
@@ -939,7 +939,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Fairy olma idish yuvish geli 900ml",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("26000"),
         "price_partner": Decimal("30000"),
@@ -950,7 +950,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Domestos tozalovchi gel 750ml",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("19000"),
         "price_partner": Decimal("22000"),
@@ -961,7 +961,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Mr. Proper pol yuvish vositasi 1L",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("23000"),
         "price_partner": Decimal("26500"),
@@ -972,7 +972,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Lenor gullar ifori konditsioneri 1L",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("27000"),
         "price_partner": Decimal("31000"),
@@ -983,7 +983,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Bref tualet tozalovchi blok 3 dona",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("22000"),
         "price_partner": Decimal("25000"),
@@ -994,7 +994,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Cif universal tozalovchi krem 500ml",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("18000"),
         "price_partner": Decimal("21000"),
@@ -1005,7 +1005,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Somat idish yuvish tabletkasi 20 dona",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("42000"),
         "price_partner": Decimal("48000"),
@@ -1016,7 +1016,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Selpak oshxona sochiqlari 2 dona",
-        "category_kod": "35",
+        "category_key": "35",
         "unit": "dona",
         "cost_price": Decimal("14000"),
         "price_partner": Decimal("16500"),
@@ -1029,7 +1029,7 @@ PRODUCTS_DATA = [
     # --- 7. Shaxsiy gigiyena (8 ta) ---
     {
         "name": "Colgate Total tish pastasi 100ml",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("19000"),
         "price_partner": Decimal("22500"),
@@ -1040,7 +1040,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Colgate Triple Action tish pastasi 100ml",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("13000"),
         "price_partner": Decimal("15500"),
@@ -1051,7 +1051,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Head & Shoulders mentol shampun 400ml",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("38000"),
         "price_partner": Decimal("43500"),
@@ -1062,7 +1062,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Pantene Pro-V mayin shampun 400ml",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("36000"),
         "price_partner": Decimal("41000"),
@@ -1073,7 +1073,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Dove ipakdek nozik krem-sovun 100g",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("11000"),
         "price_partner": Decimal("13000"),
@@ -1084,7 +1084,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Duru qattiq sovun 4x90g",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("16000"),
         "price_partner": Decimal("18500"),
@@ -1095,7 +1095,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Selpak yumshoq tualet qog'ozi 8 dona",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("28000"),
         "price_partner": Decimal("32500"),
@@ -1106,7 +1106,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Familia nam salfetkalar 72 dona",
-        "category_kod": "36",
+        "category_key": "36",
         "unit": "dona",
         "cost_price": Decimal("8500"),
         "price_partner": Decimal("10200"),
@@ -1119,7 +1119,7 @@ PRODUCTS_DATA = [
     # --- 8. Elektronika va aksessuarlar (10 ta) ---
     {
         "name": "Kingston DataTraveler 32GB fleshka",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("42000"),
         "price_partner": Decimal("48000"),
@@ -1130,7 +1130,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Kingston DataTraveler 64GB fleshka",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("55000"),
         "price_partner": Decimal("63000"),
@@ -1141,7 +1141,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Borofone Type-C tezkor kabel 1m",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("15000"),
         "price_partner": Decimal("18500"),
@@ -1152,7 +1152,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Borofone Lightning kabel 1m",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("15000"),
         "price_partner": Decimal("18500"),
@@ -1163,7 +1163,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Hoco 18W tezkor zaryadlash adapteri",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("35000"),
         "price_partner": Decimal("42000"),
@@ -1174,7 +1174,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Hoco 10000mAh Powerbank",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("110000"),
         "price_partner": Decimal("125000"),
@@ -1185,7 +1185,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Remax simsiz quloqchin (TWS)",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("130000"),
         "price_partner": Decimal("150000"),
@@ -1196,7 +1196,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "A4Tech OP-620D USB optik sichqoncha",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("45000"),
         "price_partner": Decimal("52000"),
@@ -1207,7 +1207,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Duracell Basic AA batareya 2 dona",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("14000"),
         "price_partner": Decimal("16500"),
@@ -1218,7 +1218,7 @@ PRODUCTS_DATA = [
     },
     {
         "name": "Duracell Basic AAA batareya 2 dona",
-        "category_kod": "37",
+        "category_key": "37",
         "unit": "dona",
         "cost_price": Decimal("14000"),
         "price_partner": Decimal("16500"),
@@ -1262,18 +1262,13 @@ class Command(BaseCommand):
         # 1. Ensure Categories exist
         categories = {}
         for cat_data in CATEGORIES_DATA:
-            category, created = Category.objects.get_or_create(
+            category, _ = Category.objects.get_or_create(
                 tenant=tenant,
-                kod=cat_data["kod"],
-                defaults={
-                    "name": cat_data["name"],
-                    "currency": cat_data["currency"],
-                },
+                name=cat_data["name"],
+                parent=None,
+                defaults={"currency": cat_data["currency"]},
             )
-            if not created and category.name != cat_data["name"]:
-                category.name = cat_data["name"]
-                category.save(update_fields=["name"])
-            categories[cat_data["kod"]] = category
+            categories[cat_data["key"]] = category
 
         self.stdout.write(self.style.SUCCESS(f"Loaded {len(categories)} categories."))
 
@@ -1285,7 +1280,7 @@ class Command(BaseCommand):
         total_cost = Decimal("0")
 
         for item in PRODUCTS_DATA:
-            category = categories.get(item["category_kod"])
+            category = categories.get(item["category_key"])
             if not category:
                 self.stderr.write(self.style.WARNING(f"Category {item['category_kod']} not found for {item['name']}"))
                 continue

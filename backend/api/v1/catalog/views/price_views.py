@@ -76,7 +76,6 @@ def scoped_variants(tenant, params):
             Q(product__name__icontains=search)
             | Q(name__icontains=search)
             | Q(sku__icontains=search)
-            | Q(code__icontains=search)
             | Q(barcode__icontains=search)
         )
     if (params.get("in_stock") or "").lower() in TRUE:
@@ -122,7 +121,6 @@ class PriceTableView(_PriceView):
                 "product_name": variant.product.name,
                 "variant_name": variant.name,
                 "sku": variant.sku,
-                "code": variant.code,
                 "barcode": variant.barcode,
                 "unit": variant.unit,
                 "currency": variant.currency,
@@ -231,7 +229,6 @@ def history_rows(tenant, params):
             Q(product_variant__product__name__icontains=search)
             | Q(product_variant__name__icontains=search)
             | Q(product_variant__sku__icontains=search)
-            | Q(product_variant__code__icontains=search)
             | Q(product_variant__barcode__icontains=search)
             | Q(reference__icontains=search)
         )

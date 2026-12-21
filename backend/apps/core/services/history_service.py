@@ -399,7 +399,6 @@ def history_details(source, obj):
         field("Harakat turi", obj.get_type_display())
         field("Yo‘nalish", obj.get_direction_display())
         field("Miqdor", format_quantity(obj.quantity, variant.unit))
-        field("Tovar kodi", variant.code)
         field("Valyuta", variant.currency)
         if obj.cost_price is not None:
             money("Birlik tannarxi", obj.cost_price, variant.currency)
