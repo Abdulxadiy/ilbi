@@ -129,12 +129,18 @@ class CatalogImportService:
 
     @classmethod
     def preview(cls, *, upload, tenant, user):
+        from apps.catalog import wholesale
+
         rows = read_import_file(upload)
         headers = [HEADERS.get(str(h).strip().lower().replace(" ", "_"), str(h).strip().lower()) for h in rows[0]]
+        sees_wholesale2 = wholesale.user_may(user, tenant)
         if RETIRED_HEADERS.intersection(headers):
+            # Only those who may see Ulgurji 2 hear that it exists.
             raise ValidationError(
                 "“minimal_narx” ustuni endi yo‘q: narxlar asl_narx, ulgurji_2, ulgurji_1 va sotuv_narxi. "
                 "Yangi shablonni yuklab oling."
+                if sees_wholesale2
+                else "“minimal_narx” ustuni endi yo‘q: faylni yangi shablon bo‘yicha qayta tayyorlang."
             )
         allowed = set(ImportRowSerializer().fields)
         if len(set(headers)) != len(headers) or any(header not in allowed for header in headers):
@@ -156,9 +162,7 @@ class CatalogImportService:
             parsed.append({"row_number": number, "data": data})
         if not parsed:
             raise ValidationError("Faylda mahsulot qatorlari yo‘q.")
-        from apps.catalog import wholesale
-
-        if not wholesale.user_may(user, tenant):
+        if not sees_wholesale2:
             # Ulgurji 2 comes only from those who may see it.
             for row in parsed:
                 row["data"].pop("price_min", None)

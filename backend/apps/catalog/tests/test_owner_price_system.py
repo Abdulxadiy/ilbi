@@ -171,3 +171,18 @@ def test_currency_conversion_is_a_permission_and_hides_the_cost(tenant, goods):
     assert "stock_value" not in preview.data and preview.data["variants"] == 1
     with_cost = client_for(staff_with(tenant, *BASIC, "catalog.convert_currency", "catalog.view_cost_price"), tenant)
     assert with_cost.get(url, query).data["stock_value"] == "140000.00"
+
+
+def test_an_old_import_file_names_wholesale2_only_to_those_who_may_see_it(tenant, owner):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    def old_file():
+        body = "mahsulot,kategoriya,sotuv_narxi,minimal_narx\nOlma,Mevalar,12000,9000\n"
+        return SimpleUploadedFile("eski.csv", body.encode("utf-8-sig"), content_type="text/csv")
+
+    url = "/api/v1/catalog/import/preview/"
+    seller = client_for(staff_with(tenant, *BASIC), tenant).post(url, {"file": old_file()})
+    assert seller.status_code == 400 and "minimal_narx" in str(seller.data)
+    assert "ulgurji_2" not in str(seller.data).lower() and "ulgurji 2" not in str(seller.data).lower()
+    allowed = client_for(owner, tenant).post(url, {"file": old_file()})
+    assert allowed.status_code == 400 and "ulgurji_2" in str(allowed.data)

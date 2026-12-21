@@ -204,7 +204,7 @@ Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktiri
 
 **Dollar savdo.** Mijoz dollarda to‘lasa, kassadagi **USD savdo** tugmasini yoqing: narxlar do‘kon kursida dollarga aylanadi, chek, to‘lov va qarz dollarda yoziladi (faqat shu chek uchun). Dollar kategoriyadagi tovarlar har doim dollarda sotiladi; savatda dollar va so‘mdagi tovar birga bo‘lsa, ikkita chek chiqadi. Kurs **Xizmatlar va sozlamalar → Valyuta va kurs**da.
 
-**Ulgurji 1** tugmasi savatdagi narxlarni Ulgurji 1 narxiga o‘tkazadi. Ruxsati bor xodimda uning yonida **Ulgurji 2** tugmasi chiqadi: eng arzon ulgurji narx (tovarda Ulgurji 2 yozilmagan bo‘lsa, Ulgurji 1 qoladi). **O‘tkazma narxi** bank o‘tkazmasi narxiga o‘tkazadi; bunday narxi yozilmagan tovar oddiy narxda qoladi.
+**Ulgurji 1** tugmasi savatdagi narxlarni Ulgurji 1 narxiga o‘tkazadi. Ruxsati bor xodimda uning yonida **Ulgurji 2** tugmasi chiqadi: eng arzon ulgurji narx (tovarda Ulgurji 2 yozilmagan bo‘lsa, Ulgurji 1 qoladi). Telefonda: **Ombor** sahifasining o‘ng yuqori burchagidagi katakchani bosing — Ulgurji 1; katakchani **bosib turing** — Ulgurji 2, katakcha ichida «2» chiqadi (yana bosib tursangiz, Ulgurji 1 ga qaytadi). Ruxsati yo‘q xodimda bosib turish hech narsa qilmaydi va Ulgurji 2 hech qayerda chiqmaydi. **O‘tkazma narxi** bank o‘tkazmasi narxiga o‘tkazadi; bunday narxi yozilmagan tovar oddiy narxda qoladi.
 
 ## 12. Savdolar tarixi va qaytarish
 
