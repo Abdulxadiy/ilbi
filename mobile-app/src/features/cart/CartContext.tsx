@@ -4,10 +4,12 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, u
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview } from '../../dev/preview';
 import { useAuth } from '../auth/AuthContext';
+import { usePermissions } from '../auth/usePermissions';
 import { cartDraftKey, newDraft, readCartDraft, emptyPayment, type PaymentDraft } from './drafts';
 import { failureDetails } from '../../api/errors';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
 import { mixedCurrencyProblem } from './currency';
+import { priceFor, type PriceMode } from '../catalog/model';
 
 export interface CartItem {
   variantId: number;
@@ -21,8 +23,10 @@ export interface CartItem {
   barcode?: string;
   imageUrl?: string;
   currency?: 'UZS' | 'USD';
-  minimumPrice?: number;
+  /** Ulgurji 1. */
   partnerPrice?: number;
+  /** Ulgurji 2 (platform v2.2.0): 0 when not set or not shown to this person. */
+  wholesale2Price?: number;
   /** This line's own discount (F-03), as the cashier typed it. */
   discount?: DiscountRequest | null;
 }
@@ -40,7 +44,8 @@ export interface SelectedCustomer {
 }
 
 interface CartContextType {
-  partner: boolean; setPartner: (value: boolean) => void;
+  /** The Ombor boxes: Ulgurji 1 (`partner`) and, inside it, Ulgurji 2. They stay on between sales. */
+  partner: boolean; wholesale2: boolean; setPartner: (value: boolean) => void; setPriceMode: (mode: PriceMode) => void;
   cartId: string; payment: PaymentDraft; setPayment: (patch: Partial<PaymentDraft>) => void;
   ready: boolean;
   saving: boolean;
@@ -70,7 +75,7 @@ interface CartContextType {
 }
 
 const CartContext = createContext<CartContextType>({
-  partner: false, setPartner: () => {},
+  partner: false, wholesale2: false, setPartner: () => {}, setPriceMode: () => {},
   cartId: '', payment: emptyPayment(), setPayment: () => {},
   ready: false, saving: false, persistenceError: null, retryPersistence: () => {}, flushDraft: async () => {},
   items: [],
@@ -114,7 +119,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { user, activeTenant } = useAuth();
   const userId = user?.id, tenantId = activeTenant?.id;
   const scope = userId && tenantId ? cartDraftKey(userId, tenantId) : null;
-  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, discount: null });
+  // Ulgurji 2 exists only for those who may see it: without the right the cart never sells at it,
+  // never reports it, and a mode left on (the right taken away) goes back to Ulgurji 1.
+  const mayWholesale2 = usePermissions().can('catalog.view_wholesale2');
+  const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; wholesale2: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, wholesale2: false, payment: emptyPayment(), items: [], customer: null, discount: null });
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [restoreVersion, retryRestore] = useState(0);
@@ -131,7 +139,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!active) return;
         skipInitialWrite.current = Boolean(draft);
         const identity = draft || newDraft(userId || 1, tenantId || 1);
-        setState({ scope, ready: true, id: identity.id, partner: identity.partner || false, payment: identity.payment,
+        setState({ scope, ready: true, id: identity.id, partner: identity.partner || false, wholesale2: Boolean(identity.partner && identity.wholesale2), payment: identity.payment,
           items: draft?.items ?? (isDesignPreview ? CANONICAL_CART_ITEMS.map(i => ({ ...i })) : []),
           customer: draft?.customer ?? (isDesignPreview ? { ...CANONICAL_CUSTOMER } : null),
           discount: parseDiscountRequest(draft?.discount),
@@ -139,7 +147,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPersistenceError(null);
       } catch (error) {
         if (active) {
-          setState({ scope, ready: false, id: '', partner: false, payment: emptyPayment(), items: [], customer: null, discount: null });
+          setState({ scope, ready: false, id: '', partner: false, wholesale2: false, payment: emptyPayment(), items: [], customer: null, discount: null });
           setPersistenceError(failureDetails(error).message || 'Savat qoralamasi yuklanmadi. Qayta urinib ko‘ring.');
         }
       }
@@ -150,7 +158,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!scope || !userId || !tenantId || state.scope !== scope || !state.ready) return;
     if (skipInitialWrite.current) { skipInitialWrite.current = false; return; }
-    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner, discount: state.discount }));
+    const snapshot = JSON.stringify(newDraft(userId, tenantId, state.items, state.customer, { id: state.id, payment: state.payment, partner: state.partner, wholesale2: state.wholesale2, discount: state.discount }));
     const pending = writes.current.catch(() => {}).then(async () => {
       setSaving(true);
       try {
@@ -166,6 +174,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [scope, state, userId, tenantId]);
 
   const ready = state.scope === scope && state.ready;
+  if (ready && state.wholesale2 && !mayWholesale2) {
+    // Set while rendering (not in an effect), so not one frame shows the old mode.
+    const mode = { partner: state.partner, wholesale2: false };
+    setState({ ...state, wholesale2: false, items: state.items.map(item => (
+      item.wholesale2Price && item.unitPrice === item.wholesale2Price ? { ...item, unitPrice: priceFor(item, mode) || item.defaultPrice } : item
+    )) });
+  }
+  const wholesale2 = ready && state.wholesale2 && mayWholesale2;
   const current = ready ? state : { items: [], customer: null, discount: null };
   const items = current.items, customer = current.customer;
   const mutate = (update: (previous: typeof state) => typeof state) => {
@@ -189,8 +205,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addItem: CartContextType['addItem'] = item => {
     const mixed = mixedCurrencyProblem(items, item.currency);
     if (mixed) throw Error(mixed);
-    const quantity = parseQuantity(item.quantity ?? 1), unitPrice = item.unitPrice ?? (state.partner ? item.partnerPrice : item.defaultPrice) ?? 0;
-    if (state.partner && !item.partnerPrice) throw Error('Tovarga ulgurji narx belgilanmagan.');
+    const mode = { partner: state.partner, wholesale2 };
+    const quantity = parseQuantity(item.quantity ?? 1), unitPrice = item.unitPrice ?? priceFor(item, mode);
+    if (state.partner && !(priceFor(item, mode) > 0)) throw Error('Tovarga ulgurji narx belgilanmagan.');
     if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) return;
     mutate(previous => ({ ...previous, items: previous.items.some(i => i.variantId === item.variantId)
       ? previous.items.map(i => i.variantId === item.variantId ? { ...i, quantity: Number(quantityMilli(i.quantity) + quantityMilli(quantity)) / 1000 } : i)
@@ -206,7 +223,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) return;
     mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, unitPrice } : i) }));
   };
-  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, partner: false, payment: fresh.payment, items: [], customer: null, discount: null })); };
+  // The Ombor boxes are a setting, not part of one sale: they stay as they are.
+  const clearCart = () => { const fresh = newDraft(userId || 1, tenantId || 1); mutate(previous => ({ ...previous, id: fresh.id, payment: fresh.payment, items: [], customer: null, discount: null })); };
   const setItemDiscount = (variantId: number, discount: DiscountRequest | null) => mutate(previous => ({ ...previous, items: previous.items.map(i => i.variantId === variantId ? { ...i, discount } : i) }));
   const setReceiptDiscount = (discount: DiscountRequest | null) => mutate(previous => ({ ...previous, discount: previous.items.length ? discount : null }));
   // The cashier empties the cart without a sale; nothing is reported anywhere.
@@ -217,15 +235,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!isDesignPreview && process.env.NODE_ENV !== 'test') return;
     mutate(previous => ({ ...previous, items: CANONICAL_CART_ITEMS.map(i => ({ ...i })), customer: { ...CANONICAL_CUSTOMER } }));
   };
-  const setPartner = (partner: boolean) => {
-    if (partner && items.some(item => !item.partnerPrice || item.partnerPrice <= 0)) throw Error('Ulgurji narxi yetishmayotgan tovarni katalogdan yangilab qo‘shing.');
-    mutate(previous => ({ ...previous, partner, items: previous.items.map(item => ({ ...item,
-      unitPrice: item.unitPrice === item.defaultPrice || item.unitPrice === item.partnerPrice ? (partner ? item.partnerPrice! : item.defaultPrice) : item.unitPrice,
-    })) }));
+  // Lines still at one of their own prices follow the new mode; a price typed by hand stays.
+  const setPriceMode = (next: PriceMode) => {
+    const mode = { partner: next.partner, wholesale2: next.partner && next.wholesale2 && mayWholesale2 };
+    const missing = mode.partner ? items.find(item => !(priceFor(item, mode) > 0)) : undefined;
+    if (missing) throw Error(`Savatdagi «${missing.productName}» tovarida ulgurji narx yo‘q: uni savatdan olib, katalogdan qayta qo‘shing.`);
+    mutate(previous => ({ ...previous, ...mode, items: previous.items.map(item => (
+      [item.defaultPrice, item.partnerPrice, item.wholesale2Price].includes(item.unitPrice) ? { ...item, unitPrice: priceFor(item, mode) } : item
+    )) }));
   };
+  const setPartner = (partner: boolean) => setPriceMode({ partner, wholesale2: false });
   const totalQuantity = Number(items.reduce((sum, item) => sum + quantityMilli(item.quantity), 0n)) / 1000;
   const totalAmount = Number(items.reduce((sum, item) => sum + taxLine(item.quantity, item.unitPrice, { is_vat_payer: false, vat_rate: '0.00', price_includes_vat: true }).totalMinor, 0n)) / 100;
-  return <CartContext.Provider value={{ partner: ready ? state.partner : false, setPartner, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, discardCart, setCustomer, setItemDiscount, receiptDiscount: ready ? state.discount : null, setReceiptDiscount, loadCanonicalFixture }}>{children}</CartContext.Provider>;
+  return <CartContext.Provider value={{ partner: ready ? state.partner : false, wholesale2, setPartner, setPriceMode, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, discardCart, setCustomer, setItemDiscount, receiptDiscount: ready ? state.discount : null, setReceiptDiscount, loadCanonicalFixture }}>{children}</CartContext.Provider>;
 };
 
 export const useCart = () => useContext(CartContext);

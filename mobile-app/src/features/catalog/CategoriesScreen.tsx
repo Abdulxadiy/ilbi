@@ -24,7 +24,7 @@ import { CurrencySheet, towards } from './CurrencySheet';
 function CategoryFields({ category, initialParent, onClose }: { category: Category | null; initialParent: Category | null; onClose: () => void }) {
   const [name, setName] = useState(category?.name || '');
   const [parent, setParent] = useState<Category | null>(initialParent), [currency, setCurrency] = useState<'UZS' | 'USD'>(category?.currency || initialParent?.currency || 'UZS');
-  const { can, isOwner } = usePermissions(), action = useApiAction(category ? 'catalog.change_category' : 'catalog.add_category');
+  const { can } = usePermissions(), action = useApiAction(category ? 'catalog.change_category' : 'catalog.add_category');
   const [converting, setConverting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false), remove = useApiAction('catalog.archive_category');
   const save = async () => {
@@ -38,7 +38,7 @@ function CategoryFields({ category, initialParent, onClose }: { category: Catego
     <Notice>Ichki kategoriya ota kategoriya valyutasidan foydalanadi. Eng ko‘pi bilan 2 bosqich.</Notice>
     {action.error ? <Notice error>{action.error}</Notice> : null}
     <Button title="Kategoriyani saqlash" loading={action.busy} disabled={remove.busy} onPress={() => { void save(); }} />
-    {category && !category.parent && isOwner ? (converting
+    {category && !category.parent && can('catalog.convert_currency') ? (converting
       ? <CurrencyConversionPanel category={category} onDone={onClose} />
       : <Button title={`Valyutani almashtirish (${category.currency} → ${category.currency === 'USD' ? 'UZS' : 'USD'})`} variant="secondary" disabled={action.busy || remove.busy} onPress={() => setConverting(true)} />) : null}
     {category && can('catalog.archive_category') ? <>
@@ -55,7 +55,7 @@ function CategoryForm(props: { category: Category | null; initialParent: Categor
   return <CategoryFields {...props} initialParent={neededParent ? resource.data : props.initialParent} />;
 }
 function CategoriesBody() {
-  const navigation = useAppNavigation(), { colors } = useTheme(), { can, isOwner } = usePermissions();
+  const navigation = useAppNavigation(), { colors } = useTheme(), { can } = usePermissions();
   const [converting, setConverting] = useState<Category | null>(null);
   const [parent, setParent] = useState<Category | null>(null), [search, setSearch] = useState('');
   const [form, setForm] = useState<{ category: Category | null; parent: Category | null } | null>(null);
@@ -234,7 +234,7 @@ function CategoriesBody() {
               </TouchableOpacity>
             ) : null}
 
-            {activeMenu.parent === null && isOwner && can('catalog.change_category') ? (
+            {activeMenu.parent === null && can('catalog.convert_currency') ? (
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => {

@@ -55,7 +55,7 @@ function SyncBody() {
     const authScope = captureAuthScope(user.id, activeTenant.id);
     try {
       await cart.flushDraft(); assertAuthScope(authScope);
-      await AsyncStorage.setItem(cartDraftKey(user.id, activeTenant.id) + ':history:' + cartId, JSON.stringify(newDraft(user.id, activeTenant.id, cart.items, cart.customer, { id: cartId, payment: cart.payment, partner: cart.partner })));
+      await AsyncStorage.setItem(cartDraftKey(user.id, activeTenant.id) + ':history:' + cartId, JSON.stringify(newDraft(user.id, activeTenant.id, cart.items, cart.customer, { id: cartId, payment: cart.payment, partner: cart.partner, wholesale2: cart.wholesale2 })));
       assertAuthScope(authScope);
       await acknowledgeLegacySale(intent.key, cartId, user.id, activeTenant.id);
       assertAuthScope(authScope); clearCart(); refresh(value => value + 1);

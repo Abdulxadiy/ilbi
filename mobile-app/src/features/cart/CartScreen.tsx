@@ -5,9 +5,9 @@ import { taxLine } from '../../domain/tax';
 import { tryMoney } from '../../domain/money';
 import { isDesignPreview } from '../../dev/preview';
 import React, { createContext, useContext, useState } from 'react';
-import { FlatList, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, type FlatListProps } from 'react-native';
+import { FlatList, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type FlatListProps } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Barcode, Gift, Info, MoreVertical, Pencil, Percent, Plus, Scan, ShoppingBag, Trash2, User as UserIcon, X } from 'lucide-react-native';
+import { Gift, Info, MoreVertical, Pencil, Percent, ShoppingBag, Trash2, User as UserIcon, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -41,7 +41,7 @@ export const CartScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const {
-    partner, setPartner,
+    partner, wholesale2,
     items,
     customer,
     totalQuantity,
@@ -95,7 +95,7 @@ export const CartScreen: React.FC = () => {
       const rows = (Array.isArray(raw) ? raw : raw?.results) as unknown[] | undefined;
       const found = (rows || []).map(row => row as CatalogVariant).find(row => Number(row?.id) === hint.variant);
       if (!found) { setToastMessage('Sovg‘a tovar katalogda topilmadi yoki arxivda.', 'error'); return; }
-      addItem({ ...variantToCart(found, partner), quantity: hint.quantity });
+      addItem({ ...variantToCart(found, { partner, wholesale2 }), quantity: hint.quantity });
     } catch (error) {
       setToastMessage(failureDetails(error).message || 'Sovg‘a tovarni topib bo‘lmadi.', 'error');
     }
@@ -145,19 +145,7 @@ export const CartScreen: React.FC = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        onOpenDrawer={() => navigation.openDrawer()}
-        rightAction={
-          <TouchableOpacity accessibilityRole="button"
-            accessibilityLabel="Tovar qo‘shish"
-            onPress={() => navigation.navigate('Tovar')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.headerActionBtn}
-          >
-            <Barcode size={22} color={colors.text} />
-          </TouchableOpacity>
-        }
-      />
+      <ScreenHeader onOpenDrawer={() => navigation.openDrawer()} />
 
       <BottomSheet visible={confirmClear} onClose={() => setConfirmClear(false)} title="Savatni tozalash">
         <Text style={{ color: colors.text, marginBottom: 16 }}>{totalTypes} tur tovar va to‘lov qoralamasi tozalanadi. To‘lovsiz tozalangan savat do‘kon jurnaliga yoziladi. Natijasi noma’lum yuborilgan amallar jurnalda saqlanadi.</Text>
@@ -182,7 +170,11 @@ export const CartScreen: React.FC = () => {
       {/* Cart Title & Stats Row */}
       <View style={styles.topInfoBar}>
         <View>
-          <Text style={[styles.title, { color: colors.text }]}>Savat</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={[styles.title, { color: colors.text }]}>Savat</Text>
+            {/* Which prices this sale uses: set by the boxes on the Ombor page. */}
+            {partner ? <Text testID="cart-price-mode" style={[styles.modePill, { color: colors.success, borderColor: colors.success }]}>{wholesale2 ? 'Ulgurji 2' : 'Ulgurji 1'}</Text> : null}
+          </View>
           <Text style={[styles.subStats, { color: colors.textSecondary }]}>
             {totalTypes} tur • {totalQuantity} dona
           </Text>
@@ -198,51 +190,20 @@ export const CartScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Customer & Wholesale Controls */}
-      <View style={[styles.controlsCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
-        <TouchableOpacity accessibilityRole="button"
-          onPress={() => setShowCustomerPicker(true)}
-          activeOpacity={0.7}
-          style={styles.customerRow}
-        >
-          <View style={[styles.customerAvatar, { backgroundColor: colors.surfaceSecondary }]}>
-            <UserIcon size={16} color={colors.textSecondary} />
-          </View>
-          <View style={styles.customerInfoCol}>
-            <Text style={[styles.customerMicroLabel, { color: colors.textSecondary }]}>Mijoz</Text>
-            <Text
-              style={[
-                styles.customerName,
-                { color: customer ? colors.text : colors.textMuted },
-              ]}
-              numberOfLines={1}
-            >
-              {customer ? customer.name : 'Mijoz tanlash'}
-            </Text>
-            {customer?.targetTenantId ? <Text style={{ color: colors.textSecondary, fontSize: 12 }}>B2B: {customer.targetTenantName || 'Bog‘langan do‘kon'}</Text> : null}
-          </View>
-          <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
-        </TouchableOpacity>
+      {/* The customer, on one slim line: needed for credit and wholesale sales. */}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={customer ? 'Mijoz: ' + customer.name : 'Mijoz tanlash'}
+        onPress={() => setShowCustomerPicker(true)}
+        activeOpacity={0.7}
+        style={[styles.customerLine, { borderColor: colors.borderSubtle }]}
+      >
+        <UserIcon size={16} color={colors.textSecondary} />
+        <Text style={[styles.customerLineText, { color: customer ? colors.text : colors.textMuted }]} numberOfLines={1}>
+          {customer ? customer.name + (customer.targetTenantId ? ' · B2B' : '') : 'Mijoz (ixtiyoriy)'}
+        </Text>
+        <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
+      </TouchableOpacity>
 
-        <View style={[styles.controlDivider, { backgroundColor: colors.borderSubtle }]} />
-
-        <View style={styles.wholesaleRow}>
-          <View style={styles.wholesaleInfo}>
-            <Text style={[styles.wholesaleTitle, { color: colors.text }]}>Ulgurji narxlar</Text>
-            <Text style={[styles.wholesaleSubtext, { color: colors.textSecondary }]}>Ulgurji tarif bo‘yicha hisoblash</Text>
-          </View>
-          <Switch
-            accessibilityLabel="Ulgurji narxlar"
-            value={partner || false}
-            onValueChange={value => {
-              try { setPartner(value); }
-              catch (error) { setToastMessage(failureDetails(error).message, 'error'); }
-            }}
-          />
-        </View>
-      </View>
-
-      {/* Goods are added right here: best sellers, search, scanner. */}
+      {/* Goods are added right here: search with photos, and the scanner. */}
       <QuickAdd onMessage={setToastMessage} />
 
       {items.length === 0 ? (
@@ -253,27 +214,8 @@ export const CartScreen: React.FC = () => {
           </View>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Savat hozircha bo&#39;sh</Text>
           <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
-            Tovar qidiring yoki shtrix-kodini skanerlang
+            Yuqorida tovar qidiring yoki shtrix-kodini skanerlang
           </Text>
-
-          <Button
-            title="Tovar qo'shish"
-            icon={<Plus size={18} color={colors.primaryActionText} />}
-            fullWidth
-            accessibilityLabel="Tovar qo‘shish"
-            onPress={() => navigation.navigate('Tovar')}
-            style={styles.emptyAddBtn}
-          />
-
-          <Button
-            title="Skanerlash"
-            variant="secondary"
-            icon={<Scan size={18} color={colors.text} />}
-            fullWidth
-            accessibilityLabel="Shtrix-kod skanerlash"
-            onPress={() => navigation.navigate('Tovar', { scan: '1' })}
-            style={styles.emptyScanBtn}
-          />
 
           {isDesignPreview && <TouchableOpacity accessibilityRole="button" onPress={loadCanonicalFixture} style={styles.loadFixtureBtn}>
             <Text style={[styles.loadFixtureText, { color: colors.textSecondary }]}>
@@ -653,66 +595,32 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.semibold,
     marginLeft: 4,
   },
-  controlsCard: {
-    marginHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    marginBottom: spacing.sm,
-    overflow: 'hidden',
-  },
-  customerRow: {
+  customerLine: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: radius.md,
   },
-  customerAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  customerInfoCol: {
+  customerLineText: {
     flex: 1,
-    marginLeft: spacing.sm,
-  },
-  customerMicroLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  customerName: {
     fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-    marginTop: 1,
+    fontWeight: typography.weight.medium,
   },
   chevron: {
     fontSize: typography.size.md,
   },
-  controlDivider: {
-    height: 1,
-  },
-  wholesaleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    minHeight: 44,
-  },
-  wholesaleInfo: {
-    flex: 1,
-    paddingRight: spacing.sm,
-  },
-  wholesaleTitle: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-  },
-  wholesaleSubtext: {
-    fontSize: typography.size.xs,
-    marginTop: 1,
+  modePill: {
+    fontSize: 11,
+    fontWeight: '700',
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
   },
   searchAddBar: {
     flexDirection: 'row',
@@ -912,12 +820,6 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: typography.size.sm,
     textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  emptyAddBtn: {
-    marginBottom: spacing.sm,
-  },
-  emptyScanBtn: {
     marginBottom: spacing.lg,
   },
   loadFixtureBtn: {

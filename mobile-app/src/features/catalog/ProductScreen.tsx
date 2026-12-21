@@ -30,7 +30,7 @@ async function newShopBarcode() {
   return result.barcode as string;
 }
 function VariantFields({ value, onChange, disabled = false, errors = {}, clearField }: { value: VariantDraft; onChange: Dispatch<SetStateAction<VariantDraft>>; disabled?: boolean; errors?: FieldErrors; clearField?: (key: string) => void }) {
-  const { colors } = useTheme();
+  const { colors } = useTheme(), { can } = usePermissions();
   const input = (key: keyof VariantDraft, label: string, numeric = false, limit = 64) => <Input key={key} label={label} value={value[key]} editable={!disabled} error={errors[key]} onChangeText={text => { clearField?.(key); onChange({ ...value, [key]: text }); }} keyboardType={numeric ? 'decimal-pad' : 'default'} maxLength={limit} autoCapitalize="none" />;
   // MXIK and qadoq kodi are for fiscal receipts only: folded unless the variant already has them or one has an error.
   const [more, setMore] = useState(() => Boolean(value.mxik || value.package_code));
@@ -45,10 +45,11 @@ function VariantFields({ value, onChange, disabled = false, errors = {}, clearFi
   return <>
     {input('name', 'Variant nomi', false, 150)}
     <ChoiceField label="O‘lchov birligi" value={value.unit} options={[{ value: 'dona', label: 'Dona' }, { value: 'kg', label: 'Kg' }, { value: 'litr', label: 'Litr' }, { value: 'metr', label: 'Metr' }]} error={errors.unit} onChange={unit => { clearField?.('unit'); onChange({ ...value, unit }); }} disabled={disabled} />
-    {input('price_recommended', 'Tavsiya sotuv narxi', true)}
-    {input('price_partner', 'Ulgurji sotuv narxi', true)}
-    {input('price_min', 'Minimal narx (tavsiya)', true)}
-    <Notice>Yangi narx keyingi savdolardan ishlaydi; eski cheklar o‘zgarmaydi. Minimal narx faqat tavsiya.</Notice>
+    {/* The owner's prices, cheapest first; Ulgurji 2 only for those allowed to see it. */}
+    {can('catalog.view_wholesale2') ? input('price_min', 'Ulgurji 2 (ixtiyoriy)', true) : null}
+    {input('price_partner', 'Ulgurji 1', true)}
+    {input('price_recommended', 'Sotuv narxi', true)}
+    <Notice>Yangi narx keyingi savdolardan ishlaydi; eski cheklar o‘zgarmaydi.</Notice>
     {input('barcode', 'Shtrix-kod')}
     {!disabled && !value.barcode.trim() ? <Button title="Yangi shtrix-kod yaratish" variant="secondary" size="sm" loading={barcodeBusy} icon={<Sparkles size={16} color={colors.secondaryActionText} />} accessibilityHint="Tovarning o‘z shtrix-kodi bo‘lmasa, do‘kon uchun yangisini yozadi" onPress={() => { void fillBarcode(); }} /> : null}
     {barcodeError ? <Notice error>{barcodeError}</Notice> : null}
@@ -64,9 +65,9 @@ function VariantFields({ value, onChange, disabled = false, errors = {}, clearFi
 }
 function VariantEditor({ product, variant, onClose }: { product: CatalogProduct; variant: CatalogVariant | null; onClose: () => void }) {
   const [draft, setDraft] = useState(() => variantDraft(variant));
-  const action = useApiAction('catalog.change_product');
+  const action = useApiAction('catalog.change_product'), { can } = usePermissions();
   const save = async () => {
-    const result = await action.run(() => request(variant ? `/catalog/variants/${variant.id}/` : `/catalog/products/${product.id}/variants/`, { method: variant ? 'PATCH' : 'POST', body: JSON.stringify(variantPayload(draft)) }));
+    const result = await action.run(() => request(variant ? `/catalog/variants/${variant.id}/` : `/catalog/products/${product.id}/variants/`, { method: variant ? 'PATCH' : 'POST', body: JSON.stringify(variantPayload(draft, can('catalog.view_wholesale2'))) }));
     if (result !== undefined) onClose();
   };
   return <BottomSheet visible title={variant ? 'Variantni tahrirlash' : 'Yangi variant'} onClose={() => { if (!action.busy) onClose(); }} scrollable>
@@ -98,7 +99,7 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
       const fields: any = { name: name.trim(), category_id: category.id };
       if (!product) {
         let payload;
-        try { payload = variantPayload(draft); } catch (failure) {
+        try { payload = variantPayload(draft, can('catalog.view_wholesale2')); } catch (failure) {
           const detail = failureDetails(failure).data?.error?.details;
           if (detail?.name) { detail.variant_name = detail.name; delete detail.name; }
           throw failure;
@@ -243,7 +244,7 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
                   {variant.unit} · Qoldiq: {showQuantity(variant.stock_quantity)} · {formatAmount(variant.price_recommended)} {variant.currency}
                 </Text>
                 <Text style={[prodStyles.variantSubMeta, { color: colors.textMuted }]}>
-                  Ulgurji: {formatAmount(variant.price_partner)} · Minimal tavsiya: {formatAmount(variant.price_min)}
+                  Ulgurji 1: {formatAmount(variant.price_partner)}{can('catalog.view_wholesale2') && Number(variant.price_min) > 0 ? ' · Ulgurji 2: ' + formatAmount(variant.price_min) : ''}
                 </Text>
               </View>
             </View>

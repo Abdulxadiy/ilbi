@@ -8,9 +8,9 @@ import { useDebounced, usePagedResource } from '../../hooks/usePagedResource';
 import { ListState } from '../../components/ui/ListState';
 import { usePermissions } from '../auth/usePermissions';
 import React, { useState } from 'react';
-import { FlatList, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAppNavigation as useNavigation } from '../../navigation/useAppNavigation';
-import { Archive, ArrowLeftRight, Barcode, FolderTree, Plus, Scan, Search, X } from 'lucide-react-native';
+import { Archive, ArrowLeftRight, Barcode, FolderTree, PackagePlus, Plus, Scan, Search, X } from 'lucide-react-native';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { Toast } from '../../components/ui/Toast';
@@ -21,7 +21,7 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 
 
-import { parseVariant, scaleQuantityOf, variantToCart, type CatalogVariant } from './model';
+import { parseVariant, priceFor, priceLabel, scaleQuantityOf, variantPrices, variantToCart, type CatalogVariant } from './model';
 import { showQuantity } from '../../domain/quantity';
 import { failureDetails } from '../../api/errors';
 import { CurrencySheet } from './CurrencySheet';
@@ -30,8 +30,9 @@ import { currencyName } from './CurrencyConversionPanel';
 export const CatalogScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors, isDark } = useTheme();
-  const { addItem, ready, partner } = useCart();
-  const { can, isOwner } = usePermissions();
+  const { addItem, ready, partner, wholesale2 } = useCart();
+  const { can } = usePermissions();
+  const mode = { partner, wholesale2 };
 
   const [search, setSearch] = useState('');
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -52,7 +53,7 @@ export const CatalogScreen: React.FC = () => {
     if (!ready) { setToastMessage('Savat yuklanishini kuting yoki qoralamani qayta tiklang.'); return; }
     // A scale's code carries the weight (F-07): it goes into the cart as the quantity.
     const weight = scaleQuantityOf(product);
-    try { addItem({ ...variantToCart(product, partner), quantity: weight ?? 1 }); }
+    try { addItem({ ...variantToCart(product, mode), quantity: weight ?? 1 }); }
     catch (error) { setToastMessage(failureDetails(error).message, 'error'); return; }
     setToastMessage(weight ? `"${product.product_name}" ${weight} kg savatga qo'shildi` : `"${product.product_name}" savatga qo'shildi`, 'success');
   };
@@ -97,13 +98,8 @@ export const CatalogScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Action & Filter Chips */}
-        <ScrollView keyboardShouldPersistTaps="handled"
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsContainer}
-          style={styles.chipsScroll}
-        >
+        {/* Action & Filter Chips: they wrap, so none hides past the screen edge. */}
+        <View testID="catalog-chips" style={[styles.chipsContainer, styles.chipsScroll]}>
           {can('catalog.add_product') ? (
             <TouchableOpacity
               accessibilityRole="button"
@@ -118,8 +114,21 @@ export const CatalogScreen: React.FC = () => {
             </TouchableOpacity>
           ) : null}
 
-          {/* Owner and deputy: a whole main category's prices go to dollars (or back) at a rate. */}
-          {isOwner && can('catalog.change_category') ? (
+          {/* Goods in: the intake opens on the Ombor page. */}
+          {can('inventory.add_stock_intake') && can('inventory.view_stock') ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Omborga kirim"
+              onPress={() => navigation.navigate('Inventory', { action: 'kirim' })}
+              style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.primaryAction }]}
+            >
+              <PackagePlus size={14} color={colors.primaryAction} />
+              <Text style={[styles.chipText, { color: colors.primaryAction, fontWeight: '700' }]}>Kirim</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {/* A whole main category's prices go to dollars (or back) at a rate: its own permission (v2.2.0). */}
+          {can('catalog.convert_currency') ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Dollarga o‘tkazish"
@@ -210,7 +219,7 @@ export const CatalogScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
           ) : null}
-        </ScrollView>
+        </View>
       </View>
 
       {currencyOpen ? <CurrencySheet onClose={() => setCurrencyOpen(false)} onDone={done => {
@@ -248,8 +257,9 @@ export const CatalogScreen: React.FC = () => {
               <Text style={[styles.productSubtext, { color: colors.textSecondary }]}>
                 {item.unit} • Qoldiq: {showQuantity(item.stock_quantity)}
               </Text>
-              <Text style={[styles.priceTag, { color: colors.text }]}>
-                {Number(item.price_recommended).toLocaleString('ru-RU')} {item.currency === 'UZS' ? 'so‘m' : item.currency}
+              {/* Only the price the sale uses: the sale price, or the Ombor box's wholesale price. */}
+              <Text style={[styles.priceTag, { color: partner ? colors.success : colors.text }]}>
+                {partner ? priceLabel(variantPrices(item), mode) + ': ' : ''}{priceFor(variantPrices(item), mode).toLocaleString('ru-RU')} {item.currency === 'UZS' ? 'so‘m' : item.currency}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button"
@@ -316,6 +326,7 @@ const styles = StyleSheet.create({
   },
   chipsContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     paddingVertical: 2,

@@ -5,12 +5,15 @@ import { cartDraftKey, newDraft } from '../src/features/cart/drafts';
 import { CartProvider, useCart } from '../src/features/cart/CartContext';
 import { setApiBaseUrl, getApiBaseUrl } from '../src/api/client';
 
-let mockUserId = 1, mockTenantId = 10;
-jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: mockUserId }, activeTenant: { id: mockTenantId } }) }));
+let mockUserId = 1, mockTenantId = 10, mockPermissions = ['catalog.view_wholesale2'];
+jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({
+  user: { id: mockUserId, role: 'staff', terms_accepted: true, tenants: [{ id: mockTenantId, is_owner: false, permissions: mockPermissions }] },
+  activeTenant: { id: mockTenantId },
+}) }));
 const wrapper = ({ children }: { children: React.ReactNode }) => <CartProvider>{children}</CartProvider>;
 const item = { variantId: 99, productId: 5, productName: 'Stored product', unit: 'kg', defaultPrice: 11500, unitPrice: 11500, quantity: 2 };
 describe('Cart draft restoration and isolation', () => {
-  beforeEach(async () => { mockUserId = 1; mockTenantId = 10; await AsyncStorage.clear(); });
+  beforeEach(async () => { mockUserId = 1; mockTenantId = 10; mockPermissions = ['catalog.view_wholesale2']; await AsyncStorage.clear(); });
   test('customer due date and B2B recipient survive restart; manual deadline survives same-customer reselection', async () => {
     const first = await renderHook(useCart, { wrapper });
     const customer = { id: 4, name: 'Partner', phoneNumber: '', targetTenantId: 8, targetTenantName: 'Receiving store', debtDueDate: '2026-12-31' };
@@ -63,6 +66,47 @@ describe('Cart draft restoration and isolation', () => {
     await first.unmount();
     const next = await renderHook(useCart, { wrapper });
     expect(next.result.current.partner).toBe(true); expect(next.result.current.items[0].unitPrice).toBe(10500);
+  });
+  test('the Ombor boxes: Ulgurji 2 inside Ulgurji 1, kept across sales and restarts', async () => {
+    const first = await renderHook(useCart, { wrapper });
+    await act(async () => first.result.current.addItem({ ...item, partnerPrice: 10000, wholesale2Price: 9000 }));
+    await act(async () => first.result.current.addItem({ ...item, variantId: 100, partnerPrice: 7000 }));
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([9000, 7000]);
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: false }));
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([10000, 7000]);
+    // Ulgurji 2 alone means nothing: without Ulgurji 1 the sale is retail.
+    await act(async () => first.result.current.setPriceMode({ partner: false, wholesale2: true }));
+    expect(first.result.current.wholesale2).toBe(false);
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([11500, 11500]);
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    // A finished sale clears the cart but not the boxes.
+    await act(async () => first.result.current.clearCart());
+    expect([first.result.current.partner, first.result.current.wholesale2]).toEqual([true, true]);
+    await act(async () => first.result.current.flushDraft());
+    await first.unmount();
+    const next = await renderHook(useCart, { wrapper });
+    expect([next.result.current.partner, next.result.current.wholesale2]).toEqual([true, true]);
+  });
+  test('without the Ulgurji 2 right the cart never sells at it, never reports it, and drops a mode left on', async () => {
+    const first = await renderHook(useCart, { wrapper });
+    await act(async () => first.result.current.addItem({ ...item, partnerPrice: 10000, wholesale2Price: 9000 }));
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    expect(first.result.current.items[0].unitPrice).toBe(9000);
+    await act(async () => first.result.current.flushDraft());
+    await first.unmount();
+    // The owner takes the right away: the same person's saved cart comes back at Ulgurji 1.
+    mockPermissions = [];
+    const next = await renderHook(useCart, { wrapper });
+    expect([next.result.current.partner, next.result.current.wholesale2]).toEqual([true, false]);
+    expect(next.result.current.items[0].unitPrice).toBe(10000);
+    await act(async () => next.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    expect(next.result.current.wholesale2).toBe(false);
+    expect(next.result.current.items[0].unitPrice).toBe(10000);
+    await act(async () => next.result.current.addItem({ ...item, unitPrice: undefined, variantId: 100, partnerPrice: 8000, wholesale2Price: 6000 }));
+    expect(next.result.current.items[1].unitPrice).toBe(8000);
+    await act(async () => next.result.current.flushDraft());
+    expect(JSON.parse((await AsyncStorage.getItem(cartDraftKey(1, 10)))!).wholesale2).toBeUndefined();
   });
   test('dollar goods never join a so‘m cart and fractional increments remain exact', async () => {
     const hook = await renderHook(useCart, { wrapper });

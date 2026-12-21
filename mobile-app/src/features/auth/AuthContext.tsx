@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview, previewUser } from '../../dev/preview';
 import { clearTokens, endServerSession, getAccessToken, getAuthGeneration, getRefreshToken, initializeAuthFromStorage, onSessionCleared, parseJwt, refreshAccessToken, request, setActiveTenantId, setSessionPersistence, setTokens } from '../../api/client';
@@ -94,6 +95,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw error;
     }
   }, [loadProfile, resetSession]);
+  // Rights the owner changes while this phone stays signed in (remembered login, app lock) arrive
+  // when the app comes back to the front, at most once a minute. A failed check changes nothing.
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (!signedIn || isDesignPreview) return;
+    let last = Date.now();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active' || Date.now() - last < 60_000 || !getAccessToken()) return;
+      last = Date.now();
+      void loadProfile().catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [signedIn, loadProfile]);
   useEffect(() => {
     let active = true;
     // Read now, so the sign-in screen opens already knowing a remembered login.

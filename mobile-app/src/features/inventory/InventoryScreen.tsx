@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { FlatList, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowLeftRight } from 'lucide-react-native';
+import { ArrowLeftRight, PackagePlus } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { CheckMark } from '../../components/ui/CheckMark';
+import { useCart } from '../cart/CartContext';
+import { failureDetails } from '../../api/errors';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePermissions } from '../auth/usePermissions';
@@ -48,14 +52,40 @@ export const InventoryScreen: React.FC = () => {
   const [selected, setSelected] = useState<Stock | null>(null), [tab, setTab] = useState<'movements' | 'batches'>('movements');
   const [expiry, setExpiry] = useState('all');
   const feedback = useFeedback();
+  // The sale's wholesale prices live here, as one plain box in the top corner. A tap: Ulgurji 1.
+  // Holding it: Ulgurji 2 (the cheapest), with "2" in the box. Only for those allowed to see that
+  // price: for everyone else holding does nothing and the box is an ordinary box (the cart, too,
+  // never keeps Ulgurji 2 for them).
+  const { partner, wholesale2, setPriceMode, ready } = useCart();
+  const sells = can('sales.add_sale'), seesWholesale2 = can('catalog.view_wholesale2');
+  const switchPrices = (next: { partner: boolean; wholesale2: boolean }) => {
+    try { setPriceMode(next); }
+    catch (error) { feedback.show(failureDetails(error).message, 'error'); return; }
+    feedback.show(next.wholesale2 ? 'Savdo: Ulgurji 2 narxlar' : next.partner ? 'Savdo: Ulgurji 1 narxlar' : 'Savdo: sotuv narxlari', 'success');
+  };
+  const holdForWholesale2 = seesWholesale2 ? () => switchPrices({ partner: true, wholesale2: !wholesale2 }) : undefined;
+  const priceBox = sells ? <TouchableOpacity testID="wholesale-box" accessibilityRole="checkbox" accessibilityLabel={wholesale2 ? 'Ulgurji 2 narxlar' : 'Ulgurji narxlar'}
+    accessibilityState={{ checked: partner }} aria-checked={partner} hitSlop={10} disabled={!ready}
+    onPress={() => switchPrices({ partner: !partner, wholesale2: false })}
+    onLongPress={holdForWholesale2} delayLongPress={500}
+    accessibilityActions={holdForWholesale2 ? [{ name: 'longpress', label: wholesale2 ? 'Ulgurji 1 ga qaytish' : 'Ulgurji 2' }] : undefined}
+    onAccessibilityAction={holdForWholesale2 ? event => { if (event.nativeEvent.actionName === 'longpress') holdForWholesale2(); } : undefined}>
+    <CheckMark checked={partner} mark={wholesale2 ? '2' : undefined} />
+  </TouchableOpacity> : undefined;
+  // "Kirim" from the Tovar page opens the intake straight away.
+  const params = useLocalSearchParams<{ action?: string }>();
+  const intakeAllowed = can('inventory.add_stock_intake');
+  const shown = operation ?? (params.action === 'kirim' && intakeAllowed ? { kind: 'batch-intake' as InventoryAction } : null);
+  const closeOperation = () => { setOperation(null); if (params.action) router.setParams({ action: '' }); };
   const details = usePagedResource(allowed && selected ? '/inventory/' + tab + '/?product_variant_id=' + selected.product_variant + (tab === 'batches' ? '&status=' + expiry : '') : null, detailRow);
-  return <Page title="Ombor" onBack={navigation.goBack} insetBottom={false} scroll={false}>
+  return <Page title="Ombor" onBack={navigation.goBack} insetBottom={false} scroll={false} headerRight={priceBox}>
     <View style={{ padding: 16, gap: 12 }}>
       <Input label="Ombordan qidirish" value={search} onChangeText={setSearch} placeholder="Tovar, shtrix-kod yoki artikul" />
       <Button title={sort === 'qty_asc' ? 'Qoldiq: kamidan ko‘piga' : 'Qoldiq bo‘yicha saralash'} variant="secondary" onPress={() => setSort(value => value === 'name_asc' ? 'qty_asc' : 'name_asc')} />
       {stock.count ? <Notice>Jami: {stock.count} ta tovar. Harakatlari uchun tovarni bosing.</Notice> : null}
       {!allowed && <Notice error>Ombor uchun vakolat berilmagan.</Notice>}
-      {(['inventory.add_stock_intake', 'inventory.adjust_stock', 'inventory.transfer_stock'].some(can)) && <Button title="Ombor amallari" variant="secondary" onPress={() => setActionsOpen(true)} />}
+      {intakeAllowed && <Button title="Kirim" icon={<PackagePlus size={18} color={colors.primaryActionText} />} onPress={() => setOperation({ kind: 'batch-intake' })} />}
+      {(['adjust', 'customer-return', 'supplier-return', 'write-off', 'dispatch'] as InventoryAction[]).some(offered) && <Button title="Boshqa ombor amallari" variant="secondary" onPress={() => setActionsOpen(true)} />}
       {transfers && <Button title="Filialga o‘tkazish" variant="secondary" icon={<ArrowLeftRight size={18} color={colors.primaryAction} />} onPress={() => navigation.navigate('Transfers')} />}
     </View>
     <FlatList keyboardShouldPersistTaps="handled" data={stock.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={stock.loading} onRefresh={stock.reload}
@@ -65,7 +95,7 @@ export const InventoryScreen: React.FC = () => {
         <Text style={{ color: colors.text, fontWeight: '700' }}>{item.product_name}</Text>
         <Notice>{item.variant_name} · {item.sku || item.barcode || '—'}</Notice>
         <Text style={{ color: Number(item.quantity) <= 0 ? colors.danger : colors.text, fontSize: 18, fontWeight: '600' }}>{formatAmount(item.quantity, 3)} {item.unit}</Text>
-        {can('catalog.view_cost_price') && item.last_cost_price != null && <Notice>Tannarx: {formatAmount(item.last_cost_price)} {item.currency}</Notice>}
+        {can('catalog.view_cost_price') && item.last_cost_price != null && <Notice>Asl narx: {formatAmount(item.last_cost_price)} {item.currency}</Notice>}
         {can('inventory.view_supplier') && item.supplier ? <Notice>{item.supplier}</Notice> : null}
       </TouchableOpacity>} />
     <BottomSheet visible={selected !== null} title={selected?.product_name || 'Ombor tafsilotlari'} onClose={() => setSelected(null)}>
@@ -77,15 +107,15 @@ export const InventoryScreen: React.FC = () => {
           <Text style={{ color: colors.text }}>{formatAmount(item.quantity, 3)} {item.unit || selected?.unit} · {tab === 'movements' ? movementLabel(item) : item.batch_code || '#' + item.id}</Text>
           <Notice>{tab === 'movements' ? item.created_at : item.received_on}</Notice>
           {tab === 'batches' && <Notice error={item.expiry_status === 'expired'}>Yaroqlilik: {item.expires_on || 'Ko‘rsatilmagan'}{item.expiry_status === 'expired' ? ' · Muddati o‘tgan' : ''}</Notice>}
-          {can('catalog.view_cost_price') && item.cost_price != null && <Notice>Tannarx: {formatAmount(item.cost_price)} {item.currency || selected?.currency}</Notice>}
+          {can('catalog.view_cost_price') && item.cost_price != null && <Notice>Asl narx: {formatAmount(item.cost_price)} {item.currency || selected?.currency}</Notice>}
           {can('inventory.view_supplier') && item.supplier ? <Notice>{item.supplier}</Notice> : null}
         </View>} />
       </View>
     </BottomSheet>
     <BottomSheet visible={actionsOpen} title="Ombor amallari" onClose={() => setActionsOpen(false)} scrollable>
-      <View style={{ gap: 10 }}>{(['batch-intake', 'adjust', 'customer-return', 'supplier-return', 'write-off', 'dispatch'] as InventoryAction[]).filter(offered).map(kind => <Button key={kind} title={inventoryLabels[kind]} variant="secondary" onPress={() => { setActionsOpen(false); setOperation({ kind }); }} />)}</View>
+      <View style={{ gap: 10 }}>{(['adjust', 'customer-return', 'supplier-return', 'write-off', 'dispatch'] as InventoryAction[]).filter(offered).map(kind => <Button key={kind} title={inventoryLabels[kind]} variant="secondary" onPress={() => { setActionsOpen(false); setOperation({ kind }); }} />)}</View>
     </BottomSheet>
-    {operation && user && activeTenant && <InventoryOperationSheet key={[getServerScope(), user.id, activeTenant.id, operation.kind, operation.source?.id || 'new'].join(':')} kind={operation.kind} source={operation.source} onClose={() => setOperation(null)} onSaved={message => { stock.reload(); details.reload(); feedback.show(message || doneLabels[operation.kind], 'success'); }} />}
+    {shown && user && activeTenant && <InventoryOperationSheet key={[getServerScope(), user.id, activeTenant.id, shown.kind, shown.source?.id || 'new'].join(':')} kind={shown.kind} source={shown.source} onClose={closeOperation} onSaved={message => { stock.reload(); details.reload(); feedback.show(message || doneLabels[shown.kind], 'success'); }} />}
     <Toast type={feedback.type} visible={Boolean(feedback.message)} message={feedback.message || ''} onDismiss={() => feedback.show(null)} />
   </Page>;
 };

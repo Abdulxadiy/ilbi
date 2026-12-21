@@ -15,6 +15,8 @@ export const emptyPayment = (): PaymentDraft => ({ method: 'cash', cashReceived:
 export interface CartDraft {
   version: 3; id: string; payment: PaymentDraft; server: string; userId: number; tenantId: number;
   items: CartItem[]; customer: SelectedCustomer | null; partner?: boolean;
+  /** Ulgurji 2, the second Ombor box (phone 2.2.7); only with `partner`. */
+  wholesale2?: boolean;
   /** The discount on the whole receipt (F-03); lines keep their own on the items. */
   discount?: DiscountRequest | null;
 }
@@ -39,8 +41,8 @@ export function validateCartDraft(input: unknown, userId: number, tenantId: numb
   if (draft.discount != null && !parseDiscountRequest(draft.discount)) throw Error('Qoralamadagi chek chegirmasi tasdiqlanmadi. Asl nusxa saqlandi.');
   return draft.version === 3 ? draft : newDraft(userId, tenantId, draft.items, draft.customer, { partner: draft.partner });
 }
-export function newDraft(userId: number, tenantId: number, items: CartItem[] = [], customer: SelectedCustomer | null = null, options: Partial<Pick<CartDraft, 'id' | 'payment' | 'partner' | 'discount'>> = {}): CartDraft {
-  return { version: 3, id: options.id || Crypto.randomUUID(), payment: options.payment || emptyPayment(), partner: options.partner || false, server: getServerScope(), userId, tenantId, items, customer, ...(options.discount ? { discount: options.discount } : {}) };
+export function newDraft(userId: number, tenantId: number, items: CartItem[] = [], customer: SelectedCustomer | null = null, options: Partial<Pick<CartDraft, 'id' | 'payment' | 'partner' | 'wholesale2' | 'discount'>> = {}): CartDraft {
+  return { version: 3, id: options.id || Crypto.randomUUID(), payment: options.payment || emptyPayment(), partner: options.partner || false, ...(options.partner && options.wholesale2 ? { wholesale2: true } : {}), server: getServerScope(), userId, tenantId, items, customer, ...(options.discount ? { discount: options.discount } : {}) };
 }
 export async function readCartDraft(userId: number, tenantId: number): Promise<CartDraft | null> {
   const raw = await AsyncStorage.getItem(cartDraftKey(userId, tenantId));
