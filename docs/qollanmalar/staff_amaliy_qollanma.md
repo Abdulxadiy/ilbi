@@ -66,7 +66,9 @@ Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing (buning uchun «USD’d
 
 ## 5. Tovar qabul qilish (kirim)
 
-Ombor vakolati bo‘lsa **Ombor hujjatlari → Yangi kirim**.
+Ombor vakolati bo‘lsa **Ombor → Tovar qabul qilish → Yangi qabul**: tovarni pastdagi qidiruvda skanerlang yoki nomini yozing, kursor «Soni» katagiga o‘tadi, **Enter** keyingi katakka o‘tkazadi. Ro‘yxatda yo‘q tovar uchun **+** tugmasi (ruxsat bo‘lsa), ustunlarni **⚙** bilan tanlaysiz. Ko‘p tovarni **Amallar → Fayldan yuklash** bilan Excel shablondan qo‘shish mumkin. **Saqlash** tovarni omborga kirim qiladi. Qaysi narx ustunlari ko‘rinishi sizning ruxsatlaringizga bog‘liq.
+
+Xuddi shu kirimni **Ombor hujjatlari → Yangi kirim** orqali ham qilish mumkin.
 
 ![Kirim hujjati](../rasmlar/focused/inventory_intake.webp)
 
