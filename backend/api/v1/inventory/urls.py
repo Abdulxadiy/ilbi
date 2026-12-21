@@ -20,6 +20,7 @@ from .views.document_views import (
     WarehouseDocumentListCreateView,
     WarehouseDocumentListExportView,
 )
+from .views.intake_sheet_views import IntakeSheetImportView, IntakeSheetTemplateView
 from .views.stock_norm_views import PlanningSettingsView, StockNormBulkView, StockNormDetailView
 from .views.stock_views import DeficitStockListView, StockDetailView, StockListView
 from .views.stocktake_views import (
@@ -69,6 +70,8 @@ urlpatterns = [
     path("supplier-directory/<int:supplier_id>/corrections/", SupplierCorrectionView.as_view(), name="supplier-corrections"),
     path("documents/", WarehouseDocumentListCreateView.as_view(), name="warehouse-documents"),
     path("documents/export/", WarehouseDocumentListExportView.as_view(), name="warehouse-documents-export"),
+    path("documents/intake-template/", IntakeSheetTemplateView.as_view(), name="intake-sheet-template"),
+    path("documents/intake-import/", IntakeSheetImportView.as_view(), name="intake-sheet-import"),
     path("documents/<int:document_id>/", WarehouseDocumentDetailView.as_view(), name="warehouse-document-detail"),
     path("documents/<int:document_id>/complete/", WarehouseDocumentCompleteView.as_view(), name="warehouse-document-complete"),
     path("documents/<int:document_id>/cancel/", WarehouseDocumentCancelView.as_view(), name="warehouse-document-cancel"),
