@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, RefreshCw, ScanBarcode, Settings, Trash2 } from 'lucide-react';
+import { IdCard, Plus, RefreshCw, ScanBarcode, Settings, Trash2 } from 'lucide-react';
 import { cardsApi, catalogApi } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
 import { localStore } from '../../../utils/brandStorage.js';
@@ -22,14 +22,33 @@ function categoryLabel(category, categories) {
   return `${parent ? `${parent.name} › ` : ''}${category.name} (${category.currency || 'UZS'})`;
 }
 
+function formFromVariant(variant) {
+  return {
+    ...EMPTY,
+    name: variant.product_name || '',
+    categoryId: variant.category_id ? String(variant.category_id) : '',
+    unit: variant.unit || 'dona',
+    codes: [variant.barcode, ...(variant.card?.extra_barcodes || [])].filter(Boolean),
+    mxik: variant.mxik || '',
+    article: variant.card?.article || '',
+  };
+}
+
+const sameList = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
+
 /**
- * «Yangi mahsulot»: a goods card made without leaving the delivery. Name, category, unit and as
- * many barcodes as the goods carry (scanned one after another, or a free in-store code); the
- * prices are typed in the sheet and set when the delivery is saved.
+ * The goods card from the delivery, in one window:
+ * - «Yangi mahsulot» (no ``variantId``): name, category, unit and as many barcodes as the goods
+ *   carry (scanned one after another, or a free in-store code); the prices are typed in the sheet
+ *   and set when the delivery is saved.
+ * - «Mahsulot» (``variantId`` of a row): the same fields of a product already in the shop, edited
+ *   in place. The unit is shown only: goods with movements keep theirs (the server refuses).
  */
-function NewProductForm({ tenantId, onClose, onCreated }) {
+function ProductForm({ tenantId, variantId, canEdit, onClose, onCreated, onSaved, onOpenCard }) {
   const toast = useToast();
-  const [form, setForm] = useState(() => ({ ...EMPTY, name: '', categoryId: localStore.getItem(lastCategoryKey(tenantId)) || '' }));
+  const editing = Boolean(variantId);
+  const [form, setForm] = useState(() => (editing ? null : { ...EMPTY, categoryId: localStore.getItem(lastCategoryKey(tenantId)) || '' }));
+  const [original, setOriginal] = useState(null);
   const [categories, setCategories] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -44,6 +63,22 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
       .catch(() => { if (active) setCategories([]); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!variantId) return undefined;
+    let active = true;
+    catalogApi.getVariants({ ids: variantId })
+      .then(data => {
+        if (!active) return;
+        const variant = (Array.isArray(data) ? data : data?.results || [])[0];
+        if (!variant) { setError('Tovar topilmadi: u arxivga olingan yoki o‘chirilgan bo‘lishi mumkin.'); return; }
+        setOriginal(variant);
+        setForm(formFromVariant(variant));
+        if (variant.mxik || variant.card?.article) setExtra(true);
+      })
+      .catch(problem => { if (active) setError(problem.message || 'Tovarni o‘qib bo‘lmadi.'); });
+    return () => { active = false; };
+  }, [variantId]);
 
   const addCode = (value = form.code) => {
     const code = String(value || '').trim();
@@ -71,8 +106,35 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
     });
   };
 
+  const saveExisting = async codes => {
+    const name = form.name.trim();
+    const main = codes[0] || null;
+    const extras = codes.slice(1);
+    const oldExtras = original.card?.extra_barcodes || [];
+    const mxik = form.mxik.trim();
+    const article = form.article.trim();
+    const product = { variant_id: original.id };
+    if (name !== original.product_name) product.name = name;
+    if (form.categoryId !== String(original.category_id || '')) product.category_id = Number(form.categoryId);
+    if ((main || '') !== (original.barcode || '')) product.barcode = main;
+    if (extra && mxik !== (original.mxik || '')) product.mxik = mxik || null;
+    const card = {};
+    if (!sameList(extras, oldExtras)) card.extra_barcodes = extras;
+    if (extra && article !== (original.card?.article || '')) card.article = article;
+    const saveProduct = () => (Object.keys(product).length > 1 ? catalogApi.updateProduct(original.product, product) : null);
+    const saveCard = () => (Object.keys(card).length ? cardsApi.update(original.id, card) : null);
+    // An extra barcode that becomes the main one leaves the extra list first, or the two clash.
+    if (main && oldExtras.includes(main)) { await saveCard(); await saveProduct(); } else { await saveProduct(); await saveCard(); }
+    toast.success(`«${name}» saqlandi.`);
+    onSaved({
+      id: original.id, product_name: name, barcode: main || '', category_id: Number(form.categoryId),
+      mxik: extra ? mxik : original.mxik || '', article: extra ? article : original.card?.article || '',
+    });
+  };
+
   const submit = async event => {
     event.preventDefault();
+    if (!form || !canEdit) return;
     const pending = form.code.trim();
     const codes = pending && !form.codes.includes(pending) ? [...form.codes, pending] : form.codes;
     if (!form.name.trim()) { setError('Mahsulot nomini yozing.'); return; }
@@ -81,6 +143,16 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
     if (bad) { setError(`«${bad}» shtrix-kod bo‘la olmaydi.`); return; }
     setBusy('save');
     setError('');
+    if (editing) {
+      try {
+        await saveExisting(codes);
+      } catch (problem) {
+        const data = problem.data && typeof problem.data === 'object' ? problem.data : {};
+        const field = ['barcode', 'name', 'category_id', 'mxik', 'extra_barcodes', 'article'].find(key => data[key]);
+        setError(field ? String(data[field]) : problem.message || 'Saqlab bo‘lmadi.');
+      } finally { setBusy(''); }
+      return;
+    }
     try {
       // Prices start at 0: the sheet's prices are set on the card when the delivery is saved.
       const product = await catalogApi.createProduct({
@@ -117,14 +189,34 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
   };
 
   const options = (categories || []).map(category => ({ value: String(category.id), label: categoryLabel(category, categories) }));
+  if (!form) {
+    return (
+      <div data-testid="receiving-product-edit">
+        {error ? <p role="alert" style={{ color: 'var(--accent-rose)', margin: 0 }}>{error}</p> : <p style={{ color: 'var(--text-muted)', margin: 0 }}>Yuklanmoqda…</p>}
+        <div className="receiving-modal-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Yopish</button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <form onSubmit={submit} data-testid="receiving-new-product">
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: 8 }}>
+    <form onSubmit={submit} data-testid={editing ? 'receiving-product-edit' : 'receiving-new-product'}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 16, marginTop: -8, marginBottom: 8 }}>
+        {editing && onOpenCard && (
+          <button type="button" className="receiving-link-btn" onClick={onOpenCard}
+            title="Qadoq, mavsum, o‘tkazma narxi, markirovka, tarozi">
+            <IdCard size={15} /> Tovar kartasi
+          </button>
+        )}
         <button type="button" className="receiving-link-btn" onClick={toggleExtra} aria-pressed={extra}
           title="Qo‘shimcha maydonlar: MXIK va artikul">
           <Settings size={15} /> {extra ? 'Qo‘shimcha maydonlarni yashirish' : 'Qo‘shimcha maydonlar'}
         </button>
       </div>
+      {editing && !canEdit && (
+        <p className="receiving-hint" style={{ margin: '0 0 12px' }}>Tahrirlash uchun «Mahsulotni tahrirlash» ruxsati kerak.</p>
+      )}
+      <fieldset disabled={!canEdit || busy === 'save'} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="receiving-product-form">
         <div className="column">
           <label className="receiving-field">
@@ -144,7 +236,8 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
           <div className="receiving-field">
             <span>O‘lchov birligi</span>
             <CustomSelect value={form.unit} onChange={value => set('unit', String(value))} options={UNITS} aria-label="O‘lchov birligi"
-              fullWidth searchable={false} />
+              fullWidth searchable={false} disabled={editing}
+              title={editing ? 'Bor tovarning o‘lchov birligi Katalogda o‘zgartiriladi' : undefined} />
           </div>
           {extra && (
             <>
@@ -196,19 +289,24 @@ function NewProductForm({ tenantId, onClose, onCreated }) {
           </div>
         </div>
       </div>
+      </fieldset>
       {error && <p role="alert" style={{ color: 'var(--accent-rose)', margin: '12px 0 0' }}>{error}</p>}
       <div className="receiving-modal-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose}>Bekor qilish</button>
-        <button type="submit" className="btn btn-primary" disabled={busy === 'save'}>{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlash'}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy === 'save' || !canEdit}>{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlash'}</button>
       </div>
     </form>
   );
 }
 
-export default function NewProductModal({ isOpen, tenantId, onClose, onCreated }) {
+/** «Yangi mahsulot» from the sheet's «+», or «Mahsulot» (edit in place) from a row's ✎. */
+export default function ProductModal({ isOpen, tenantId, variantId = null, canEdit = true, onClose, onCreated, onSaved, onOpenCard }) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Yangi mahsulot" maxWidth={860}>
-      {isOpen && <NewProductForm tenantId={tenantId} onClose={onClose} onCreated={onCreated} />}
+    <Modal isOpen={isOpen} onClose={onClose} title={variantId ? 'Mahsulot' : 'Yangi mahsulot'} maxWidth={860}>
+      {isOpen && (
+        <ProductForm key={variantId || 'new'} tenantId={tenantId} variantId={variantId} canEdit={canEdit} onClose={onClose}
+          onCreated={onCreated} onSaved={onSaved} onOpenCard={onOpenCard} />
+      )}
     </Modal>
   );
 }

@@ -31,7 +31,8 @@ export function installReceivingFixture() {
     const method = (options.method || 'GET').toUpperCase();
     const ours = ['/api/v1/inventory/documents/intake-template/', '/api/v1/inventory/documents/intake-import/',
       '/api/v1/catalog/categories/', '/api/v1/catalog/products/', '/api/v1/catalog/barcodes/new/'].includes(path)
-      || /^\/api\/v1\/catalog\/cards\/\d+\/$/.test(path);
+      || /^\/api\/v1\/catalog\/(cards|products)\/\d+\/$/.test(path)
+      || (path === '/api/v1/catalog/variants/' && url.searchParams.has('ids'));
     if (!ours) return previous(input, options);
     const body = typeof options.body === 'string' ? JSON.parse(options.body) : null;
     qa.requests.push({ method, path, body });
@@ -69,11 +70,29 @@ export function installReceivingFixture() {
       const variant = {
         id, product: id, product_name: body.name, name: 'Standart', sku: String(id).padStart(6, '0'), barcode: body.barcode || null,
         unit: body.unit, currency: 'UZS', stock_quantity: '0.000', price_recommended: '0.00', price_min: '0.00', price_partner: '0.00',
-        mxik: body.mxik || null, expired_batches: [], card: null,
+        mxik: body.mxik || null, category_id: body.category_id, expired_batches: [], card: null,
       };
       docs.variants.push(variant);
       qa.created.push(body);
       return json({ id, name: body.name, category: body.category_id, variants: [variant] }, 201);
+    }
+    if (path === '/api/v1/catalog/variants/') {
+      // One row's ✎: the variant with its card, as the list endpoint gives it for ?ids=.
+      const ids = url.searchParams.get('ids').split(',').map(Number);
+      const rows = docs.variants.filter(variant => ids.includes(variant.id)).map(variant => ({
+        category_id: 1, mxik: null, ...variant, card: qa.cards[variant.id] || { article: '', extra_barcodes: [] },
+      }));
+      return json({ count: rows.length, next: null, previous: null, results: rows });
+    }
+    const product = path.match(/^\/api\/v1\/catalog\/products\/(\d+)\/$/);
+    if (product && method === 'PATCH') {
+      const variant = docs.variants.find(item => item.id === body.variant_id && item.product === Number(product[1]));
+      if (!variant) return json({ detail: 'Topilmadi.' }, 404);
+      if ('name' in body) variant.product_name = body.name;
+      if ('barcode' in body) variant.barcode = body.barcode;
+      if ('category_id' in body) variant.category_id = body.category_id;
+      if ('mxik' in body) variant.mxik = body.mxik;
+      return json({ id: variant.product, name: variant.product_name, category: variant.category_id, variants: [variant] });
     }
     const card = path.match(/^\/api\/v1\/catalog\/cards\/(\d+)\/$/);
     if (card) {

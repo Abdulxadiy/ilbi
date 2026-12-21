@@ -29,7 +29,7 @@ import { usePermission } from '../documents/usePermission';
 import SupplierPaymentModal from '../suppliers/SupplierPaymentModal';
 import { paymentBadge } from '../suppliers/supplierMoney';
 import ColumnSettingsModal from './ColumnSettingsModal';
-import NewProductModal from './NewProductModal';
+import ProductModal from './ProductModal';
 import {
   RECEIVING_PATH, SHEET_PRICES, columnChoicesFor, columnsStorageKey, effectivePrice, lineFromImport, marginOf, markupOf, percentText,
   quantityTotal, readColumns, receivingPath, savedSheetLine, selectionState, sheetLineFromVariant, withRules, withTypedMarkup,
@@ -119,6 +119,7 @@ export default function ReceivingSheet({ documentId }) {
   const [rules, setRules] = useState(EMPTY_RULES);
   const [modal, setModal] = useState('');
   const [cardVariant, setCardVariant] = useState(null);
+  const [editingLine, setEditingLine] = useState(null);
   const [labelLines, setLabelLines] = useState(null);
   const [payingSupplier, setPayingSupplier] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -725,9 +726,9 @@ export default function ReceivingSheet({ documentId }) {
                     {editable && (
                       <td>
                         <span style={{ display: 'inline-flex', gap: 6 }}>
-                          <button type="button" className="receiving-icon-btn small" data-tone="ok" title="Tovar kartasi: shtrix-kodlar, artikul, qadoq"
-                            aria-label={`${productLabel(line)}: tovar kartasi`}
-                            onClick={() => setCardVariant({ id: line.variantId, product_name: line.productName, name: line.variantName, unit: line.unit, barcode: line.barcode })}>
+                          <button type="button" className="receiving-icon-btn small" data-tone="ok" title="Mahsulotni tahrirlash: nomi, kategoriyasi, shtrix-kodlari"
+                            aria-label={`${productLabel(line)}: tahrirlash`}
+                            onClick={() => setEditingLine(line)}>
                             <Pencil size={14} />
                           </button>
                           <button type="button" className="receiving-icon-btn small" data-tone="danger" title="Qatorni olib tashlash"
@@ -802,8 +803,22 @@ export default function ReceivingSheet({ documentId }) {
       </section>
 
       <ColumnSettingsModal isOpen={modal === 'settings'} onClose={() => setModal('')} choices={choices} columns={columns} onChange={saveColumns} />
-      <NewProductModal isOpen={modal === 'product'} tenantId={activeTenant?.id} onClose={() => setModal('')}
+      <ProductModal isOpen={modal === 'product'} tenantId={activeTenant?.id} onClose={() => setModal('')}
         onCreated={variant => { setModal(''); pickVariant({ ...variant, stock_quantity: variant.stock_quantity ?? '0' }); }} />
+      <ProductModal isOpen={Boolean(editingLine)} tenantId={activeTenant?.id} variantId={editingLine?.variantId} canEdit={canPrice}
+        onClose={() => setEditingLine(null)}
+        onSaved={variant => {
+          setEditingLine(null);
+          // Every row of this product shows its new name and barcode at once.
+          setLines(current => current.map(line => (line.variantId === variant.id
+            ? { ...line, productName: variant.product_name, barcode: variant.barcode, mxik: variant.mxik, article: variant.article }
+            : line)));
+        }}
+        onOpenCard={() => {
+          const line = editingLine;
+          setEditingLine(null);
+          setCardVariant({ id: line.variantId, product_name: line.productName, name: line.variantName, unit: line.unit, barcode: line.barcode });
+        }} />
       <SupplierQuickAdd isOpen={modal === 'supplier'} onClose={() => setModal('')}
         onCreated={supplier => {
           setSuppliers(current => [...current, supplier].sort((a, b) => a.name.localeCompare(b.name)));

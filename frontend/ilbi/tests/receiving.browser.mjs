@@ -85,13 +85,13 @@ try {
     input.files = files.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  const screenshot = async (name, { width = 1440, height = 900, scroll = null } = {}) => {
+  const screenshot = async (name, { width = 1440, height = 900, scroll = null, tableEnd = false } = {}) => {
     if (!shots) return;
     await browser.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style id="qa-shot">.toast-container,.help-launcher{display:none!important}</style>')`);
     if (width !== 1440 || height !== 900) await browser.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
     await delay(300);
     await browser.evaluate(scroll ? `document.querySelector(${js(scroll)})?.scrollIntoView({ block: 'start' })` : 'window.scrollTo(0, 0)');
-    await browser.evaluate(`document.querySelector('.receiving-scroll')?.scrollTo(0, 0)`);
+    await browser.evaluate(`(node => node?.scrollTo(${tableEnd ? 'node.scrollWidth' : 0}, 0))(document.querySelector('.receiving-scroll'))`);
     await delay(150);
     const result = await browser.call('Page.captureScreenshot', { format: 'png' });
     await writeFile(join(shots, name), Buffer.from(result.data, 'base64'));
@@ -208,6 +208,25 @@ try {
   assert.equal(await value('Guruch / Devzira: ulgurji 1'), '22 000', 'the header rule fills what the file left empty');
   console.log('PASS a file import refuses a bad file whole and adds a good one');
 
+  // 8b. ✎ on a row opens the same «Mahsulot» window and edits the product in place.
+  await screenshot('10-qator-tugmalari.png', { tableEnd: true });
+  await press('Choynak 1 l: tahrirlash');
+  await wait(`document.querySelectorAll('ul[aria-label="Mahsulot shtrix-kodlari"] li').length === 2 && ${field('Mahsulot nomi')}?.value === 'Choynak 1 l'`);
+  assert.match(await text('dialog[open]'), /Mahsulot.*Tovar kartasi/);
+  await screenshot('09-mahsulot-tahrirlash.png');
+  await type('Mahsulot nomi', 'Choynak 1,5 l');
+  await press('4780000000101 shtrix-kodini olib tashlash');
+  await click('dialog[open] button', 'Saqlash');
+  await wait(`Boolean(${field('Choynak 1,5 l: soni')})`);
+  const edits = await browser.evaluate(`receivingQA.requests.filter(row => row.method === 'PATCH').slice(-2).map(row => [row.path, row.body])`);
+  assert.deepEqual(edits, [
+    ['/api/v1/catalog/cards/60/', { extra_barcodes: [] }],
+    ['/api/v1/catalog/products/60/', { variant_id: 60, name: 'Choynak 1,5 l', barcode: '2000000000017' }],
+  ], 'an extra barcode leaves the extra list before it becomes the main one');
+  assert.match(await rowText('Choynak 1,5 l'), /^3\. Choynak 1,5 l 2000000000017 /);
+  assert.equal(await value('Choynak 1,5 l: soni'), '3', 'the row keeps what was typed');
+  console.log('PASS ✎ edits the product (name, barcodes) in place from its row');
+
   // 9. Saving: into stock in one step with the new prices; then the supplier's payment.
   await choose('3');
   await click('[data-testid="receiving-save"]', 'Saqlash');
@@ -240,6 +259,10 @@ try {
   assert.deepEqual(await headers(), ['Mahsulot nomi', 'Shtrix-kod', 'Qoldiq', 'Soni', 'O‘lchov birligi', 'Asl narx', 'Ulgurji 1', 'Sotuv narxi', 'Ustama, %', 'Marja, %', 'Summa']);
   await attach('qabul.csv', 'Shtrix-kod;Soni;Asl narx;Ulgurji 2;Sotuv narxi\n00053;4;20000;24000;30000\n');
   await wait(`Boolean(${field('Guruch / Devzira: soni')})`);
+  // ✕ takes out a row added by mistake.
+  await press('Guruch / Devzira qatorini olib tashlash');
+  await wait(`!${field('Guruch / Devzira: soni')}`);
+  assert.equal(await rowCount(), 1);
   await press('Sozlamalar: ustunlar');
   await wait(`Boolean(document.querySelector('[data-testid="receiving-settings"]'))`);
   const staffPage = await browser.evaluate(plain('document.body.innerText'));
@@ -252,7 +275,7 @@ try {
   await confirmDialog('Saqlash');
   await wait(`location.pathname !== '/inventory/receiving/new' && /KR-\\d+/.test(document.querySelector('.receiving-crumb')?.textContent || '')`);
   const staffLines = await browser.evaluate(`documentsQA.requests.filter(row => row.method === 'POST' && row.path === '/api/v1/inventory/documents/').at(-1).body.lines`);
-  assert.deepEqual(staffLines.map(line => line.new_price_min), [null, null], 'nothing is sent for Ulgurji 2');
+  assert.deepEqual(staffLines.map(line => [line.product_variant_id, line.new_price_min]), [[51, null]], 'nothing is sent for Ulgurji 2');
   console.log('PASS without the Ulgurji 2 right it is nowhere: table, ⚙, header rules, file lines, request');
 
   // 11. A clerk without purchase prices: no Asl narx, ustama, marja or sums; prices read-only.
