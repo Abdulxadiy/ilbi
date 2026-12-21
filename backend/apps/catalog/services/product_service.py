@@ -19,6 +19,17 @@ class ProductServiceError(Exception):
     """Raised for invalid Product/ProductVariant operations."""
 
 
+def _open_stock(variants):
+    """Every goods card has its warehouse line from the start, at 0, so «Ombor» lists the same goods
+    «Savdo» and «Katalog» show, before the first intake too. The first movement fills it in."""
+    from apps.inventory.models import Stock
+
+    for variant in variants:
+        Stock.objects.get_or_create(
+            tenant_id=variant.tenant_id, product_variant=variant, defaults={"quantity": Decimal("0")},
+        )
+
+
 class ProductService:
     @staticmethod
     def _next_sku(tenant) -> str:
@@ -112,6 +123,7 @@ class ProductService:
             **fiscal_metadata,
         )
         PriceService.record(variant, None, actor=actor, source=price_source, reference=price_reference)
+        _open_stock([variant])
         return product
 
     @classmethod
@@ -165,6 +177,7 @@ class ProductService:
             **fiscal_metadata,
         )
         PriceService.record(variant, None, actor=actor, source=price_source, reference=price_reference)
+        _open_stock([variant])
         return variant
 
     @staticmethod
@@ -185,6 +198,7 @@ class ProductService:
         product.is_active = True
         product.save(update_fields=["is_active"])
         product.variants.update(is_active=True)
+        _open_stock(product.variants.all())
         return product
 
     @staticmethod
@@ -196,6 +210,7 @@ class ProductService:
         if not variant.product.is_active:
             variant.product.is_active = True
             variant.product.save(update_fields=["is_active"])
+        _open_stock([variant])
         return variant
 
     @classmethod

@@ -11,6 +11,7 @@ from api.schema import optional_pagination
 from api.v1.inventory.serializers import StockOutputSerializer
 from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import ProductVariant
+from apps.catalog.services import card_service
 from apps.inventory.models import Stock, StockBatch, StockMovement
 
 from ._base import InventoryAPIView
@@ -52,6 +53,8 @@ def filtered_stock_queryset(tenant, params, request=None):
             | Q(product_variant__sku__icontains=search)
             | Q(product_variant__code__icontains=search)
             | Q(product_variant__barcode__icontains=search)
+            # Extra barcodes, as the till's and the catalog's search find them.
+            | Q(product_variant_id__in=card_service.variant_ids_matching(tenant, search))
         )
         if can_view_supplier:
             q_filter |= (
@@ -74,9 +77,10 @@ def filtered_stock_queryset(tenant, params, request=None):
 
 
 class StockListView(InventoryAPIView):
-    """GET /api/v1/inventory/stock/ -- current balance for every variant
-    that has ever had a movement. A variant with no Stock row yet simply
-    doesn't appear here -- that absence IS "0 dona"."""
+    """GET /api/v1/inventory/stock/ -- current balance for every goods card of
+    the shop. A card gets its Stock row (at 0) when it is created or restored,
+    so the goods «Savdo» and «Katalog» show are listed here before their first
+    intake too (inventory migration 0027 filled in the cards made earlier)."""
 
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.view_stock"
