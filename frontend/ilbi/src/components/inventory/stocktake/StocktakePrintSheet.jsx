@@ -45,7 +45,7 @@ export default function StocktakePrintSheet({ id, document, lines, shopName, sho
             <th>Kutilgan</th>
             <th>Sanalgan</th>
             <th>Farq</th>
-            <th>{showCost ? 'Tannarx' : 'Sotuv narxi'}</th>
+            <th>{showCost ? 'Asl narx' : 'Sotuv narxi'}</th>
             <th>Farq summasi</th>
           </tr>
         </thead>

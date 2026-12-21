@@ -9,7 +9,7 @@ import Pagination from '../common/Pagination';
 import { useDebouncedValue, usePaginatedList } from '../../hooks/usePaginatedList';
 import { formatDateTime } from '../../utils/displayFormat';
 import {
-  PRICE_COLUMNS,
+  priceColumns,
   SOURCES,
   changeDirection,
   changeText,
@@ -40,11 +40,12 @@ function Change({ row, column }) {
 }
 
 /**
- * Price history: every change of the three sale prices (a new product, an edit, a revaluation,
+ * Price history: every change of the sale prices (Sotuv narxi, Ulgurji 1, Ulgurji 2 with its permission) (a new product, an edit, a revaluation,
  * an intake, a file import), newest first, with filters and, for the owner, the same rows in
  * Excel. `variant` and `batch` come from a link (a product's card, a saved revaluation).
  */
-export default function PriceHistoryView({ tenantId, categoryChoices, showCost, scope, onScope }) {
+export default function PriceHistoryView({ tenantId, categoryChoices, showCost, showWholesale2 = false, scope, onScope }) {
+  const columns = priceColumns(showWholesale2);
   const [range, setRange] = useState({ dateFrom: '', dateTo: '', preset: 'all' });
   const [source, setSource] = useState('');
   const [category, setCategory] = useState('');
@@ -117,8 +118,8 @@ export default function PriceHistoryView({ tenantId, categoryChoices, showCost, 
                 <th>Vaqt</th>
                 <th>Tovar</th>
                 <th>Manba</th>
-                {PRICE_COLUMNS.map(column => <th key={column.field}>{column.short}</th>)}
-                {showCost && <th>Kirim narxi</th>}
+                {columns.map(column => <th key={column.field}>{column.short}</th>)}
+                {showCost && <th>Asl narx</th>}
                 <th>Xodim</th>
               </tr>
             </thead>
@@ -141,7 +142,7 @@ export default function PriceHistoryView({ tenantId, categoryChoices, showCost, 
                     {row.reference && <div className="price-meta">{row.reference}</div>}
                     {row.note && <div className="price-meta" title={row.note}>{row.note}</div>}
                   </td>
-                  {PRICE_COLUMNS.map(column => <Change key={column.field} row={row} column={column} />)}
+                  {columns.map(column => <Change key={column.field} row={row} column={column} />)}
                   {showCost && (
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {priceText(row.cost_price, row.currency, { bare: true })}

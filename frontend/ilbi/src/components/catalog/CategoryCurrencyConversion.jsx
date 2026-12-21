@@ -49,7 +49,7 @@ export default function CategoryCurrencyConversion({ category, onDone }) {
     if (!preview || preview.blockers?.length) return;
     const isConfirmed = await confirm({
       title: 'Valyutani almashtirish',
-      message: `«${category.name}» dagi ${preview.variants} ta tovar ${preview.from} dan ${preview.to} ga o‘tadi (1 USD = ${formatNumber(preview.rate)} UZS). Narxlar, tannarxlar, ombor qiymati va narx tarixi shu kurs bilan qayta hisoblanadi. Davom etasizmi?`,
+      message: `«${category.name}» dagi ${preview.variants} ta tovar ${preview.from} dan ${preview.to} ga o‘tadi (1 USD = ${formatNumber(preview.rate)} UZS). Narxlar, asl narxlar, ombor qiymati va narx tarixi shu kurs bilan qayta hisoblanadi. Davom etasizmi?`,
       confirmText: 'O‘tkazish',
       cancelText: 'Bekor qilish',
       type: 'warning',
@@ -97,7 +97,7 @@ export default function CategoryCurrencyConversion({ category, onDone }) {
       </div>
       <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
         Qoldig‘i yoki tarixi bor kategoriyada valyutani oddiy tahrir bilan o‘zgartirib bo‘lmaydi. Bu yerda barcha
-        tovarlarning narxi, tannarxi va ombor qiymati siz yozgan kurs bilan qayta hisoblanadi. Sotilgan tovarlar bo‘lsa,
+        tovarlarning narxi, asl narxi va ombor qiymati siz yozgan kurs bilan qayta hisoblanadi. Sotilgan tovarlar bo‘lsa,
         o‘tkazish rad etiladi.
       </p>
 
@@ -146,10 +146,12 @@ export default function CategoryCurrencyConversion({ category, onDone }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
             <span>Tovarlar: <strong>{preview.variants}</strong></span>
             <span>Qoldig‘i bor: <strong>{preview.in_stock}</strong> ({formatNumber(preview.quantity)} dona)</span>
-            <span>
-              Ombor qiymati: <strong>{money(preview.stock_value, preview.from)}</strong> →{' '}
-              <strong>{money(preview.stock_value_after, preview.to)}</strong>
-            </span>
+            {preview.stock_value !== undefined && (
+              <span>
+                Ombor qiymati (asl narxda): <strong>{money(preview.stock_value, preview.from)}</strong> →{' '}
+                <strong>{money(preview.stock_value_after, preview.to)}</strong>
+              </span>
+            )}
           </div>
           {preview.examples?.length > 0 && (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>

@@ -310,7 +310,7 @@ def test_partner_and_transfer_sales_get_no_promotion(tenant, owner, apples):
     claim = quote(client, (apples, 1, "10000"))["claim"]
     refused = sell(client, line(apples, 1, "8000"), claim=claim, is_partner_sale=True, counterparty_id=partner.pk)
     assert refused.status_code == 400
-    assert "Hamkor va B2B savdoda aksiya qo‘llanmaydi" in refused.data["detail"]
+    assert "Ulgurji va B2B savdoda aksiya qo‘llanmaydi" in refused.data["detail"]
     plain = sell(client, line(apples, 1, "8000"), claim=[], is_partner_sale=True, counterparty_id=partner.pk)
     assert plain.status_code == 201, plain.data
 

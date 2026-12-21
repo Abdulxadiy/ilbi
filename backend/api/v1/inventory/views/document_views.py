@@ -619,6 +619,6 @@ class WarehouseDocumentExportView(_DocumentView):
                     },
                 ],
                 "footer": [0],
-                "notes": [("Sotuv summasi", "Miqdor × tavsiya etilgan sotuv narxi (hozirgi).")],
+                "notes": [("Sotuv summasi", "Miqdor × sotuv narxi (hozirgi).")],
             },
         )

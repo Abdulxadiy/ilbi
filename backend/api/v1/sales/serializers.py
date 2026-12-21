@@ -446,7 +446,9 @@ class SaleCreateInputSerializer(serializers.Serializer):
     # Only with payment_type "mixed".
     payments = SalePaymentPartsSerializer(required=False, allow_null=True)
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
+    # The till's wholesale boxes: Ulgurji 1, and the hidden Ulgurji 2 (catalog.view_wholesale2).
     is_partner_sale = serializers.BooleanField(default=False)
+    wholesale2 = serializers.BooleanField(default=False)
     idempotency_key = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
     # Sent again after the till showed the over-limit warning; only a user with
     # sales.manage_debt_limit can confirm it.

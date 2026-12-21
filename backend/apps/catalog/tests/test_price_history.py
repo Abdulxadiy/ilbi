@@ -326,9 +326,16 @@ def test_history_lists_changes_newest_first_with_filters(tenant, owner, apples, 
 
 def test_history_hides_costs_without_the_permission(tenant, owner, apples):
     client_for(owner, tenant).patch(f"/api/v1/catalog/variants/{apples.pk}/", {"price_min": "10500"}, format="json")
+    client_for(owner, tenant).patch(
+        f"/api/v1/catalog/variants/{apples.pk}/", {"price_recommended": "12600"}, format="json"
+    )
     user = staff_with(tenant, "catalog.view_product")
-    row = client_for(user, tenant).get(HISTORY, {"page": 1}).data["results"][0]
-    assert "cost_price" not in row and "markup" not in row and row["new_min"] == "10500.00"
+    rows = client_for(user, tenant).get(HISTORY, {"page": 1}).data["results"]
+    # Ulgurji 2 is not even hinted at: its own change is left out and the other row has no Ulgurji 2 field.
+    assert len(rows) == 1
+    row = rows[0]
+    assert "cost_price" not in row and "markup" not in row and "new_min" not in row and "old_min" not in row
+    assert row["new_recommended"] == "12600.00"
 
 
 def test_history_excel_is_for_the_owner(tenant, owner, apples):
@@ -339,9 +346,9 @@ def test_history_excel_is_for_the_owner(tenant, owner, apples):
     sheet = load_workbook(BytesIO(response.content))["Narx tarixi"]
     values = [[cell.value for cell in row] for row in sheet.iter_rows()]
     header = next(row for row in values if row and row[0] == "Vaqt (Toshkent)")
-    assert "Kirim narxi" in header and "Ustama" in header
+    assert "Asl narx" in header and "Ustama" in header
     data = values[values.index(header) + 1]
-    assert data[1] == "Olma" and data[header.index("Tavsiya narxi (yangi)")] == 13000
+    assert data[1] == "Olma" and data[header.index("Sotuv narxi (yangi)")] == 13000
     user = staff_with(tenant, "catalog.view_product")
     assert client_for(user, tenant).get(HISTORY + "export/").status_code == 403
 

@@ -57,7 +57,7 @@ function dayLabel(day) {
 const fieldLabels = {
   name: 'Nomi', product: 'Tovar', category: 'Kategoriya', parent: 'Asosiy kategoriya', kod: 'Kategoriya kodi',
   unit: 'O‘lchov birligi', code: 'Tovar kodi', barcode: 'Shtrix-kod', is_active: 'Faolligi', currency: 'Valyuta',
-  price_partner: 'Hamkor narxi', price_min: 'Minimal narx', price_recommended: 'Sotuv narxi',
+  price_partner: 'Ulgurji 1', price_min: 'Ulgurji 2', price_recommended: 'Sotuv narxi',
   mxik: 'MXIK', package_code: 'Qadoq kodi', image: 'Asosiy rasm', image_count: 'Rasmlar soni',
   fields: 'O‘zgartirilgan sozlamalar', quantity: 'Miqdor', type: 'Harakat turi', direction: 'Yo‘nalish',
   note: 'Izoh', reason: 'Sabab', usd_rate: 'Ichki dollar kursi', auto_usd_rate: 'CBU avtomatik kursi',

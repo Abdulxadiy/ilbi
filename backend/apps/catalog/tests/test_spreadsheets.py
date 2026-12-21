@@ -193,7 +193,7 @@ def test_excel_export_respects_selection_tenant_and_owner_only_access(client, ow
     variant = ProductVariantFactory(tenant=tenant)
     StockService.intake(tenant=tenant, product_variant=variant, quantity=3, cost_price=100, created_by=owner)
     stock = variant.stock
-    assert "Tannarx" in contents(client.post("/api/v1/inventory/stock/export/", {"ids": [stock.pk]}, format="json"))[0]
+    assert "Asl narx" in contents(client.post("/api/v1/inventory/stock/export/", {"ids": [stock.pk]}, format="json"))[0]
     staff = StaffFactory()
     employee = EmployeeFactory(user=staff, tenant=tenant)
     employee.permissions.add(Permission.objects.get(category="inventory", codename="view_stock"))

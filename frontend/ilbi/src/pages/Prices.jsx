@@ -6,13 +6,13 @@ import { usePermission } from '../components/inventory/documents/usePermission';
 import { categoryOptions } from '../components/inventory/stocktake/stocktakeModel';
 import RevaluationView from '../components/prices/RevaluationView';
 import PriceHistoryView from '../components/prices/PriceHistoryView';
-import { PRICE_TABS, priceTabOf } from '../utils/prices';
+import { PRICE_TABS, priceTabOf, WHOLESALE2_PERMISSION } from '../utils/prices';
 import '../components/prices/Prices.css';
 
 /**
  * Prices: revaluation of many products at once ("Mahsulotni tahrirlash") and the history of
  * every price change ("Mahsulotlarni ko‘rish"). What the shop paid is shown only with
- * "Kirim narxini ko‘rish". The tab, a product and a saved batch live in the address, so a
+ * "Asl narxni ko‘rish". The tab, a product and a saved batch live in the address, so a
  * product card and a finished revaluation can link here.
  */
 export default function Prices() {
@@ -23,6 +23,7 @@ export default function Prices() {
   const canRevalue = can('catalog.change_product');
   const canView = can('catalog.view_product') || canRevalue;
   const showCost = can('catalog.view_cost_price');
+  const showWholesale2 = can(WHOLESALE2_PERMISSION);
   const tabs = PRICE_TABS.filter(tab => (tab.key === 'revalue' ? canRevalue : canView));
   const asked = priceTabOf(searchParams.get('bolim'));
   const tab = tabs.find(item => item.key === asked.key) || tabs[0];
@@ -86,11 +87,11 @@ export default function Prices() {
       {canRevalue && revalueOpened && (
         <div hidden={tab.key !== 'revalue'}>
           <RevaluationView key={tenantId ?? 'none'} tenantId={tenantId} categoryChoices={categoryChoices} currency={currency} setCurrency={setCurrency}
-            showCost={showCost} onShowHistory={extra => show('history', extra)} />
+            showCost={showCost} showWholesale2={showWholesale2} onShowHistory={extra => show('history', extra)} />
         </div>
       )}
       {tab.key === 'history' && (
-        <PriceHistoryView key={tenantId ?? 'none'} tenantId={tenantId} categoryChoices={categoryChoices} showCost={showCost} scope={scope}
+        <PriceHistoryView key={tenantId ?? 'none'} tenantId={tenantId} categoryChoices={categoryChoices} showCost={showCost} showWholesale2={showWholesale2} scope={scope}
           onScope={extra => show('history', extra)} />
       )}
     </div>

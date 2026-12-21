@@ -108,7 +108,7 @@ try {
   assert.equal(await browser.evaluate(`document.querySelector('[role="tab"][aria-selected="true"]').textContent`), 'Qayta baholash');
   assert.match(await rowText('price-table', 'Sut 1 l'), /SKU 000001 · Oziq-ovqat.*40 dona.*9 500 UZS.*ustama \+31,6%/);
   assert.deepEqual(
-    [await value('Sut 1 l: tavsiya narxi'), await value('Sut 1 l: minimal narx'), await value('Sut 1 l: hamkor narxi')],
+    [await value('Sut 1 l: sotuv narxi'), await value('Sut 1 l: ulgurji 2'), await value('Sut 1 l: ulgurji 1')],
     ['12 500', '11 000', '10 500'],
   );
   assert.match(await rowText('price-table', 'Shakar'), /0 kg—/);
@@ -138,13 +138,13 @@ try {
   console.log('PASS search, category, stock and currency filters ask the server and narrow the table');
 
   // 3. Typing a price marks it, shows the price now and the new markup, and offers saving.
-  await type('input[aria-label="Sut 1 l: tavsiya narxi"]', '13 000');
+  await type('input[aria-label="Sut 1 l: sotuv narxi"]', '13 000');
   await wait(`Boolean(document.querySelector('[data-testid="price-save-bar"]'))`);
   assert.match(await text('[data-testid="price-save-bar"]'), /1 ta tovar narxi o‘zgartirildi/);
-  assert.equal(await browser.evaluate(`document.querySelector('input[aria-label="Sut 1 l: tavsiya narxi"]').dataset.edited`), 'true');
+  assert.equal(await browser.evaluate(`document.querySelector('input[aria-label="Sut 1 l: sotuv narxi"]').dataset.edited`), 'true');
   assert.match(await rowText('price-table', 'Sut 1 l'), /hozir 12 500 UZS.*ustama \+36,8%/);
   // Typing the price it already has drops the edit again.
-  await type('input[aria-label="Sut 1 l: minimal narx"]', '11 000');
+  await type('input[aria-label="Sut 1 l: ulgurji 2"]', '11 000');
   assert.match(await text('[data-testid="price-save-bar"]'), /1 ta tovar/);
   console.log('PASS a typed price is marked with the price now and the new markup');
 
@@ -152,15 +152,15 @@ try {
   await tick('Non: belgilash');
   await tick('Tuxum: belgilash');
   await tick('Shakar: belgilash');
-  await choose('Usul', 'Kirim narxiga ustama');
+  await choose('Usul', 'Asl narxga ustama');
   await type('input[aria-label="Qiymat"]', '50');
   await choose('Yaxlitlash', '100 so‘mgacha');
   await click('[data-testid="price-bulk"] button', '3 ta tovarga qo‘llash');
-  await wait(`document.querySelector('input[aria-label="Tuxum: tavsiya narxi"]').value === '1 800'`);
-  assert.equal(await value('Non: tavsiya narxi'), '4 500');
-  assert.equal(await value('Shakar: tavsiya narxi'), '13 000');
-  assert.match(await toasts(), /2 ta tovarga tavsiya narxi hisoblandi/);
-  assert.match(await toasts(), /1 ta tovar o‘zgarmadi \(kirim narxi yo‘q\): Shakar/);
+  await wait(`document.querySelector('input[aria-label="Tuxum: sotuv narxi"]').value === '1 800'`);
+  assert.equal(await value('Non: sotuv narxi'), '4 500');
+  assert.equal(await value('Shakar: sotuv narxi'), '13 000');
+  assert.match(await toasts(), /2 ta tovarga sotuv narxi hisoblandi/);
+  assert.match(await toasts(), /1 ta tovar o‘zgarmadi \(asl narxi yo‘q\): Shakar/);
   assert.match(await text('[data-testid="price-save-bar"]'), /3 ta tovar narxi o‘zgartirildi/);
   await screenshot('02-ustama-bilan.png');
   console.log('PASS a markup rule prices the ticked rows, rounds up, and names the one without a purchase price');
@@ -174,8 +174,8 @@ try {
   await click('[role="tab"]', 'Narx tarixi');
   await wait(`Boolean(document.querySelector('[data-testid="price-history"] tbody tr .price-product-name'))`);
   await click('[role="tab"]', 'Qayta baholash');
-  await wait(`document.querySelector('input[aria-label="Sut 1 l: tavsiya narxi"]')?.value === '13 000'`);
-  assert.equal(await value('Non: tavsiya narxi'), '4 500');
+  await wait(`document.querySelector('input[aria-label="Sut 1 l: sotuv narxi"]')?.value === '13 000'`);
+  assert.equal(await value('Non: sotuv narxi'), '4 500');
   console.log('PASS typed prices survive a filter and a look at the history');
 
   // 6. Someone changed bread meanwhile: nothing is saved, bread is marked with its price now.
@@ -196,7 +196,7 @@ try {
   assert.ok((await toasts()).includes(data.conflict.detail.replace(/ /g, ' ')), await toasts());
   await wait(`/hozir 4 300 UZS/.test(${plain(`[...document.querySelectorAll('.price-row')].find(row => row.querySelector('.price-product-name')?.textContent === 'Non')?.textContent`)})`);
   assert.match(await rowText('price-table', 'Non'), /Boshqa joyda o‘zgargan.*hozir 4 300 UZS/);
-  assert.equal(await value('Non: tavsiya narxi'), '4 500');
+  assert.equal(await value('Non: sotuv narxi'), '4 500');
   assert.match(await text('[data-testid="price-save-bar"]'), /1 tasi boshqa joyda o‘zgargan/);
   await screenshot('03-boshqa-joyda-ozgargan.png', { view: '.price-row[data-conflict="true"]' });
   console.log('PASS a price changed elsewhere stops the save and is marked with the price now');
@@ -209,7 +209,7 @@ try {
   const second = (await requests('POST', '/revalue/$')).at(-1);
   assert.deepEqual(second.body.lines[1].seen, { price_recommended: '4300.00' });
   assert.equal(second.body.note, 'Ta’minotchi narxi oshdi');
-  await wait(`document.querySelector('input[aria-label="Non: tavsiya narxi"]')?.value === '4 500' && !document.querySelector('[data-testid="price-save-bar"]')`);
+  await wait(`document.querySelector('input[aria-label="Non: sotuv narxi"]')?.value === '4 500' && !document.querySelector('[data-testid="price-save-bar"]')`);
   assert.equal(await browser.evaluate(`document.querySelectorAll('.price-input[data-edited]').length`), 0);
   assert.match(await rowText('price-table', 'Tuxum'), /ustama \+56,5%/);
   console.log('PASS the save is one batch, the table shows the new prices and nothing stays marked');
@@ -219,7 +219,7 @@ try {
   await wait(`location.search.includes('bolim=tarix') && location.search.includes('batch=')`);
   await waitNames('price-history', ['Tuxum', 'Non', 'Sut 1 l']);
   assert.match(await text('[data-testid="price-scope-batch"]'), /Bitta saqlash/);
-  assert.match(await rowText('price-history', 'Non'), /SKU 000002 · UZS.*Qayta baholash.*Ta’minotchi narxi oshdi.*4 300 → 4 500.*3 800.*3 500.*3 000.*ustama \+50%.*Sessiya Sinov/);
+  assert.match(await rowText('price-history', 'Non'), /SKU 000002 · UZS.*Qayta baholash.*Ta’minotchi narxi oshdi.*4 300 → 4 500.*3 500.*3 800.*3 000.*ustama \+50%.*Sessiya Sinov/);
   await browser.evaluate(`document.querySelector('[data-testid="price-scope-batch"] button').click()`);
   await wait(`!location.search.includes('batch=')`);
   await wait(`document.querySelectorAll('[data-testid="price-history"] tbody tr .price-product-name').length === ${data.history.length + 4}`);
@@ -284,13 +284,13 @@ try {
   await wait(`document.querySelectorAll('[role="option"]').length > 0`);
   assert.equal(await browser.evaluate(`[...document.querySelectorAll('[role="option"]')].some(node => node.textContent.includes('ustama'))`), false);
   await browser.evaluate(`document.querySelector('[aria-haspopup="listbox"][aria-label="Usul"]').click()`);
-  await type('input[aria-label="Guruch: tavsiya narxi"]', '18500');
+  await type('input[aria-label="Guruch: sotuv narxi"]', '18500');
   await click('[data-testid="price-save-bar"] button', 'Saqlash');
   await confirmDialog('Saqlash');
   await wait(`Boolean(document.querySelector('[role="status"]')?.textContent.includes('1 ta tovar narxi saqlandi'))`);
   await click('[role="tab"]', 'Narx tarixi');
   await waitNames('price-history', ['Guruch', ...(await browser.evaluate('pricesQA.history.slice(1).map(row => row.product_name)'))]);
-  assert.doesNotMatch(await text('[data-testid="price-history"] thead'), /Kirim narxi/);
+  assert.doesNotMatch(await text('[data-testid="price-history"] thead'), /Asl narx/);
   assert.equal(await browser.evaluate(`[...document.querySelectorAll('button')].some(node => node.textContent.includes('Excelga yuklash'))`), false);
   console.log('PASS a storekeeper changes prices without seeing purchase prices or the Excel file');
 

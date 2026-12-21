@@ -68,6 +68,7 @@ import { usePromotionQuote } from '../hooks/usePromotionQuote';
 
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
+import { WHOLESALE2_PERMISSION } from '../utils/prices';
 
 const EMPTY_CART = [];
 
@@ -112,12 +113,14 @@ export default function POS() {
   const [usdCalculatorSaleTotalUzs, setUsdCalculatorSaleTotalUzs] = useState('');
   const POS_PAGE_SIZE = 20;
 
-  // 1-Narx (Partner Price) Switcher - Persisted
+  // Ulgurji 1 (wholesale) price switch - persisted. The server calls it a partner sale.
   const [isPartnerSale, setIsPartnerSale] = useAccountDraft(
     'pos_partner_sale',
     false,
   );
-  // F-28: the price a product card names for customers who pay by bank transfer. Off with 1-Narx.
+  // Ulgurji 2, the cheapest wholesale price: only inside Ulgurji 1, only with its permission.
+  const [isWholesale2, setIsWholesale2] = useAccountDraft('pos_wholesale2_sale', false);
+  // F-28: the price a product card names for customers who pay by bank transfer. Off with Ulgurji 1.
   const [isTransferPrice, setIsTransferPrice] = useAccountDraft('pos_transfer_price', false);
 
   // Cart State - Persisted across routes and refreshes
@@ -139,6 +142,8 @@ export default function POS() {
   const dollarReceipt = usdMode || onlyDollarGoods;
   const mainCurrency = dollarReceipt ? 'USD' : 'UZS';
   const can = usePermission();
+  const canWholesale2 = can(WHOLESALE2_PERMISSION);
+  const wholesale2On = Boolean(isPartnerSale && isWholesale2 && canWholesale2);
   const [posPolicy, setPosPolicy] = useState({ tenantId: null, data: null });
 
   // Checkout Modal State
@@ -210,14 +215,23 @@ export default function POS() {
   // The receipt's own currency: so'm, or dollars in a USD sale.
   const money = (val) => formatPrice(val, mainCurrency);
 
-  const getDefaultPrice = useCallback((variant, partner = isPartnerSale, transfer = isTransferPrice) => {
+  // Sotuv narxi; Ulgurji 1 in a wholesale sale; Ulgurji 2 where it is set, else Ulgurji 1.
+  const getDefaultPrice = useCallback((
+    variant, partner = isPartnerSale, transfer = isTransferPrice, wholesale2 = wholesale2On,
+  ) => {
     if (partner) {
-      return Number(variant.price_partner || variant.price_recommended || variant.price_min || 0);
+      if (wholesale2 && Number(variant.price_min) > 0) return Number(variant.price_min);
+      return Number(variant.price_partner || variant.price_recommended || 0);
     }
     const transferPrice = transfer ? transferPriceOf(variant) : null;
     if (transferPrice !== null) return transferPrice;
-    return Number(variant.price_recommended || variant.price_min || 0);
-  }, [isPartnerSale, isTransferPrice]);
+    return Number(variant.price_recommended || 0);
+  }, [isPartnerSale, isTransferPrice, wholesale2On]);
+
+  const priceLabelOf = (variant) => {
+    if (!isPartnerSale) return 'Sotuv narxi';
+    return wholesale2On && Number(variant.price_min) > 0 ? 'Ulgurji 2' : 'Ulgurji 1';
+  };
 
   const getItemEffectivePrice = useCallback((item) => {
     if (item.customPrice !== undefined && item.customPrice !== '') {
@@ -418,20 +432,23 @@ export default function POS() {
   };
 
   // Lines still at the old mode's price follow the new mode; a price typed by hand stays.
-  const switchPriceMode = (nextPartner, nextTransfer) => {
+  const switchPriceMode = (nextPartner, nextTransfer, nextWholesale2 = false) => {
+    const wholesale2 = Boolean(nextPartner && nextWholesale2 && canWholesale2);
     setIsPartnerSale(nextPartner);
     setIsTransferPrice(nextTransfer);
+    setIsWholesale2(wholesale2);
     changeCart((prev) =>
       prev.map((item) => {
-        const oldDefault = getDefaultPrice(item.variant, isPartnerSale, isTransferPrice);
+        const oldDefault = getDefaultPrice(item.variant, isPartnerSale, isTransferPrice, wholesale2On);
         if (Number(item.customPrice) === oldDefault || item.customPrice === undefined) {
-          return { ...item, customPrice: getDefaultPrice(item.variant, nextPartner, nextTransfer) };
+          return { ...item, customPrice: getDefaultPrice(item.variant, nextPartner, nextTransfer, wholesale2) };
         }
         return item;
       })
     );
   };
   const togglePartnerSale = () => switchPriceMode(!isPartnerSale, false);
+  const toggleWholesale2 = () => switchPriceMode(true, false, !wholesale2On);
 
   // The USD sale: the cart's prices go to dollars at the shop's rate, and back when it is
   // turned off. It ends by itself with the sale or a cleared cart.
@@ -800,6 +817,7 @@ export default function POS() {
         payment_type: paymentMethod.toLowerCase(), // 'cash' | 'card' | 'debt' | 'mixed'
         ...(isMixed ? { payments: mixedPlan.payload } : {}),
         is_partner_sale: isPartnerSale,
+        ...(wholesale2On ? { wholesale2: true } : {}),
         ...(usdMode ? { currency: 'USD', usd_rate: String(usdSaleRate) } : {}),
         counterparty_id: selectedCounterparty ? parseInt(selectedCounterparty, 10) : null,
         ...(creditAmount > 0 ? { debt_due_date: debtDueDate || null } : {}),
@@ -1029,10 +1047,12 @@ export default function POS() {
                 <span>Kamera</span>
               </button>
 
-              {/* 1-Narx (Partner) Switch Button */}
+              {/* Ulgurji 1: the wholesale price for the whole cart */}
               <button
                 type="button"
                 onClick={togglePartnerSale}
+                data-testid="pos-wholesale1"
+                aria-pressed={isPartnerSale}
                 style={{
                   padding: '10px 14px',
                   borderRadius: 'var(--radius-sm)',
@@ -1057,7 +1077,7 @@ export default function POS() {
                 }}
               >
                 <Zap size={16} />
-                <span>1-Narx</span>
+                <span>Ulgurji 1</span>
                 <div
                   style={{
                     width: 8,
@@ -1067,6 +1087,28 @@ export default function POS() {
                   }}
                 />
               </button>
+
+              {/* Ulgurji 2, the cheapest wholesale price: only inside Ulgurji 1 and only for those
+                  allowed to see it; anyone else never sees the button. */}
+              {isPartnerSale && canWholesale2 && (
+                <button
+                  type="button"
+                  onClick={toggleWholesale2}
+                  data-testid="pos-wholesale2"
+                  aria-pressed={wholesale2On}
+                  title="Eng arzon ulgurji narx. Tovarda Ulgurji 2 bo‘lmasa, Ulgurji 1 qoladi."
+                  className="btn btn-secondary"
+                  style={{
+                    borderColor: wholesale2On ? 'var(--accent-emerald)' : undefined,
+                    color: wholesale2On ? 'var(--accent-emerald)' : undefined,
+                    fontWeight: 700,
+                    flex: isMobile ? 1 : 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span>Ulgurji 2</span>
+                </button>
+              )}
 
               {/* F-28: the product cards' bank-transfer price */}
               <button
@@ -1422,20 +1464,10 @@ export default function POS() {
                     </div>
                   )}
 
-                  {/* The other prices. The one this sale uses is the big figure below and is not repeated here. */}
-                  <dl className="pos-tile-prices">
-                    {isPartnerSale && (
-                      <div><dt>Tavsiya:</dt><dd>{formatPrice(v.price_recommended, v.currency)}</dd></div>
-                    )}
-                    <div><dt>Min narx:</dt><dd>{formatPrice(v.price_min, v.currency)}</dd></div>
-                    {!isPartnerSale && (
-                      <div><dt>1-Narx:</dt><dd>{formatPrice(v.price_partner, v.currency)}</dd></div>
-                    )}
-                  </dl>
-
                   <div className="pos-tile-foot">
                     <div className="pos-tile-price">
-                      <span className={isPartnerSale ? 'is-partner' : ''}>{isPartnerSale ? '1-Narx (Ulgurji)' : 'Sotuv narxi'}</span>
+                      {/* Only the price this sale uses. */}
+                      <span className={isPartnerSale ? 'is-partner' : ''}>{priceLabelOf(v)}</span>
                       <strong className={isPartnerSale ? 'is-partner' : ''}>{formatPrice(activePrice, v.currency)}</strong>
                     </div>
                     <span className="pos-tile-add" aria-hidden="true">
@@ -1622,27 +1654,16 @@ export default function POS() {
           {cart.length > 0 ? (
             cart.map((item) => {
               const currentPrice = item.customPrice !== undefined ? item.customPrice : getDefaultPrice(item.variant);
-              const minPrice = Number(item.variant.price_min || 0);
-              const partnerPrice = Number(item.variant.price_partner || 0);
               const numPrice = Number(currentPrice || 0);
               const qty = Number(item.quantity) || 0;
-
-              // Wholesale mode is active or price matches the wholesale tier
-              const isWholesaleApplied = isPartnerSale || (partnerPrice > 0 && numPrice === partnerPrice);
-
-              let priceWarning = null;
-              if (isWholesaleApplied) {
-                // In wholesale mode, minimal retail price warnings are NOT needed
-                // Only warn if the cashier enters a price strictly below the wholesale price itself:
-                if (partnerPrice > 0 && numPrice > 0 && numPrice < partnerPrice) {
-                  priceWarning = `Ulgurji narxdan past (${formatPrice(partnerPrice, item.variant.currency)})`;
-                }
-              } else {
-                // In retail mode, warn if entered price is strictly below the retail minimum price
-                if (minPrice > 0 && numPrice > 0 && numPrice < minPrice) {
-                  priceWarning = `Minimal narxdan past (${formatPrice(minPrice, item.variant.currency)})`;
-                }
-              }
+              // The lowest price this cashier knows of: Ulgurji 2 in an Ulgurji 2 sale, else Ulgurji 1.
+              const floorName = priceLabelOf(item.variant) === 'Ulgurji 2' ? 'Ulgurji 2' : 'Ulgurji 1';
+              const floorPrice = Number(
+                (floorName === 'Ulgurji 2' ? item.variant.price_min : item.variant.price_partner) || 0,
+              );
+              const priceWarning = floorPrice > 0 && numPrice > 0 && numPrice < floorPrice
+                ? `${floorName} dan past (${formatPrice(floorPrice, item.variant.currency)})`
+                : null;
               const isBelowMin = !!priceWarning;
               // A dollar line next to so'm lines goes on its own dollar receipt; in a dollar
               // receipt (USD sale, or dollar goods alone) every line is the receipt's.
@@ -1677,14 +1698,9 @@ export default function POS() {
                         {item.variant.product_name || item.variant.name}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
-                        {isPartnerSale && partnerPrice > 0 ? (
-                          <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>
-                            1-Narx: {formatPrice(partnerPrice, item.variant.currency)}
-                          </span>
-                        ) : (
-                          <span>Min: {formatPrice(minPrice, item.variant.currency)}</span>
-                        )}
-                        <span>Tavsiya: {formatPrice(item.variant.price_recommended, item.variant.currency)}</span>
+                        <span style={isPartnerSale ? { color: 'var(--accent-emerald)', fontWeight: 600 } : undefined}>
+                          {priceLabelOf(item.variant)}: {formatPrice(getDefaultPrice(item.variant), item.variant.currency)}
+                        </span>
                         {isOutOfStock ? (
                           <span style={{ color: 'var(--accent-rose)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                             <AlertTriangle size={11} />
@@ -2117,7 +2133,7 @@ export default function POS() {
                     {needsCustomer
                       ? 'Kontragent (Nasiya qarzdor mijoz) *'
                       : isPartnerSale
-                      ? 'Hamkor Do‘kon / Kontragent (1-Narx xaridori)'
+                      ? 'Ulgurji xaridor / kontragent'
                       : 'Mijoz / Hamkor biriktirish (Ixtiyoriy)'}
                   </span>
                   {needsCustomer && !selectedCounterparty && (

@@ -13,22 +13,27 @@ from apps.core.spreadsheets import read_import_file
 from apps.inventory.services import StockService, fractional_pieces
 from apps.tenants.models import Tenant
 
+# The owner's four prices (v2.2.0): asl_narx (what the shop paid, for the opening intake),
+# ulgurji_2 (kept only with catalog.view_wholesale2), ulgurji_1 and sotuv_narxi.
 HEADERS = {
     "mahsulot": "name",
     "kategoriya": "category",
     "variant": "variant_name",
     "birlik": "unit",
     "shtrix_kod": "barcode",
-    "hamkor_narxi": "price_partner",
-    "minimal_narx": "price_min",
+    "asl_narx": "cost_price",
+    "ulgurji_2": "price_min",
+    "ulgurji_1": "price_partner",
     "sotuv_narxi": "price_recommended",
     "valyuta": "currency",
     "miqdor": "quantity",
-    "tannarx": "cost_price",
     "partiya": "batch_code",
     "yaroqlilik_sanasi": "expires_on",
 }
 TEMPLATE_HEADERS = list(HEADERS)
+# Files made from the template before v2.2.0.
+HEADERS.update({"hamkor_narxi": "price_partner", "tannarx": "cost_price"})
+RETIRED_HEADERS = {"minimal_narx"}
 # Rows saved per transaction by CatalogImportService.commit.
 COMMIT_CHUNK_ROWS = 100
 
@@ -118,14 +123,25 @@ class CatalogImportService:
             elif fractional_pieces(data["unit"], data["quantity"]):
                 errors["quantity"] = "“Dona” tovar miqdori butun son bo‘lishi kerak."
             if data["quantity"] > 0 and "cost_price" not in row["data"]:
-                errors["cost_price"] = "Qoldiq kiritilsa tannarxni kiriting (0 ham mumkin)."
+                errors["cost_price"] = "Qoldiq kiritilsa asl narxni kiriting (0 ham mumkin)."
             checked.append({**row, "errors": errors})
         return checked
 
     @classmethod
     def preview(cls, *, upload, tenant, user):
+        from apps.catalog import wholesale
+
         rows = read_import_file(upload)
         headers = [HEADERS.get(str(h).strip().lower().replace(" ", "_"), str(h).strip().lower()) for h in rows[0]]
+        sees_wholesale2 = wholesale.user_may(user, tenant)
+        if RETIRED_HEADERS.intersection(headers):
+            # Only those who may see Ulgurji 2 hear that it exists.
+            raise ValidationError(
+                "“minimal_narx” ustuni endi yo‘q: narxlar asl_narx, ulgurji_2, ulgurji_1 va sotuv_narxi. "
+                "Yangi shablonni yuklab oling."
+                if sees_wholesale2
+                else "“minimal_narx” ustuni endi yo‘q: faylni yangi shablon bo‘yicha qayta tayyorlang."
+            )
         allowed = set(ImportRowSerializer().fields)
         if len(set(headers)) != len(headers) or any(header not in allowed for header in headers):
             raise ValidationError("Ustun nomlari shablonga mos bo‘lishi va takrorlanmasligi kerak.")
@@ -146,6 +162,10 @@ class CatalogImportService:
             parsed.append({"row_number": number, "data": data})
         if not parsed:
             raise ValidationError("Faylda mahsulot qatorlari yo‘q.")
+        if not sees_wholesale2:
+            # Ulgurji 2 comes only from those who may see it.
+            for row in parsed:
+                row["data"].pop("price_min", None)
         checked = cls.check_rows(parsed, tenant, user)
         return CatalogImportJob.objects.create(
             tenant=tenant, created_by=user, rows=checked, expires_at=timezone.now() + timedelta(hours=1)

@@ -86,7 +86,7 @@ export default function BundleRecipeForm({ open, row, variant, showCost = false,
                 <th>Tovar</th>
                 <th>Bitta to‘plamga</th>
                 <th>Omborda</th>
-                {showCost && <th>Tannarx</th>}
+                {showCost && <th>Asl narx</th>}
                 <th aria-label="Amallar" />
               </tr>
             </thead>
@@ -131,7 +131,7 @@ export default function BundleRecipeForm({ open, row, variant, showCost = false,
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 13 }}>
           <span>Hozir yasash mumkin: <strong data-testid="bundle-form-buildable">{buildable}</strong> ta</span>
           {showCost && (
-            <span>Bitta to‘plam tannarxi: <strong data-testid="bundle-form-cost">
+            <span>Bitta to‘plam asl narxi: <strong data-testid="bundle-form-cost">
               {cost == null ? '—' : formatMoney(cost / 100, currency)}
             </strong></span>
           )}

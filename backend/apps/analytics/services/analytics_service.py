@@ -417,9 +417,10 @@ class AnalyticsService:
 
         # Store Overview: Warehouse Inventory Valuation
         stock_qs = Stock.objects.filter(tenant=tenant, quantity__gt=0)
+        # At the Sotuv narxi; goods without one at Ulgurji 1 (never Ulgurji 2, a secret price).
         retail_price = Case(
             When(product_variant__price_recommended__gt=0, then=F("product_variant__price_recommended")),
-            default=F("product_variant__price_min"),
+            default=F("product_variant__price_partner"),
         )
         totals = stock_qs.aggregate(
             total_quantity=Sum("quantity"),

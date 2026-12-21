@@ -126,13 +126,13 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
             <ArrowUpRight size={15} />
           </div>
 
-          {/* Ombor Qoldig'i (Tannarx) */}
+          {/* Ombor Qoldig'i (asl narxda) */}
           <div className="workspace-metric" onClick={() => navigate('/inventory')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
               <Package size={22} />
             </div>
             <div>
-              <span>Ombor Qoldig‘i (Tannarx)</span>
+              <span>Ombor Qoldig‘i (asl narxda)</span>
               <Figure value={store.inventory_cost_value_uzs} loading={loading && !data} />
               <small>{store.inventory_total_qty ? `${formatNumber(store.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}{store.inventory_variants_count ? ` (${store.inventory_variants_count} tur)` : ''}</small>
             </div>

@@ -1,8 +1,9 @@
 """Sale prices (F-13): the history of every change, shop-wide revaluation and the new prices an
 intake document carries.
 
-A product has three sale prices: the partner price (B2B and wholesale buyers), the minimum and
-the recommended price the till offers. Whatever changes them goes through here, so each change
+A product has three sale prices (the owner's price system, v2.2.0): the "Sotuv narxi"
+(``price_recommended``), the "Ulgurji 1" (``price_partner``) and the cheapest "Ulgurji 2"
+(``price_min``, see ``apps.catalog.wholesale``). The fourth, the "asl narx", is what the shop paid. Whatever changes them goes through here, so each change
 gets one history row (``PriceChange``) and an audit entry. History rows are written by the live
 server only (see ``PriceChange``); a desktop's own catalog edits are recorded when the server
 replays them.
@@ -18,7 +19,7 @@ from apps.catalog.models import PriceChange, ProductVariant
 
 PRICE_FIELDS = ("price_partner", "price_min", "price_recommended")
 HISTORY_FIELDS = {"price_partner": "partner", "price_min": "min", "price_recommended": "recommended"}
-PRICE_LABELS = {"price_partner": "hamkor narxi", "price_min": "minimal narx", "price_recommended": "tavsiya narxi"}
+PRICE_LABELS = {"price_partner": "ulgurji 1", "price_min": "ulgurji 2", "price_recommended": "sotuv narxi"}
 MAX_REVALUE_LINES = 500
 _UNSET = object()
 

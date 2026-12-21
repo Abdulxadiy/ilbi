@@ -100,7 +100,7 @@ function StocktakeHistory({ showCost }) {
               <th>Holat</th>
               <th>Qism</th>
               <th>Sanalgan</th>
-              {showCost && <th>Natija (tannarxda)</th>}
+              {showCost && <th>Natija (asl narxda)</th>}
               <th>Tuzdi</th>
               <th>{status === 'completed' ? 'Yakunladi' : 'Bekor qilindi'}</th>
             </tr>

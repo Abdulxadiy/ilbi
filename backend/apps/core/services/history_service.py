@@ -401,8 +401,8 @@ def history_details(source, obj):
         field("Miqdor", format_quantity(obj.quantity, variant.unit))
         field("Valyuta", variant.currency)
         if obj.cost_price is not None:
-            money("Birlik tannarxi", obj.cost_price, variant.currency)
-            money("Jami tannarx", obj.cost_price * obj.quantity, variant.currency)
+            money("Birlik asl narxi", obj.cost_price, variant.currency)
+            money("Jami asl narx", obj.cost_price * obj.quantity, variant.currency)
     elif source == "audit":
         changes = safe_audit_data(obj.changes or {})
         snapshot = changes.get("snapshot", {})

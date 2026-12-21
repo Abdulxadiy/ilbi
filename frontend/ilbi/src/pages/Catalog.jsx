@@ -49,6 +49,7 @@ import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
 import { useOwnerRights } from '../hooks/useOwnerRights';
 import CategoryCurrencyConversion from '../components/catalog/CategoryCurrencyConversion';
+import PriceFields from '../components/catalog/PriceFields';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 import { useSearchTab } from '../hooks/useSearchTarget';
 
@@ -366,6 +367,9 @@ export default function Catalog() {
     canChangeProduct ||
     (user?.role !== 'kassir');
 
+  // Ulgurji 2, the cheapest wholesale price: only for those who may see it.
+  const canWholesale2 = isSuperUser || userPerms.has('catalog.view_wholesale2');
+
   const canImport =
     isSuperUser ||
     userPerms.has('catalog.add_product') ||
@@ -624,10 +628,6 @@ export default function Catalog() {
     setProductForm((prev) => ({ ...prev, category_id: catId }));
   };
 
-  const handleProductMinPriceChange = (val) => {
-    setProductForm((prev) => ({ ...prev, price_min: val }));
-  };
-
   const handleParentCategoryChange = (e) => {
     const parentId = typeof e === 'object' && e !== null && 'target' in e ? e.target.value : e;
     if (parentId) {
@@ -667,7 +667,7 @@ export default function Catalog() {
         return;
       }
       if (productForm.intake_cost_price === '' || parseFloat(productForm.intake_cost_price) < 0) {
-        toast.warning('Tovar tan narxini (asl narxini) kiriting');
+        toast.warning('Tovarning asl narxini kiriting');
         return;
       }
     }
@@ -686,7 +686,7 @@ export default function Catalog() {
           formData.append('barcode', productForm.barcode.trim());
         }
         formData.append('price_partner', productForm.price_partner || '0');
-        formData.append('price_min', productForm.price_min || '0');
+        if (canWholesale2) formData.append('price_min', productForm.price_min || '0');
         formData.append('price_recommended', productForm.price_recommended || '0');
         formData.append('image', productImage);
 
@@ -718,7 +718,7 @@ export default function Catalog() {
           package_code: productForm.package_code?.trim() || null,
           barcode: productForm.barcode?.trim() || undefined,
           price_partner: parseFloat(productForm.price_partner || 0),
-          price_min: parseFloat(productForm.price_min || 0),
+          ...(canWholesale2 ? { price_min: parseFloat(productForm.price_min || 0) } : {}),
           price_recommended: parseFloat(productForm.price_recommended || 0),
         };
 
@@ -824,7 +824,7 @@ export default function Catalog() {
     try {
       await catalogApi.updateVariant(selectedVariant.id, {
         price_recommended: parseFloat(priceForm.price_recommended),
-        price_min: parseFloat(priceForm.price_min),
+        ...(canWholesale2 ? { price_min: parseFloat(priceForm.price_min || 0) } : {}),
         price_partner: parseFloat(priceForm.price_partner),
         barcode: priceForm.barcode.trim() || null,
       });
@@ -947,10 +947,6 @@ export default function Catalog() {
     setEditProductForm((prev) => ({ ...prev, category_id: catId }));
   };
 
-  const handleEditProductMinPriceChange = (val) => {
-    setEditProductForm((prev) => ({ ...prev, price_min: val }));
-  };
-
   const handleSaveEditProduct = async (e) => {
     e.preventDefault();
     if (!editProductForm.name.trim() || !editProductForm.category_id) {
@@ -971,7 +967,7 @@ export default function Catalog() {
           formData.append('barcode', editProductForm.barcode.trim());
         }
         formData.append('price_partner', editProductForm.price_partner || '0');
-        formData.append('price_min', editProductForm.price_min || '0');
+        if (canWholesale2) formData.append('price_min', editProductForm.price_min || '0');
         formData.append('price_recommended', editProductForm.price_recommended || '0');
         formData.append('image', editProductImage);
 
@@ -986,7 +982,7 @@ export default function Catalog() {
           unit: editProductForm.unit,
           barcode: editProductForm.barcode.trim() || undefined,
           price_partner: parseFloat(editProductForm.price_partner || 0),
-          price_min: parseFloat(editProductForm.price_min || 0),
+          ...(canWholesale2 ? { price_min: parseFloat(editProductForm.price_min || 0) } : {}),
           price_recommended: parseFloat(editProductForm.price_recommended || 0),
         };
         await catalogApi.updateProduct(editProductForm.product_id, payload);
@@ -1327,8 +1323,10 @@ export default function Catalog() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text-muted)', borderTop: '1px dashed var(--border-subtle)', paddingTop: 4 }}>
-                    <span>Min: <strong style={{ color: 'var(--text-secondary)' }}>{formatPrice(v.price_min, v.currency)}</strong></span>
-                    <span>Hamkor: <strong style={{ color: 'var(--text-secondary)' }}>{formatPrice(v.price_partner, v.currency)}</strong></span>
+                    <span>Ulgurji 1: <strong style={{ color: 'var(--text-secondary)' }}>{formatPrice(v.price_partner, v.currency)}</strong></span>
+                    {canWholesale2 && Number(v.price_min) > 0 && (
+                      <span>Ulgurji 2: <strong style={{ color: 'var(--text-secondary)' }}>{formatPrice(v.price_min, v.currency)}</strong></span>
+                    )}
                   </div>
                 </div>
 
@@ -1600,55 +1598,8 @@ export default function Catalog() {
 
             return (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-                  <div>
-                    <label htmlFor="catalog-price-partner" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                      Hamkor Narxi ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                    </label>
-                    <PriceInput id="catalog-price-partner" data-api-field="price_partner"
-                      placeholder="10 000"
-                      value={productForm.price_partner}
-                      onChange={(e) => setProductForm({ ...productForm, price_partner: e.target.value })}
-                      className="input-field"
-                      required
-                    />
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                      1-narx (ulgurji)
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="catalog-price-min" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                      Minimal Narx ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                    </label>
-                    <PriceInput id="catalog-price-min" data-api-field="price_min"
-                      placeholder="11 000"
-                      value={productForm.price_min}
-                      onChange={(e) => handleProductMinPriceChange(e.target.value)}
-                      className="input-field"
-                      required
-                    />
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                      Chegara narxi
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="catalog-price-recommended" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                      Sotuv Narxi ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                    </label>
-                    <PriceInput id="catalog-price-recommended" data-api-field="price_recommended"
-                      placeholder="13 000"
-                      value={productForm.price_recommended}
-                      onChange={(e) => setProductForm({ ...productForm, price_recommended: e.target.value })}
-                      className="input-field"
-                      required
-                    />
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                      Tavsiya narx
-                    </span>
-                  </div>
-                </div>
+                <PriceFields currency={cur} showWholesale2={canWholesale2} values={productForm}
+                  onChange={(field, value) => setProductForm(prev => ({ ...prev, [field]: value }))} />
 
                 {/* Immediate Stock Intake Option */}
                 <div
@@ -1747,7 +1698,7 @@ export default function Catalog() {
 
                         <div>
                           <label htmlFor="catalog-intake-cost-price" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                            Asl Narx / Tan Narxi ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
+                            Asl narx ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                           </label>
                           <PriceInput id="catalog-intake-cost-price" data-api-field="intake_cost_price initial_cost_price"
                             placeholder={cur === 'USD' ? '10' : '45 000'}
@@ -1919,7 +1870,7 @@ export default function Catalog() {
                   >
                     <Info size={15} color="var(--primary)" style={{ flexShrink: 0 }} />
                     <span>
-                      Mahsulotning <strong>tannarxi</strong> ombor orqali tovar kirim qilinganda faktura narxiga qarab belgilanadi.
+                      Mahsulotning <strong>asl narxi</strong> ombor orqali tovar kirim qilinganda faktura narxiga qarab belgilanadi.
                     </span>
                   </div>
                 )}
@@ -2130,42 +2081,8 @@ export default function Catalog() {
         title={`Narxlarni Tahrirlash: ${selectedVariant?.product_name || ''}`}
       >
         <form onSubmit={handlePriceUpdate} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div>
-            <label htmlFor="catalog-price-recommended-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-              Tavsiya Etilgan Sotuv Narxi ({selectedVariant?.currency || 'UZS'}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-            </label>
-            <PriceInput id="catalog-price-recommended-2" data-api-field="price_recommended"
-              value={priceForm.price_recommended}
-              onChange={(e) => setPriceForm({ ...priceForm, price_recommended: e.target.value })}
-              className="input-field"
-              required
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            <div>
-              <label htmlFor="catalog-price-partner-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                Hamkor Narxi (1-narx) ({selectedVariant?.currency || 'UZS'}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-              </label>
-              <PriceInput id="catalog-price-partner-2" data-api-field="price_partner"
-                value={priceForm.price_partner}
-                onChange={(e) => setPriceForm({ ...priceForm, price_partner: e.target.value })}
-                className="input-field"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="catalog-price-min-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                Minimal Chegara Narxi ({selectedVariant?.currency || 'UZS'}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-              </label>
-              <PriceInput id="catalog-price-min-2" data-api-field="price_min"
-                value={priceForm.price_min}
-                onChange={(e) => setPriceForm({ ...priceForm, price_min: e.target.value })}
-                className="input-field"
-                required
-              />
-            </div>
-          </div>
+          <PriceFields currency={selectedVariant?.currency || 'UZS'} showWholesale2={canWholesale2} values={priceForm} idSuffix="-2"
+            onChange={(field, value) => setPriceForm(prev => ({ ...prev, [field]: value }))} />
 
           <div>
             <label htmlFor="catalog-barcode" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
@@ -2354,7 +2271,7 @@ export default function Catalog() {
                 </div>
               </form>
 
-              {actsAsOwner && !editingCategory.parent && (
+              {(actsAsOwner || userPerms.has('catalog.convert_currency')) && !editingCategory.parent && (
                 <CategoryCurrencyConversion
                   key={`${editingCategory.id}-${editingCategory.currency}`}
                   category={editingCategory}
@@ -2587,52 +2504,8 @@ export default function Catalog() {
             const cur = selectedCatObj?.currency || 'UZS';
 
             return (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-                <div>
-                  <label htmlFor="catalog-price-partner-3" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                    Hamkor Narxi ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                  </label>
-                  <PriceInput id="catalog-price-partner-3" data-api-field="price_partner"
-                    value={editProductForm.price_partner}
-                    onChange={(e) => setEditProductForm({ ...editProductForm, price_partner: e.target.value })}
-                    className="input-field"
-                    required
-                  />
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                    1-narx (ulgurji)
-                  </span>
-                </div>
-
-                <div>
-                  <label htmlFor="catalog-price-min-3" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                    Minimal Narx ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                  </label>
-                  <PriceInput id="catalog-price-min-3" data-api-field="price_min"
-                    value={editProductForm.price_min}
-                    onChange={(e) => handleEditProductMinPriceChange(e.target.value)}
-                    className="input-field"
-                    required
-                  />
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                    Chegara narxi
-                  </span>
-                </div>
-
-                <div>
-                  <label htmlFor="catalog-price-recommended-3" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                    Sotuv Narxi ({cur}) <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                  </label>
-                  <PriceInput id="catalog-price-recommended-3" data-api-field="price_recommended"
-                    value={editProductForm.price_recommended}
-                    onChange={(e) => setEditProductForm({ ...editProductForm, price_recommended: e.target.value })}
-                    className="input-field"
-                    required
-                  />
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
-                    Tavsiya narx
-                  </span>
-                </div>
-              </div>
+              <PriceFields currency={cur} showWholesale2={canWholesale2} values={editProductForm} idSuffix="-3"
+                onChange={(field, value) => setEditProductForm(prev => ({ ...prev, [field]: value }))} />
             );
           })()}
 

@@ -3,7 +3,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
-from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
+from api.serializers import (
+    SensitiveCostSerializerMixin,
+    SensitiveSupplierSerializerMixin,
+    SensitiveWholesale2SerializerMixin,
+)
+from apps.catalog import wholesale
 from apps.accounts.services.deputy_service import acting_name
 from apps.catalog.models import Category, ProductVariant
 from apps.inventory.models import StockBatch, Supplier, WarehouseDocument, WarehouseDocumentLine
@@ -15,7 +20,7 @@ from .serializers import InventoryIdempotencyInputSerializer
 
 
 def line_sale_price(line):
-    """What a line's goods sell for: an intake's new recommended price, otherwise the current one."""
+    """What a line's goods sell for: an intake's new Sotuv narxi, otherwise the current one."""
     if line.new_price_recommended is not None:
         return line.new_price_recommended
     return line.product_variant.price_recommended
@@ -108,8 +113,9 @@ class WarehouseDocumentLineInputSerializer(serializers.Serializer):
         choices=WarehouseDocumentLine.REASON_CHOICES, required=False, allow_blank=True, default=""
     )
     note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
-    # Intake only: the sale prices the product gets when the document is completed. Setting them
-    # needs "Mahsulotni tahrirlash" (catalog.change_product); a line sent without them keeps its own.
+    # Intake only: the sale prices the product gets when the document is completed (Ulgurji 1,
+    # Ulgurji 2, Sotuv narxi). Setting them needs "Mahsulotni tahrirlash" (catalog.change_product);
+    # a line sent without them keeps its own. Ulgurji 2 is kept only from those who may see it.
     new_price_partner = serializers.DecimalField(
         max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
     )
@@ -124,6 +130,11 @@ class WarehouseDocumentLineInputSerializer(serializers.Serializer):
         if value.tenant_id != self.context["tenant"].pk:
             raise serializers.ValidationError("Tovar ushbu do‘konga tegishli emas.")
         return value
+
+    def validate(self, attrs):
+        if not wholesale.can_see(self.context.get("request")):
+            attrs.pop("new_price_min", None)
+        return attrs
 
     def validate_batch_id(self, value):
         if value is not None and value.tenant_id != self.context["tenant"].pk:
@@ -176,8 +187,11 @@ class WarehouseDocumentCancelSerializer(InventoryIdempotencyInputSerializer):
     reason = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
 
 
-class WarehouseDocumentLineOutputSerializer(SensitiveCostSerializerMixin, serializers.ModelSerializer):
+class WarehouseDocumentLineOutputSerializer(
+    SensitiveWholesale2SerializerMixin, SensitiveCostSerializerMixin, serializers.ModelSerializer
+):
     cost_fields = ("cost_price", "cost_total")
+    wholesale2_fields = ("current_price_min", "new_price_min")
     product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
     variant_name = serializers.CharField(source="product_variant.name", read_only=True)
     sku = serializers.CharField(source="product_variant.sku", read_only=True)

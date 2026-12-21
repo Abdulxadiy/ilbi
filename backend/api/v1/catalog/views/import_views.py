@@ -43,7 +43,7 @@ class CatalogImportTemplateView(CatalogAPIView):
                 "miqdor": QUANTITY_FORMAT,
                 "partiya": "@",
                 "yaroqlilik_sanasi": "@",
-                **{key: MONEY_FORMAT for key in ["hamkor_narxi", "minimal_narx", "sotuv_narxi", "tannarx"]},
+                **{key: MONEY_FORMAT for key in ["asl_narx", "ulgurji_2", "ulgurji_1", "sotuv_narxi"]},
             },
             widths={"mahsulot": 64, "kategoriya": 28, "variant": 32, "shtrix_kod": 25, "yaroqlilik_sanasi": 24},
             report={
@@ -65,8 +65,9 @@ class CatalogImportTemplateView(CatalogAPIView):
                     ("shtrix_kod", "Matn sifatida kiriting: boshidagi nollar saqlanadi. Masalan: 0012345678905."),
                     (
                         "Narxlar",
-                        "hamkor_narxi, minimal_narx, sotuv_narxi, tannarx — manfiy bo‘lmagan sonlar. "
-                        "Valyuta belgisini yozmang.",
+                        "asl_narx (kirim narxi), ulgurji_2 (eng arzon ulgurji), ulgurji_1, sotuv_narxi — "
+                        "manfiy bo‘lmagan sonlar. Valyuta belgisini yozmang. ulgurji_2 faqat uni ko‘rish "
+                        "ruxsati bor xodimdan qabul qilinadi.",
                     ),
                     ("valyuta", "UZS yoki USD. Bo‘sh bo‘lsa: UZS. Mavjud kategoriya valyutasiga mos bo‘lsin."),
                     ("miqdor", "Boshlang‘ich kirim miqdori, 3 xonagacha kasr. Bo‘sh bo‘lsa: 0."),

@@ -78,7 +78,7 @@ test('problems are found before a round trip', () => {
   assert.deepEqual(lineProblems([rice], 'intake'), []);
   const noCost = lineFromVariant(variant, 'intake');
   assert.deepEqual(lineProblems([noCost], 'intake'), [], 'A draft may wait for its prices');
-  assert.match(lineProblems([noCost], 'intake', { completing: true })[0].message, /kirim narxini/);
+  assert.match(lineProblems([noCost], 'intake', { completing: true })[0].message, /asl narxini/);
   assert.deepEqual(lineProblems([{ ...noCost, costHidden: true }], 'intake', { completing: true }), [], 'A hidden saved price is the server’s to check');
   assert.match(lineProblems([], 'intake', { completing: true })[0].message, /kamida bitta/);
   assert.match(lineProblems([{ ...noCost, quantity: '' }], 'intake')[0].message, /miqdorni/);
@@ -157,11 +157,11 @@ test('a saved intake line shows the product price now and the new one apart', ()
   assert.match(editorSnapshot({}, [line], 'intake'), /"new_price_recommended":"13500"/);
 });
 
-test('new prices: a minimum above the price, and two lines of one product with different prices', () => {
+test('new prices: Ulgurji 2 has no ceiling, and two lines of one product with different prices', () => {
   const base = { ...lineFromVariant({ ...variant, price_min: '9000.00', price_partner: '8000.00' }, 'intake'), costPrice: '8000' };
+  // Since v2.2.0 price_min is Ulgurji 2, the owner's own cheapest price: no rule ties it to the sale price.
   const high = { ...base, newPrices: { price_recommended: '', price_min: '11000', price_partner: '' } };
-  assert.match(plain(lineProblems([high], 'intake')[0].message), /minimal narx \(11 000 UZS\) sotuv narxidan \(10 000 UZS\) yuqori\. Minimal narxni ham yozing\./);
-  assert.equal(lineProblems([high], 'intake')[0].field, 'priceMin');
+  assert.deepEqual(lineProblems([high], 'intake'), []);
   const fine = { ...base, newPrices: { price_recommended: '12000', price_min: '11000', price_partner: '' } };
   assert.deepEqual(lineProblems([fine], 'intake'), []);
   const lot = { ...fine, key: 'lot', batchCode: 'P-2', newPrices: { ...fine.newPrices, price_recommended: '12500' } };

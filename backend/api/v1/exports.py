@@ -59,8 +59,8 @@ STOCK_SORTS = {
     "name_desc": "Nomi bo‘yicha (Z–A)",
     "qty_asc": "Qoldiq: kamdan ko‘pga",
     "qty_desc": "Qoldiq: ko‘pdan kamga",
-    "price_asc": "Tannarx: arzondan qimmatga",
-    "price_desc": "Tannarx: qimmatdan arzonga",
+    "price_asc": "Asl narx: arzondan qimmatga",
+    "price_desc": "Asl narx: qimmatdan arzonga",
 }
 BALANCE_FILTERS = {
     "debtors": "Faqat qarzdorlar",
@@ -223,12 +223,18 @@ class StockExportView(SelectedExportView):
             request.user, "catalog.view_cost_price", tenant=self.tenant, employee=self.employee
         )
         stock = stock.select_related("product_variant__card").prefetch_related("product_variant__extra_barcodes")
+        from apps.catalog import wholesale
+
+        wholesale2_allowed = wholesale.user_may(request.user, self.tenant, self.employee)
         headers = ["Mahsulot", "Variant", "Kategoriya", "SKU", "Shtrix-kod", "Birlik", "Qoldiq", "Valyuta"]
+        # The owner's four prices: Asl narx and Ulgurji 2 only for those who may see them.
         if cost_allowed:
-            headers.append("Tannarx")
-        headers += ["Hamkor narxi", "Minimal narx", "Tavsiya etilgan narx", "Sotuv qiymati", "Holat"]
+            headers.append("Asl narx")
+        if wholesale2_allowed:
+            headers.append("Ulgurji 2")
+        headers += ["Ulgurji 1", "Sotuv narxi", "Sotuv qiymati", "Holat"]
         if cost_allowed:
-            headers.append("Tannarx qiymati")
+            headers.append("Asl narx qiymati")
         # F-28, F-07: last, so the columns people already know keep their places.
         headers += ["Qo‘shimcha shtrix-kodlar", "Artikul", "PLU"]
 
@@ -247,9 +253,10 @@ class StockExportView(SelectedExportView):
                 ]
                 if cost_allowed:
                     row.append(record.last_cost_price)
+                if wholesale2_allowed:
+                    row.append(v.price_min if v.price_min > 0 else None)
                 row += [
                     v.price_partner,
-                    v.price_min,
                     v.price_recommended,
                     record.quantity * v.price_recommended,
                     "Faol" if v.is_active and v.product.is_active else "Arxivlangan",
@@ -261,8 +268,11 @@ class StockExportView(SelectedExportView):
 
         amount_columns = {headers.index("Sotuv qiymati"): "Sotuv qiymati"}
         if cost_allowed:
-            amount_columns[headers.index("Tannarx qiymati")] = "Tannarx qiymati"
-        formats = {header: MONEY_FORMAT for header in headers if "narx" in header.lower() or "qiymati" in header}
+            amount_columns[headers.index("Asl narx qiymati")] = "Asl narx qiymati"
+        formats = {
+            header: MONEY_FORMAT
+            for header in headers if "narx" in header.lower() or "qiymati" in header or header.startswith("Ulgurji")
+        }
         formats.update({
             "SKU": "@", "Shtrix-kod": "@", "Qo‘shimcha shtrix-kodlar": "@", "Artikul": "@",
             "Qoldiq": QUANTITY_FORMAT,
@@ -273,14 +283,14 @@ class StockExportView(SelectedExportView):
             "Tanlangan qatorlar" if selected else "Butun ombor" if all_stock else "Joriy filtrlarga mos barcha qatorlar"
         )
         notes = [
-            ("Sotuv qiymati", "Qoldiq × tavsiya etilgan sotuv narxi. Haqiqiy savdo tushumi emas."),
+            ("Sotuv qiymati", "Qoldiq × sotuv narxi. Haqiqiy savdo tushumi emas."),
             ("Kiritilgan mahsulotlar", "Ombor yozuvi mavjud variantlar, jumladan nol qoldiq va arxivlanganlar."),
         ]
         if cost_allowed:
             notes.append(
                 (
-                    "Tannarx qiymati",
-                    "Qoldiq × oxirgi tannarx. Tannarxi belgilanmagan qatorlar jamiga kirmaydi. "
+                    "Asl narx qiymati",
+                    "Qoldiq × oxirgi asl narx. Asl narxi belgilanmagan qatorlar jamiga kirmaydi. "
                     "Partiyalar bo‘yicha baholash emas.",
                 )
             )
@@ -610,13 +620,13 @@ class StockMovementExportView(OwnerStaffOnlyAPIView):
             details.append(("Davr", MOVEMENT_PRESETS[params["date"]]))
         quantities = ["Kirdi", "Chiqdi"]
         return excel_response(
-            ["Vaqt (Toshkent)", "Harakat", "Tovar", "Variant", "SKU", "Birlik", *quantities, "Tannarx", "Kirim summasi",
+            ["Vaqt (Toshkent)", "Harakat", "Tovar", "Variant", "SKU", "Birlik", *quantities, "Asl narx", "Kirim summasi",
              "Valyuta", "Ta’minotchi", "Chek", "Izoh", "Xodim"],
             (row(movement) for movement in movements.iterator(chunk_size=2000)),
             "ilbi-ombor-harakatlari.xlsx",
             "Ombor harakatlari",
             formats={"SKU": "@", "Chek": "@", **dict.fromkeys(quantities, QUANTITY_FORMAT),
-                     "Tannarx": MONEY_FORMAT, "Kirim summasi": MONEY_FORMAT},
+                     "Asl narx": MONEY_FORMAT, "Kirim summasi": MONEY_FORMAT},
             widths={"Vaqt (Toshkent)": 20, "Harakat": 26, "Tovar": 32, "Variant": 20, "Kirdi": 14, "Chiqdi": 14,
                     "Ta’minotchi": 24, "Chek": 22, "Izoh": 36, "Xodim": 22},
             heading=True,
@@ -639,8 +649,8 @@ class StockMovementExportView(OwnerStaffOnlyAPIView):
                 }],
                 "notes": [
                     ("Kirdi, Chiqdi", "Omborga kirgan yoki chiqqan miqdor, tovar birligida."),
-                    ("Tannarx", "Kirimda yozilgan bir birlik tannarxi; boshqa harakatlarda bo‘sh."),
-                    ("Kirim summasi", "Kirdi × tannarx; jami har valyuta bo‘yicha alohida."),
+                    ("Asl narx", "Kirimda yozilgan bir birlik asl narxi (tannarxi); boshqa harakatlarda bo‘sh."),
+                    ("Kirim summasi", "Kirdi × asl narx; jami har valyuta bo‘yicha alohida."),
                     ("Chek", "Sotuv yoki qaytarish qaysi chekka tegishli."),
                     ("Vaqt", "Harakat yozilgan vaqt (Toshkent vaqti); sana filtri shu kun bo‘yicha."),
                 ],

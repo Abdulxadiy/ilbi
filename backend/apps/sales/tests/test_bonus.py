@@ -239,7 +239,7 @@ def test_points_need_a_customer_and_stay_out_of_partner_and_b2b_sales(tenant, ow
         is_partner_sale=True,
     )
     assert response.status_code == 400
-    assert "Hamkor savdosida bonus" in str(response.data)
+    assert "Ulgurji savdoda bonus" in str(response.data)
 
     partner = CounterpartyFactory(tenant=tenant, name="Do‘kon", target_tenant=TenantFactory())
     response = sell(client, apples, 5, parts={"bonus": "10000", "cash": "40000"}, counterparty_id=partner.pk)

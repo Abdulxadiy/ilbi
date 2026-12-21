@@ -222,8 +222,8 @@ def test_stock_detail_shows_actual_intake_quantity_and_cost(tenant, owner):
     fields = {row["label"]: row["value"] for row in response.data["details"]["fields"]}
     # People read these lines as written: the same notation as the pages, not a raw "5000.000000".
     assert fields["Miqdor"] == f"5 {stock.product_variant.unit}"
-    assert fields["Birlik tannarxi"] == f"1\u00a0000 {stock.product_variant.currency}"
-    assert fields["Jami tannarx"] == f"5\u00a0000 {stock.product_variant.currency}"
+    assert fields["Birlik asl narxi"] == f"1\u00a0000 {stock.product_variant.currency}"
+    assert fields["Jami asl narx"] == f"5\u00a0000 {stock.product_variant.currency}"
     assert response.data["details"]["note"] == "Faktura #123"
 
 

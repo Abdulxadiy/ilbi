@@ -144,7 +144,7 @@ export default function Reports() {
   if (!allowed) {
     return (
       <div className="glass-card" role="alert" style={{ padding: 24 }}>
-        Bu hisobotda tannarx va foyda bor. Uni ko‘rish uchun “Ish stoli” va “Tannarx va foydani ko‘rish” ruxsatlari kerak. Do‘kon egasidan so‘rang.
+        Bu hisobotda tannarx va foyda bor. Uni ko‘rish uchun “Ish stoli” va “Asl narxni ko‘rish” ruxsatlari kerak. Do‘kon egasidan so‘rang.
       </div>
     );
   }

@@ -90,8 +90,8 @@ def test_movement_file_follows_the_list_with_names_and_totals(client, tenant, we
     assert [line["Harakat"] for line in lines] == ["Hisobdan chiqarildi (isrof)", "Sotuv", "Kirim", "Kirim"]
     spoiled, sold, charger, milk_in = lines
     assert (spoiled["Tovar"], spoiled["Birlik"], spoiled["Kirdi"], spoiled["Chiqdi"], spoiled["Izoh"]) == ("Sut", "litr", None, 1.5, "Muddati o‘tdi")
-    assert (sold["Chek"], sold["Chiqdi"], sold["Tannarx"]) == ("CHK-00042", 3, None)
-    assert (milk_in["Kirdi"], milk_in["Tannarx"], milk_in["Kirim summasi"], milk_in["Valyuta"]) == (40, 9000, 360000, "UZS")
+    assert (sold["Chek"], sold["Chiqdi"], sold["Asl narx"]) == ("CHK-00042", 3, None)
+    assert (milk_in["Kirdi"], milk_in["Asl narx"], milk_in["Kirim summasi"], milk_in["Valyuta"]) == (40, 9000, 360000, "UZS")
     assert (milk_in["Ta’minotchi"], milk_in["Xodim"]) == ("Namuna ta’minotchi", "Jasur Rahimov")
     assert (charger["Kirim summasi"], charger["Valyuta"]) == (12.5, "USD")
     totals = footer(sheet)

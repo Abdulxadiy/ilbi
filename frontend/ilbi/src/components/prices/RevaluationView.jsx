@@ -12,7 +12,7 @@ import { formatDateTime, formatNumber } from '../../utils/displayFormat';
 import {
   BULK_METHODS,
   MAX_REVALUE_LINES,
-  PRICE_COLUMNS,
+  priceColumns,
   ROUNDING,
   applyRule,
   editPrice,
@@ -41,7 +41,7 @@ function Markup({ price, cost }) {
   const value = markupPercent(price, cost);
   if (value === null) return null;
   return (
-    <div className="price-markup" data-tone={value < 0 ? 'danger' : 'ok'} title="Oxirgi kirim narxiga nisbatan ustama">
+    <div className="price-markup" data-tone={value < 0 ? 'danger' : 'ok'} title="Oxirgi asl narxga nisbatan ustama">
       ustama {markupText(price, cost)}
     </div>
   );
@@ -55,7 +55,8 @@ function Markup({ price, cost }) {
  * marked here with its price now. The page mounts it once per shop (`key`), so another shop
  * starts clean and unsaved prices never move to it.
  */
-export default function RevaluationView({ tenantId, categoryChoices, currency, setCurrency, showCost, onShowHistory }) {
+export default function RevaluationView({ tenantId, categoryChoices, currency, setCurrency, showCost, showWholesale2 = false, onShowHistory }) {
+  const columns = priceColumns(showWholesale2);
   const toast = useToast();
   const confirm = useConfirm();
   const [category, setCategory] = useState('');
@@ -111,10 +112,10 @@ export default function RevaluationView({ tenantId, categoryChoices, currency, s
     const result = applyRule(edits, chosen, rule);
     setEdits(result.edits);
     setSaved(null);
-    const label = PRICE_COLUMNS.find(column => column.field === rule.field).label.toLowerCase();
+    const label = (columns.find(column => column.field === rule.field) || columns[0]).label.toLowerCase();
     if (result.changed) toast.success(`${result.changed} ta tovarga ${label} hisoblandi. Tekshirib, “Saqlash”ni bosing.`);
     if (result.skipped.length) {
-      const reason = rule.method === 'markup' ? 'kirim narxi yo‘q' : 'narx noldan kam chiqdi';
+      const reason = rule.method === 'markup' ? 'asl narxi yo‘q' : 'narx noldan kam chiqdi';
       toast.error(`${result.skipped.length} ta tovar o‘zgarmadi (${reason}): ${result.skipped.slice(0, 3).join(', ')}${result.skipped.length > 3 ? '…' : ''}`);
     }
   };
@@ -196,7 +197,7 @@ export default function RevaluationView({ tenantId, categoryChoices, currency, s
         <div className="price-bulk">
           <Field label="Qaysi narx">
             <CustomSelect value={rule.field} onChange={value => setRule({ ...rule, field: String(value) })} fullWidth aria-label="Qaysi narx"
-              options={PRICE_COLUMNS.map(column => ({ value: column.field, label: column.label }))} />
+              options={columns.map(column => ({ value: column.field, label: column.label }))} />
           </Field>
           <Field label="Usul">
             <CustomSelect value={methods.some(method => method.value === rule.method) ? rule.method : 'percent'} fullWidth aria-label="Usul"
@@ -248,8 +249,8 @@ export default function RevaluationView({ tenantId, categoryChoices, currency, s
                 </th>
                 <th>Tovar</th>
                 <th>Qoldiq</th>
-                {showCost && <th>Oxirgi kirim narxi</th>}
-                {PRICE_COLUMNS.map(column => <th key={column.field}>{column.label}</th>)}
+                {showCost && <th>Asl narx</th>}
+                {columns.map(column => <th key={column.field}>{column.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -281,7 +282,7 @@ export default function RevaluationView({ tenantId, categoryChoices, currency, s
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatNumber(row.stock_quantity, 3)} {row.unit}</td>
                     {showCost && <td style={{ whiteSpace: 'nowrap' }}>{priceText(row.last_cost, row.currency)}</td>}
-                    {PRICE_COLUMNS.map(column => {
+                    {columns.map(column => {
                       const changed = edit?.values[column.field] !== undefined;
                       return (
                         <td key={column.field}>

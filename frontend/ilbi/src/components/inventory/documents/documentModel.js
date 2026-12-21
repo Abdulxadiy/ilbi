@@ -207,13 +207,6 @@ export function lineSalePrice(line) {
   return typed !== '' ? typed : line.salePrice ?? null;
 }
 
-/** One of the line's prices after completion: the new one when typed, otherwise the current one. */
-export function lineNewOrCurrent(line, field) {
-  if (field === 'price_recommended') return lineSalePrice(line);
-  const typed = line.newPrices?.[field] ?? '';
-  return typed !== '' ? typed : line.currentPrices?.[field] ?? null;
-}
-
 /**
  * The body of one line. New sale prices go only with `prices` (the person may change prices,
  * "Mahsulotni tahrirlash"); without it the server keeps the ones already saved on the line.
@@ -269,18 +262,9 @@ export function lineProblems(lines, kind, { completing = false } = {}) {
       problems.push({ key: line.key, field: 'quantity', message: `${label}: “dona” tovar miqdori butun son bo‘lishi kerak.` });
     }
     if (kind === 'intake' && completing && line.costPrice === '' && !line.costHidden) {
-      problems.push({ key: line.key, field: 'costPrice', message: `${label}: kirim narxini kiriting.` });
+      problems.push({ key: line.key, field: 'costPrice', message: `${label}: asl narxini kiriting.` });
     }
     if (kind === 'intake' && hasNewPrices(line)) {
-      const minimum = lineNewOrCurrent(line, 'price_min');
-      const price = lineNewOrCurrent(line, 'price_recommended');
-      if (tiyin(minimum) > tiyin(price)) {
-        problems.push({
-          key: line.key,
-          field: 'priceMin',
-          message: `${label}: minimal narx (${formatMoney(Number(minimum), line.currency)}) sotuv narxidan (${formatMoney(Number(price), line.currency)}) yuqori. Minimal narxni ham yozing.`,
-        });
-      }
       const other = lines.find(item => item !== line && item.variantId === line.variantId && hasNewPrices(item));
       const differs = other && NEW_PRICE_FIELDS.some(field => {
         const mine = line.newPrices?.[field] ?? '';
