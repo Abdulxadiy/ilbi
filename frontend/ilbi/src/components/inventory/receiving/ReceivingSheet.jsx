@@ -432,14 +432,14 @@ export default function ReceivingSheet({ documentId }) {
     const typed = line.newPrices?.[field] ?? '';
     if (!pricesEditable) {
       const shown = typed !== '' ? typed : current;
-      return <td key={field} className="number">{shown != null && shown !== '' ? formatNumber(shown) : '—'}</td>;
+      return <td key={field} className="number">{shown != null && shown !== '' && Number(shown) > 0 ? formatNumber(shown) : '—'}</td>;
     }
     return (
       <td key={field}>
         <PriceInput className="input-field receiving-cell" value={typed} data-cell={field} data-edited={typed !== '' || undefined}
           placeholder={current != null && current !== '' && Number(current) > 0 ? formatNumber(current) : ''}
           title={current != null && Number(current) > 0 ? `Hozirgi narx: ${formatNumber(current)}` : 'Hozir narx yo‘q'}
-          aria-label={`${productLabel(line)}: ${label}`}
+          aria-label={`${productLabel(line)}: ${label.toLowerCase()}`}
           onChange={(event, clean) => changeLine(line.key, item => withTypedPrice(item, field, clean ?? event.target.value))}
           onKeyDown={onCellKey} />
       </td>
@@ -595,11 +595,11 @@ export default function ReceivingSheet({ documentId }) {
           <table className="receiving-table" data-testid="receiving-lines">
             <thead>
               <tr>
-                <th style={{ width: 44 }}>
+                <th className="pin-check">
                   <input type="checkbox" className="receiving-check" checked={selection.all} aria-label="Hamma qatorni belgilash"
                     ref={element => { if (element) element.indeterminate = selection.some; }} onChange={toggleAll} disabled={!lines.length} />
                 </th>
-                <th className="left">Mahsulot nomi</th>
+                <th className="left pin-name">Mahsulot nomi</th>
                 <th>Shtrix-kod</th>
                 {shows('sku') && <th>SKU</th>}
                 {shows('article') && <th>Artikul</th>}
@@ -634,11 +634,11 @@ export default function ReceivingSheet({ documentId }) {
                 const missing = !line.quantity || !(Number(line.quantity) > 0);
                 return (
                   <tr key={line.key} data-problem={problemKeys.has(line.key) || undefined}>
-                    <td>
+                    <td className="pin-check">
                       <input type="checkbox" className="receiving-check" checked={selected.has(line.key)} onChange={() => toggleOne(line.key)}
                         aria-label={`${productLabel(line)}: belgilash`} />
                     </td>
-                    <td className="name">
+                    <td className="name pin-name">
                       {index + 1}. {productLabel(line)}
                     </td>
                     <td className="number">{line.barcode || <span className="muted">—</span>}</td>

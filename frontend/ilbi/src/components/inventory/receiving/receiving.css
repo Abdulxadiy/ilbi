@@ -1,5 +1,6 @@
 /* «Tovar qabul qilish» (/inventory/receiving): one fast table for a delivery. */
-.receiving-page { display: grid; gap: 14px; }
+.receiving-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.receiving-page > * { min-width: 0; }
 
 .receiving-topbar {
   display: flex;
@@ -143,8 +144,13 @@
   border-bottom: 1px solid var(--border-subtle);
   white-space: nowrap;
 }
-.receiving-table tbody tr:nth-child(even) td { background: rgba(var(--primary-rgb), 0.035); }
-.receiving-table tbody tr:hover td { background: rgba(var(--primary-rgb), 0.07); }
+.receiving-table td { background-color: var(--bg-card); }
+.receiving-table tbody tr:nth-child(even) td { background-image: linear-gradient(rgba(var(--primary-rgb), 0.035), rgba(var(--primary-rgb), 0.035)); }
+.receiving-table tbody tr:hover td { background-image: linear-gradient(rgba(var(--primary-rgb), 0.07), rgba(var(--primary-rgb), 0.07)); }
+/* The tick box and the product name stay in place while the wide table scrolls sideways. */
+.receiving-table .pin-check { position: sticky; left: 0; z-index: 2; width: 44px; min-width: 44px; }
+.receiving-table .pin-name { position: sticky; left: 44px; z-index: 2; box-shadow: 1px 0 0 var(--border-card); }
+.receiving-table th.pin-check, .receiving-table th.pin-name { z-index: 3; }
 .receiving-table tbody tr[data-problem="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent-rose); }
 .receiving-table td.name { text-align: left; white-space: normal; min-width: 220px; max-width: 360px; }
 .receiving-table td.name small { display: block; color: var(--text-muted); font-size: 12px; }
