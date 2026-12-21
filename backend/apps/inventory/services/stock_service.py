@@ -44,10 +44,11 @@ _FIXED_DIRECTION_BY_TYPE = {
 class StockService:
     @staticmethod
     def _get_or_create_locked_stock(tenant, product_variant):
-        """Lazily create the Stock row on first-ever movement (catalog
-        never creates it -- see Stock's docstring), and lock it for the
-        rest of this transaction so two concurrent movements against
-        the same variant can never race each other's balance check."""
+        """Get the Stock row (the catalog opens it at 0 when a card is made;
+        a card from before inventory migration 0027 may still lack one, so
+        create it then), and lock it for the rest of this transaction so two
+        concurrent movements against the same variant can never race each
+        other's balance check."""
         stock, _ = Stock.objects.get_or_create(
             tenant=tenant,
             product_variant=product_variant,
