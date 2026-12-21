@@ -28,8 +28,8 @@ export function parseVariant(value: any): CatalogVariant {
   return value;
 }
 /**
- * The owner's sale prices (platform v2.2.0): Sotuv narxi; Ulgurji 1 with the Ombor box; Ulgurji 2,
- * the cheapest, with the second, hidden box (only for those allowed to see it). Goods without an
+ * The owner's sale prices (platform v2.2.0): Sotuv narxi; Ulgurji 1 with a tap on the Ombor box;
+ * Ulgurji 2, the cheapest, by holding that box (only for those allowed to see it). Goods without an
  * Ulgurji 2 sell at Ulgurji 1.
  */
 export type PriceMode = { partner: boolean; wholesale2: boolean };

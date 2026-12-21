@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { FlatList, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowLeftRight, PackagePlus } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -52,36 +52,33 @@ export const InventoryScreen: React.FC = () => {
   const [selected, setSelected] = useState<Stock | null>(null), [tab, setTab] = useState<'movements' | 'batches'>('movements');
   const [expiry, setExpiry] = useState('all');
   const feedback = useFeedback();
-  // The sale's wholesale prices live here, as two plain boxes in the top corner: Ulgurji 1, and
-  // inside it Ulgurji 2 (the cheapest), which only those allowed to see it ever see.
+  // The sale's wholesale prices live here, as one plain box in the top corner. A tap: Ulgurji 1.
+  // Holding it: Ulgurji 2 (the cheapest), with "2" in the box. Only for those allowed to see that
+  // price: for everyone else holding does nothing and the box is an ordinary box (the cart, too,
+  // never keeps Ulgurji 2 for them).
   const { partner, wholesale2, setPriceMode, ready } = useCart();
   const sells = can('sales.add_sale'), seesWholesale2 = can('catalog.view_wholesale2');
-  useEffect(() => {
-    if (ready && wholesale2 && !seesWholesale2) { try { setPriceMode({ partner, wholesale2: false }); } catch { /* the cart reports it */ } }
-  }, [ready, wholesale2, seesWholesale2, partner, setPriceMode]);
   const switchPrices = (next: { partner: boolean; wholesale2: boolean }) => {
     try { setPriceMode(next); }
     catch (error) { feedback.show(failureDetails(error).message, 'error'); return; }
     feedback.show(next.wholesale2 ? 'Savdo: Ulgurji 2 narxlar' : next.partner ? 'Savdo: Ulgurji 1 narxlar' : 'Savdo: sotuv narxlari', 'success');
   };
-  const priceBoxes = sells ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-    {partner && seesWholesale2 ? <TouchableOpacity testID="wholesale2-box" accessibilityRole="checkbox" accessibilityLabel="Ulgurji 2" accessibilityState={{ checked: wholesale2 }} aria-checked={wholesale2} hitSlop={8} disabled={!ready}
-      onPress={() => switchPrices({ partner: true, wholesale2: !wholesale2 })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '700' }}>Ulgurji 2</Text>
-      <CheckMark checked={wholesale2} />
-    </TouchableOpacity> : null}
-    <TouchableOpacity testID="wholesale-box" accessibilityRole="checkbox" accessibilityLabel="Ulgurji narxlar" accessibilityState={{ checked: partner }} aria-checked={partner} hitSlop={10} disabled={!ready}
-      onPress={() => switchPrices({ partner: !partner, wholesale2: false })}>
-      <CheckMark checked={partner} />
-    </TouchableOpacity>
-  </View> : undefined;
+  const holdForWholesale2 = seesWholesale2 ? () => switchPrices({ partner: true, wholesale2: !wholesale2 }) : undefined;
+  const priceBox = sells ? <TouchableOpacity testID="wholesale-box" accessibilityRole="checkbox" accessibilityLabel={wholesale2 ? 'Ulgurji 2 narxlar' : 'Ulgurji narxlar'}
+    accessibilityState={{ checked: partner }} aria-checked={partner} hitSlop={10} disabled={!ready}
+    onPress={() => switchPrices({ partner: !partner, wholesale2: false })}
+    onLongPress={holdForWholesale2} delayLongPress={500}
+    accessibilityActions={holdForWholesale2 ? [{ name: 'longpress', label: wholesale2 ? 'Ulgurji 1 ga qaytish' : 'Ulgurji 2' }] : undefined}
+    onAccessibilityAction={holdForWholesale2 ? event => { if (event.nativeEvent.actionName === 'longpress') holdForWholesale2(); } : undefined}>
+    <CheckMark checked={partner} mark={wholesale2 ? '2' : undefined} />
+  </TouchableOpacity> : undefined;
   // "Kirim" from the Tovar page opens the intake straight away.
   const params = useLocalSearchParams<{ action?: string }>();
   const intakeAllowed = can('inventory.add_stock_intake');
   const shown = operation ?? (params.action === 'kirim' && intakeAllowed ? { kind: 'batch-intake' as InventoryAction } : null);
   const closeOperation = () => { setOperation(null); if (params.action) router.setParams({ action: '' }); };
   const details = usePagedResource(allowed && selected ? '/inventory/' + tab + '/?product_variant_id=' + selected.product_variant + (tab === 'batches' ? '&status=' + expiry : '') : null, detailRow);
-  return <Page title="Ombor" onBack={navigation.goBack} insetBottom={false} scroll={false} headerRight={priceBoxes}>
+  return <Page title="Ombor" onBack={navigation.goBack} insetBottom={false} scroll={false} headerRight={priceBox}>
     <View style={{ padding: 16, gap: 12 }}>
       <Input label="Ombordan qidirish" value={search} onChangeText={setSearch} placeholder="Tovar, shtrix-kod yoki artikul" />
       <Button title={sort === 'qty_asc' ? 'Qoldiq: kamidan ko‘piga' : 'Qoldiq bo‘yicha saralash'} variant="secondary" onPress={() => setSort(value => value === 'name_asc' ? 'qty_asc' : 'name_asc')} />

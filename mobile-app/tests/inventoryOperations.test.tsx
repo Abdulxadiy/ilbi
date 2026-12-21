@@ -9,7 +9,8 @@ import { inventoryDraft } from '../src/features/inventory/drafts';
 import { INVENTORY_PROTOCOL } from '../src/features/inventory/commands';
 import { InventoryBatchPicker } from '../src/features/inventory/InventoryBatchPicker';
 import { InventoryScreen } from '../src/features/inventory/InventoryScreen';
-const mockTenant = { id: 1, name: 'A', is_owner: true, permissions: [] };
+import { CartProvider } from '../src/features/cart/CartContext';
+const mockTenant: { id: number; name: string; is_owner: boolean; permissions: string[] } = { id: 1, name: 'A', is_owner: true, permissions: [] };
 const mockUser = { id: 1, username: 'owner', role: 'owner', terms_accepted: true, tenants: [mockTenant] };
 const stock = { id: 7, product_variant: 11, product_name: 'Rice' };
 jest.mock('../src/storage/recordStore', () => { jest.requireActual('fake-indexeddb/auto'); return jest.requireActual('../src/storage/recordStore.web'); });
@@ -97,6 +98,33 @@ describe('Inventory production forms', () => {
     await waitFor(() => expect(screen.getByLabelText(label).props.editable).toBe(true));
     expect(screen.getByLabelText(label).props['aria-invalid']).toBe(true);
     expect(jest.mocked(request).mock.calls.some(([, value]) => value?.method === 'POST')).toBe(false);
+  });
+  test('the Ombor box: a tap is Ulgurji 1; holding it is Ulgurji 2, and only for those who may see it', async () => {
+    jest.mocked(request).mockResolvedValue([]);
+    const owner = await render(<ThemeProvider><CartProvider><InventoryScreen /></CartProvider></ThemeProvider>);
+    let box = await owner.findByTestId('wholesale-box');
+    await waitFor(() => expect(owner.getByTestId('wholesale-box').props.accessibilityState?.disabled).not.toBe(true));
+    await fireEvent(box, 'longPress');
+    await waitFor(() => expect(owner.getByTestId('wholesale-box').props.accessibilityLabel).toBe('Ulgurji 2 narxlar'));
+    expect(owner.getByText('2')).toBeTruthy();
+    await fireEvent(owner.getByTestId('wholesale-box'), 'longPress');
+    await waitFor(() => expect(owner.queryByText('2')).toBeNull());
+    expect(owner.getByTestId('wholesale-box').props.accessibilityState?.checked).toBe(true);
+    await owner.unmount(); await AsyncStorage.clear();
+    // A seller without the right: holding does nothing and nothing names Ulgurji 2.
+    Object.assign(mockTenant, { is_owner: false, permissions: ['sales.add_sale', 'inventory.view_stock'] });
+    try {
+      const seller = await render(<ThemeProvider><CartProvider><InventoryScreen /></CartProvider></ThemeProvider>);
+      box = await seller.findByTestId('wholesale-box');
+      await waitFor(() => expect(seller.getByTestId('wholesale-box').props.accessibilityState?.disabled).not.toBe(true));
+      expect(box.props.accessibilityActions).toBeUndefined();
+      await fireEvent(box, 'longPress');
+      expect(seller.getByTestId('wholesale-box').props.accessibilityState?.checked).toBe(false);
+      await fireEvent.press(seller.getByTestId('wholesale-box'));
+      await waitFor(() => expect(seller.getByTestId('wholesale-box').props.accessibilityState?.checked).toBe(true));
+      expect(seller.queryByText('2')).toBeNull();
+      expect(seller.queryByText(/Ulgurji 2/)).toBeNull(); expect(seller.queryByLabelText(/Ulgurji 2/)).toBeNull();
+    } finally { Object.assign(mockTenant, { is_owner: true, permissions: [] }); }
   });
   test('batch expiry filter is server-backed and absent cost/supplier fields are not invented', async () => {
     jest.mocked(request).mockImplementation(async path => path.startsWith('/inventory/stock/') ? [{ ...stock, variant_name: 'Fine', quantity: '2.750', unit: 'kg', currency: 'UZS' }] : path.startsWith('/inventory/batches/') ? [{ id: 21, quantity: '2.750', received_on: '2026-01-01', expires_on: '2026-01-02', expiry_status: 'expired', batch_code: 'B21' }] : []);

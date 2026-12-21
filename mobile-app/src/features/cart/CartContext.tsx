@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, u
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isDesignPreview } from '../../dev/preview';
 import { useAuth } from '../auth/AuthContext';
+import { usePermissions } from '../auth/usePermissions';
 import { cartDraftKey, newDraft, readCartDraft, emptyPayment, type PaymentDraft } from './drafts';
 import { failureDetails } from '../../api/errors';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
@@ -118,6 +119,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { user, activeTenant } = useAuth();
   const userId = user?.id, tenantId = activeTenant?.id;
   const scope = userId && tenantId ? cartDraftKey(userId, tenantId) : null;
+  // Ulgurji 2 exists only for those who may see it: without the right the cart never sells at it,
+  // never reports it, and a mode left on (the right taken away) goes back to Ulgurji 1.
+  const mayWholesale2 = usePermissions().can('catalog.view_wholesale2');
   const [state, setState] = useState<{ scope: string | null; ready: boolean; id: string; partner: boolean; wholesale2: boolean; payment: PaymentDraft; items: CartItem[]; customer: SelectedCustomer | null; discount: DiscountRequest | null }>({ scope: null, ready: false, id: '', partner: false, wholesale2: false, payment: emptyPayment(), items: [], customer: null, discount: null });
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -170,6 +174,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [scope, state, userId, tenantId]);
 
   const ready = state.scope === scope && state.ready;
+  if (ready && state.wholesale2 && !mayWholesale2) {
+    // Set while rendering (not in an effect), so not one frame shows the old mode.
+    const mode = { partner: state.partner, wholesale2: false };
+    setState({ ...state, wholesale2: false, items: state.items.map(item => (
+      item.wholesale2Price && item.unitPrice === item.wholesale2Price ? { ...item, unitPrice: priceFor(item, mode) || item.defaultPrice } : item
+    )) });
+  }
+  const wholesale2 = ready && state.wholesale2 && mayWholesale2;
   const current = ready ? state : { items: [], customer: null, discount: null };
   const items = current.items, customer = current.customer;
   const mutate = (update: (previous: typeof state) => typeof state) => {
@@ -193,7 +205,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addItem: CartContextType['addItem'] = item => {
     const mixed = mixedCurrencyProblem(items, item.currency);
     if (mixed) throw Error(mixed);
-    const mode = { partner: state.partner, wholesale2: state.wholesale2 };
+    const mode = { partner: state.partner, wholesale2 };
     const quantity = parseQuantity(item.quantity ?? 1), unitPrice = item.unitPrice ?? priceFor(item, mode);
     if (state.partner && !(priceFor(item, mode) > 0)) throw Error('Tovarga ulgurji narx belgilanmagan.');
     if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) return;
@@ -225,7 +237,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   // Lines still at one of their own prices follow the new mode; a price typed by hand stays.
   const setPriceMode = (next: PriceMode) => {
-    const mode = { partner: next.partner, wholesale2: next.partner && next.wholesale2 };
+    const mode = { partner: next.partner, wholesale2: next.partner && next.wholesale2 && mayWholesale2 };
     const missing = mode.partner ? items.find(item => !(priceFor(item, mode) > 0)) : undefined;
     if (missing) throw Error(`Savatdagi «${missing.productName}» tovarida ulgurji narx yo‘q: uni savatdan olib, katalogdan qayta qo‘shing.`);
     mutate(previous => ({ ...previous, ...mode, items: previous.items.map(item => (
@@ -235,7 +247,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setPartner = (partner: boolean) => setPriceMode({ partner, wholesale2: false });
   const totalQuantity = Number(items.reduce((sum, item) => sum + quantityMilli(item.quantity), 0n)) / 1000;
   const totalAmount = Number(items.reduce((sum, item) => sum + taxLine(item.quantity, item.unitPrice, { is_vat_payer: false, vat_rate: '0.00', price_includes_vat: true }).totalMinor, 0n)) / 100;
-  return <CartContext.Provider value={{ partner: ready ? state.partner : false, wholesale2: ready ? state.wholesale2 : false, setPartner, setPriceMode, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, discardCart, setCustomer, setItemDiscount, receiptDiscount: ready ? state.discount : null, setReceiptDiscount, loadCanonicalFixture }}>{children}</CartContext.Provider>;
+  return <CartContext.Provider value={{ partner: ready ? state.partner : false, wholesale2, setPartner, setPriceMode, cartId: state.scope === scope ? state.id : '', payment: ready ? state.payment : emptyPayment(), setPayment, ready, saving, persistenceError, retryPersistence, flushDraft, items, customer, totalQuantity, totalTypes: items.length, totalAmount, addItem, updateQuantity, updateItemPrice, removeItem, clearCart, discardCart, setCustomer, setItemDiscount, receiptDiscount: ready ? state.discount : null, setReceiptDiscount, loadCanonicalFixture }}>{children}</CartContext.Provider>;
 };
 
 export const useCart = () => useContext(CartContext);
