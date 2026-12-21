@@ -41,10 +41,10 @@ const CheckoutBody: React.FC = () => {
   const navigation = useNavigation();
   const { user, activeTenant } = useAuth();
   const submitting = useRef(false);
-  const { requirePermission } = usePermissions();
+  const { requirePermission, can } = usePermissions();
   const { colors } = useTheme();
   const {
-    cartId, partner, payment, setPayment, flushDraft, ready,
+    cartId, partner, wholesale2, payment, setPayment, flushDraft, ready,
     items,
     customer,
     totalAmount,
@@ -132,6 +132,8 @@ const CheckoutBody: React.FC = () => {
     let identity: string | null = null;
     const payload = {
       is_partner_sale: partner, payment_type: paymentMethod, counterparty_id: customer?.id || null,
+      // Ulgurji 2 (the hidden Ombor box): the server checks the permission again.
+      ...(partner && wholesale2 && can('catalog.view_wholesale2') ? { wholesale2: true } : {}),
       ...(mixed ? { payments: mixedPlan.payload } : {}),
       ...(needsCustomer ? { debt_due_date: payment.dueDate || null } : {}),
       ...(allowOverLimit ? { allow_over_limit: true } : {}),

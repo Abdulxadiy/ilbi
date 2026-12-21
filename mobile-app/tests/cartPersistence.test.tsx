@@ -64,6 +64,27 @@ describe('Cart draft restoration and isolation', () => {
     const next = await renderHook(useCart, { wrapper });
     expect(next.result.current.partner).toBe(true); expect(next.result.current.items[0].unitPrice).toBe(10500);
   });
+  test('the Ombor boxes: Ulgurji 2 inside Ulgurji 1, kept across sales and restarts', async () => {
+    const first = await renderHook(useCart, { wrapper });
+    await act(async () => first.result.current.addItem({ ...item, partnerPrice: 10000, wholesale2Price: 9000 }));
+    await act(async () => first.result.current.addItem({ ...item, variantId: 100, partnerPrice: 7000 }));
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([9000, 7000]);
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: false }));
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([10000, 7000]);
+    // Ulgurji 2 alone means nothing: without Ulgurji 1 the sale is retail.
+    await act(async () => first.result.current.setPriceMode({ partner: false, wholesale2: true }));
+    expect(first.result.current.wholesale2).toBe(false);
+    expect(first.result.current.items.map(line => line.unitPrice)).toEqual([11500, 11500]);
+    await act(async () => first.result.current.setPriceMode({ partner: true, wholesale2: true }));
+    // A finished sale clears the cart but not the boxes.
+    await act(async () => first.result.current.clearCart());
+    expect([first.result.current.partner, first.result.current.wholesale2]).toEqual([true, true]);
+    await act(async () => first.result.current.flushDraft());
+    await first.unmount();
+    const next = await renderHook(useCart, { wrapper });
+    expect([next.result.current.partner, next.result.current.wholesale2]).toEqual([true, true]);
+  });
   test('dollar goods never join a so‘m cart and fractional increments remain exact', async () => {
     const hook = await renderHook(useCart, { wrapper });
     await act(async () => hook.result.current.addItem({ ...item, quantity: 0.1 }));

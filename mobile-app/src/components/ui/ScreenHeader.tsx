@@ -157,7 +157,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rightContainer: {
-    width: 44,
+    // Wider only when a screen puts more than one icon there (the Ombor price boxes).
+    minWidth: 44,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },

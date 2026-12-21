@@ -144,9 +144,9 @@ try {
   await click('Mahsulot kategoriyasi: Tanlang');
   await click('Oziq-ovqat');
   await fill('Variant nomi', 'Small');
-  await fill('Tavsiya sotuv narxi', '11,50');
-  await fill('Ulgurji sotuv narxi', '9,75');
-  await fill('Minimal narx (tavsiya)', '10');
+  await fill('Sotuv narxi', '11,50');
+  await fill('Ulgurji 1', '9,75');
+  await fill('Ulgurji 2 (ixtiyoriy)', '10');
   await click('Yangi shtrix-kod yaratish');
   await waitFor(`/^20\\d{11}$/.test(${doc}.querySelector('input[aria-label="Shtrix-kod"]')?.value || '')`, 'new shop barcode filled');
   await click('Qo‘shimcha: MXIK, qadoq kodi');
@@ -159,9 +159,9 @@ try {
   await click('Yangi variant');
   await fill('Variant nomi', 'Large');
   await click('O‘lchov birligi: Kg', 'radio');
-  await fill('Tavsiya sotuv narxi', '22,50');
-  await fill('Ulgurji sotuv narxi', '20');
-  await fill('Minimal narx (tavsiya)', '21');
+  await fill('Sotuv narxi', '22,50');
+  await fill('Ulgurji 1', '20');
+  await fill('Ulgurji 2 (ixtiyoriy)', '21');
   await click('Variantni saqlash');
   await waitFor(`!${doc}.querySelector('input[aria-label="Variant nomi"]')`, 'second variant saved');
   await click('Large: arxivlash');
@@ -198,7 +198,7 @@ try {
   await click('Tovar', 'tab');
   await click('Sut 1 L: batafsil');
   await click('Standart: tahrirlash');
-  await fill('Tavsiya sotuv narxi', '13000');
+  await fill('Sotuv narxi', '13000');
   await click('Variantni saqlash');
   await waitFor(`!${doc}.querySelector('input[aria-label="Variant nomi"]')`, 'catalog default changed');
   await click('Savdo', 'tab');
@@ -206,7 +206,7 @@ try {
   await click('Tovar', 'tab');
   await click('Sut 1 L: batafsil');
   await click('Standart: tahrirlash');
-  await fill('Tavsiya sotuv narxi', '12000');
+  await fill('Sotuv narxi', '12000');
   await click('Variantni saqlash');
   await waitFor(`!${doc}.querySelector('input[aria-label="Variant nomi"]')`, 'catalog default restored');
   await click('Savdo', 'tab');

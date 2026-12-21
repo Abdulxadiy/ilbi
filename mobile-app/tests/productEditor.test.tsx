@@ -5,17 +5,30 @@ import { ThemeProvider } from '../src/theme/ThemeContext';
 import { request } from '../src/api/client';
 import wire from './contracts/backend.json';
 import * as ImagePicker from 'expo-image-picker';
-let mockCanWrite = true, mockTenant = 1;
+let mockCanWrite = true, mockTenant = 1, mockWholesale2 = true;
 const mockBack = jest.fn();
 jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: () => ({}), assertAuthScope: jest.fn() }));
 jest.mock('../src/navigation/useAppNavigation', () => ({ useAppNavigation: () => ({ goBack: mockBack }) }));
 jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 }, activeTenant: { id: mockTenant } }) }));
-jest.mock('../src/features/auth/usePermissions', () => ({ usePermissions: () => ({ can: (p: string) => p.startsWith('catalog.view') || mockCanWrite, requirePermission: () => { if (!mockCanWrite) throw Error('Denied'); } }) }));
+jest.mock('../src/features/auth/usePermissions', () => ({ usePermissions: () => ({ can: (p: string) => p === 'catalog.view_wholesale2' ? mockWholesale2 : p.startsWith('catalog.view') || mockCanWrite, requirePermission: () => { if (!mockCanWrite) throw Error('Denied'); } }) }));
 const variant = wire.variants.results[0];
 const product = { id: variant.product, name: variant.product_name, category: variant.category_id, image: null, gallery_images: [], is_active: true, variants: [variant] };
 const show = (id?: number) => render(<ThemeProvider><ProductScreen id={id} /></ThemeProvider>);
 describe('Product and variant management', () => {
-  beforeEach(() => { jest.clearAllMocks(); mockCanWrite = true; mockTenant = 1; });
+  beforeEach(() => { jest.clearAllMocks(); mockCanWrite = true; mockTenant = 1; mockWholesale2 = true; });
+  test('without the Ulgurji 2 permission the field is not there and nothing is sent for it', async () => {
+    mockWholesale2 = false;
+    jest.mocked(request).mockImplementation(async (_path, options) => options?.method === 'POST' ? product : { results: [{ id: 7, name: 'Food', currency: 'UZS' }] });
+    const screen = await show();
+    await fireEvent.changeText(screen.getByLabelText('Mahsulot nomi'), 'Tea');
+    await fireEvent.press(screen.getByText('Mahsulot kategoriyasi: Tanlang'));
+    await fireEvent.press(await screen.findByText('Food'));
+    expect(screen.queryByLabelText('Ulgurji 2 (ixtiyoriy)')).toBeNull();
+    for (const [label, value] of [['Sotuv narxi', '12'], ['Ulgurji 1', '10']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    await fireEvent.press(screen.getByText('Mahsulotni saqlash'));
+    const [, options] = jest.mocked(request).mock.calls.find(([path, o]) => path === '/catalog/products/' && o?.method === 'POST')!;
+    expect('price_min' in JSON.parse(options!.body as string)).toBe(false);
+  });
   test('creates the mandatory first variant in the same request, preserving decimal prices and leading-zero fiscal codes', async () => {
     jest.mocked(request).mockImplementation(async (_path, options) => options?.method === 'POST' ? product : { results: [{ id: 7, name: 'Food', currency: 'UZS' }] });
     const screen = await show();
@@ -26,7 +39,7 @@ describe('Product and variant management', () => {
     expect(screen.queryByLabelText('MXIK (ixtiyoriy)')).toBeNull();
     expect(screen.queryByLabelText('Mahsulot kodi')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Qo‘shimcha: MXIK, qadoq kodi'));
-    for (const [label, value] of [['Tavsiya sotuv narxi', '11,50'], ['Ulgurji sotuv narxi', '9,75'], ['Minimal narx (tavsiya)', '10'], ['MXIK (ixtiyoriy)', '00000000000000001'], ['Qadoq kodi (ixtiyoriy)', '0000123']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    for (const [label, value] of [['Sotuv narxi', '11,50'], ['Ulgurji 1', '9,75'], ['Ulgurji 2 (ixtiyoriy)', '10'], ['MXIK (ixtiyoriy)', '00000000000000001'], ['Qadoq kodi (ixtiyoriy)', '0000123']]) await fireEvent.changeText(screen.getByLabelText(label), value);
     await fireEvent.press(screen.getByText('Mahsulotni saqlash'));
     const [path, options] = jest.mocked(request).mock.calls.find(([, o]) => o?.method === 'POST')!;
     expect(path).toBe('/catalog/products/');
@@ -39,7 +52,7 @@ describe('Product and variant management', () => {
     await fireEvent.changeText(screen.getByLabelText('Mahsulot nomi'), 'Own label tea');
     await fireEvent.press(screen.getByText('Mahsulot kategoriyasi: Tanlang'));
     await fireEvent.press(await screen.findByText('Food'));
-    for (const [label, value] of [['Tavsiya sotuv narxi', '12'], ['Ulgurji sotuv narxi', '10'], ['Minimal narx (tavsiya)', '11']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    for (const [label, value] of [['Sotuv narxi', '12'], ['Ulgurji 1', '10']]) await fireEvent.changeText(screen.getByLabelText(label), value);
     await fireEvent.press(screen.getByText('Yangi shtrix-kod yaratish'));
     expect(await screen.findByDisplayValue('2000000000015')).toBeTruthy();
     expect(screen.queryByText('Yangi shtrix-kod yaratish')).toBeNull();
@@ -55,10 +68,10 @@ describe('Product and variant management', () => {
     await fireEvent.changeText(screen.getByLabelText('Mahsulot nomi'), 'Rice');
     await fireEvent.press(screen.getByText('Mahsulot kategoriyasi: Tanlang'));
     await fireEvent.press(await screen.findByText('Food'));
-    await fireEvent.changeText(screen.getByLabelText('Tavsiya sotuv narxi'), '-2');
+    await fireEvent.changeText(screen.getByLabelText('Sotuv narxi'), '-2');
     await fireEvent.press(screen.getByText('Mahsulotni saqlash'));
     expect(screen.getAllByText(/Summani to‘g‘ri kiriting/).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Tavsiya sotuv narxi').props['aria-invalid']).toBe(true);
+    expect(screen.getByLabelText('Sotuv narxi').props['aria-invalid']).toBe(true);
     expect(screen.getByLabelText('Mahsulot nomi').props['aria-invalid']).toBe(false);
     expect(jest.mocked(request).mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
   });
@@ -66,12 +79,12 @@ describe('Product and variant management', () => {
     jest.mocked(request).mockImplementation(async (_path, options) => options?.method === 'PATCH' ? variant : product);
     const screen = await show(product.id);
     await fireEvent.press(await screen.findByText(variant.name + ': tahrirlash'));
-    await fireEvent.changeText(screen.getByLabelText('Tavsiya sotuv narxi'), '12,25');
+    await fireEvent.changeText(screen.getByLabelText('Sotuv narxi'), '12,25');
     await fireEvent.press(screen.getByText('Variantni saqlash'));
     const [path, options] = jest.mocked(request).mock.calls.find(([, o]) => o?.method === 'PATCH')!;
     expect(path).toBe(`/catalog/variants/${variant.id}/`);
     expect(JSON.parse(options!.body as string).price_recommended).toBe('12.25');
-    expect(screen.queryByLabelText('Tavsiya sotuv narxi')).toBeNull();
+    expect(screen.queryByLabelText('Sotuv narxi')).toBeNull();
   });
   test('read-only users can inspect a real serializer shape but cannot modify prices or lifecycle', async () => {
     mockCanWrite = false; jest.mocked(request).mockResolvedValue(product);

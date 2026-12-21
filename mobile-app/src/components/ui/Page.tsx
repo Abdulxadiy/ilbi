@@ -6,10 +6,10 @@ import { ScreenHeader } from './ScreenHeader';
 import { useTheme } from '../../theme/ThemeContext';
 import { Button } from './Button';
 import { safeDisplayText } from '../../security/presentation';
-export function Page({ title, children, onBack, onMenu, scroll = true, actions, insetBottom = true, actionsStyle }: { title: string; children: React.ReactNode; onBack?: () => void; onMenu?: () => void; scroll?: boolean; actions?: React.ReactNode; insetBottom?: boolean; actionsStyle?: StyleProp<ViewStyle> }) {
+export function Page({ title, children, onBack, onMenu, scroll = true, actions, insetBottom = true, actionsStyle, headerRight }: { title: string; children: React.ReactNode; onBack?: () => void; onMenu?: () => void; scroll?: boolean; actions?: React.ReactNode; insetBottom?: boolean; actionsStyle?: StyleProp<ViewStyle>; headerRight?: React.ReactNode }) {
   const { colors } = useTheme();
   return <SafeAreaView edges={insetBottom ? ['bottom'] : []} style={{ flex: 1, backgroundColor: colors.background }}>
-    <ScreenHeader title={title} onGoBack={onBack} onOpenDrawer={onMenu} />
+    <ScreenHeader title={title} onGoBack={onBack} onOpenDrawer={onMenu} rightAction={headerRight} />
     <KeyboardRegion style={{ flex: 1 }}>
       {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }}>{children}</ScrollView> : children}
       {actions && <View style={[{ padding: 16, gap: 10, borderTopWidth: 1, borderColor: colors.border }, actionsStyle]}>{actions}</View>}

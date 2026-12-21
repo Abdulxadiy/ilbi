@@ -176,7 +176,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
             {product(row, index)}
             <Input label={`Qator ${index + 1}: miqdor`} value={row.quantity} editable={!locked} keyboardType="decimal-pad" error={form.errors[`items.${index}.quantity`]} onChangeText={value => editRow(index, { quantity: value }, 'quantity')} />
             {kind === 'batch-intake' ? <>
-              <Input label={`Qator ${index + 1}: tannarx`} value={row.cost_price} editable={!locked} keyboardType="decimal-pad" error={form.errors[`items.${index}.cost_price`]} onChangeText={value => editRow(index, { cost_price: value }, 'cost_price')} />
+              <Input label={`Qator ${index + 1}: asl narx`} value={row.cost_price} editable={!locked} keyboardType="decimal-pad" error={form.errors[`items.${index}.cost_price`]} onChangeText={value => editRow(index, { cost_price: value }, 'cost_price')} />
               <Input label={`Qator ${index + 1}: partiya kodi`} value={row.batch_code} editable={!locked} error={form.errors[`items.${index}.batch_code`]} onChangeText={value => editRow(index, { batch_code: value }, 'batch_code')} />
               <Input label={`Qator ${index + 1}: yaroqlilik (YYYY-MM-DD)`} value={row.expires_on} editable={!locked} error={form.errors[`items.${index}.expires_on`]} onChangeText={value => editRow(index, { expires_on: value }, 'expires_on')} />
             </> : null}
@@ -189,7 +189,7 @@ export function InventoryOperationSheet({ kind, source, onClose, onSaved }: { ki
         {['intake', 'adjust', 'customer-return', 'supplier-return', 'write-off'].includes(kind) && <>
           {product(body)}{field('Miqdor', 'quantity', 'decimal-pad')}
           {kind !== 'intake' && <InventoryBatchPicker variantId={body.product_variant_id} value={body.batch_id || null} disabled={locked} error={form.errors.batch_id} onChange={value => edit({ batch_id: value }, 'batch_id')} />}
-          {kind === 'intake' && <>{field('Tannarx', 'cost_price', 'decimal-pad')}{field('Yetkazib beruvchi', 'supplier')}{field('Partiya kodi', 'batch_code')}{field('Yaroqlilik (YYYY-MM-DD)', 'expires_on')}</>}
+          {kind === 'intake' && <>{field('Asl narx', 'cost_price', 'decimal-pad')}{field('Yetkazib beruvchi', 'supplier')}{field('Partiya kodi', 'batch_code')}{field('Yaroqlilik (YYYY-MM-DD)', 'expires_on')}</>}
           {kind === 'adjust' && <ChoiceField label="Yo‘nalish" value={body.direction} options={[{ value: 'in', label: 'Kirim' }, { value: 'out', label: 'Chiqim' }]} disabled={locked} error={form.errors.direction} onChange={value => edit({ direction: value }, 'direction')} />}
           {field(kind === 'intake' ? 'Izoh' : 'Amal sababi', 'note')}
         </>}

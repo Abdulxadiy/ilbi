@@ -88,7 +88,7 @@ export const HistoryScreen: React.FC = () => {
   </Page>;
 };
 
-const changeLabels: Record<string, string> = { first_name: 'Ism', last_name: 'Familiya', name: 'Nomi', price_recommended: 'Sotuv narxi', price_partner: 'Ulgurji narx', price_min: 'Minimal narx', quantity: 'Miqdor', note: 'Izoh', status: 'Holat', is_active: 'Faollik', phone_number: 'Telefon', email: 'Email' };
+const changeLabels: Record<string, string> = { first_name: 'Ism', last_name: 'Familiya', name: 'Nomi', price_recommended: 'Sotuv narxi', price_partner: 'Ulgurji 1', price_min: 'Ulgurji 2', quantity: 'Miqdor', note: 'Izoh', status: 'Holat', is_active: 'Faollik', phone_number: 'Telefon', email: 'Email' };
 function changeLabel(key: string) { return changeLabels[key] || key.replace(/_/g, ' '); }
 function changeValue(value: unknown): string {
   if (value == null) return '—';

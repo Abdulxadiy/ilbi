@@ -13,7 +13,8 @@ import type { Category } from './categories';
 
 interface Preview {
   from: string; to: string; rate: string; variants: number; in_stock: number;
-  stock_value: string; stock_value_after: string;
+  /** Only for those who may see the asl narx (platform v2.2.0). */
+  stock_value?: string; stock_value_after?: string;
   examples: { name: string; price: string; price_after: string }[];
   blockers: { reason: string; count: number; examples: string[] }[];
 }
@@ -62,7 +63,7 @@ export function CurrencyConversionPanel({ category, onDone, shopRate = null }: {
       <ArrowRight size={20} color={colors.primaryAction} />
       <View style={[styles.side, { backgroundColor: colors.primaryAction, borderColor: colors.primaryAction }]}><Text style={[styles.sideCode, { color: colors.primaryActionText, opacity: 0.8 }]}>Keyin</Text><Text style={[styles.sideName, { color: colors.primaryActionText }]}>{currencyName(target)}</Text></View>
     </View>
-    <Text style={[styles.lead, { color: colors.textSecondary }]}>Barcha tovarlarning narxi, tannarxi va ombor qiymati siz yozgan kurs bilan qayta hisoblanadi. Ichki kategoriyalar ham birga o‘tadi.</Text>
+    <Text style={[styles.lead, { color: colors.textSecondary }]}>Barcha tovarlarning narxlari, asl narxi va ombor qiymati siz yozgan kurs bilan qayta hisoblanadi. Ichki kategoriyalar ham birga o‘tadi.</Text>
     <Input label="Kurs: 1 $ = ? so‘m" value={rate} keyboardType="decimal-pad" placeholder="Masalan: 12 050" suffix="so‘m" editable={!busy} onChangeText={changeRate} />
     {shopRate ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Do‘kon kursini qo‘yish: ' + formatMoney(shopRate) + ' so‘m'} disabled={busy} onPress={() => changeRate(shopRate)}
       style={[styles.rateChip, { backgroundColor: tone.tint, borderColor: tone.edge }]}>
@@ -75,7 +76,7 @@ export function CurrencyConversionPanel({ category, onDone, shopRate = null }: {
     {preview ? <View testID="currency-preview" style={[styles.result, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Row label="Tovarlar" value={`${preview.variants} ta`} />
       <Row label="Qoldig‘i bor" value={`${preview.in_stock} ta`} />
-      <Row label="Ombor qiymati" value={money(preview.stock_value, preview.from)} after={money(preview.stock_value_after, preview.to)} />
+      {preview.stock_value != null && preview.stock_value_after != null ? <Row label="Ombor qiymati (asl narxda)" value={money(preview.stock_value, preview.from)} after={money(preview.stock_value_after, preview.to)} /> : null}
       {preview.examples.length ? <Text style={[styles.overline, { color: colors.textTertiary }]}>NARXLAR</Text> : null}
       {preview.examples.map(row => <Row key={row.name} label={row.name} value={money(row.price, preview.from)} after={money(row.price_after, preview.to)} />)}
     </View> : null}

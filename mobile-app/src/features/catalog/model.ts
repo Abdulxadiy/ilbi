@@ -21,18 +21,40 @@ export function scaleQuantityOf(value: CatalogVariant): number | null {
 }
 export function parseVariant(value: any): CatalogVariant {
   if (!value || !Number.isInteger(value.id) || value.id < 1 || !Number.isInteger(value.product) || value.product < 1 || typeof value.product_name !== 'string' || typeof value.unit !== 'string' || !['UZS', 'USD'].includes(value.currency)) throw Error('Serverdagi tovar ma’lumotlari tasdiqlanmadi.');
-  for (const key of ['price_recommended', 'price_min', 'price_partner']) parseMoney(value[key]);
+  // price_min is Ulgurji 2 since platform v2.2.0: "0.00" for those who may not see it.
+  for (const key of ['price_recommended', 'price_partner']) parseMoney(value[key]);
+  if (value.price_min != null) parseMoney(value.price_min);
   if (!Number.isFinite(Number(value.stock_quantity))) throw Error('Tovar qoldig‘i tasdiqlanmadi.');
   return value;
 }
-export function variantToCart(value: CatalogVariant, partner = false): Omit<CartItem, 'quantity' | 'unitPrice'> {
+/**
+ * The owner's sale prices (platform v2.2.0): Sotuv narxi; Ulgurji 1 with the Ombor box; Ulgurji 2,
+ * the cheapest, with the second, hidden box (only for those allowed to see it). Goods without an
+ * Ulgurji 2 sell at Ulgurji 1.
+ */
+export type PriceMode = { partner: boolean; wholesale2: boolean };
+export const RETAIL: PriceMode = { partner: false, wholesale2: false };
+export function priceFor(prices: { defaultPrice: number; partnerPrice?: number; wholesale2Price?: number }, mode: PriceMode): number {
+  if (!mode.partner) return prices.defaultPrice;
+  if (mode.wholesale2 && (prices.wholesale2Price || 0) > 0) return prices.wholesale2Price!;
+  return prices.partnerPrice || 0;
+}
+/** The name of the price a row sells at in this mode. */
+export function priceLabel(prices: { partnerPrice?: number; wholesale2Price?: number }, mode: PriceMode): string {
+  if (!mode.partner) return 'Sotuv narxi';
+  return mode.wholesale2 && (prices.wholesale2Price || 0) > 0 ? 'Ulgurji 2' : 'Ulgurji 1';
+}
+/** A goods row's three sale prices, as numbers. */
+export function variantPrices(item: CatalogVariant) {
+  return { defaultPrice: parseMoney(item.price_recommended), partnerPrice: parseMoney(item.price_partner), wholesale2Price: item.price_min == null ? 0 : parseMoney(item.price_min) };
+}
+export function variantToCart(value: CatalogVariant, mode: PriceMode | boolean = RETAIL): Omit<CartItem, 'quantity' | 'unitPrice'> {
   const item = parseVariant(value);
-  const retailPrice = parseMoney(item.price_recommended) || parseMoney(item.price_min);
-  const price = partner ? parseMoney(item.price_partner) || retailPrice : retailPrice;
-  if (price <= 0) throw Error('Tovarga avval sotuv narxini belgilang.');
+  const prices = variantPrices(item), current = typeof mode === 'boolean' ? { partner: mode, wholesale2: false } : mode;
+  if (priceFor(prices, current) <= 0) throw Error(current.partner ? 'Tovarga ulgurji narx belgilanmagan.' : 'Tovarga avval sotuv narxini belgilang.');
   return { variantId: item.id, productId: item.product, productName: item.product_name, variantName: item.name,
-    unit: item.unit, defaultPrice: retailPrice || price, barcode: item.barcode || undefined, imageUrl: catalogPhoto(item) || undefined,
-    currency: item.currency, minimumPrice: parseMoney(item.price_min), partnerPrice: parseMoney(item.price_partner),
+    unit: item.unit, ...prices, barcode: item.barcode || undefined, imageUrl: catalogPhoto(item) || undefined,
+    currency: item.currency,
   };
 }
 
