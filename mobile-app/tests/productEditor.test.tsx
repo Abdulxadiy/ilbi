@@ -22,12 +22,32 @@ describe('Product and variant management', () => {
     await fireEvent.changeText(screen.getByLabelText('Mahsulot nomi'), 'New rice');
     await fireEvent.press(screen.getByText('Mahsulot kategoriyasi: Tanlang'));
     await fireEvent.press(await screen.findByText('Food'));
+    // MXIK and qadoq kodi wait behind «Qo‘shimcha»; the old product code field is gone.
+    expect(screen.queryByLabelText('MXIK (ixtiyoriy)')).toBeNull();
+    expect(screen.queryByLabelText('Mahsulot kodi')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Qo‘shimcha: MXIK, qadoq kodi'));
     for (const [label, value] of [['Tavsiya sotuv narxi', '11,50'], ['Ulgurji sotuv narxi', '9,75'], ['Minimal narx (tavsiya)', '10'], ['MXIK (ixtiyoriy)', '00000000000000001'], ['Qadoq kodi (ixtiyoriy)', '0000123']]) await fireEvent.changeText(screen.getByLabelText(label), value);
     await fireEvent.press(screen.getByText('Mahsulotni saqlash'));
     const [path, options] = jest.mocked(request).mock.calls.find(([, o]) => o?.method === 'POST')!;
     expect(path).toBe('/catalog/products/');
     expect(JSON.parse(options!.body as string)).toMatchObject({ name: 'New rice', category_id: 7, variant_name: 'Standart', unit: 'dona', price_recommended: '11.50', price_partner: '9.75', price_min: '10.00', mxik: '00000000000000001', package_code: '0000123' });
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+  test('a product without its own barcode gets a new shop barcode from the server', async () => {
+    jest.mocked(request).mockImplementation(async (path, options) => path === '/catalog/barcodes/new/' ? { barcode: '2000000000015' } : options?.method === 'POST' ? product : { results: [{ id: 7, name: 'Food', currency: 'UZS' }] });
+    const screen = await show();
+    await fireEvent.changeText(screen.getByLabelText('Mahsulot nomi'), 'Own label tea');
+    await fireEvent.press(screen.getByText('Mahsulot kategoriyasi: Tanlang'));
+    await fireEvent.press(await screen.findByText('Food'));
+    for (const [label, value] of [['Tavsiya sotuv narxi', '12'], ['Ulgurji sotuv narxi', '10'], ['Minimal narx (tavsiya)', '11']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    await fireEvent.press(screen.getByText('Yangi shtrix-kod yaratish'));
+    expect(await screen.findByDisplayValue('2000000000015')).toBeTruthy();
+    expect(screen.queryByText('Yangi shtrix-kod yaratish')).toBeNull();
+    await fireEvent.press(screen.getByText('Mahsulotni saqlash'));
+    const [, options] = jest.mocked(request).mock.calls.find(([path, o]) => path === '/catalog/products/' && o?.method === 'POST')!;
+    const sent = JSON.parse(options!.body as string);
+    expect(sent.barcode).toBe('2000000000015');
+    expect('code' in sent).toBe(false);
   });
   test('rejects malformed prices before sending a product request', async () => {
     jest.mocked(request).mockResolvedValue({ results: [{ id: 7, name: 'Food' }] });

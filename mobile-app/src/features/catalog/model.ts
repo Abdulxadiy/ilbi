@@ -4,7 +4,7 @@ export interface CatalogVariant {
   id: number; product: number; product_name: string; name: string; unit: string;
   price_recommended: string | number; price_min: string | number; price_partner: string | number;
   barcode: string | null; stock_quantity: string | number; currency: 'UZS' | 'USD';
-  is_active?: boolean; sku?: string; code?: string; mxik?: string | null; package_code?: string | null;
+  is_active?: boolean; sku?: string; mxik?: string | null; package_code?: string | null;
   category_id?: number | null; category_name?: string; image?: string | null; images?: string[];
   expired_batches?: { batch_id?: number; batch_code?: string; expires_on?: string; quantity?: string; days_left?: number; status?: string }[];
   /** The product card (v2.0.0): null when nothing beyond the basics was filled in; older servers leave it out. */

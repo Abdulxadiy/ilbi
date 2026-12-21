@@ -21,9 +21,9 @@ export const previewUser = {
 };
 let nextCategoryId = 10;
 const categories = [
-  { id: 1, name: 'Oziq-ovqat', kod: '01', parent: null as number | null, currency: 'UZS', is_active: true },
+  { id: 1, name: 'Oziq-ovqat', kod: '', parent: null as number | null, currency: 'UZS', is_active: true },
   // Never sold in the preview: its currency can be changed, unlike Oziq-ovqat's.
-  { id: 2, name: 'Aksessuarlar', kod: '02', parent: null as number | null, currency: 'UZS', is_active: true },
+  { id: 2, name: 'Aksessuarlar', kod: '', parent: null as number | null, currency: 'UZS', is_active: true },
 ];
 const products: PreviewVariant[] = [
   ['Sut 1 L', 12000, 2], ['Non', 4000, 3], ['Suv 1.5 L', 5000, 2],
@@ -137,8 +137,7 @@ export async function previewRequest(endpoint: string, options: { method?: strin
     const parent = body.parent_id ? categories.find(c => c.id === body.parent_id && c.is_active) : null;
     if (body.parent_id && (!parent || parent.parent || parent.id === existing?.id || (existing && categories.some(c => c.parent === existing.id)))) throw Error('Kategoriya tuzilishi noto‘g‘ri.');
     if (!body.name?.trim()) throw Error('Kategoriya nomi kerak.');
-    const saved = { id: existing?.id || nextCategoryId++, name: body.name.trim(), kod: body.kod || existing?.kod || String(nextCategoryId), parent: parent?.id || null, currency: parent?.currency || body.currency || 'UZS', is_active: true };
-    if (categories.some(c => c.id !== saved.id && c.kod === saved.kod)) throw Error('Kategoriya kodi band.');
+    const saved = { id: existing?.id || nextCategoryId++, name: body.name.trim(), kod: '', parent: parent?.id || null, currency: parent?.currency || body.currency || 'UZS', is_active: true };
     if (existing) Object.assign(existing, saved); else categories.push(saved);
     return { ...saved };
   }

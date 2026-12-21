@@ -7,8 +7,8 @@ let mockAllow = true;
 jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: () => ({}), assertAuthScope: jest.fn() }));
 jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 }, activeTenant: { id: 2 } }) }));
 jest.mock('../src/features/auth/usePermissions', () => ({ usePermissions: () => ({ can: () => mockAllow, requirePermission: () => { if (!mockAllow) throw Error('Denied'); } }) }));
-const parent = { id: 1, name: 'Imported', kod: '01', parent: null, currency: 'USD', is_active: true };
-const child = { ...parent, id: 2, name: 'Child', kod: '02', parent: 1 };
+const parent = { id: 1, name: 'Imported', parent: null, currency: 'USD', is_active: true };
+const child = { ...parent, id: 2, name: 'Child', parent: 1 };
 const show = () => render(<ThemeProvider><CategoriesScreen /></ThemeProvider>);
 describe('Category administration integration', () => {
   beforeEach(() => { jest.clearAllMocks(); mockAllow = true; });

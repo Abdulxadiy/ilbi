@@ -24,10 +24,19 @@ export function createPreviewCatalog(variants: PreviewVariant[], categories: Pre
       const search = (url.searchParams.get('search') || '').toLowerCase(), ids = url.searchParams.get('ids')?.split(',').map(Number);
       const rows = variants.filter(v => {
         const active = v.is_active && products.get(v.product)?.is_active;
-        return (url.searchParams.get('archived') === 'true' ? !active : active) && (!ids || ids.includes(v.id)) && (!url.searchParams.has('category') || v.category_id === Number(url.searchParams.get('category'))) && (!url.searchParams.get('barcode') || v.barcode === url.searchParams.get('barcode')) && [v.product_name, v.name, v.sku, v.code, v.barcode].some(text => text?.toLowerCase().includes(search));
+        return (url.searchParams.get('archived') === 'true' ? !active : active) && (!ids || ids.includes(v.id)) && (!url.searchParams.has('category') || v.category_id === Number(url.searchParams.get('category'))) && (!url.searchParams.get('barcode') || v.barcode === url.searchParams.get('barcode')) && [v.product_name, v.name, v.sku, v.barcode].some(text => text?.toLowerCase().includes(search));
       });
       const page = Math.max(1, Number(url.searchParams.get('page')) || 1), size = Math.min(100, Math.max(1, Number(url.searchParams.get('page_size')) || 50));
       return { handled: true, data: { count: rows.length, results: rows.slice((page - 1) * size, page * size).map(v => ({ ...v })), next: page * size < rows.length ? '?page=' + (page + 1) : null } };
+    }
+    if (path === '/catalog/barcodes/new/' && method === 'POST') {
+      // A free in-store EAN-13, as the server hands out for goods without their own code.
+      for (let n = 1; ; n++) {
+        const base = '20' + String(nextId * 1000 + n).padStart(10, '0');
+        const sum = [...base].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+        const barcode = base + ((10 - sum % 10) % 10);
+        if (!variants.some(v => v.barcode === barcode)) return { handled: true, data: { barcode } };
+      }
     }
     if (path === '/catalog/products/' && method === 'POST') {
       if (!body.name?.trim()) throw Error('Mahsulot nomi kerak.');

@@ -6,8 +6,8 @@ import { request } from '../src/api/client';
 jest.mock('../src/api/client', () => ({ request: jest.fn(), captureAuthScope: () => ({}), assertAuthScope: jest.fn() }));
 jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 }, activeTenant: { id: 2 } }) }));
 
-const food = { id: 1, name: 'Oziq-ovqat', kod: '01', parent: null, currency: 'UZS', is_active: true };
-const extras = { ...food, id: 2, name: 'Aksessuarlar', kod: '02' };
+const food = { id: 1, name: 'Oziq-ovqat', parent: null, currency: 'UZS', is_active: true };
+const extras = { ...food, id: 2, name: 'Aksessuarlar' };
 const preview = (blockers: unknown[] = []) => ({ category: 2, from: 'UZS', to: 'USD', rate: '12800.00', variants: 3, in_stock: 2, stock_value: '2920000.00', stock_value_after: '228.13',
   examples: [{ name: 'Simsiz quloqchin', price: '185000.00', price_after: '14.45' }], blockers });
 

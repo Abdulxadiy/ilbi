@@ -147,6 +147,9 @@ try {
   await fill('Tavsiya sotuv narxi', '11,50');
   await fill('Ulgurji sotuv narxi', '9,75');
   await fill('Minimal narx (tavsiya)', '10');
+  await click('Yangi shtrix-kod yaratish');
+  await waitFor(`/^20\\d{11}$/.test(${doc}.querySelector('input[aria-label="Shtrix-kod"]')?.value || '')`, 'new shop barcode filled');
+  await click('Qo‘shimcha: MXIK, qadoq kodi');
   await fill('MXIK (ixtiyoriy)', '00000000000000001');
   await click('Mahsulotni saqlash');
   await waitFor(`document.querySelector('#app').contentWindow.location.pathname.endsWith('/products')`, 'product created');
