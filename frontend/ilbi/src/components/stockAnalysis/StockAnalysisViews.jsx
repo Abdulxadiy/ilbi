@@ -40,7 +40,7 @@ function Quantity({ value, unit, strong = false, estimate = false }) {
 }
 
 function Money({ value, currency }) {
-  if (value === null || value === undefined) return <span style={{ color: 'var(--text-muted)' }} title="Kirim narxi yo‘q">—</span>;
+  if (value === null || value === undefined) return <span style={{ color: 'var(--text-muted)' }} title="Asl narxi yo‘q">—</span>;
   return <Figure value={value} currency={currency} />;
 }
 
@@ -116,7 +116,7 @@ export function ReorderView({ report, onNorm, onSettings, onDraft, canDraft, dra
         <CountCard title="Shoshilinch" value={countText(totals.urgent, 'tovar')} tone={totals.urgent ? 'var(--accent-rose)' : undefined} note="Qoldiq yetkazib berishgacha yetmaydi" />
         {money && (
           <SummaryCard title="Buyurtma summasi" value={totals.order_sum} currency={currency}
-            note={totals.unpriced ? `${totals.unpriced} ta tovarning kirim narxi yo‘q` : 'Oxirgi kirim narxlarida'} />
+            note={totals.unpriced ? `${totals.unpriced} ta tovarning asl narxi yo‘q` : 'Oxirgi asl narxlarda'} />
         )}
       </Cards>
       <div className="glass-card" style={{ padding: '10px 16px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
@@ -253,8 +253,8 @@ export function BalanceView({ report, mode }) {
         { key: 'closing', label: 'Davr oxirida', align: 'right', render: row => <Quantity value={row.closing} unit={row.unit} strong /> },
       ]),
     ...(money ? [
-      { key: 'unit_cost', label: 'Tannarx', align: 'right', render: row => <Money value={row.unit_cost} currency={currency} /> },
-      { key: 'closing_value', label: single ? 'Tannarxda' : 'Oxirida, tannarxda', align: 'right', render: row => <Money value={row.closing_value} currency={currency} />, total: formatNumber(totals.closing_value) },
+      { key: 'unit_cost', label: 'Asl narx', align: 'right', render: row => <Money value={row.unit_cost} currency={currency} /> },
+      { key: 'closing_value', label: single ? 'Asl narxda' : 'Oxirida, asl narxda', align: 'right', render: row => <Money value={row.closing_value} currency={currency} />, total: formatNumber(totals.closing_value) },
       { key: 'sale_value', label: 'Sotuv narxida', align: 'right', render: row => <Money value={row.sale_value} currency={currency} />, total: formatNumber(totals.sale_value) },
     ] : []),
   ];
@@ -268,7 +268,7 @@ export function BalanceView({ report, mode }) {
           <CountCard title={`Davr boshida, ${dayText(report.date_from)}`} value={unitsText(totals.by_unit.map(item => ({ unit: item.unit, quantity: item.opening })))}
             note={`Kirim: ${movedText(totals.by_unit, 'intake')} · sotildi: ${movedText(totals.by_unit, 'sold')}`} />
         )}
-        {money && <SummaryCard title="Tannarxda" value={totals.closing_value} currency={currency}
+        {money && <SummaryCard title="Asl narxda" value={totals.closing_value} currency={currency}
           note={single ? `${day} oxiridagi qoldiq` : `Davr boshida ${formatMoney(totals.opening_value, currency)}`} />}
         {money && <SummaryCard title="Sotuv narxida" value={totals.sale_value} currency={currency} note="Bugungi tavsiya etilgan narx bilan" />}
       </Cards>
@@ -441,7 +441,7 @@ export function FrozenView({ report, onNorm, onSettings }) {
       <Cards>
         {money && <SummaryCard title="Muzlagan mablag‘" value={totals.frozen} currency={currency} tone="var(--accent-amber)"
           note={`${percentText(totals.share)} butun ombor qoldig‘idan`} />}
-        {money && <SummaryCard title="Butun ombor tannarxda" value={totals.stock_value} currency={currency} note="Qolgan partiyalar tannarxida" />}
+        {money && <SummaryCard title="Butun ombor asl narxda" value={totals.stock_value} currency={currency} note="Qolgan partiyalar asl narxida" />}
         <CountCard title="Normadan ortiq tovarlar" value={countText(totals.products, 'tovar')}
           note={totals.excess_by_unit?.length ? totals.excess_by_unit.map(item => estimateText(item.quantity, item.unit)).join(' · ') : '0'} />
       </Cards>
@@ -482,7 +482,7 @@ export function UnsoldView({ report }) {
         <CountCard title={`${report.days}+ kun sotilmagan`} value={countText(totals.products, 'tovar')} note={unitsText(totals.stock_by_unit)} />
         <CountCard title="Hech sotilmagan" value={countText(totals.never_sold, 'tovar')} tone={totals.never_sold ? 'var(--accent-rose)' : undefined} note="Kirim qilingan, lekin bir marta ham sotilmagan" />
         {money && <SummaryCard title="Turib qolgan qoldiq qiymati" value={totals.value} currency={currency} tone="var(--accent-amber)"
-          note={totals.unpriced ? `${totals.unpriced} ta tovarning kirim narxi yo‘q` : 'Tannarxda'} />}
+          note={totals.unpriced ? `${totals.unpriced} ta tovarning asl narxi yo‘q` : 'Asl narxda'} />}
       </Cards>
       <Panel title={`Omborda bor, ${report.days} kun va undan ko‘p sotilmagan`} testId="unsold-panel">
         <ReportTable columns={columns} rows={shown.map(row => ({ ...row, key: row.product_variant_id }))} minWidth={money ? 1040 : 920}

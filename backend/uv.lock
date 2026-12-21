@@ -834,7 +834,7 @@ wheels = [
 
 [[package]]
 name = "ilbi"
-version = "2.1.19"
+version = "2.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "boto3" },

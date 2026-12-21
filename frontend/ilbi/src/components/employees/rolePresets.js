@@ -81,7 +81,7 @@ export const ROLE_PRESETS = [
     badge: 'Ombor & Logistika',
     icon: Package,
     color: 'var(--accent-cyan)',
-    description: 'Ombor, tovar tannarxini ko‘rish, transferlar, minimal qoldiq va buyurtma sozlamalari, B2B va mahsulotlar boshqaruvi',
+    description: 'Ombor, tovar asl narxini ko‘rish, transferlar, minimal qoldiq va buyurtma sozlamalari, B2B va mahsulotlar boshqaruvi',
     permissions: [
       'view_stock',
       'add_stock_intake',
@@ -145,7 +145,7 @@ export const ROLE_PRESETS = [
     badge: 'Moliya & Audit',
     icon: TrendingUp,
     color: 'var(--accent-cyan)',
-    description: 'Moliyaviy hisobotlar, kassa nazorati, qarzlar, analitika va tovar tannarxi',
+    description: 'Moliyaviy hisobotlar, kassa nazorati, qarzlar, analitika va tovar asl narxi',
     permissions: [
       'view_payroll',
       'manage_payroll',

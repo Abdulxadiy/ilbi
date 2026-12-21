@@ -159,7 +159,7 @@ export default function Bundles() {
               </div>
               {showCost && (
                 <div>
-                  <dt style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Bitta to‘plam tannarxi</dt>
+                  <dt style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Bitta to‘plam asl narxi</dt>
                   <dd style={{ margin: 0, fontWeight: 700 }} data-testid={`bundle-cost-${row.id}`}>
                     {row.cost_price == null ? '—' : formatMoney(Number(row.cost_price), row.currency)}
                   </dd>

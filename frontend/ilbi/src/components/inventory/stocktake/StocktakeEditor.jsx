@@ -68,14 +68,14 @@ function Summary({ document, showCost, onUncounted, onChanged }) {
       <Stat label="Kamomad" value={summary.shortage_lines} hint={moneyMapText(shortage)} tone="shortage" testId="stocktake-shortage" />
       <Stat label="Ortiqcha" value={summary.surplus_lines} hint={moneyMapText(surplus)} tone="surplus" testId="stocktake-surplus" />
       <Stat label="Mos kelgan" value={summary.equal_lines} hint="tovar" />
-      {showCost && <Stat label="Natija (tannarxda)" value={moneyMapText(document.cost_totals)} hint="ortiqcha − kamomad" />}
+      {showCost && <Stat label="Natija (asl narxda)" value={moneyMapText(document.cost_totals)} hint="ortiqcha − kamomad" />}
       {draft && <Stat label="Sanalmagan" value={summary.uncounted_lines} hint="ro‘yxatni ochish" onClick={onUncounted} testId="stocktake-uncounted-count" />}
       {draft && summary.changed_lines > 0 && (
         <Stat label="Sanalgandan keyin o‘zgargan" value={summary.changed_lines} hint="ko‘rsatish" tone="changed" onClick={onChanged} testId="stocktake-changed" />
       )}
       {!showCost && <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--text-muted)' }}>Summalar bugungi sotuv narxida.</span>}
       {showCost && summary.lines_without_cost > 0 && (
-        <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--text-muted)' }}>{summary.lines_without_cost} ta tovarning tannarxi noma’lum, summaga kirmadi.</span>
+        <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--text-muted)' }}>{summary.lines_without_cost} ta tovarning asl narxi noma’lum, summaga kirmadi.</span>
       )}
     </div>
   );
@@ -418,7 +418,7 @@ export default function StocktakeEditor({ documentId }) {
                 {seeStock && <th>Kutilgan</th>}
                 <th>Sanalgan</th>
                 {seeStock && <th>Farq</th>}
-                {seeStock && <th>{showCost ? 'Farq (tannarx)' : 'Farq (sotuv narxi)'}</th>}
+                {seeStock && <th>{showCost ? 'Farq (asl narxda)' : 'Farq (sotuv narxi)'}</th>}
                 <th>Birlik</th>
                 <th>Sanadi</th>
                 {countable && <th aria-label="Amallar" />}

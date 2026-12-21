@@ -116,8 +116,8 @@ def test_stock_report_formats_identifiers_numbers_and_print_layout(client, inven
     assert summary["Qoldiq · kg"] == 1.125
     assert summary["Sotuv qiymati · UZS"] == 4000.75
     assert summary["Sotuv qiymati · USD"] == 13.95
-    assert summary["Tannarx qiymati · UZS"] == 2101.5
-    assert summary["Tannarx qiymati · USD"] == 9.9
+    assert summary["Asl narx qiymati · UZS"] == 2101.5
+    assert summary["Asl narx qiymati · USD"] == 9.9
     assert book["Hisobot"]["B2"].data_type == "s"
     assert book["Hisobot"]["B2"].value == tenant.name
 
@@ -360,7 +360,7 @@ def test_empty_report_and_import_template_remain_usable(client):
     assert list(next(template.active.values)) == TEMPLATE_HEADERS
     assert template.active.max_row == 1
     assert "Qo‘llanma" in template.sheetnames
-    template.active.append(["Example", "Test", "Standart", "kg", "0012345678905", 0, 0, 100, "UZS", 0, 0])
+    template.active.append(["Example", "Test", "Standart", "kg", "0012345678905", 0, "", 0, 100, "UZS", 0])
     output = io.BytesIO()
     template.save(output)
     preview = client.post(

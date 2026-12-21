@@ -4,12 +4,20 @@
 import { formatMoney, formatNumber } from './displayFormat.js';
 import { rangeFileName } from './dateRange.js';
 
+// The owner's sale prices (v2.2.0); the fourth, the "asl narx", is what the shop paid. Ulgurji 2
+// is the cheapest and is shown only with "catalog.view_wholesale2" (`secret`).
 export const PRICE_COLUMNS = [
-  { field: 'price_recommended', label: 'Tavsiya narxi', short: 'Tavsiya', history: 'recommended' },
-  { field: 'price_min', label: 'Minimal narx', short: 'Minimal', history: 'min' },
-  { field: 'price_partner', label: 'Hamkor narxi', short: 'Hamkor', history: 'partner' },
+  { field: 'price_recommended', label: 'Sotuv narxi', short: 'Sotuv narxi', history: 'recommended' },
+  { field: 'price_partner', label: 'Ulgurji 1', short: 'Ulgurji 1', history: 'partner' },
+  { field: 'price_min', label: 'Ulgurji 2', short: 'Ulgurji 2', history: 'min', secret: true },
 ];
 export const PRICE_FIELDS = PRICE_COLUMNS.map(column => column.field);
+export const WHOLESALE2_PERMISSION = 'catalog.view_wholesale2';
+
+/** The price columns this person may see. */
+export function priceColumns(showWholesale2) {
+  return PRICE_COLUMNS.filter(column => showWholesale2 || !column.secret);
+}
 export const MAX_REVALUE_LINES = 500;
 
 export const PRICE_TABS = [
@@ -32,7 +40,7 @@ export const SOURCES = [
 
 export const BULK_METHODS = [
   { value: 'percent', label: 'Foizga o‘zgartirish', hint: 'Masalan 10 — 10% qimmatroq, −5 — 5% arzonroq' },
-  { value: 'markup', label: 'Kirim narxiga ustama', hint: 'Oxirgi kirim narxi + shuncha foiz' },
+  { value: 'markup', label: 'Asl narxga ustama', hint: 'Oxirgi asl (kirim) narxi + shuncha foiz' },
   { value: 'amount', label: 'Summaga o‘zgartirish', hint: 'Masalan 500 yoki −1000' },
   { value: 'exact', label: 'Bitta narx qo‘yish', hint: 'Tanlanganlarning hammasiga shu narx' },
 ];
@@ -193,7 +201,8 @@ export function effectivePrices(edits, row) {
   return Object.fromEntries(PRICE_FIELDS.map(field => [field, edited(edits, row, field)]));
 }
 
-/** Problems found before sending: a price that is not a number, a minimum above the price, too many rows. */
+/** Problems found before sending: a price that is not a number, too many rows. How the prices
+ * relate (Ulgurji 2 below Ulgurji 1 below the Sotuv narxi) is the shop's own choice. */
 export function editProblems(edits) {
   const problems = [];
   const entries = Object.values(edits);
@@ -203,16 +212,8 @@ export function editProblems(edits) {
   for (const edit of entries) {
     const name = edit.row.variant_name && edit.row.variant_name !== 'Standart'
       ? `${edit.row.product_name} (${edit.row.variant_name})` : edit.row.product_name;
-    const prices = { ...Object.fromEntries(PRICE_FIELDS.map(field => [field, edit.row[field]])), ...edit.values };
     const bad = Object.entries(edit.values).find(([, value]) => !Number.isFinite(Number(value)) || Number(value) < 0);
-    if (bad) {
-      problems.push({ id: edit.row.id, message: `${name}: narx noto‘g‘ri yozilgan.` });
-      continue;
-    }
-    const touched = edit.values.price_min !== undefined || edit.values.price_recommended !== undefined;
-    if (touched && cents(prices.price_min) > cents(prices.price_recommended)) {
-      problems.push({ id: edit.row.id, message: `${name}: minimal narx tavsiya narxidan yuqori bo‘lmasin.` });
-    }
+    if (bad) problems.push({ id: edit.row.id, message: `${name}: narx noto‘g‘ri yozilgan.` });
   }
   return problems;
 }

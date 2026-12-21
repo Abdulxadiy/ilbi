@@ -276,7 +276,7 @@ class StockAnalysisExportView(StockAnalysisBaseView):
                 "details": details,
                 "groups": groups,
                 "footer": list(range(len(groups))),
-                "notes": NOTES[self.kind] + ([] if self.money else [("Pul ustunlari", "Tannarxni ko‘rish ruxsati bo‘lmagani uchun narx va summalar kiritilmadi.")]),
+                "notes": NOTES[self.kind] + ([] if self.money else [("Pul ustunlari", "Asl narxni ko‘rish ruxsati bo‘lmagani uchun narx va summalar kiritilmadi.")]),
             },
         )
 
@@ -421,7 +421,7 @@ class BalanceExportView(BalanceMixin, StockAnalysisExportView):
             ("Do‘konlararo", "transfers", QUANTITY_FORMAT, False),
             ("To‘plam", "bundles", QUANTITY_FORMAT, False),
             ("Davr oxirida", "closing", QUANTITY_FORMAT, False),
-            ("Tannarx", "unit_cost", MONEY_FORMAT, True),
+            ("Asl narx", "unit_cost", MONEY_FORMAT, True),
             ("Boshida, tannarxda", "opening_value", MONEY_FORMAT, True),
             ("Oxirida, tannarxda", "closing_value", MONEY_FORMAT, True),
             ("Oxirida, sotuv narxida", "sale_value", MONEY_FORMAT, True),
@@ -580,7 +580,7 @@ class FrozenExportView(FrozenMixin, StockAnalysisExportView):
             ("Ortiqcha", "excess", QUANTITY_FORMAT, False),
             ("Ortiqcha yetadi, kun", "excess_days", "0.0", False),
             ("Ortiqcha ulushi", "share", PERCENT_FORMAT, False),
-            ("Bitta tovar tannarxi", "unit_cost", MONEY_FORMAT, True),
+            ("Bitta tovar asl narxi", "unit_cost", MONEY_FORMAT, True),
             ("Qoldiq qiymati", "value", MONEY_FORMAT, True),
             ("Muzlagan mablag‘", "frozen", MONEY_FORMAT, True),
         ]
@@ -642,7 +642,7 @@ class UnsoldExportView(UnsoldMixin, StockAnalysisExportView):
             ("Oxirgi kirim miqdori", "last_intake_quantity", QUANTITY_FORMAT, False),
             ("Oxirgi inventarizatsiya", lambda row: _day(row["last_count"]) or "Sanalmagan", None, False),
             ("Inventarizatsiyadan beri, kun", "days_since_count", INTEGER_FORMAT, False),
-            ("Bitta tovar tannarxi", "unit_cost", MONEY_FORMAT, True),
+            ("Bitta tovar asl narxi", "unit_cost", MONEY_FORMAT, True),
             ("Qiymati", "value", MONEY_FORMAT, True),
         ]
 

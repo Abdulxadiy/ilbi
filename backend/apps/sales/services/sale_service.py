@@ -119,7 +119,7 @@ class SaleService:
         till, so the cloud records its claim as it was."""
         if excluded:
             if claim:
-                raise SaleServiceError("Hamkor va B2B savdoda aksiya qo‘llanmaydi: savatni yangilang.")
+                raise SaleServiceError("Ulgurji va B2B savdoda aksiya qo‘llanmaydi: savatni yangilang.")
             return {}
         lines_by_currency = {
             currency: [
@@ -211,6 +211,7 @@ class SaleService:
         promotions: list = None,
         sale_currency: str = Sale.CURRENCY_UZS,
         usd_rate=None,
+        wholesale2: bool = False,
     ) -> list[Sale]:
         """
         Creates a POS sale. Goods of a dollar category are always sold in dollars: a cart
@@ -244,14 +245,26 @@ class SaleService:
         customer's debt and the cash drawer count dollars. The rate is kept in
         ``receipt_snapshot["usd_sale"]``. It needs ``sales.sell_in_usd``; bonus points,
         promotions and sales to another shop stay in so'm.
+
+        ``is_partner_sale`` is the till's wholesale box: lines default to Ulgurji 1
+        (``price_partner``). ``wholesale2`` is the second, hidden box: a wholesale sale whose
+        lines default to Ulgurji 2 (``price_min``), or to Ulgurji 1 where Ulgurji 2 is not set.
+        It needs ``catalog.view_wholesale2`` and enters the fingerprint only when set.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
         # replay lookup so simultaneous requests cannot both miss the same key.
         tenant = Tenant.objects.select_for_update(of=("self",)).select_related("seller_profile").get(pk=tenant.pk)
+        if wholesale2:
+            from apps.catalog import wholesale as wholesale_prices
+
+            if not wholesale_prices.user_may(user, tenant):
+                raise SaleServiceError("Bu narxlar bilan sotish uchun ruxsatingiz yo‘q.")
+            is_partner_sale = True
         canonical = {
             "payment_type": payment_type, "counterparty": getattr(counterparty, "pk", None),
             "partner": is_partner_sale,
+            **({"wholesale2": True} if wholesale2 else {}),
             "items": sorted([
                 {"variant": int(item['product_variant_id']),
                  "quantity": str(Decimal(str(item['quantity'])).normalize()),
@@ -333,7 +346,7 @@ class SaleService:
         if parts is not None and is_b2b_sale:
             raise SaleServiceError("B2B savdo bitta to‘lov turida rasmiylashtiriladi.")
         if bonus_part and is_partner_sale:
-            raise SaleServiceError("Hamkor savdosida bonus ball ishlatilmaydi: u chakana mijozlar uchun.")
+            raise SaleServiceError("Ulgurji savdoda bonus ball ishlatilmaydi: u chakana mijozlar uchun.")
         if bonus_part and not counterparty:
             raise SaleServiceError("Bonus bilan to‘lash uchun mijozni tanlang: ballar mijoz kartasida turadi.")
         rate = cls._usd_sale_rate(tenant, user, usd_rate) if usd_sale else None
@@ -392,16 +405,18 @@ class SaleService:
             stock_rec = Stock.objects.select_for_update().filter(tenant=tenant, product_variant=variant).first()
 
             if is_partner_sale:
-                effective_partner = priced(variant.price_partner)
+                # Ulgurji 2 where the hidden box is on and the goods have one, else Ulgurji 1.
+                effective_partner = priced(
+                    variant.price_min if wholesale2 and variant.price_min > 0 else variant.price_partner
+                )
                 if effective_partner is None or effective_partner <= 0:
                     raise SaleServiceError(
-                        f"{variant.product.name} ({variant.name}) uchun 1-narx belgilanmagan. To'ldirish majburiy."
+                        f"{variant.product.name} ({variant.name}) uchun ulgurji narx belgilanmagan. To'ldirish majburiy."
                     )
                 unit_price = Decimal(str(item.get('unit_price', effective_partner)))
             else:
                 effective_rec = priced(variant.price_recommended)
-                effective_min = priced(variant.price_min)
-                unit_price = Decimal(str(item.get('unit_price', effective_rec or effective_min)))
+                unit_price = Decimal(str(item.get('unit_price', effective_rec)))
 
             if unit_price <= 0:
                 raise SaleServiceError(f"{variant.name} narxi 0 dan katta bo'lishi shart.")

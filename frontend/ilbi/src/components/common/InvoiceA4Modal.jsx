@@ -487,8 +487,8 @@ export default function InvoiceA4Modal({
       return `Aralash: ${paymentParts(sale).map((part) => `${part.label.toLowerCase()} ${formatNumber(part.amount)} ${String(sale.currency || 'UZS').toUpperCase()}`).join(', ')}`;
     }
     if (p === 'debt') return 'Nasiya (Qarz hisobiga — to‘lov muddati shartnoma bo‘yicha)';
-    if (isPartner && p === 'cash') return 'To‘langan: Naqd pul (Ulgurji 1-Narx / Hamkor savdosi)';
-    if (isPartner && p === 'card') return 'To‘langan: Bank plastik kartasi (Ulgurji 1-Narx)';
+    if (isPartner && p === 'cash') return 'To‘langan: Naqd pul (ulgurji savdo)';
+    if (isPartner && p === 'card') return 'To‘langan: Bank plastik kartasi (ulgurji savdo)';
     if (p === 'card') return 'To‘langan: Bank plastik kartasi';
     return 'To‘langan: Naqd pul';
   })();

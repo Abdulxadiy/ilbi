@@ -45,7 +45,7 @@ function convertDiscount(discount, convert) {
 
 /**
  * The cart moved into or out of the USD sale. `defaultPrice(variant)` is the till's price for a
- * variant in the current price mode (retail, 1-narx, transfer). A line still at its default price
+ * variant in the current price mode (retail, Ulgurji 1 or 2, transfer). A line still at its default price
  * takes the other side's default; a price typed by hand converts at `rate`. Amount discounts
  * convert too; percent discounts stay.
  */

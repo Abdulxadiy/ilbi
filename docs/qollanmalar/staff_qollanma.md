@@ -19,10 +19,10 @@ Tugma yoki ma’lumot ko‘rinmasa, do‘kon egasidan vakolatingizni tekshirishn
 | Ombor kirimi/tuzatish | Har bir amal uchun tegishli ombor ruxsati |
 | Filialga tovar jo‘natish va kelganini qabul qilish | Filiallar o‘rtasida tovarlarni jo‘natish va qabul qilish ruxsati |
 | Tannarx va tannarxli eksport | Tannarxni ko‘rish ruxsati |
-| Ombor tahlili (buyurtma tavsiyasi, ABC va boshqalar) | Qoldiqlarni ko‘rish; summalar uchun tannarx, ta’minotchi nomlari uchun ta’minotchilarni ko‘rish ruxsati |
+| Ombor tahlili (buyurtma tavsiyasi, ABC va boshqalar) | Qoldiqlarni ko‘rish; summalar uchun asl narx, ta’minotchi nomlari uchun ta’minotchilarni ko‘rish ruxsati |
 | Tovar me’yori va buyurtma qoidasini o‘zgartirish | Minimal qoldiq va buyurtma sozlamalari ruxsati |
 | Buyurtma tavsiyasidan kirim qoralamasi | Kirim qo‘shish ruxsati; ta’minotchi bilan qoralama uchun ta’minotchilarni ko‘rish ruxsati |
-| Narxlarni qayta baholash, kirimda yangi narx yozish | Mahsulotni tahrirlash ruxsati; tannarx va ustama uchun mahsulot tannarxini ko‘rish ruxsati |
+| Narxlarni qayta baholash, kirimda yangi narx yozish | Mahsulotni tahrirlash ruxsati; asl narx va ustama uchun asl narxni ko‘rish ruxsati |
 | Narx tarixini ko‘rish | Mahsulotlarni ko‘rish ruxsati (Excel fayli do‘kon egasiga) |
 | To‘plam tarkibini ko‘rish / o‘zgartirish | Mahsulotlarni ko‘rish / Mahsulotni tahrirlash ruxsati |
 | To‘plamni yig‘ish yoki ajratish | Zaxirani tuzatish ruxsati |
@@ -50,7 +50,7 @@ Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga t
 
 1. Savdodan oldin to‘g‘ri do‘kon, smena va mahsulotni tekshiring.
 2. Skaner yoki nom orqali tovarni toping; variant, miqdor va narxni tekshiring.
-3. Hamkor narxini faqat tegishli savdo uchun qo‘llang.
+3. Ulgurji narxni faqat ulgurji savdo uchun qo‘llang.
 4. To‘lov turini haqiqiy olingan pulga mos belgilang. Nasiya uchun to‘g‘ri mijozni tanlang. Bitta chekni naqd, karta va nasiyaga bo‘lish mumkin: har qism alohida yoziladi, qolgan summa ko‘rinib turadi.
 5. Xatolik bo‘lsa, xabarni o‘qing; sahifani yangilab yana sotuv kiritishdan oldin tarixni tekshiring.
 6. Aksiyani kassa o‘zi qo‘llaydi. «Yana 1 dona qo‘shilsa, sovg‘a bo‘ladi» degan maslahat chiqsa, mijozga aytib, tugma bilan qo‘shing. Aksiya o‘zgargani uchun savdo yuborilmasa, kassa ko‘rsatgan yangi summani o‘qib, qaytadan tasdiqlaysiz — bu xato emas.

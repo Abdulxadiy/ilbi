@@ -842,7 +842,7 @@ function TenantDashboard() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
                   <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Ombor Qoldig‘i (Tannarx)
+                    Ombor Qoldig‘i (asl narxda)
                   </span>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {overview.inventory_total_qty ? `${formatNumber(overview.inventory_total_qty, 3)} dona tovar` : 'Mavjud tovarlar'}
@@ -873,7 +873,7 @@ function TenantDashboard() {
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 }}>
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Tovarlar tannarx qiymati
+                Tovarlar asl narx qiymati
               </span>
               <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-emerald)', background: 'rgba(var(--success-rgb), 0.12)', padding: '2px 8px', borderRadius: 6 }}>
                 Aktiv

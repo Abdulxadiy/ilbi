@@ -36,7 +36,7 @@ export default function StockBatchesPanel() {
     'Kirim sanasi',
     'Yaroqlilik sanasi',
     'Qoldiq',
-    ...(showCost ? ['Tannarx'] : []),
+    ...(showCost ? ['Asl narx'] : []),
     'Holat',
   ];
 

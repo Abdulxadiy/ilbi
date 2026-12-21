@@ -247,8 +247,8 @@ try {
   await wait(`document.querySelectorAll(${js(LINES)}).length === 5`);
   assert.match(await text('[data-testid="stocktake-shortage"]'), /^Kamomad4.*220 500 UZS$/);
   assert.match(await text('[data-testid="stocktake-surplus"]'), /^Ortiqcha1.*12 000 UZS$/);
-  assert.match(await text('[data-testid="stocktake-summary"]'), /Natija \(tannarxda\)-208 500 UZSortiqcha − kamomad/);
-  assert.match(await text('[data-testid="stocktake-summary"]'), /1 ta tovarning tannarxi noma’lum, summaga kirmadi\./);
+  assert.match(await text('[data-testid="stocktake-summary"]'), /Natija \(asl narxda\)-208 500 UZSortiqcha − kamomad/);
+  assert.match(await text('[data-testid="stocktake-summary"]'), /1 ta tovarning asl narxi noma’lum, summaga kirmadi\./);
   assert.match((await lines()).find(line => line.includes('Shakar')), /Shakar.*Sanalmagan, 0 deb yozildi3-3—kg/, 'Zero written, no purchase price, no cost value');
   assert.equal(await browser.evaluate(`${countInput('Shakar')}.value`), '0');
   await screenshot('12-inventarizatsiya-sanash.png', 1320);

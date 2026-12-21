@@ -54,7 +54,7 @@ def _allowed(request, view, code):
 def _require_money(request, view):
     # A balance is a sum of purchase prices, so it is as private as the prices.
     if not _allowed(request, view, COST_PERMISSION):
-        raise PermissionDenied("Ta’minotchi bilan hisob-kitobni ko‘rish uchun tannarxni ko‘rish ruxsati kerak.")
+        raise PermissionDenied("Ta’minotchi bilan hisob-kitobni ko‘rish uchun asl narxni ko‘rish ruxsati kerak.")
 
 
 def _cards(view, suppliers, known=None):

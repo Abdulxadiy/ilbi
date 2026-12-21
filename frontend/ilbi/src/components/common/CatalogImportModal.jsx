@@ -6,8 +6,8 @@ import { formatNumber } from '../../utils/displayFormat';
 
 const fieldNames = {
   name: 'Mahsulot', category: 'Kategoriya', variant_name: 'Variant', barcode: 'Shtrix-kod',
-  price_recommended: 'Sotuv narxi', price_min: 'Minimal narx', price_partner: 'Hamkor narxi',
-  quantity: 'Miqdor', cost_price: 'Tannarx', currency: 'Valyuta', unit: 'Birlik',
+  price_recommended: 'Sotuv narxi', price_min: 'Ulgurji 2', price_partner: 'Ulgurji 1',
+  quantity: 'Miqdor', cost_price: 'Asl narx', currency: 'Valyuta', unit: 'Birlik',
   expires_on: 'Yaroqlilik sanasi', batch_code: 'Partiya',
 };
 const columns = [

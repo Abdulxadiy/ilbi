@@ -279,7 +279,7 @@ class TestSaleServiceCreation:
         uzs_variant.price_partner = Decimal("0.00")
         uzs_variant.save(update_fields=["price_partner"])
 
-        with pytest.raises(SaleServiceError, match="1-narx belgilanmagan"):
+        with pytest.raises(SaleServiceError, match="ulgurji narx belgilanmagan"):
             SaleService.create_sale(
                 tenant=tenant,
                 user=staff,

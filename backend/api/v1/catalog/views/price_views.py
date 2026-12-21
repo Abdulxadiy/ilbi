@@ -2,7 +2,10 @@
 
 The table and saving need "Mahsulotni tahrirlash" (``catalog.change_product``); the history needs
 "Mahsulotlarni ko‘rish" and its Excel file is for the owner, like the other data lists. What the
-shop paid (last cost and the markup over it) is shown only with ``catalog.view_cost_price``.
+shop paid (the "asl narx": last cost and the markup over it) is shown only with
+``catalog.view_cost_price``, and Ulgurji 2 (``price_min``) only with ``catalog.view_wholesale2``:
+without it the table and history leave it out, and a history row that changed only Ulgurji 2 is
+not listed.
 History rows live on the server only, so the desktop forwards these routes live
 (``apps.desktop_sync.middleware.LIVE_ONLY_PREFIXES``).
 """
@@ -22,6 +25,7 @@ from api.permissions import HasEmployeePermission, IsOwnerOrDeputy
 from api.query_params import day_range, positive_id
 from apps.accounts.services.deputy_service import acting_name
 from apps.accounts.services.permission_service import PermissionService
+from apps.catalog import wholesale
 from apps.catalog.models import PriceChange, ProductVariant
 from apps.catalog.services import PriceConflict, PriceService, PriceServiceError
 from apps.catalog.services.price_service import MAX_REVALUE_LINES
@@ -59,6 +63,9 @@ class _PriceView(CatalogAPIView):
             self.request.user, COST_PERMISSION, tenant=self.tenant, employee=self.employee
         )
 
+    def wholesale2_allowed(self):
+        return wholesale.can_see(self.request)
+
 
 def scoped_variants(tenant, params):
     variants = ProductVariant.objects.filter(tenant=tenant, is_active=True, product__is_active=True)
@@ -94,8 +101,9 @@ LIST_PARAMETERS = [
 
 
 class PriceTableView(_PriceView):
-    """GET /api/v1/catalog/prices/ -- the revaluation table: active products with their three
-    prices, stock, and (with the cost permission) the last purchase price and the markup."""
+    """GET /api/v1/catalog/prices/ -- the revaluation table: active products with their sale prices
+    (Sotuv narxi, Ulgurji 1 and, with its permission, Ulgurji 2), stock, and (with the cost
+    permission) the last purchase price and the markup."""
 
     permission_classes = [HasEmployeePermission]
     required_permission = "catalog.change_product"
@@ -112,6 +120,7 @@ class PriceTableView(_PriceView):
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(variants, request)
         with_cost = self.cost_allowed()
+        with_wholesale2 = self.wholesale2_allowed()
         rows = []
         for variant in page:
             stock = getattr(variant, "stock", None)
@@ -131,6 +140,8 @@ class PriceTableView(_PriceView):
                 "stock_quantity": str(stock.quantity) if stock else "0.000",
                 "last_changed_at": variant.last_changed_at,
             }
+            if not with_wholesale2:
+                del row["price_min"]
             if with_cost:
                 cost = stock.last_cost_price if stock else None
                 row["last_cost"] = text(cost)
@@ -185,13 +196,25 @@ class PriceRevalueView(_PriceView):
         serializer = RevalueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if not self.wholesale2_allowed():
+            # Ulgurji 2 is changed only by those who may see it.
+            for line in data["lines"]:
+                line.pop("price_min", None)
+                if line.get("seen"):
+                    line["seen"].pop("price_min", None)
         try:
             result = PriceService.revalue(
                 tenant=self.tenant, actor=request.user, lines=data["lines"], note=data["note"], request=request
             )
         except PriceConflict as exc:
+            current = exc.current
+            if not self.wholesale2_allowed():
+                current = {
+                    key: {field: value for field, value in prices.items() if field != wholesale.FIELD}
+                    for key, prices in current.items()
+                }
             return Response(
-                {"detail": str(exc), "conflicts": exc.variant_ids, "current": exc.current},
+                {"detail": str(exc), "conflicts": exc.variant_ids, "current": current},
                 status=status.HTTP_409_CONFLICT,
             )
         except PriceServiceError as exc:
@@ -210,10 +233,17 @@ HISTORY_PARAMETERS = [
 ]
 
 
-def history_rows(tenant, params):
+def history_rows(tenant, params, with_wholesale2=True):
     changes = PriceChange.objects.filter(tenant=tenant).select_related(
         "product_variant__product__category", "changed_by"
     )
+    if not with_wholesale2:
+        # A change of Ulgurji 2 alone is not news to someone who may not see that price.
+        from django.db.models import F
+
+        changes = changes.exclude(
+            Q(old_partner=F("new_partner")) & Q(old_recommended=F("new_recommended"))
+        )
     variant = positive_id(params.get("variant"), "variant")
     if variant:
         changes = changes.filter(product_variant_id=variant)
@@ -252,7 +282,7 @@ def history_rows(tenant, params):
     return changes.order_by("-created_at", "-pk")
 
 
-def history_payload(change, with_cost):
+def history_payload(change, with_cost, with_wholesale2=True):
     variant = change.product_variant
     row = {
         "id": change.pk,
@@ -276,6 +306,8 @@ def history_payload(change, with_cost):
         "old_recommended": text(change.old_recommended),
         "new_recommended": text(change.new_recommended),
     }
+    if not with_wholesale2:
+        del row["old_min"], row["new_min"]
     if with_cost:
         row["cost_price"] = text(change.cost_price)
         row["markup"] = text(markup(change.new_recommended, change.cost_price))
@@ -290,11 +322,14 @@ class PriceHistoryView(_PriceView):
 
     @extend_schema(parameters=[*HISTORY_PARAMETERS, *LIST_PARAMETERS[4:]], responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
-        changes = history_rows(self.tenant, request.query_params)
+        with_wholesale2 = self.wholesale2_allowed()
+        changes = history_rows(self.tenant, request.query_params, with_wholesale2)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(changes, request)
         with_cost = self.cost_allowed()
-        return paginator.get_paginated_response([history_payload(change, with_cost) for change in page])
+        return paginator.get_paginated_response(
+            [history_payload(change, with_cost, with_wholesale2) for change in page]
+        )
 
 
 class PriceHistoryExportView(_PriceView):
@@ -314,11 +349,11 @@ class PriceHistoryExportView(_PriceView):
         with_cost = self.cost_allowed()
         headers = [
             "Vaqt (Toshkent)", "Tovar", "Variant", "SKU", "Birlik", "Valyuta", "Manba", "Hujjat",
-            "Hamkor narxi (eski)", "Hamkor narxi (yangi)", "Minimal narx (eski)", "Minimal narx (yangi)",
-            "Tavsiya narxi (eski)", "Tavsiya narxi (yangi)",
+            "Sotuv narxi (eski)", "Sotuv narxi (yangi)", "Ulgurji 1 (eski)", "Ulgurji 1 (yangi)",
+            "Ulgurji 2 (eski)", "Ulgurji 2 (yangi)",
         ]
         if with_cost:
-            headers += ["Kirim narxi", "Ustama"]
+            headers += ["Asl narx", "Ustama"]
         headers += ["Xodim", "Izoh"]
 
         def row(change):
@@ -332,12 +367,12 @@ class PriceHistoryExportView(_PriceView):
                 variant.currency,
                 SOURCE_LABELS.get(change.source, change.source),
                 change.reference,
+                change.old_recommended,
+                change.new_recommended,
                 change.old_partner,
                 change.new_partner,
                 change.old_min,
                 change.new_min,
-                change.old_recommended,
-                change.new_recommended,
             ]
             if with_cost:
                 rate = markup(change.new_recommended, change.cost_price)
@@ -359,7 +394,7 @@ class PriceHistoryExportView(_PriceView):
             first = f"{date_from:%d.%m.%Y}" if date_from else "boshidan"
             last = f"{date_to:%d.%m.%Y}" if date_to else "bugungacha"
             details.append(("Davr", f"{first} – {last}"))
-        money = [header for header in headers if "narx" in header.lower()]
+        money = [header for header in headers if "narx" in header.lower() or header.startswith("Ulgurji")]
         return excel_response(
             headers,
             (row(change) for change in changes.iterator(chunk_size=2000)),

@@ -29,7 +29,7 @@ const CATEGORY_META = {
     name: 'Katalog va Mahsulotlar',
     icon: Package,
     color: 'var(--primary)',
-    description: 'Mahsulotlar, kategoriyalar, narxlar va tannarxni ko‘rish',
+    description: 'Mahsulotlar, kategoriyalar, narxlar va asl narxni ko‘rish',
   },
   inventory: {
     name: 'Ombor va Zaxira',
@@ -74,10 +74,12 @@ const PERMISSION_DESCRIPTIONS = {
   add_product: 'Yangi tovar va uning parametrlarini qo‘shish',
   change_product: 'Tovarlar narxi va ma’lumotlarini tahrirlash',
   archive_product: 'Tovarni arxivlash va ro‘yxatdan chiqarish',
-  view_cost_price: 'Tovarning tannarxi va do‘kon foydasini ko‘rish (Maxfiy)',
+  view_cost_price: 'Tovarning asl narxi va do‘kon foydasini ko‘rish (Maxfiy)',
+  view_wholesale2: 'Ulgurji 2 narxni ko‘rish, yozish va kassada Ulgurji 2 bilan sotish. Ruxsatsiz xodimga bu narx umuman ko‘rinmaydi (Maxfiy)',
+  convert_currency: 'Kategoriyani boshqa valyutaga (so‘m ↔ dollar) o‘tkazish',
   view_supplier: 'Tovarlarni qaysi ta’minotchi keltirganini ko‘rish (Maxfiy)',
   manage_suppliers: 'Ta’minotchi kartalarini qo‘shish, tahrirlash va arxivlash',
-  pay_supplier: 'Ta’minotchiga to‘lov qilish va qaytgan pulni yozish (tannarx ruxsati ham kerak; naqdi kassa smenasidan)',
+  pay_supplier: 'Ta’minotchiga to‘lov qilish va qaytgan pulni yozish (asl narx ruxsati ham kerak; naqdi kassa smenasidan)',
   view_stock: 'Ombordagi tovarlar qoldig‘i va zaxirani ko‘rish',
   add_stock_intake: 'Omborga tovarlarni tezkor qabul qilish (Kirim)',
   adjust_stock: 'Ombor qoldiqlarini qo‘lda inventarizatsiya/tuzatish',
@@ -915,7 +917,7 @@ export default function EmployeePermissionsSelector({
                       const isChecked = selectedSet.has(perm.id);
                       const desc = PERMISSION_DESCRIPTIONS[perm.codename];
                       const isSensitive =
-                        perm.codename === 'view_cost_price' || perm.codename === 'void_sale';
+                        ['view_cost_price', 'view_wholesale2', 'void_sale'].includes(perm.codename);
 
                       return (
                         <div
@@ -965,7 +967,7 @@ export default function EmployeePermissionsSelector({
                                     border: '1px solid rgba(var(--danger-rgb), 0.3)',
                                   }}
                                 >
-                                  {perm.codename === 'view_cost_price' ? 'Maxfiy' : 'Muhim'}
+                                  {perm.codename === 'void_sale' ? 'Muhim' : 'Maxfiy'}
                                 </span>
                               )}
                             </div>

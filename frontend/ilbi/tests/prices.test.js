@@ -113,9 +113,8 @@ test('a rule prices the ticked rows and names those it cannot', () => {
   assert.deepEqual(effectivePrices(again.edits, apples), { price_recommended: '14000', price_min: '10000.00', price_partner: '9000.00' });
 });
 
-test('problems: a minimum above the price, a broken number, more than 500 rows', () => {
-  const high = editPrice({}, apples, 'price_min', '15000');
-  assert.match(editProblems(high)[0].message, /Olma: minimal narx tavsiya narxidan yuqori/);
+test('problems: a broken number, more than 500 rows; Ulgurji 2 has no ceiling', () => {
+  assert.deepEqual(editProblems(editPrice({}, apples, 'price_min', '15000')), []);
   assert.deepEqual(editProblems(editPrice({}, apples, 'price_partner', '15000')), []);
   const many = {};
   for (let id = 1; id <= 501; id += 1) many[id] = { row: { ...apples, id }, values: { price_recommended: '1' }, seen: {} };

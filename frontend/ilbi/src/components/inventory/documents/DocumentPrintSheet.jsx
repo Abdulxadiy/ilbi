@@ -51,7 +51,7 @@ export default function DocumentPrintSheet({ id, document, lines, shopName, show
             <th>SKU / shtrix-kod</th>
             <th>Birlik</th>
             <th>Miqdor</th>
-            {showCost && <th>{out ? 'Tannarx' : 'Kirim narxi'}</th>}
+            {showCost && <th>Asl narx</th>}
             {showCost && <th>Summa</th>}
             <th>{out ? 'Partiya' : 'Partiya / muddat'}</th>
             {kind === 'write_off' && <th>Sabab</th>}

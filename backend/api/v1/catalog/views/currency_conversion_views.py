@@ -1,4 +1,7 @@
-"""Moving a category's goods to the other currency at a rate (owner or deputy, live server only).
+"""Moving a category's goods to the other currency at a rate (live server only).
+
+Needs "Kategoriyani boshqa valyutaga o‘tkazish" (``catalog.convert_currency``; the owner and the
+deputy always may). The stock's worth at the asl narx is shown only with ``catalog.view_cost_price``.
 
 GET  /api/v1/catalog/currency-conversion/{category}/?currency=UZS&rate=12050 → what would change
 POST /api/v1/catalog/currency-conversion/{category}/ {currency, rate, expected_variants, reason}
@@ -10,7 +13,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from api.permissions import IsOwnerOrDeputy
+from api.permissions import HasEmployeePermission
+from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import Category
 from apps.catalog.services.currency_conversion import CurrencyConversionError, CurrencyConversionService
 
@@ -27,9 +31,20 @@ class CurrencyConversionSerializer(CurrencyConversionQuerySerializer):
     reason = serializers.CharField(required=False, allow_blank=True, max_length=255)
 
 
+COST_FIELDS = ("stock_value", "stock_value_after", "stock_value_before")
+
+
 class CategoryCurrencyConversionView(CatalogAPIView):
-    permission_classes = [IsOwnerOrDeputy]
+    permission_classes = [HasEmployeePermission]
+    required_permission = "catalog.convert_currency"
     http_method_names = ["get", "post", "options"]
+
+    def visible(self, data):
+        if PermissionService.has_permission(
+            self.request.user, "catalog.view_cost_price", tenant=self.tenant, employee=self.employee
+        ):
+            return data
+        return {key: value for key, value in data.items() if key not in COST_FIELDS}
 
     @extend_schema(parameters=[CurrencyConversionQuerySerializer], responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
@@ -40,7 +55,7 @@ class CategoryCurrencyConversionView(CatalogAPIView):
             preview = CurrencyConversionService.preview(category=category, **query.validated_data)
         except CurrencyConversionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(preview)
+        return Response(self.visible(preview))
 
     @extend_schema(request=CurrencyConversionSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
@@ -53,4 +68,4 @@ class CategoryCurrencyConversionView(CatalogAPIView):
             )
         except CurrencyConversionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(result)
+        return Response(self.visible(result))

@@ -399,12 +399,12 @@ def test_the_excel_act_shows_differences_and_hides_cost_without_permission(tenan
     header, rows = table(sheet)
     values = dict(zip(header, rows[0], strict=True))
     assert (values["Kutilgan"], values["Sanalgan"], values["Farq"]) == (10, 7, -3)
-    assert values["Farq (tannarx)"] == -27000 and values["Farq (sotuv narxi)"] == -36000
-    assert footer(sheet)["Farq summasi · UZS"][header.index("Farq (tannarx)")] == -27000
+    assert values["Farq (asl narxda)"] == -27000 and values["Farq (sotuv narxi)"] == -36000
+    assert footer(sheet)["Farq summasi · UZS"][header.index("Farq (asl narxda)")] == -27000
 
     viewer = client_for(staff_with(tenant, "inventory.view_stock"))
     hidden = load_workbook(io.BytesIO(viewer.get(f"{URL}{doc_id}/export/").content)).worksheets[0]
-    assert "Tannarx" not in table(hidden)[0]
+    assert "Asl narx" not in table(hidden)[0]
     detail = viewer.get(f"{URL}{doc_id}/").data
     assert "stocktake_cost" not in detail and detail["stocktake"]["shortage_lines"] == 1
 

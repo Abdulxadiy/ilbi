@@ -25,6 +25,7 @@ import {
   labelLinesOf,
 } from './documentModel';
 import { usePermission } from './usePermission';
+import { WHOLESALE2_PERMISSION } from '../../../utils/prices';
 import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
 import '../../prices/Prices.css';
 
@@ -45,7 +46,7 @@ function newKey() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-const NEW_PRICE_LABELS = { price_recommended: 'sotuv narxi', price_min: 'minimal narx', price_partner: 'hamkor narxi' };
+const NEW_PRICE_LABELS = { price_recommended: 'sotuv narxi', price_min: 'ulgurji 2', price_partner: 'ulgurji 1' };
 
 /**
  * An intake line's new sale price (F-13): typed here, set on the product when the document is
@@ -68,7 +69,7 @@ function NewPriceCell({ line, field, editable, showCost, onChange }) {
       {editable && <div className="price-was">{typed !== '' ? 'hozir ' : ''}{priceText(current, line.currency)}</div>}
       {!editable && typed !== '' && <div className="price-was">yangi narx</div>}
       {markup !== null && (
-        <div className="price-markup" data-tone={markup < 0 ? 'danger' : 'ok'} title="Kirim narxiga nisbatan ustama">
+        <div className="price-markup" data-tone={markup < 0 ? 'danger' : 'ok'} title="Asl narxga nisbatan ustama">
           ustama {markupText(lineSalePrice(line), line.costPrice)}
         </div>
       )}
@@ -244,6 +245,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   const canPay = showCost && showSupplier && can('inventory.pay_supplier');
   // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
   const canPrice = can('catalog.change_product');
+  const canWholesale2 = can(WHOLESALE2_PERMISSION);
   const [allPrices, setAllPrices] = useState(false);
   const [labelLines, setLabelLines] = useState(null);
   const [markupRule, setMarkupRule] = useState({ percent: '', step: '0' });
@@ -331,7 +333,7 @@ export default function DocumentEditor({ documentId, newKind }) {
     });
     setLines(next);
     if (priced) toast.success(`${priced} ta qatorga sotuv narxi hisoblandi. Hujjat yakunlanganda tovar narxi o‘zgaradi.`);
-    if (priced < lines.length) toast.error(`${lines.length - priced} ta qatorda kirim narxi yo‘q: sotuv narxi hisoblanmadi.`);
+    if (priced < lines.length) toast.error(`${lines.length - priced} ta qatorda asl narx yo‘q: sotuv narxi hisoblanmadi.`);
   };
   const removeLine = key => setLines(current => current.filter(line => line.key !== key));
   const pickVariant = (variant, { scanned = false } = {}) => {
@@ -361,8 +363,6 @@ export default function DocumentEditor({ documentId, newKind }) {
 
   const report = problems => {
     setProblemKeys(new Set(problems.map(problem => problem.key).filter(Boolean)));
-    // A minimum above the new sale price is fixed in the minimum column: show it.
-    if (problems.some(problem => problem.field === 'priceMin')) setAllPrices(true);
     toast.error(problems[0].message);
   };
 
@@ -636,7 +636,7 @@ export default function DocumentEditor({ documentId, newKind }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }} data-testid="intake-price-tools">
                 {showCost && (
                   <>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>Sotuv narxi = kirim narxi +</span>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Sotuv narxi = asl narx +</span>
                     <input className="input-field" inputMode="decimal" style={{ width: 80, padding: '6px 8px' }} value={markupRule.percent}
                       aria-label="Ustama foizi" placeholder="25" onChange={event => setMarkupRule({ ...markupRule, percent: event.target.value })} />
                     <span style={{ fontSize: 13 }}>%</span>
@@ -650,7 +650,7 @@ export default function DocumentEditor({ documentId, newKind }) {
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginLeft: 'auto' }}>
                   <input type="checkbox" checked={morePrices} onChange={event => setAllPrices(event.target.checked)}
                     disabled={lines.some(line => line.newPrices?.price_min || line.newPrices?.price_partner)} />
-                  Minimal va hamkor narxini ham yozish
+                  {canWholesale2 ? 'Ulgurji 1 va Ulgurji 2 ni ham yozish' : 'Ulgurji 1 ni ham yozish'}
                 </label>
               </div>
             )}
@@ -664,10 +664,10 @@ export default function DocumentEditor({ documentId, newKind }) {
                 <th>Tovar</th>
                 {editable && <th>Omborda</th>}
                 <th>Miqdor</th>
-                {kind === 'intake' && showCost && <th>Kirim narxi</th>}
+                {kind === 'intake' && showCost && <th>Asl narx</th>}
+                {morePrices && canWholesale2 && <th>Ulgurji 2</th>}
+                {morePrices && <th>Ulgurji 1</th>}
                 {priceColumns && <th>Sotuv narxi</th>}
-                {morePrices && <th>Minimal narx</th>}
-                {morePrices && <th>Hamkor narxi</th>}
                 {kind === 'intake' && <th>Partiya kodi</th>}
                 {kind === 'intake' && <th>Yaroqlilik</th>}
                 {batchColumn && <th>Partiya</th>}
@@ -729,22 +729,22 @@ export default function DocumentEditor({ documentId, newKind }) {
                         {editable ? (
                           <input className="input-field" inputMode="decimal" style={{ width: 120, padding: '6px 8px' }}
                             value={line.costPrice} placeholder={line.costHidden ? 'saqlangan' : '0'}
-                            aria-label={`${line.productName}: kirim narxi`}
+                            aria-label={`${line.productName}: asl narx`}
                             onChange={event => updateLine(line.key, 'costPrice', decimalInput(event.target.value))} />
                         ) : (line.costPrice ? moneyText(Math.round(Number(line.costPrice) * 100), line.currency) : '—')}
                       </td>
                     )}
-                    {priceColumns && (
-                      <NewPriceCell line={line} field="price_recommended" editable={pricesEditable} showCost={showCost}
-                        onChange={value => updatePrice(line.key, 'price_recommended', value)} />
-                    )}
-                    {morePrices && (
+                    {morePrices && canWholesale2 && (
                       <NewPriceCell line={line} field="price_min" editable={pricesEditable} showCost={false}
                         onChange={value => updatePrice(line.key, 'price_min', value)} />
                     )}
                     {morePrices && (
                       <NewPriceCell line={line} field="price_partner" editable={pricesEditable} showCost={false}
                         onChange={value => updatePrice(line.key, 'price_partner', value)} />
+                    )}
+                    {priceColumns && (
+                      <NewPriceCell line={line} field="price_recommended" editable={pricesEditable} showCost={showCost}
+                        onChange={value => updatePrice(line.key, 'price_recommended', value)} />
                     )}
                     {kind === 'intake' && (
                       <td>
@@ -811,7 +811,7 @@ export default function DocumentEditor({ documentId, newKind }) {
         </div>
         <div style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 24, justifyContent: 'flex-end', borderTop: '1px solid var(--border-color, rgba(148,163,184,0.25))' }}>
           <span>Qatorlar: <strong>{lines.length}</strong></span>
-          {showCost && <span>{out ? 'Tannarx qiymati' : 'Kirim summasi'}: <strong data-testid="document-cost-total">{totalsText(totals.cost)}</strong>{!totals.costKnown && lines.length ? ' (to‘liq emas)' : ''}</span>}
+          {showCost && <span>{out ? 'Asl narx qiymati' : 'Kirim summasi'}: <strong data-testid="document-cost-total">{totalsText(totals.cost)}</strong>{!totals.costKnown && lines.length ? ' (to‘liq emas)' : ''}</span>}
           {kind === 'intake' && <span>Sotuv summasi: <strong>{totalsText(totals.sale)}</strong></span>}
           {kind === 'intake' && showCost && totals.profit && <span>Kutilgan daromad: <strong>{totalsText(totals.profit)}</strong></span>}
         </div>

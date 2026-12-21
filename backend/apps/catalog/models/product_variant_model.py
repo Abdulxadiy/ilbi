@@ -48,16 +48,18 @@ class ProductVariant(BaseModel):
 
     unit = models.CharField(max_length=10, choices=UNIT_CHOICES, default="dona")
 
-    # Three sale-facing prices -- see roadmap 9-bosqich for the exact
-    # semantics of each. None of these three is "the" price; which one
-    # applies to a given sale is a sales-app decision, not catalog's.
+    # The shop's sale prices (owner's price system, v2.2.0). The fourth price, the "asl narx"
+    # (what the shop paid), lives on stock batches and needs ``catalog.view_cost_price``.
+    #   price_recommended  "Sotuv narxi"  -- the till's ordinary price.
+    #   price_partner      "Ulgurji 1"    -- wholesale; the till's first wholesale box.
+    #   price_min          "Ulgurji 2"    -- the cheapest wholesale price, below Ulgurji 1. 0 = not
+    #                      set. Seen and used only with ``catalog.view_wholesale2``: everyone else
+    #                      gets "0.00" and their writes to it are ignored (apps.catalog.wholesale).
+    # The column keeps its old name (it was the advisory "minimal narx" until v2.2.0) so that
+    # installed phone apps, which parse it, keep working.
     price_partner = models.DecimalField(max_digits=12, decimal_places=2)
     price_min = models.DecimalField(max_digits=12, decimal_places=2)
     price_recommended = models.DecimalField(max_digits=12, decimal_places=2)
-
-    # Advisory only -- NOT enforced anywhere in the service layer.
-    # Selling below price_min is always allowed; the UI/serializer may
-    # warn about it, but this app never blocks it.
 
     is_active = models.BooleanField(default=True)
 

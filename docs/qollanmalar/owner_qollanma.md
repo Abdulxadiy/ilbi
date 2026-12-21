@@ -34,10 +34,12 @@ Mahsulot varianti uchun sotuv, minimal va hamkor narxlari yuritiladi. Tannarx om
 
 **Partiyalar:** kirimda partiya va yaroqlilik sanasi ixtiyoriy. Sarflashda muddati oldin tugaydigan partiyalar ustun; sanasizlari keyin keladi. Muddati o‘tgan partiya bo‘yicha ogohlantirishga e’tibor bering — u sotuvni avtomatik taqiqlamaydi. Chek bo‘yicha qaytarish asl partiyani tiklaydi.
 
+**To‘rt narx.** **Asl narx**: tovar do‘konga necha pulga tushgani (kirimda yoziladi). **Ulgurji 2**: eng arzon ulgurji narx; ixtiyoriy, faqat «Ulgurji 2 narxni ko‘rish» ruxsati bor xodimga ko‘rinadi. **Ulgurji 1**: ulgurji narx. **Sotuv narxi**: kassadagi oddiy narx. Asl narxni ko‘rish uchun ham alohida ruxsat kerak.
+
 **Narxlar** (menyuda Katalogdan keyin) ikki bo‘limdan iborat.
 
-- **Qayta baholash** — bir nechta tovarning sotuv, minimal va hamkor narxini bitta jadvalda o‘zgartirish, bir martada 500 qatorgacha. Tannarxni ko‘rish ruxsati bo‘lsa, oxirgi kirim narxi va ustama foizi ham ko‘rinadi; «Sotuv narxi = kirim narxi + N%» vositasi narxni o‘zi hisoblab, kerakli pulga yaxlitlaydi. Siz jadvalni ochganingizdan keyin narx boshqa joyda o‘zgargan bo‘lsa, saqlash to‘xtaydi va yangi narx ko‘rsatiladi: o‘zgarishni ko‘rmasdan ustiga yozib ketmaysiz.
-- **Narx tarixi** — har bir narx o‘zgarishi: qachon, kim, qayerdan (yaratilganda, tahrirlanganda, qayta baholashda, kirim hujjatida yoki importda), eski va yangi narx, shu paytdagi tannarx. Bitta tovar yoki bitta qayta baholash bo‘yicha filtr bor; Excel fayli do‘kon egasi uchun.
+- **Qayta baholash** — bir nechta tovarning Sotuv narxi, Ulgurji 1 va Ulgurji 2 narxini bitta jadvalda o‘zgartirish, bir martada 500 qatorgacha. Asl narxni ko‘rish ruxsati bo‘lsa, oxirgi asl narx va ustama foizi ham ko‘rinadi; «Sotuv narxi = asl narx + N%» vositasi narxni o‘zi hisoblab, kerakli pulga yaxlitlaydi. Siz jadvalni ochganingizdan keyin narx boshqa joyda o‘zgargan bo‘lsa, saqlash to‘xtaydi va yangi narx ko‘rsatiladi: o‘zgarishni ko‘rmasdan ustiga yozib ketmaysiz.
+- **Narx tarixi** — har bir narx o‘zgarishi: qachon, kim, qayerdan (yaratilganda, tahrirlanganda, qayta baholashda, kirim hujjatida yoki importda), eski va yangi narx, shu paytdagi asl narx. Bitta tovar yoki bitta qayta baholash bo‘yicha filtr bor; Excel fayli do‘kon egasi uchun.
 
 Kirim hujjati qatoriga **yangi sotuv narxi** yozib qo‘yish mumkin: hujjat yakunlanganda tovar narxi o‘zgaradi va bu narx tarixiga «kirim hujjati» deb yoziladi. Yangi narx yozish uchun «Mahsulotni tahrirlash» ruxsati kerak.
 
@@ -69,7 +71,7 @@ USD, EUR va RUB rasmiy kurslari yonida amal qilish sanasi va oxirgi muvaffaqiyat
 
 Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili va ochiq smena. **Profilni “Mening do‘konlarim” sahifasida yuborasiz, platforma administratori tasdiqlagach uni do‘konga biriktirasiz.** Profil biriktirilmagan, tasdiqlanmagan yoki muddati tugagan bo‘lsa, kassa sababini oldindan ko‘rsatadi. ILBI cheki savdo nusxasi, fiskal chek emas: fiskal chekni sotuvchi o‘z onlayn kassa apparati yoki virtual kassasidan beradi. Rasmli qo‘llanmadagi savdolar alohida demo muhitiga tegishli.
 
-Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Hamkor narxi rejimida tovarlarning tegishli narxlari to‘ldirilgan bo‘lishi lozim.
+Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ulgurji narx rejimida tovarlarning Ulgurji 1 narxi to‘ldirilgan bo‘lishi lozim.
 
 **Aralash to‘lov:** bitta chekni naqd, karta va nasiyaga bo‘lish mumkin. To‘lov oynasida har qism alohida yoziladi, qolgan summa ko‘rinib turadi; «Qolganini naqdga» tugmasi qolganini bitta qismga to‘ldiradi. Nasiya qismi uchun mijoz kerak va uning qarz chegarasi shu qismga qarab tekshiriladi. Chekni qaytarganda pul avval nasiyadan, keyin naqd va kartadan qaytariladi. Hamkor (B2B) cheklarida aralash to‘lov yo‘q.
 
@@ -87,7 +89,7 @@ Naqd, karta va nasiya to‘lovlari farqlanadi. Nasiya uchun kontragent kerak. Ha
 - **Haqiqiy qarz to‘lovini egasi yoki `sales.record_debt_payment` ruxsatli xodim** kiritadi. Naqd/karta turi va pulni olgan do‘konni to‘g‘ri tanlang.
 - **Qarz to‘lovini tuzatish** egaga tegishli vakolat; sabab yoziladi. Tuzatishni yangi haqiqiy pul tushumi deb kiritmang.
 - Smena hisoboti boshlang‘ich qoldiq, naqd savdo, qo‘shimcha kirim, qarz tushumlari, chiqim va qaytarishlarni hisobga oladi. Sanalgan naqd summani kiritib, tafovutni tekshiring.
-- Ombor, savdo va qarzlar eksporti joriy filtrlarga mos qatorlarni oladi; bir eksportda 20 000 qatorgacha. Xodimning tannarx vakolati eksportga ham tatbiq etiladi.
+- Ombor, savdo va qarzlar eksporti joriy filtrlarga mos qatorlarni oladi; bir eksportda 20 000 qatorgacha. Xodimning asl narx va Ulgurji 2 vakolatlari eksportga ham tatbiq etiladi.
 
 ### Mijozlar: qo‘shish, tahrirlash, arxiv va o‘chirish
 

@@ -111,7 +111,8 @@ export function labelsPerSheet(width, height) {
   return Math.floor(190 / w) * Math.floor(277 / h);
 }
 
-const priceOf = variant => variant.price_recommended || variant.price_min || variant.price_partner || variant.price;
+// The shelf price is the Sotuv narxi; the wholesale prices never go on a label.
+const priceOf = variant => variant.price_recommended || variant.price;
 
 /** The old price is printed crossed out only when it is above today's price. */
 export function shownOldPrice(variant, oldPrice) {

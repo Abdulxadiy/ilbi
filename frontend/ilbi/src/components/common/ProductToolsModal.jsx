@@ -3,11 +3,13 @@ import { useEffect, useState, useRef } from 'react';
 import { catalogApi, resolveMediaUrl } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import Modal from './Modal';
-import PriceInput from './PriceInput';
+import PriceFields from '../catalog/PriceFields';
+import { usePermission } from '../inventory/documents/usePermission';
+import { WHOLESALE2_PERMISSION } from '../../utils/prices';
 import CustomSelect from './CustomSelect';
 import { Image as ImageIcon, Upload, Plus, Layers, X } from 'lucide-react';
 
-const emptyVariant = { name: '', unit: 'dona', price_partner: '0', price_min: '0', price_recommended: '0' };
+const emptyVariant = { name: '', unit: 'dona', price_partner: '0', price_min: '', price_recommended: '0' };
 
 export default function ProductToolsModal({ productId, onClose, onChanged }) {
   const toast = useToast();
@@ -15,6 +17,7 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
   const [product, setProduct] = useState(null);
   const [variant, setVariant] = useState(emptyVariant);
   const [busy, setBusy] = useState(false);
+  const canWholesale2 = usePermission()(WHOLESALE2_PERMISSION);
 
   useEffect(() => {
     let active = true;
@@ -183,7 +186,9 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
             onSubmit={(event) => {
               event.preventDefault();
               perform(async () => {
-                await catalogApi.createVariant(productId, variant);
+                const { price_min: wholesale2, ...prices } = variant;
+                // Ulgurji 2 is sent only by those who may see it; empty means not set.
+                await catalogApi.createVariant(productId, canWholesale2 ? { ...prices, price_min: wholesale2 || '0' } : prices);
                 setVariant(emptyVariant);
               });
             }}
@@ -238,44 +243,13 @@ export default function ProductToolsModal({ productId, onClose, onChanged }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-              <div>
-                <label htmlFor="product-tools-modal-price-partner" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  Hamkor narxi (1-narx)
-                </label>
-                <PriceInput id="product-tools-modal-price-partner" data-api-field="price_partner"
-                  min={0}
-                  value={variant.price_partner}
-                  onChange={(event) => setVariant({ ...variant, price_partner: event.target.value })}
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="product-tools-modal-price-min" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  Minimal narx
-                </label>
-                <PriceInput id="product-tools-modal-price-min" data-api-field="price_min"
-                  min={0}
-                  value={variant.price_min}
-                  onChange={(event) => setVariant({ ...variant, price_min: event.target.value })}
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="product-tools-modal-price-recommended" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  Sotuv narxi <span style={{ color: 'var(--accent-rose)' }}>*</span>
-                </label>
-                <PriceInput id="product-tools-modal-price-recommended" data-api-field="price_recommended"
-                  min={0}
-                  required
-                  value={variant.price_recommended}
-                  onChange={(event) => setVariant({ ...variant, price_recommended: event.target.value })}
-                  className="input-field"
-                />
-              </div>
-            </div>
+            <PriceFields
+              values={variant}
+              onChange={(field, value) => setVariant({ ...variant, [field]: value })}
+              currency={product?.variants?.[0]?.currency || 'UZS'}
+              showWholesale2={canWholesale2}
+              idSuffix="-tools"
+            />
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
               <button className="btn btn-primary" disabled={busy} type="submit" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

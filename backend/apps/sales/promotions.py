@@ -564,7 +564,7 @@ def quote(tenant, rows, *, partner=False) -> dict:
         # The till sells in UZS only (the sale refuses anything else), so only those lines count.
         if variant is None or variant.currency != "UZS":
             continue
-        price = price if price is not None else (variant.price_recommended or variant.price_min)
+        price = price if price is not None else variant.price_recommended
         if price is None or price <= 0 or quantity <= 0:
             continue
         lines.append(Line(key, variant_label(variant), quantity, price, variant.product.category_id))

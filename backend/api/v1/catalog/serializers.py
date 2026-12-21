@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant, VariantCard
+from api.serializers import SensitiveWholesale2SerializerMixin
 from apps.catalog.fiscal_metadata import validate_mxik, validate_package_code
 
 
@@ -110,7 +111,7 @@ class VariantCardSerializer(serializers.Serializer):
     )
 
 
-class ProductVariantOutputSerializer(serializers.ModelSerializer):
+class ProductVariantOutputSerializer(SensitiveWholesale2SerializerMixin, serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     gallery_images = serializers.SerializerMethodField()
@@ -203,8 +204,9 @@ class ProductVariantCreateSerializer(FiscalMetadataInputSerializer):
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, default="dona")
     barcode = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
     image = serializers.ImageField(required=False, allow_null=True)
+    # Ulgurji 1, Ulgurji 2 (optional; kept only with catalog.view_wholesale2) and Sotuv narxi.
     price_partner = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
-    price_min = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
+    price_min = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"), default=Decimal("0"))
     price_recommended = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
 
 
@@ -249,8 +251,9 @@ class ProductCreateSerializer(FiscalMetadataInputSerializer):
     unit = serializers.ChoiceField(choices=ProductVariant.UNIT_CHOICES, default="dona")
     variant_name = serializers.CharField(max_length=150, required=False, default="Standart")
     barcode = serializers.CharField(max_length=64, required=False, allow_blank=True, allow_null=True)
+    # Ulgurji 1, Ulgurji 2 (optional; kept only with catalog.view_wholesale2) and Sotuv narxi.
     price_partner = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
-    price_min = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
+    price_min = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"), default=Decimal("0"))
     price_recommended = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
 
     # Optional immediate stock intake fields

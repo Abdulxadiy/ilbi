@@ -56,3 +56,20 @@ class SensitiveSupplierSerializerMixin:
             if "note" in data and isinstance(data["note"], str):
                 data["note"] = re.sub(r"Ta[’']minotchi:\s*[^|]+(\|)?", "", data["note"], flags=re.IGNORECASE).strip(" |")
         return data
+
+
+class SensitiveWholesale2SerializerMixin:
+    """Ulgurji 2 (``price_min`` since v2.2.0) only for ``catalog.view_wholesale2``; others get "0.00"
+    in its place, as installed phone apps parse the field (``apps.catalog.wholesale``)."""
+
+    wholesale2_fields = ('price_min',)
+
+    def to_representation(self, instance):
+        from apps.catalog import wholesale
+
+        data = super().to_representation(instance)
+        if not wholesale.can_see(self.context.get('request')):
+            for field in self.wholesale2_fields:
+                if field in data:
+                    data[field] = None if data[field] is None else wholesale.HIDDEN
+        return data

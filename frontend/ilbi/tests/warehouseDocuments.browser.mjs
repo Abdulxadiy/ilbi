@@ -4,7 +4,7 @@
 // completing with one idempotency key, paying the finished intake, cancelling a draft, the
 // supplier directory with balances, a payment whose answer is lost and is sent again with
 // the same key, the reconciliation statement and an owner's correction, new sale prices on an
-// intake (a markup with rounding, a minimum above the price caught before saving, the prices set
+// intake (a markup with rounding, the Ulgurji 2 column opened by its checkbox, the prices set
 // on completion), and a clerk who sees neither purchase prices nor suppliers, cannot change sale
 // prices, and cannot wipe a saved price by re-saving.
 // Set DOCUMENTS_SHOTS to a folder for a screenshot of the suppliers' Excel dialog.
@@ -99,7 +99,7 @@ try {
   await wait(`document.querySelector('[data-testid="document-editor"] h2')?.textContent.trim() === 'Kirim (yangi)'`);
   await wait(`document.activeElement?.dataset.testid === 'document-variant-search'`);
   await scan('00051');
-  await wait(`document.querySelectorAll('[data-testid="document-lines"] tbody input[aria-label$=": miqdor"]').length === 1 && ${lineInput('Qoralama mahsuloti', 'kirim narxi')}.value === '5000'`);
+  await wait(`document.querySelectorAll('[data-testid="document-lines"] tbody input[aria-label$=": miqdor"]').length === 1 && ${lineInput('Qoralama mahsuloti', 'asl narx')}.value === '5000'`);
   assert.equal(await browser.evaluate(`document.activeElement?.dataset.testid`), 'document-variant-search', 'A scanner can send the next code at once');
   await scan('00051');
   await wait(`${lineInput('Qoralama mahsuloti', 'miqdor')}.value === '2'`);
@@ -110,7 +110,7 @@ try {
   await scan('00051');
   await wait(`document.querySelectorAll('[data-testid="document-lines"] tbody input[aria-label$=": miqdor"]').length === 2 && ${lineInput('Qoralama mahsuloti', 'miqdor')}.value === '3'`);
   assert.deepEqual(await quantities(), ['Qoralama mahsuloti / 3', 'Guruch / 1']);
-  await wait(`${lineInput('Lazer', 'kirim narxi')}.value === '15000'`);
+  await wait(`${lineInput('Lazer', 'asl narx')}.value === '15000'`);
   await browser.evaluate('documentsQA.lookupDelay = 0');
 
   // An unknown code gives a message and comes back to the box to be corrected.
@@ -125,7 +125,7 @@ try {
   await browser.evaluate(`[...document.querySelectorAll('#document-variant-results [role="option"]')].find(node => node.textContent.includes('Devzira')).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`);
   await wait(`document.querySelectorAll('[data-testid="document-lines"] tbody input[aria-label$=": miqdor"]').length === 3`);
   await wait(`document.activeElement === ${lineInput('Devzira', 'miqdor')}`);
-  assert.equal(await browser.evaluate(`${lineInput('Devzira', 'kirim narxi')}.value`), '', 'No earlier purchase, no price');
+  assert.equal(await browser.evaluate(`${lineInput('Devzira', 'asl narx')}.value`), '', 'No earlier purchase, no price');
 
   // The supplier quick-add shows the server's field error, then selects the new card.
   await browser.evaluate(`document.querySelector('button[aria-label="Yangi ta’minotchi qo‘shish"]').click()`);
@@ -142,7 +142,7 @@ try {
   await setValue(byLabel('Faktura (nakladnoy) raqami'), 'F-77');
   await setValue(byLabel('To‘lov muddati'), '2026-12-01');
   await setValue(lineInput('Devzira', 'miqdor'), '0,75');
-  await setValue(lineInput('Devzira', 'kirim narxi'), '20 000');
+  await setValue(lineInput('Devzira', 'asl narx'), '20 000');
   assert.equal(await text('[data-testid="document-cost-total"]'), '45 000 UZS');
 
   // New sale prices: cost + 20 %, rounded up to 500; Lazer's minimum by hand; the markup shows.
@@ -156,16 +156,16 @@ try {
   const devzira = await browser.evaluate(`[...document.querySelectorAll('[data-testid="document-lines"] tbody tr')].find(row => row.textContent.includes('Devzira')).textContent.replace(/\u00a0/g, ' ')`);
   assert.match(devzira, /hozir 26 000 UZS.*ustama \+20%/);
   assert.ok((await headers()).includes('Sotuv narxi'));
-  // 5 000 + 20 % = 6 000 is below that product's minimum (9 000), and Devzira's 24 000 below its
-  // 25 000: caught before a round trip, and the minimum column opens to fix them.
-  assert.equal(await browser.evaluate(`Boolean(${lineInput('Lazer', 'yangi minimal narx')})`), false);
-  await click('button', 'Qoralamani saqlash');
-  await wait(`/minimal narx \\(9 000 UZS\\) sotuv narxidan \\(6 000 UZS\\) yuqori\\. Minimal narxni ham yozing/.test((document.querySelector('.toast-container')?.textContent || '').replace(/\\u00a0/g, ' '))`);
-  assert.deepEqual(await requests('POST', '^/api/v1/inventory/documents/$'), []);
-  await wait(`Boolean(${lineInput('Lazer', 'yangi minimal narx')})`);
-  await setValue(lineInput('Qoralama mahsuloti', 'yangi minimal narx'), '5500');
-  await setValue(lineInput('Lazer', 'yangi minimal narx'), '17500');
-  await setValue(lineInput('Devzira', 'yangi minimal narx'), '23000');
+  // Ulgurji 2 (price_min since v2.2.0) is the owner's own cheapest price: no ceiling, its column
+  // opens with the checkbox, between the asl narx and the sale price.
+  assert.equal(await browser.evaluate(`Boolean(${lineInput('Lazer', 'yangi ulgurji 2')})`), false);
+  await click('[data-testid="intake-price-tools"] label', 'Ulgurji 1 va Ulgurji 2 ni ham yozish');
+  await wait(`Boolean(${lineInput('Lazer', 'yangi ulgurji 2')})`);
+  const priceHeaders = (await headers()).filter(name => ['Asl narx', 'Ulgurji 2', 'Ulgurji 1', 'Sotuv narxi'].includes(name));
+  assert.deepEqual(priceHeaders, ['Asl narx', 'Ulgurji 2', 'Ulgurji 1', 'Sotuv narxi']);
+  await setValue(lineInput('Qoralama mahsuloti', 'yangi ulgurji 2'), '5500');
+  await setValue(lineInput('Lazer', 'yangi ulgurji 2'), '17500');
+  await setValue(lineInput('Devzira', 'yangi ulgurji 2'), '23000');
   await click('button', 'Qoralamani saqlash');
   await wait(`location.pathname === '/inventory/documents/6' && document.querySelector('[data-testid="document-editor"] h2').textContent.trim() === 'Kirim KR-00003'`);
   const [created] = await requests('POST', '^/api/v1/inventory/documents/$');
@@ -358,7 +358,7 @@ try {
   await browser.call('Page.navigate', { url: `${base}/inventory/documents/5` });
   await wait(`document.querySelector('[data-testid="document-editor"] h2')?.textContent.trim() === 'Kirim KR-00002'`, 750);
   const editorHeaders = await headers();
-  assert.ok(!editorHeaders.includes('Kirim narxi') && !editorHeaders.includes('Summa'), `Clerk editor headers: ${editorHeaders}`);
+  assert.ok(!editorHeaders.includes('Asl narx') && !editorHeaders.includes('Summa'), `Clerk editor headers: ${editorHeaders}`);
   // The owner's new price is shown but cannot be changed without “Mahsulotni tahrirlash”.
   assert.ok(editorHeaders.includes('Sotuv narxi'), `Clerk editor headers: ${editorHeaders}`);
   assert.equal(await browser.evaluate(`Boolean(${lineInput('Qoralama mahsuloti', 'yangi sotuv narxi')})`), false);

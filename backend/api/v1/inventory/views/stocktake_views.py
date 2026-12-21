@@ -409,7 +409,7 @@ def stocktake_export(view, request, document):
     headers = ["Mahsulot", "Variant", "Kategoriya", "SKU", "Shtrix-kod", "Birlik"]
     headers += ["Kutilgan", "Sanalgan", "Farq", "Valyuta"]
     if cost_allowed:
-        headers += ["Tannarx", "Farq (tannarx)"]
+        headers += ["Asl narx", "Farq (asl narxda)"]
     headers += ["Sotuv narxi", "Farq (sotuv narxi)", "Sanadi", "Izoh"]
 
     def money(value):
@@ -458,7 +458,7 @@ def stocktake_export(view, request, document):
     currency_column = headers.index("Valyuta")
     amount_columns = {headers.index("Farq (sotuv narxi)"): "Farq (sotuv narxi)"}
     if cost_allowed:
-        amount_columns[headers.index("Farq (tannarx)")] = "Farq (tannarx)"
+        amount_columns[headers.index("Farq (asl narxda)")] = "Farq (asl narxda)"
     notes = [
         ("Kutilgan", "Tovar sanalgan paytdagi tizim qoldig‘i."),
         ("Farq", "Sanalgan − kutilgan: manfiy son kamomad, musbat son ortiqcha."),
@@ -466,7 +466,7 @@ def stocktake_export(view, request, document):
     if cost_allowed:
         notes.append(
             (
-                "Farq (tannarx)",
+                "Farq (asl narxda)",
                 "Yakunlangan hujjatda kamomad olingan partiyalar tannarxida, ortiqcha oxirgi kirim narxida; "
                 "qoralamada oxirgi kirim narxi bo‘yicha taxmin.",
             )
@@ -480,8 +480,8 @@ def stocktake_export(view, request, document):
             "Kutilgan": QUANTITY_FORMAT,
             "Sanalgan": QUANTITY_FORMAT,
             "Farq": QUANTITY_FORMAT,
-            "Tannarx": MONEY_FORMAT,
-            "Farq (tannarx)": MONEY_FORMAT,
+            "Asl narx": MONEY_FORMAT,
+            "Farq (asl narxda)": MONEY_FORMAT,
             "Sotuv narxi": MONEY_FORMAT,
             "Farq (sotuv narxi)": MONEY_FORMAT,
             "SKU": "@",

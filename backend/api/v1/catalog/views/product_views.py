@@ -27,6 +27,7 @@ from api.v1.catalog.serializers import (
     ProductVariantUpdateSerializer,
 )
 from apps.accounts.services.permission_service import PermissionService
+from apps.catalog import wholesale
 from apps.catalog.models import Product, ProductVariant
 from apps.catalog.services import PriceService, ProductService, ProductServiceError
 from apps.catalog.services import card_service
@@ -119,6 +120,9 @@ class ProductListCreateView(CatalogAPIView):
         serializer.is_valid(raise_exception=True)
 
         val_data = serializer.validated_data
+        if not wholesale.can_see(request):
+            # Ulgurji 2 is set only by those who may see it; an older app sends its "0".
+            val_data["price_min"] = Decimal("0")
         initial_quantity = val_data.pop("initial_quantity", None)
         initial_cost_price = val_data.pop("initial_cost_price", None)
         supplier = val_data.pop("supplier", "").strip()
@@ -202,6 +206,8 @@ class ProductDetailView(CatalogAPIView):
         serializer = ProductUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
+        if not wholesale.can_see(request):
+            values.pop("price_min", None)
         category = values.pop("category", None)
         if category is not None and (category.tenant_id != self.tenant.id or not category.is_active):
             return Response({"detail": "Faol kategoriya shu do‘konga tegishli bo‘lishi kerak."}, status=400)
@@ -291,8 +297,11 @@ class ProductVariantCreateView(CatalogAPIView):
         serializer = ProductVariantCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        values = dict(serializer.validated_data)
+        if not wholesale.can_see(request):
+            values["price_min"] = Decimal("0")
         try:
-            variant = ProductService.add_variant(product=product, actor=request.user, **serializer.validated_data)
+            variant = ProductService.add_variant(product=product, actor=request.user, **values)
         except ProductServiceError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -323,6 +332,8 @@ class ProductVariantDetailView(CatalogAPIView):
         serializer.is_valid(raise_exception=True)
 
         data = serializer.validated_data
+        if not wholesale.can_see(request):
+            data.pop("price_min", None)
         if "unit" in data and data["unit"] != variant.unit and variant_has_history(variant):
             return Response({"detail": "Harakat tarixi bor variant o‘lchov birligini o‘zgartirib bo‘lmaydi."}, status=400)
         if "barcode" in data:
@@ -474,7 +485,7 @@ class ProductVariantListView(CatalogAPIView):
       - sku: SKU bo'yicha qidiruv
       - category: kategoriya ID si
       - currency: UZS / USD
-      - min_price, max_price: narxlar oralig'i (price_min bo'yicha)
+      - min_price, max_price: narxlar oralig'i (sotuv narxi bo'yicha)
       - in_stock: true bo'lsa faqat omborda mavjud tovarlar (quantity > 0)
       - archived: true bo'lsa faqat arxivlangan tovarlar
       - ordering=popular: oxirgi 30 kunda ko'p sotilganlar birinchi (telefon kassasi)
@@ -582,11 +593,11 @@ class ProductVariantListView(CatalogAPIView):
 
         min_price = request.query_params.get("min_price")
         if min_price:
-            qs = qs.filter(price_min__gte=nonnegative_price(min_price, "min_price"))
+            qs = qs.filter(price_recommended__gte=nonnegative_price(min_price, "min_price"))
 
         max_price = request.query_params.get("max_price")
         if max_price:
-            qs = qs.filter(price_min__lte=nonnegative_price(max_price, "max_price"))
+            qs = qs.filter(price_recommended__lte=nonnegative_price(max_price, "max_price"))
 
         ordered_qs = qs.distinct().order_by("id")
         if request.query_params.get("ordering") == "popular":

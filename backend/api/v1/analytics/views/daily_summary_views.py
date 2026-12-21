@@ -49,7 +49,7 @@ class DailySummaryBaseView(OwnerStaffOnlyAPIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if not PermissionService.has_permission(request.user, COST_PERMISSION, tenant=self.tenant, employee=self.employee):
-            raise PermissionDenied("Bu hisobotda tannarx va foyda bor: tannarxni ko‘rish ruxsati kerak.")
+            raise PermissionDenied("Bu hisobotda tannarx va foyda bor: asl narxni ko‘rish ruxsati kerak.")
 
     def report(self, request):
         start, end = parse_period(request.query_params.get("date_from"), request.query_params.get("date_to"))
