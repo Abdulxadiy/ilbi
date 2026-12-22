@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant, VariantCard
 from api.serializers import SensitiveWholesale2SerializerMixin
 from apps.catalog.fiscal_metadata import validate_mxik, validate_package_code
+from apps.inventory.services.minimum_service import minimums_in, quantity_text
 
 
 class FiscalCodeField(serializers.CharField):
@@ -31,15 +32,32 @@ class FiscalMetadataInputSerializer(serializers.Serializer):
     )
 
 
+class CategoryMinimumField(serializers.DecimalField):
+    """A category's minimum stock. Empty, ``null`` and 0 all mean "no limit"."""
+
+    def __init__(self, **kwargs):
+        kwargs = {"max_digits": 14, "decimal_places": 3, "min_value": Decimal("0"), "allow_null": True, **kwargs}
+        super().__init__(**kwargs)
+
+    def validate_empty_values(self, data):
+        return super().validate_empty_values(None if isinstance(data, str) and not data.strip() else data)
+
+
 class CategoryOutputSerializer(serializers.ModelSerializer):
     # The category code is gone (v2.1.19, catalog 0010). Phone apps up to 2.2.5 refuse a
     # category without this key, so it stays, always empty, until those versions are retired.
     kod = serializers.SerializerMethodField()
+    # The category's own minimum stock ("5"), null when it has none. Its products answer with the
+    # minimum that applies to them, inherited ones included.
+    min_quantity = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
-        fields = ["id", "name", "kod", "parent", "currency", "is_active"]
+        fields = ["id", "name", "kod", "parent", "currency", "is_active", "min_quantity"]
         read_only_fields = fields
+
+    def get_min_quantity(self, obj) -> str | None:
+        return quantity_text(minimums_in(self.context, obj.tenant_id).own_categories.get(obj.pk))
 
     def get_kod(self, obj) -> str:
         return ""
@@ -55,6 +73,7 @@ class CategoryCreateSerializer(serializers.Serializer):
     currency = serializers.ChoiceField(
         choices=Category.CURRENCY_CHOICES, default=Category.CURRENCY_UZS, required=False
     )
+    min_quantity = CategoryMinimumField(required=False)
 
 
 class CategoryUpdateSerializer(serializers.Serializer):
@@ -68,6 +87,7 @@ class CategoryUpdateSerializer(serializers.Serializer):
     currency = serializers.ChoiceField(
         choices=Category.CURRENCY_CHOICES, required=False
     )
+    min_quantity = CategoryMinimumField(required=False)
 
 
 def _clean_media_url(url: str, request=None) -> str:
@@ -120,6 +140,8 @@ class ProductVariantOutputSerializer(SensitiveWholesale2SerializerMixin, seriali
     category_id = serializers.IntegerField(source="product.category_id", read_only=True)
     category_name = serializers.CharField(source="product.category.name", read_only=True)
     stock_quantity = serializers.SerializerMethodField()
+    # At or below this the product is running low: its own minimum, else its category's; null: none.
+    min_quantity = serializers.SerializerMethodField()
     expired_batches = serializers.SerializerMethodField()
     # F-28: the extended card; null when the variant has none (and on an offline desktop).
     card = serializers.SerializerMethodField()
@@ -133,7 +155,7 @@ class ProductVariantOutputSerializer(SensitiveWholesale2SerializerMixin, seriali
             "name", "sku", "barcode", "image", "images", "gallery_images", "unit",
             "mxik", "package_code",
             "currency", "price_partner", "price_min", "price_recommended",
-            "stock_quantity", "expired_batches", "is_active", "card", "scale_quantity",
+            "stock_quantity", "min_quantity", "expired_batches", "is_active", "card", "scale_quantity",
         ]
         read_only_fields = ["id", "product", "sku", "is_active", "currency", "stock_quantity", "images", "gallery_images"]
 
@@ -158,6 +180,9 @@ class ProductVariantOutputSerializer(SensitiveWholesale2SerializerMixin, seriali
     def get_stock_quantity(self, obj) -> str:
         st = self._get_stock(obj)
         return str(st.quantity) if st else "0.000"
+
+    def get_min_quantity(self, obj) -> str | None:
+        return quantity_text(minimums_in(self.context, obj.tenant_id).of(obj.pk, obj.product.category_id))
 
     def get_image(self, obj) -> str | None:
         image = obj.image or (obj.product.image if hasattr(obj, "product") and obj.product else None)

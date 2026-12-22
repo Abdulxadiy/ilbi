@@ -5,6 +5,7 @@ from rest_framework import serializers
 from api.serializers import SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin
 from apps.catalog.models import ProductVariant
 from apps.inventory.models import Stock, StockMovement, TenantTransfer, TenantTransferItem
+from apps.inventory.services.minimum_service import minimums_in, quantity_text
 
 
 class StockOutputSerializer(SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin, serializers.ModelSerializer):
@@ -17,15 +18,21 @@ class StockOutputSerializer(SensitiveCostSerializerMixin, SensitiveSupplierSeria
     unit = serializers.CharField(source="product_variant.unit", read_only=True)
     currency = serializers.CharField(source="product_variant.currency", read_only=True)
     supplier = serializers.SerializerMethodField()
+    # At or below this the product is running low: its own minimum, else its category's; null: none.
+    min_quantity = serializers.SerializerMethodField()
 
     class Meta:
         model = Stock
         fields = [
             "id", "product_variant", "quantity", "last_cost_price",
             "product_name", "variant_name", "sku", "barcode",
-            "category_id", "category_name", "unit", "currency", "supplier",
+            "category_id", "category_name", "unit", "currency", "supplier", "min_quantity",
         ]
         read_only_fields = fields
+
+    def get_min_quantity(self, obj) -> str | None:
+        minimums = minimums_in(self.context, obj.tenant_id)
+        return quantity_text(minimums.of(obj.product_variant_id, obj.product_variant.product.category_id))
 
     def get_supplier(self, obj) -> str | None:
         pv = getattr(obj, "product_variant", None)

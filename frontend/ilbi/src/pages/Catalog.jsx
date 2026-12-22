@@ -49,6 +49,8 @@ import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../hooks/useAuth';
 import { useOwnerRights } from '../hooks/useOwnerRights';
 import CategoryCurrencyConversion from '../components/catalog/CategoryCurrencyConversion';
+import CategoryMinimumField from '../components/catalog/CategoryMinimumField';
+import { isLowStock, minimumPayload } from '../utils/lowStock';
 import PriceFields from '../components/catalog/PriceFields';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 import { useSearchTab } from '../hooks/useSearchTarget';
@@ -77,9 +79,10 @@ const defaultCategoryForm = {
   name: '',
   parent_id: '',
   currency: 'UZS',
+  min_quantity: '',
 };
 
-function ProductCardImageCarousel({ variant, isOutOfStock, stockQty }) {
+function ProductCardImageCarousel({ variant, isLow, stockQty }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const touchStartX = useRef(null);
 
@@ -172,10 +175,10 @@ function ProductCardImageCarousel({ variant, isOutOfStock, stockQty }) {
           fontWeight: 700,
           padding: '3px 8px',
           borderRadius: 999,
-          background: isOutOfStock
+          background: isLow
             ? 'rgba(var(--danger-rgb), 0.92)'
             : 'rgba(var(--success-rgb), 0.92)',
-          color: isOutOfStock ? 'var(--on-danger)' : 'var(--on-success)',
+          color: isLow ? 'var(--on-danger)' : 'var(--on-success)',
           backdropFilter: 'blur(4px)',
           boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
           zIndex: 3,
@@ -461,11 +464,7 @@ export default function Catalog() {
     defaultCategoryForm
   );
 
-  const [editCategoryForm, setEditCategoryForm] = useState({
-    name: '',
-    parent_id: '',
-    currency: 'UZS',
-  });
+  const [editCategoryForm, setEditCategoryForm] = useState(defaultCategoryForm);
 
   const [editProductForm, setEditProductForm] = useState({
     product_id: null,
@@ -785,6 +784,7 @@ export default function Catalog() {
       const payload = {
         name: categoryForm.name.trim(),
         currency: categoryForm.currency,
+        min_quantity: minimumPayload(categoryForm.min_quantity),
       };
       if (categoryForm.parent_id) {
         payload.parent_id = parseInt(categoryForm.parent_id, 10);
@@ -865,6 +865,7 @@ export default function Catalog() {
       name: cat.name || '',
       parent_id: cat.parent ? String(cat.parent) : '',
       currency: cat.currency || 'UZS',
+      min_quantity: cat.min_quantity ?? '',
     });
   };
 
@@ -880,6 +881,7 @@ export default function Catalog() {
       const payload = {
         name: editCategoryForm.name.trim(),
         currency: editCategoryForm.currency,
+        min_quantity: minimumPayload(editCategoryForm.min_quantity),
       };
       if (editCategoryForm.parent_id) {
         payload.parent_id = parseInt(editCategoryForm.parent_id, 10);
@@ -1249,12 +1251,12 @@ export default function Catalog() {
         ) : (
           paginatedVariants.map((v) => {
             const stockQty = parseFloat(v.stock_quantity || 0);
-            const isOutOfStock = stockQty <= 0;
+            const isLimitReached = stockQty > 0 && isLowStock(v, stockQty);
 
             return (
               <div
                 key={v.id}
-                className="glass-card interactive"
+                className={`glass-card interactive${isLimitReached ? ' is-low-stock' : ''}`}
                 style={{
                   padding: 16,
                   display: 'flex',
@@ -1267,7 +1269,7 @@ export default function Catalog() {
                 {/* Product Image Carousel */}
                 <ProductCardImageCarousel
                   variant={v}
-                  isOutOfStock={isOutOfStock}
+                  isLow={stockQty <= 0 || isLimitReached}
                   stockQty={stockQty}
                 />
 
@@ -1277,6 +1279,9 @@ export default function Catalog() {
                     <h4 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)', lineHeight: 1.3, flex: 1 }}>
                       {v.product_name}
                     </h4>
+                    {isLimitReached && (
+                      <span className="low-stock-tag" title={`Eng kam qoldiq: ${v.min_quantity} ${v.unit || 'dona'}`}>Kam qoldi</span>
+                    )}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4, fontSize: 11.5, color: 'var(--text-secondary)' }}>
                     <span>
@@ -2031,6 +2036,10 @@ export default function Catalog() {
             </div>
           </div>
 
+          <CategoryMinimumField id="catalog-min-quantity" value={categoryForm.min_quantity}
+            onChange={(value) => setCategoryForm({ ...categoryForm, min_quantity: value })}
+            categories={categories} parentId={categoryForm.parent_id} />
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
             <div>
               {categoryForm.name && (
@@ -2251,6 +2260,10 @@ export default function Catalog() {
                   </div>
                 </div>
 
+                <CategoryMinimumField id="catalog-min-quantity-2" compact value={editCategoryForm.min_quantity}
+                  onChange={(value) => setEditCategoryForm({ ...editCategoryForm, min_quantity: value })}
+                  categories={categories} parentId={editCategoryForm.parent_id} />
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                   <button
                     type="button"
@@ -2327,6 +2340,7 @@ export default function Catalog() {
                               </div>
                               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                                 Asosiy kategoriya • {subCats.length} ta subkategoriya
+                                {mainCat.min_quantity && ` • eng kam qoldiq: ${mainCat.min_quantity}`}
                               </div>
                             </div>
                             <span
@@ -2382,6 +2396,11 @@ export default function Catalog() {
                               <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>↳</span>
                               <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-secondary)' }}>
                                 {sub.name}
+                                {sub.min_quantity && (
+                                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}>
+                                    eng kam qoldiq: {sub.min_quantity}
+                                  </span>
+                                )}
                               </div>
                               <span
                                 style={{

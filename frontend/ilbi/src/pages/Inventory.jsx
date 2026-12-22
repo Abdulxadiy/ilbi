@@ -39,6 +39,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
 import { readAccountDraft } from '../utils/accountDrafts';
 import { formatNumber, formatDateTime, shopDayKey } from '../utils/displayFormat';
+import { isLowStock } from '../utils/lowStock';
 import { useSearchTab } from '../hooks/useSearchTarget';
 
 const INVENTORY_TABS = ['stock', 'transfers', 'deficits', 'movements', 'batches'];
@@ -208,7 +209,8 @@ export default function Inventory() {
     if (action === 'intake' && (activeTenant?.is_owner || activeTenant?.permissions?.includes('inventory.add_stock_intake'))) {
       setSelectedVariantForIntake(null); setIntakeModalOpen(true);
     }
-    if (action === 'low_stock') { selectTab('stock'); setInventoryFilters(previous => ({ ...previous, stockSort: 'qty_asc', stockSearch: '', stockCategory: 'all' })); }
+    // The report and the dashboard card count the shortage list, so they open that list.
+    if (action === 'low_stock') { setDeficitSearch(''); selectTab('deficits'); }
   });
 
   const handleQuickIntake = (variantId) => {
@@ -827,7 +829,7 @@ export default function Inventory() {
           >
             <AlertTriangle size={18} style={{ color: 'var(--accent-rose)', flexShrink: 0 }} />
             <div>
-              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> <strong style={{ color: 'var(--accent-rose)' }}>minimal qoldiq</strong> qo‘yilgan tovar qoldig‘i shu chegaraga tushganda; qolgan tovarlar so‘nggi 30 kunda kamida <strong style={{ color: 'var(--primary)' }}>10 ta sotilib</strong>, qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 yoki undan kam (≤5)</strong> qolganda. Kirimdan keyin qoldiq chegaradan oshsa, tovar ro‘yxatdan o‘zi chiqadi. Qancha buyurtma qilishni <Link to="/inventory/analysis" style={{ color: 'var(--primary)', fontWeight: 700 }}>Ombor tahlili → Buyurtma tavsiyasi</Link>da ko‘ring.
+              <strong style={{ color: 'var(--text-primary)' }}>Kamchiliklar mezoni:</strong> tovarga yoki uning kategoriyasiga <strong style={{ color: 'var(--accent-rose)' }}>eng kam qoldiq</strong> qo‘yilgan bo‘lsa, qoldiq shu chegaraga yetganda; qolgan tovarlar so‘nggi 30 kunda kamida <strong style={{ color: 'var(--primary)' }}>5 ta sotilib</strong>, qoldig‘i <strong style={{ color: 'var(--accent-rose)' }}>5 dan kam</strong> qolganda. Kirimdan keyin qoldiq chegaradan oshsa, tovar ro‘yxatdan o‘zi chiqadi. Qancha buyurtma qilishni <Link to="/inventory/analysis" style={{ color: 'var(--primary)', fontWeight: 700 }}>Ombor tahlili → Buyurtma tavsiyasi</Link>da ko‘ring.
             </div>
           </div>
 
@@ -1011,11 +1013,13 @@ export default function Inventory() {
               ) : filteredStock.length > 0 ? (
                 paginatedStock.map((item, idx) => {
                   const qty = Number(item.quantity ?? item.stock_quantity ?? 0);
+                  const isLimitReached = qty > 0 && isLowStock(item, qty);
+                  const isGreen = qty > 0 && !isLimitReached;
                   return (
-                    <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)', transition: 'background 0.15s ease' }}>
+                    <tr key={idx} className={isLimitReached ? 'is-low-stock' : undefined} style={{ borderBottom: '1px solid var(--border-subtle)', transition: 'background 0.15s ease' }}>
                       <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: qty > 0 ? 'var(--accent-emerald)' : 'var(--accent-rose)' }} />
+                          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: isGreen ? 'var(--accent-emerald)' : 'var(--accent-rose)' }} />
                           <div>
                             <div>{item.product_name || item.name || `Variant #${item.product_variant || item.id}`}</div>
                             {item.category_name && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.category_name}</span>}
@@ -1066,12 +1070,17 @@ export default function Inventory() {
                             borderRadius: 'var(--radius-full)',
                             fontSize: 12,
                             fontWeight: 700,
-                            background: qty > 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(var(--danger-rgb), 0.15)',
-                            color: qty > 0 ? 'var(--accent-emerald)' : 'var(--accent-rose)',
+                            background: isGreen ? 'rgba(34, 197, 94, 0.15)' : 'rgba(var(--danger-rgb), 0.15)',
+                            color: isGreen ? 'var(--accent-emerald)' : 'var(--accent-rose)',
                           }}
                         >
                           {formatQuantity(qty, item.unit)} {item.unit || 'dona'}
                         </span>
+                        {isLimitReached && (
+                          <div style={{ marginTop: 5, fontSize: 11, color: 'var(--accent-rose)', whiteSpace: 'nowrap' }}>
+                            Kam qoldi (chegara: {item.min_quantity})
+                          </div>
+                        )}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
@@ -1246,7 +1255,7 @@ export default function Inventory() {
                       <span style={{ fontSize: 13, maxWidth: 460 }}>
                         {deficitSearch
                           ? 'Boshqa so‘z yoki kod bilan qidirib ko‘ring'
-                          : 'Talabgir tovarlar va minimal qoldiq qo‘yilgan tovarlar omborda yetarli.'}
+                          : 'Ko‘p sotiladigan va eng kam qoldiq qo‘yilgan tovarlar omborda yetarli.'}
                       </span>
                     </div>
                   </td>

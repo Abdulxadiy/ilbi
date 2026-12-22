@@ -58,7 +58,7 @@ class CategoryListCreateView(CatalogAPIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            category = CategoryService.create(tenant=self.tenant, **serializer.validated_data)
+            category = CategoryService.create(tenant=self.tenant, actor=request.user, **serializer.validated_data)
         except CategoryServiceError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(CategoryOutputSerializer(category).data, status=status.HTTP_201_CREATED)
@@ -92,7 +92,7 @@ class CategoryDetailView(CatalogAPIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            category = CategoryService.update(category, **serializer.validated_data)
+            category = CategoryService.update(category, actor=request.user, **serializer.validated_data)
         except CategoryServiceError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(CategoryOutputSerializer(category).data)

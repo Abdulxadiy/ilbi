@@ -24,6 +24,7 @@
     "test:history": "node tests/history.browser.mjs",
     "test:platform-search": "node tests/platformSearch.browser.mjs",
     "test:sidebar-tabs": "node tests/sidebarTabs.browser.mjs",
+    "test:low-stock": "node tests/lowStock.browser.mjs",
     "test:category-currency": "node tests/categoryCurrency.browser.mjs",
     "test:usd-sale": "node tests/usdSale.browser.mjs",
     "test:my-tenants": "node tests/myTenants.browser.mjs",

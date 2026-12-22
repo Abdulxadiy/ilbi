@@ -53,6 +53,8 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 3. Tovarlarni nomi yoki shtrix-kodi bilan qidirib (skaner ham bo‘ladi) qo‘shing va nusxalar sonini yozing. Narx tushgan bo‘lsa, eski narx ustidan chizilib chiqadi.
 4. Namunani tekshirib **Chop etish**ni bosing. Brauzerda 100% masshtabni qo‘llang.
 
+**Kategoriyaga eng kam qoldiq qo‘yish:** kategoriya yaratish yoki tahrirlash oynasidagi **Eng kam qoldiq (ixtiyoriy)** maydoniga son yozing, masalan 10. Shu kategoriyadagi tovarning qoldig‘i 10 ga yetganda u Savdo, Katalog va Omborda qizil bo‘lib ajralib turadi hamda kam qolgan tovarlar xabariga tushadi. Bu faqat ogohlantirish: tovar tugaguncha sotilaveradi. Maydon bo‘sh bo‘lsa, chegara yo‘q.
+
 **Dollardagi kategoriyani so‘mga o‘tkazish:** **Katalog → Kategoriyalar → Tahrirlash** (asosiy kategoriya) → **Valyutani almashtirish** panelida kursni yozib **Hisoblab ko‘rish**ni bosing, natijani tekshirib tasdiqlang. Faqat egasi yoki o‘rinbosar qiladi.
 
 ## 3. Narxlar: ommaviy qayta baholash
@@ -135,7 +137,7 @@ Naqdga yoki qisman to‘lab belgilash uchun xodimga «Ta’minotchiga to‘lov»
 ![Ombor sahifasi tablari](../rasmlar/focused/inventory_tabs.webp)
 
 1. **Qoldiqlar** — har tovarning hozirgi miqdori va qiymati.
-2. **Kam qolganlar** — minimal qoldiqdan kam tovarlar.
+2. **Kamchiliklar** — kam qolgan tovarlar: tovar yoki kategoriyaga qo‘yilgan chegaraga yetganlar, chegarasi yo‘qlaridan esa oxirgi 30 kunda 5 ta va undan ko‘p sotilib, qoldig‘i 5 dan kam qolganlar.
 3. **Harakatlar** — kirim, savdo, qaytarish, tuzatish va ko‘chirishlar.
 4. **Yaroqlilik muddati** — partiyalar va muddatlar.
 5. **Excel** — joriy filtr bo‘yicha faylga olish (20 000 qatorgacha).

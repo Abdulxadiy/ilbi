@@ -1,6 +1,6 @@
 """Human-readable, immutable catalog snapshots captured with the mutation."""
 
-from apps.catalog.models import Product, ProductVariant
+from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 
@@ -22,6 +22,10 @@ def catalog_snapshot(obj, *, variant_id=None):
     snapshot = {field: getattr(obj, field) for field in fields if hasattr(obj, field)}
     if hasattr(obj, "currency"):
         snapshot["currency"] = obj.currency
+    if isinstance(obj, Category):
+        from apps.inventory.services.minimum_service import category_minimums, quantity_text
+
+        snapshot["min_quantity"] = quantity_text(category_minimums(obj.tenant_id).get(obj.pk)) or ""
     if isinstance(obj, Product):
         snapshot["category"] = obj.category.name
         snapshot["image_count"] = obj.gallery_images.count()
