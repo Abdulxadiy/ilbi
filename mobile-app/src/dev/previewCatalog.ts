@@ -1,14 +1,19 @@
 import type { CatalogVariant } from '../features/catalog/model';
 import type { CatalogProduct } from '../features/catalog/editorModel';
 export type PreviewVariant = CatalogVariant & { quantity: number; category_id: number; is_active: boolean };
-type PreviewCategory = { id: number; name: string; currency: string; is_active: boolean };
+type PreviewCategory = { id: number; name: string; currency: string; is_active: boolean; parent: number | null; min_quantity?: string | null };
+/** The category's «Eng kam qoldiq», or its parent's while its own is empty. */
+export function previewMinimum(categories: PreviewCategory[], id: number): string | null {
+  const category = categories.find(c => c.id === id);
+  return category?.min_quantity || categories.find(c => c.id === category?.parent)?.min_quantity || null;
+}
 /** Design-only simulator. Real contract tests use isolated Django/PostgreSQL, not this module. */
 export function createPreviewCatalog(variants: PreviewVariant[], categories: PreviewCategory[]) {
   let nextId = 100;
   const products = new Map<number, Omit<CatalogProduct, 'variants'>>(variants.map(v => [v.product, { id: v.product, name: v.product_name, category: v.category_id, is_active: true, image: v.image || null, gallery_images: [] }]));
   const detail = (id: number) => {
     const product = products.get(id); if (!product) throw Error('Mahsulot topilmadi.');
-    return { ...product, variants: variants.filter(v => v.product === id).map(v => ({ ...v })) };
+    return { ...product, variants: variants.filter(v => v.product === id).map(v => ({ ...v, min_quantity: previewMinimum(categories, v.category_id) })) };
   };
   const categoryFor = (id: number) => { const c = categories.find(c => c.id === id && c.is_active); if (!c) throw Error('Faol kategoriyani tanlang.'); return c; };
   const addVariant = (product: ReturnType<typeof detail>, body: any) => {
@@ -27,7 +32,7 @@ export function createPreviewCatalog(variants: PreviewVariant[], categories: Pre
         return (url.searchParams.get('archived') === 'true' ? !active : active) && (!ids || ids.includes(v.id)) && (!url.searchParams.has('category') || v.category_id === Number(url.searchParams.get('category'))) && (!url.searchParams.get('barcode') || v.barcode === url.searchParams.get('barcode')) && [v.product_name, v.name, v.sku, v.barcode].some(text => text?.toLowerCase().includes(search));
       });
       const page = Math.max(1, Number(url.searchParams.get('page')) || 1), size = Math.min(100, Math.max(1, Number(url.searchParams.get('page_size')) || 50));
-      return { handled: true, data: { count: rows.length, results: rows.slice((page - 1) * size, page * size).map(v => ({ ...v })), next: page * size < rows.length ? '?page=' + (page + 1) : null } };
+      return { handled: true, data: { count: rows.length, results: rows.slice((page - 1) * size, page * size).map(v => ({ ...v, min_quantity: previewMinimum(categories, v.category_id) })), next: page * size < rows.length ? '?page=' + (page + 1) : null } };
     }
     if (path === '/catalog/barcodes/new/' && method === 'POST') {
       // A free in-store EAN-13, as the server hands out for goods without their own code.

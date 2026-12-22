@@ -24,6 +24,32 @@ describe('Category administration integration', () => {
     expect(JSON.parse(call![1]!.body as string)).toEqual({ name: 'Child', parent_id: 1, currency: 'USD' });
     expect(screen.queryByLabelText('Kategoriya nomi')).toBeNull();
   });
+  test('the minimum stock is optional: shown in the list, sent only when it changes, emptied as null', async () => {
+    const limited = { ...parent, min_quantity: '10' };
+    jest.mocked(request).mockImplementation(async (_path, options) => options?.method === 'PATCH' ? limited : { results: [limited] });
+    const sent = async (minimum?: string) => {
+      jest.mocked(request).mockClear();
+      const screen = await show();
+      expect(await screen.findByText('USD · Eng kam qoldiq: 10')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Imported: tahrirlash'));
+      if (minimum !== undefined) await fireEvent.changeText(screen.getByLabelText('Eng kam qoldiq (ixtiyoriy)'), minimum);
+      await fireEvent.press(screen.getByText('Kategoriyani saqlash'));
+      const call = jest.mocked(request).mock.calls.find(([, options]) => options?.method === 'PATCH');
+      const refused = screen.queryByLabelText('Eng kam qoldiq (ixtiyoriy)')?.props['aria-invalid'];
+      await screen.unmount();
+      return call ? JSON.parse(call[1]!.body as string).min_quantity : refused;
+    };
+    expect(await sent()).toBeUndefined();
+    expect(await sent('2,5')).toBe('2.5');
+    expect(await sent('')).toBeNull();
+    expect(await sent('oz')).toBe(true);
+  });
+  test('a subcategory form names the limit it takes from its parent', async () => {
+    jest.mocked(request).mockImplementation(async path => path === '/catalog/categories/1/' ? { ...parent, min_quantity: '10' } : { results: [child] });
+    const screen = await show();
+    await fireEvent.press(await screen.findByText('Child: tahrirlash'));
+    expect(await screen.findByText('Bo‘sh qolsa, ota kategoriyaning chegarasi (10) amal qiladi.')).toBeTruthy();
+  });
   test('read-only staff can browse but has no create or edit controls', async () => {
     mockAllow = false; jest.mocked(request).mockResolvedValue({ results: [parent] });
     const screen = await show(); await screen.findByText('Imported');

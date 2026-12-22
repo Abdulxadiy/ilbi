@@ -20,6 +20,7 @@ import { usePermissions } from '../auth/usePermissions';
 import { CatalogProduct, parseProduct, productPhotos, VariantDraft, variantDraft, variantPayload } from './editorModel';
 import { CatalogVariant } from './model';
 import { showQuantity } from '../../domain/quantity';
+import { isLowStock, lowStockText } from '../inventory/lowStock';
 import { formatAmount } from '../reports/model';
 import { failureDetails } from '../../api/errors';
 
@@ -225,7 +226,7 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
 
       <View style={prodStyles.variantsList}>
         {product.variants.map(variant => (
-          <View key={variant.id} style={[prodStyles.variantCard, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <View key={variant.id} style={[prodStyles.variantCard, isLowStock(variant, variant.stock_quantity) ? { borderColor: colors.danger, backgroundColor: colors.dangerSurface } : { borderColor: colors.border, backgroundColor: colors.surface }]}>
             <View style={prodStyles.variantHeader}>
               <View style={[prodStyles.variantIconWrap, { backgroundColor: colors.surfaceSecondary }]}>
                 <Box size={18} color={colors.text} />
@@ -243,6 +244,7 @@ function ProductEditor({ product, onSaved, onDeleted }: { product: CatalogProduc
                 <Text style={[prodStyles.variantMeta, { color: colors.textSecondary }]}>
                   {variant.unit} · Qoldiq: {showQuantity(variant.stock_quantity)} · {formatAmount(variant.price_recommended)} {variant.currency}
                 </Text>
+                {isLowStock(variant, variant.stock_quantity) ? <Text style={[prodStyles.variantMeta, { color: colors.danger, fontWeight: '600' }]}>{lowStockText(variant)}</Text> : null}
                 <Text style={[prodStyles.variantSubMeta, { color: colors.textMuted }]}>
                   Ulgurji 1: {formatAmount(variant.price_partner)}{can('catalog.view_wholesale2') && Number(variant.price_min) > 0 ? ' · Ulgurji 2: ' + formatAmount(variant.price_min) : ''}
                 </Text>
