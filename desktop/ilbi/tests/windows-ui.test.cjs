@@ -54,9 +54,21 @@ async function withInstalled(extraArguments, action) {
   child.stderr.on('data', data => { log = (log + data.toString()).slice(-5000); if (data.toString().includes('ILBI yopilishi:')) console.error(data.toString().trim()); });
   const sockets = [];
   const targets = async () => (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  async function waitFor(operation, description = 'app UI') {
-    for (let i = 0; i < 400; i++) { try { const value = await operation(); if (value) return value; } catch {} await pause(150); }
-    throw Error(`Installed ${description} did not become ready: ${log}`);
+  // A first launch creates the database cluster and runs every migration; a busy Windows runner can need
+  // more than the usual minute for that, so slow steps pass a larger limit (steps of about 150 ms).
+  async function waitFor(operation, description = 'app UI', limit = 400) {
+    for (let i = 0; i < limit; i++) { try { const value = await operation(); if (value) return value; } catch {} await pause(150); }
+    throw Error(`Installed ${description} did not become ready: ${log}${await diagnostics()}`);
+  }
+  // What the setup screen says and the end of the app's own logs, so a real setup error is visible in CI.
+  async function diagnostics() {
+    let text = '';
+    try { text += '\n#status: ' + await setup.evaluate('document.querySelector("#status")?.textContent || ""'); } catch {}
+    const base = process.platform === 'linux' ? process.env.XDG_CONFIG_HOME : process.env.APPDATA;
+    for (const name of ['desktop.log', 'postgres.log']) {
+      try { text += `\n${name}: ` + (await readFile(join(base, 'ILBI', name), 'utf8')).slice(-3000); } catch {}
+    }
+    return text;
   }
   async function page(target) { const value = await connect(target); sockets.push(value.socket); return value; }
   try {
@@ -130,7 +142,7 @@ test('failed Linux secure storage stays retryable and public downloads still wor
 });
 
 test('default installed launch opens downloads before setup, recovers a failed request and starts the encrypted store', {
-  skip: !installed || !['win32', 'linux'].includes(process.platform), timeout: 240000,
+  skip: !installed || !['win32', 'linux'].includes(process.platform), timeout: 420000,
 }, async () => {
   await withInstalled([], async ({ setup, waitFor, targets, page }) => {
     assert.equal(await setup.evaluate('document.querySelector("#host>button").textContent === "Ishni boshlash" && !document.querySelector("#join-details").open && !document.querySelector("#server-settings") && !document.querySelector("input[name=server]")'), true);
@@ -169,7 +181,7 @@ test('default installed launch opens downloads before setup, recovers a failed r
     await waitFor(async () => !(await targets()).some(item => item.type === 'page' && item.url.includes('/desktop-guide')));
     // An injected input cannot replace the internal official destination.
     await setup.evaluate('document.querySelector("#host").insertAdjacentHTML("beforeend",\'<input type="hidden" name="server" value="https://evil.example">\');document.querySelector("#host>button").click()');
-    await waitFor(() => setup.evaluate('location.pathname === "/login"'), 'default keyring selection and encrypted database setup');
+    await waitFor(() => setup.evaluate('location.pathname === "/login"'), 'default keyring selection and encrypted database setup', 1200);
     const status = await setup.evaluate('fetch("/desktop/status/").then(response=>response.json())');
     assert.equal(status.desktop, true); assert.equal(status.enrolled, false); assert.equal(status.server, OFFICIAL_SERVER);
     await new Promise((ok,fail)=>{
