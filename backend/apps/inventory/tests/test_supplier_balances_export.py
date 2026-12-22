@@ -74,7 +74,7 @@ def test_whole_history_lists_every_card_with_balances_overdue_and_totals(owner_c
     assert [money(line) for line in rows] == [
         ("Baraka Savdo", "UZS", 0, 53000, 20000, 33000, "Qarzimiz bor"),
         ("Baraka Savdo", "USD", 0, 31, 0, 31, "Qarzimiz bor"),
-        ("Sharq Ulgurji", "UZS", 0, 0, 5000, -5000, "Avansimiz bor"),
+        ("Sharq Ulgurji", "UZS", 0, 0, 5000, -5000, "Haqqimiz bor"),
     ]
     som, dollars, ahead = rows
     assert (som["Yuridik nomi"], som["STIR"], som["Telefon"], som["Karta"]) == (
@@ -87,7 +87,7 @@ def test_whole_history_lists_every_card_with_balances_overdue_and_totals(owner_c
     assert totals["Jami · USD"][5:11] == (0, 31, 0, 31, None, 31)
     report = {row[0]: row[1:] for row in book["Hisobot"].values if row[0] is not None}
     assert report["Kartalar"][0] == "Faol" and report["Ta’minotchilar soni"][0] == "2 ta"
-    assert report["Qarzimiz bor"][0] == 2 and report["Avansimiz bor"][0] == 1
+    assert report["Qarzimiz bor"][0] == 2 and report["Haqqimiz bor"][0] == 1
 
 
 def test_days_give_the_opening_turnover_and_closing_of_that_period(owner_client, suppliers):
@@ -96,7 +96,7 @@ def test_days_give_the_opening_turnover_and_closing_of_that_period(owner_client,
     assert [money(line) for line in lines(book)] == [
         ("Baraka Savdo", "UZS", 50000, 3000, 20000, 33000, "Qarzimiz bor"),
         ("Baraka Savdo", "USD", 0, 31, 0, 31, "Qarzimiz bor"),
-        ("Sharq Ulgurji", "UZS", 0, 0, 5000, -5000, "Avansimiz bor"),
+        ("Sharq Ulgurji", "UZS", 0, 0, 5000, -5000, "Haqqimiz bor"),
     ]
     assert book.active["A2"].value.endswith(f"Davr: {timezone.localdate():%d.%m.%Y}")
 

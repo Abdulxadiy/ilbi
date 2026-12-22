@@ -11,7 +11,7 @@ from api.serializers import (
 from apps.catalog import wholesale
 from apps.accounts.services.deputy_service import acting_name
 from apps.catalog.models import Category, ProductVariant
-from apps.inventory.models import StockBatch, Supplier, WarehouseDocument, WarehouseDocumentLine
+from apps.inventory.models import StockBatch, Supplier, SupplierLedgerEntry, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services.document_service import MAX_LINES, document_cost_totals, line_cost, line_unit_cost
 from apps.inventory.services.stocktake_service import MAX_COUNT, stocktake_summary
 from apps.inventory.services.supplier_ledger_service import balances as supplier_balances
@@ -152,6 +152,24 @@ class WarehouseDocumentWriteSerializer(InventoryIdempotencyInputSerializer):
     payment_due_on = serializers.DateField(
         required=False, allow_null=True, error_messages={"invalid": "Sanani YYYY-MM-DD ko‘rinishida kiriting."}
     )
+    # Intake with a supplier: taken on credit, paid at once or part paid. "paid" and "partial"
+    # write the payment when the document is completed and need "inventory.pay_supplier".
+    payment_terms = serializers.ChoiceField(
+        choices=WarehouseDocument.TERMS_CHOICES, required=False, allow_blank=True,
+        error_messages={"invalid_choice": "Nasiyaga, naqdga yoki qisman to‘labni tanlang."},
+    )
+    payment_method = serializers.ChoiceField(
+        choices=SupplierLedgerEntry.METHOD_CHOICES, required=False, allow_blank=True,
+        error_messages={"invalid_choice": "To‘lov usulini tanlang."},
+    )
+    paid_now_amount = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True,
+        error_messages={"min_value": "Summa musbat bo‘lsin.", "invalid": "Summani raqam bilan kiriting."},
+    )
+    paid_now_currency = serializers.ChoiceField(
+        choices=SupplierLedgerEntry.CURRENCY_CHOICES, required=False, allow_blank=True,
+        error_messages={"invalid_choice": "Valyuta UZS yoki USD bo‘lsin."},
+    )
     note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     lines = WarehouseDocumentLineInputSerializer(many=True, required=False)
     # Stocktake only: count one category (with its subcategories) or one supplier's goods.
@@ -285,10 +303,14 @@ class WarehouseDocumentLineOutputSerializer(
 class WarehouseDocumentListSerializer(
     SensitiveCostSerializerMixin, SensitiveSupplierSerializerMixin, serializers.ModelSerializer
 ):
-    cost_fields = ("cost_totals", "paid_totals")
+    cost_fields = ("cost_totals", "paid_totals", "paid_now_amount", "paid_now_currency")
     supplier_fields = (
         "supplier",
         "supplier_name",
+        "payment_terms",
+        "payment_method",
+        "paid_now_amount",
+        "paid_now_currency",
         "payment_status",
         "payment_overdue",
         "scope_supplier",
@@ -325,6 +347,10 @@ class WarehouseDocumentListSerializer(
             "invoice_number",
             "invoice_date",
             "payment_due_on",
+            "payment_terms",
+            "payment_method",
+            "paid_now_amount",
+            "paid_now_currency",
             "note",
             "scope_category",
             "scope_category_name",
@@ -421,7 +447,9 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
     so its lines are read page by page from the counts endpoint; here it carries
     ``stocktake`` (counts and sale-price values) and ``stocktake_cost`` (cost values)."""
 
-    cost_fields = ("cost_totals", "paid_totals", "expected_profit", "stocktake_cost", "bundle_cost")
+    cost_fields = (
+        *WarehouseDocumentListSerializer.cost_fields, "expected_profit", "stocktake_cost", "bundle_cost",
+    )
     lines = serializers.SerializerMethodField()
     bundle = serializers.SerializerMethodField()
     bundle_cost = serializers.SerializerMethodField()
@@ -446,15 +474,7 @@ class WarehouseDocumentDetailSerializer(WarehouseDocumentListSerializer):
         ]
         read_only_fields = fields
 
-    supplier_fields = (
-        "supplier",
-        "supplier_name",
-        "supplier_tax_id",
-        "payment_status",
-        "payment_overdue",
-        "scope_supplier",
-        "scope_supplier_name",
-    )
+    supplier_fields = (*WarehouseDocumentListSerializer.supplier_fields, "supplier_tax_id")
 
     def _summary(self, obj):
         if obj.kind != WarehouseDocument.KIND_STOCKTAKE:

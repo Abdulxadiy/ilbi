@@ -8,10 +8,11 @@ from django.utils import timezone
 from apps.catalog.services.price_service import LINE_PRICE_FIELDS, PriceService
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
-from apps.inventory.models import Stock, StockBatch, WarehouseDocument, WarehouseDocumentLine
+from apps.cashbox.services.cashbox_service import CashboxService, CashboxServiceError
+from apps.inventory.models import Stock, StockBatch, SupplierLedgerEntry, WarehouseDocument, WarehouseDocumentLine
 
 from .stock_service import StockService, StockServiceError, whole_pieces_error
-from .supplier_ledger_service import SupplierLedgerService
+from .supplier_ledger_service import CURRENCIES, METHODS, SupplierLedgerError, SupplierLedgerService
 
 MAX_LINES = 500
 KIND_PERMISSIONS = {
@@ -24,6 +25,7 @@ KIND_PERMISSIONS = {
     WarehouseDocument.KIND_DISASSEMBLE: "inventory.adjust_stock",
 }
 _NOT_ENOUGH = re.compile(r"Not enough stock: ([\d.]+) available, ([\d.]+) requested\.")
+PAYMENT_FIELDS = ("payment_terms", "payment_method", "paid_now_amount", "paid_now_currency")
 COMPLETING = "Inventarizatsiya yakunlanmoqda. Tugaguncha uni o‘zgartirib bo‘lmaydi; biroz kuting."
 
 
@@ -207,6 +209,7 @@ class WarehouseDocumentService:
         lines=(),
         scope_category=None,
         scope_supplier=None,
+        payment=None,
     ):
         cls.required_permission(kind)
         lines = list(lines)
@@ -215,6 +218,7 @@ class WarehouseDocumentService:
         cls._check_scope(tenant, kind, scope_category, scope_supplier)
         cls._refuse_stocktake_lines(kind, lines or None)
         cls._check_lines(kind, lines, tenant=tenant)
+        payment = cls._clean_payment(kind, supplier, payment or {})
         from apps.tenants.models import Tenant
 
         # The tenant row lock serializes numbering, exactly as sale receipt numbers do.
@@ -232,6 +236,7 @@ class WarehouseDocumentService:
             scope_category=scope_category,
             scope_supplier=scope_supplier,
             created_by=created_by,
+            **payment,
         )
         cls._replace_lines(document, lines)
         return document
@@ -240,6 +245,49 @@ class WarehouseDocumentService:
     def _check_due_date(kind, payment_due_on):
         if payment_due_on is not None and kind != WarehouseDocument.KIND_INTAKE:
             raise WarehouseDocumentError("To‘lov muddati faqat kirim hujjatida yoziladi.")
+
+    @staticmethod
+    def _clean_payment(kind, supplier, payment):
+        """The payment fields as they are stored: only what the chosen terms use.
+
+        An intake without a supplier owes nobody, so it keeps no terms at all."""
+        terms = payment.get("payment_terms") or ""
+        if terms and kind != WarehouseDocument.KIND_INTAKE:
+            raise WarehouseDocumentError("Nasiya yoki naqd faqat kirim hujjatida belgilanadi.")
+        clean = {"payment_terms": "", "payment_method": "", "paid_now_amount": None, "paid_now_currency": ""}
+        if supplier is None or not terms:
+            return clean
+        clean["payment_terms"] = terms
+        if terms not in WarehouseDocument.PAID_NOW_TERMS:
+            return clean
+        method = payment.get("payment_method") or ""
+        if method not in METHODS:
+            raise WarehouseDocumentError("To‘lov usulini tanlang: kassadan naqd, karta, bank yoki boshqa.")
+        clean["payment_method"] = method
+        if terms == WarehouseDocument.TERMS_PARTIAL:
+            amount, currency = payment.get("paid_now_amount"), payment.get("paid_now_currency")
+            if amount is None or amount <= 0:
+                raise WarehouseDocumentError("Hozir to‘langan summani kiriting.")
+            if currency not in CURRENCIES:
+                raise WarehouseDocumentError("To‘langan summaning valyutasini tanlang.")
+            clean["paid_now_amount"], clean["paid_now_currency"] = amount, currency
+        return clean
+
+    @staticmethod
+    def _paid_now(document, totals):
+        """{currency: amount} paid as the goods are taken, checked against their value."""
+        if document.payment_terms == WarehouseDocument.TERMS_PAID:
+            return {currency: amount for currency, amount in totals.items() if amount}
+        if document.payment_terms != WarehouseDocument.TERMS_PARTIAL:
+            return {}
+        currency, amount = document.paid_now_currency, document.paid_now_amount
+        total = totals.get(currency, Decimal("0"))
+        if amount > total:
+            raise WarehouseDocumentError(
+                f"Hozir to‘langan summa ({_plain(amount)} {currency}) qabul summasidan "
+                f"({_plain(total)} {currency}) ko‘p. Summani tuzating."
+            )
+        return {currency: amount}
 
     @staticmethod
     def _locked(document, *, allow_completing=False):
@@ -273,6 +321,10 @@ class WarehouseDocumentService:
         if "payment_due_on" in fields:
             cls._check_due_date(document.kind, fields["payment_due_on"])
             document.payment_due_on = fields["payment_due_on"]
+        if "supplier" in fields or any(name in fields for name in PAYMENT_FIELDS):
+            payment = {name: fields.get(name, getattr(document, name)) for name in PAYMENT_FIELDS}
+            for name, value in cls._clean_payment(document.kind, document.supplier, payment).items():
+                setattr(document, name, value)
         if "scope_category" in fields or "scope_supplier" in fields:
             category = fields.get("scope_category", document.scope_category)
             supplier = fields.get("scope_supplier", document.scope_supplier)
@@ -331,6 +383,17 @@ class WarehouseDocumentService:
             raise WarehouseDocumentError("Qaytarish hujjatida ta’minotchini tanlang.")
         document.supplier_name = document.supplier.name if document.supplier_id else ""
         kind = document.kind
+        paid_now = {}
+        if kind == WarehouseDocument.KIND_INTAKE and document.supplier_id:
+            document.payment_terms = document.payment_terms or WarehouseDocument.TERMS_CREDIT
+            paid_now = cls._paid_now(document, document_cost_totals(lines))
+            if paid_now and document.payment_method == SupplierLedgerEntry.METHOD_CASH:
+                # Taken before any stock row, in the order every sale uses (tenant, shift, stock),
+                # so a delivery paid from the till cannot deadlock with a sale.
+                try:
+                    CashboxService.lock_open_shift(document.tenant)
+                except CashboxServiceError as exc:
+                    raise WarehouseDocumentError(f"Kassadan naqd to‘lab bo‘lmadi. {exc}") from None
         # A fixed lock order (variant, then position) avoids deadlocks with other writers.
         for line in sorted(lines, key=lambda row: (row.product_variant_id, row.position)):
             label = f"{line.position}-qator ({line.product_variant})"
@@ -389,6 +452,14 @@ class WarehouseDocumentService:
         totals = document_cost_totals(lines)
         # An intake adds its value to what the shop owes the supplier; a return takes it off.
         SupplierLedgerService.record_document(document, totals, user)
+        for currency, amount in sorted(paid_now.items()):
+            try:
+                SupplierLedgerService.pay(
+                    document.supplier, actor=user, amount=amount, currency=currency,
+                    method=document.payment_method, document=document,
+                )
+            except SupplierLedgerError as exc:
+                raise WarehouseDocumentError(" ".join(str(text) for text in exc.errors.values())) from None
         AuditService.log(
             action=AuditAction.WAREHOUSE_DOCUMENT_COMPLETE,
             actor=user,
@@ -401,6 +472,8 @@ class WarehouseDocumentService:
                 "lines": len(lines),
                 "supplier": document.supplier_name,
                 "cost_totals": {currency: str(amount) for currency, amount in totals.items()},
+                "payment_terms": document.payment_terms,
+                "paid_now": {currency: str(amount) for currency, amount in paid_now.items()},
             },
             description=f"{document.get_kind_display()} {document.display_number} yakunlandi ({len(lines)} qator)",
         )

@@ -155,6 +155,7 @@ def test_payments_pay_the_named_document_first_then_the_oldest(owner_client, ten
         "owed": {"UZS": "15000.00"},
         "advance": {},
         "suppliers_owed": 1,
+        "suppliers_advance": 0,
         "overdue": {"UZS": "15000.00"},
         "overdue_documents": 1,
     }

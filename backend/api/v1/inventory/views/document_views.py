@@ -32,8 +32,9 @@ from apps.core.spreadsheets import (
     XLSX_MIME,
     excel_response,
 )
-from apps.inventory.models import Stock, WarehouseDocument, WarehouseDocumentLine
+from apps.inventory.models import Stock, SupplierLedgerEntry, WarehouseDocument, WarehouseDocumentLine
 from apps.inventory.services import WarehouseDocumentError, WarehouseDocumentService
+from apps.inventory.services.document_service import PAYMENT_FIELDS
 from apps.inventory.services.supplier_ledger_service import document_payments
 
 from ._base import InventoryAPIView
@@ -82,6 +83,20 @@ class _DocumentView(InventoryAPIView):
         if chosen and not _allowed(self.request, self, "inventory.view_supplier"):
             raise PermissionDenied("Ta’minotchini tanlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
 
+    def require_payment_access(self, terms, method):
+        """An intake paid as it is taken moves money, so it needs the rights of a supplier
+        payment; from the till it needs the cashbox right too, like the payment form."""
+        if terms not in WarehouseDocument.PAID_NOW_TERMS:
+            return
+        codes = ("inventory.pay_supplier", "inventory.view_supplier", "catalog.view_cost_price")
+        if not all(_allowed(self.request, self, code) for code in codes):
+            raise PermissionDenied(
+                "Naqdga yoki qisman to‘lab olingan qabul uchun «Ta’minotchiga to‘lov» ruxsati kerak. "
+                "«Nasiyaga» deb belgilang yoki do‘kon egasidan so‘rang."
+            )
+        if method == SupplierLedgerEntry.METHOD_CASH and not _allowed(self.request, self, "cashbox.record_expense"):
+            raise PermissionDenied("Kassadan naqd to‘lash uchun kassaga xarajat yozish ruxsati kerak. Boshqa usulni tanlang.")
+
     def require_price_access(self, data):
         """New sale prices on intake lines need "Mahsulotni tahrirlash". Without it, lines sent
         without prices keep the ones already entered, and a price sent anyway is refused."""
@@ -125,6 +140,9 @@ class _DocumentView(InventoryAPIView):
         payment = params.get("payment")
         if payment and payment != "all":
             documents = self._filter_payment(documents, payment)
+        terms = params.get("terms")
+        if terms and terms != "all":
+            documents = self._filter_terms(documents, terms)
         search = (params.get("search") or "").strip()
         if search:
             match = Q(invoice_number__icontains=search) | Q(note__icontains=search)
@@ -152,6 +170,19 @@ class _DocumentView(InventoryAPIView):
         )
         ids = [pk for pk, info in known.items() if (info["status"] == "paid") == (wanted == "paid")]
         return documents.filter(pk__in=ids)
+
+
+    def _filter_terms(self, documents, wanted):
+        """``credit`` (taken on credit, part paid included) or ``paid`` (paid as it was taken)."""
+        if wanted not in (WarehouseDocument.TERMS_CREDIT, WarehouseDocument.TERMS_PAID):
+            raise ValidationError({"terms": "Qiymat credit yoki paid bo‘lsin."})
+        if not _allowed(self.request, self, "inventory.view_supplier"):
+            raise PermissionDenied("Nasiya yoki naqd bo‘yicha saralash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
+        intakes = documents.filter(kind=WarehouseDocument.KIND_INTAKE, supplier__isnull=False)
+        if wanted == WarehouseDocument.TERMS_PAID:
+            return intakes.filter(payment_terms=wanted)
+        # Intakes saved before the choice existed have no terms; they went onto the balance.
+        return intakes.exclude(payment_terms=WarehouseDocument.TERMS_PAID)
 
 
 def _parse_date(value, name):
@@ -224,6 +255,7 @@ class WarehouseDocumentListCreateView(_DocumentView):
         self.require_kind(kind)
         self.require_supplier_access(data)
         self.require_price_access(data)
+        self.require_payment_access(data.get("payment_terms"), data.get("payment_method"))
         try:
             document = WarehouseDocumentService.create_draft(
                 tenant=self.tenant,
@@ -237,6 +269,7 @@ class WarehouseDocumentListCreateView(_DocumentView):
                 lines=data.get("lines", []),
                 scope_category=data.get("scope_category"),
                 scope_supplier=data.get("scope_supplier"),
+                payment={name: data.get(name) for name in PAYMENT_FIELDS},
             )
         except WarehouseDocumentError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -247,7 +280,7 @@ PAYMENT_LABELS = {"paid": "To‘langan", "partial": "Qisman to‘langan", "unpai
 PAYMENT_FILTER_LABELS = {"open": "To‘lanmagan va qisman", "overdue": "Muddati o‘tgan", "paid": "To‘langan"}
 DOCUMENT_HEADERS = [
     "Raqam", "Turi", "Holat", "Ta’minotchi", "Faktura", "Faktura sanasi", "Qatorlar", "Valyuta", "Summa",
-    "To‘langan", "Qoldiq", "To‘lov holati", "To‘lov muddati", "Tuzdi", "Yaratilgan", "Yakunlangan", "Izoh",
+    "Olingan", "To‘langan", "Qoldiq", "To‘lov holati", "To‘lov muddati", "Tuzdi", "Yaratilgan", "Yakunlangan", "Izoh",
 ]
 
 
@@ -298,6 +331,7 @@ class WarehouseDocumentListExportView(_DocumentView):
                             document.lines_count,
                             currency,
                             sums.get(currency),
+                            document.get_payment_terms_display() or ("Nasiyaga" if payment else ""),
                             paid,
                             owed - paid if owed is not None and paid is not None else None,
                             payment_label(document, payment),
@@ -318,6 +352,8 @@ class WarehouseDocumentListExportView(_DocumentView):
             details.append(("Holat", dict(WarehouseDocument.STATUS_CHOICES)[params["status"]]))
         if params.get("payment") in PAYMENT_FILTER_LABELS:
             details.append(("To‘lov holati", PAYMENT_FILTER_LABELS[params["payment"]]))
+        if params.get("terms") in dict(WarehouseDocument.TERMS_CHOICES):
+            details.append(("Olingan", dict(WarehouseDocument.TERMS_CHOICES)[params["terms"]]))
         if params.get("supplier_id"):
             from apps.inventory.models import Supplier
 
@@ -350,7 +386,7 @@ class WarehouseDocumentListExportView(_DocumentView):
             "Ombor hujjatlari",
             formats={"Raqam": "@", "Faktura": "@", "Qatorlar": INTEGER_FORMAT, **dict.fromkeys(money, MONEY_FORMAT)},
             widths={"Raqam": 14, "Turi": 22, "Holat": 16, "Ta’minotchi": 28, "Faktura": 18, "Qatorlar": 12,
-                    "Valyuta": 11, "To‘lov holati": 18, "Tuzdi": 22, "Yaratilgan": 20, "Yakunlangan": 20, "Izoh": 36},
+                    "Valyuta": 11, "Olingan": 16, "To‘lov holati": 18, "Tuzdi": 22, "Yaratilgan": 20, "Yakunlangan": 20, "Izoh": 36},
             heading=True,
             report={
                 "tenant": self.tenant.name,
@@ -383,6 +419,7 @@ class WarehouseDocumentListExportView(_DocumentView):
                 "notes": [
                     ("Qator", "Har hujjat uchun valyutasi bo‘yicha bitta qator (ikki valyutali hujjat ikki qator)."),
                     ("Summa", "Kirim narxi bo‘yicha; inventarizatsiyada ortiqcha minus kamomad."),
+                    ("Olingan", "Tovar ta’minotchidan nasiyaga, naqdga yoki qisman to‘lab olingani."),
                     ("To‘langan, qoldiq", "Faqat ta’minotchili yakunlangan kirim uchun: shu hujjatga tushgan to‘lov va qolgan qarz."),
                     ("Jami", "Summa jamisi faqat bitta hujjat turi tanlanganda chiqadi: turli turlarni qo‘shib bo‘lmaydi."),
                     ("Sana", "Hujjat yaratilgan kun; vaqtlar Toshkent vaqti bo‘yicha."),
@@ -412,6 +449,7 @@ class WarehouseDocumentDetailView(_DocumentView):
             raise ValidationError({"kind": "Hujjat turini o‘zgartirib bo‘lmaydi."})
         self.require_supplier_access(data)
         self.require_price_access(data)
+        self.require_payment_access(data.get("payment_terms"), data.get("payment_method"))
         fields = {
             name: data[name]
             for name in (
@@ -419,6 +457,7 @@ class WarehouseDocumentDetailView(_DocumentView):
                 "invoice_number",
                 "invoice_date",
                 "payment_due_on",
+                *PAYMENT_FIELDS,
                 "note",
                 "scope_category",
                 "scope_supplier",
@@ -455,6 +494,7 @@ class WarehouseDocumentCompleteView(_DocumentView):
             return complete_stocktake(self, request, document)
         if document.supplier_id and not _allowed(request, self, "inventory.view_supplier"):
             raise PermissionDenied("Ta’minotchili hujjatni yakunlash uchun ta’minotchilarni ko‘rish ruxsati kerak.")
+        self.require_payment_access(document.payment_terms, document.payment_method)
         try:
             document = WarehouseDocumentService.complete(document, user=request.user)
         except BundleConflict as exc:
@@ -573,6 +613,8 @@ class WarehouseDocumentExportView(_DocumentView):
         ]
         if supplier_allowed and payload.get("supplier_name"):
             details.append(("Ta’minotchi", payload["supplier_name"]))
+        if supplier_allowed and document.payment_terms:
+            details.append(("Olingan", document.get_payment_terms_display()))
         if document.invoice_number:
             details.append(("Faktura raqami", document.invoice_number))
         if document.invoice_date:
