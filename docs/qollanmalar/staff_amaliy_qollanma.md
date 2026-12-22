@@ -45,6 +45,16 @@ Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili
 4. Mijozdan olingan pulni yozing va qaytimni tekshiring.
 5. **Tasdiqlash**ni bosing.
 
+**Mijozni bazaga saqlash.** Mijoz tanlanmagan bo‘lsa, to‘lov oynasi «Mijozni bazaga saqlaysizmi?» deb so‘raydi. **Ha, saqlash**ni bosib, ism, familiya va ikkita telefon raqamni yozing: faqat ism shart, telefonlar ixtiyoriy. Mijoz chek bilan birga saqlanadi va chek uning nomiga yoziladi, naqd va karta savdosida ham. Raqam bazada bor bo‘lsa, kassa o‘sha mijozni ko‘rsatadi. Savolga javob bermasangiz, savdo odatdagidek o‘tadi.
+
+![Mijozni bazaga saqlash](../rasmlar/focused/pos_save_customer.webp)
+
+1. **Ism** — faqat shu maydon shart.
+2. **Familiya** — bo‘sh qoldirish mumkin.
+3. **Ikkita telefon** — ixtiyoriy.
+4. **Saqlamaslik** — fikringizdan qaytsangiz.
+5. **Tasdiqlash** — chek va mijoz birga saqlanadi.
+
 ![Aralash to‘lov](../rasmlar/focused/pos_mixed.webp)
 
 1. **Aralash**ni tanlang.
