@@ -228,7 +228,8 @@ function TenantServices() {
     try {
       const params = isAdmin && selectedTenantId ? { tenant_id: selectedTenantId } : {};
       const res = await tenantApi.sendLowStockReportNow(params);
-      toast.success(res.detail || 'Kamchiliklar hisoboti jo‘natildi!');
+      if (res.count === 0) toast.info(res.detail);
+      else toast.success(res.detail || 'Kamchiliklar hisoboti jo‘natildi!');
     } catch (err) {
       toast.error('Kamchiliklar hisobotini yuborishda xatolik: ' + (err.detail || err.message));
     } finally {
@@ -1166,7 +1167,7 @@ function TenantServices() {
                   <span>Kamchiliklar (Defitsit) Tovarlar Hisoboti Jadvali</span>
                 </h3>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-                  Oxirgi 30 kunda kamida 10 ta sotilgan va hozirda ombordagi qoldig‘i 5 yoki undan kam qolgan tovarlar bo‘yicha avtomatik xabarnoma jadvali
+                  Oxirgi 30 kunda kamida 10 ta sotilgan va hozirda ombordagi qoldig‘i 5 yoki undan kam qolgan tovarlar bo‘yicha avtomatik xabarnoma jadvali. Kamaygan tovar bo‘lmasa, xabar yuborilmaydi.
                 </div>
               </div>
               <div
@@ -1335,7 +1336,7 @@ function TenantServices() {
                 <span>Kamchiliklar Hisobotini Hozir Yuborish (Instant Trigger)</span>
               </h3>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-                Rejadagi vaqtni kutmasdan, ayni daqiqada kamayib qolgan tovarlar tahlilini (so‘nggi 30 kunda 10+ sotilgan va qoldig‘i ≤5 bo‘lgan tovarlar) Telegramdagi belgilangan manzilga darhol jo‘natish.
+                Rejadagi vaqtni kutmasdan, ayni daqiqada kamayib qolgan tovarlar tahlilini (so‘nggi 30 kunda 10+ sotilgan va qoldig‘i ≤5 bo‘lgan tovarlar) Telegramdagi belgilangan manzilga darhol jo‘natish. Kamaygan tovar bo‘lmasa, xabar yuborilmaydi.
               </div>
             </div>
             <button

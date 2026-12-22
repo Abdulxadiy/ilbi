@@ -210,6 +210,36 @@ class TestLowStockReportTasksAndTriggerNow:
         tenant.refresh_from_db()
         assert tenant.last_low_stock_report_sent_at is not None
 
+    @pytest.mark.parametrize("stock", [None, "6.000"])
+    def test_nothing_low_sends_no_message_anywhere(self, api_client, tenant, stock):
+        """Owner, 2026-12-22: with no low stock there is no message, scheduled or by the button."""
+        tenant.telegram_group_id = "-100123456789"
+        tenant.notify_web_low_stock = True
+        tenant.low_stock_report_target = "both"
+        tenant.save()
+        if stock:  # a fast seller that still has enough left
+            v = ProductVariantFactory(tenant=tenant, name="Suv")
+            Stock.objects.create(tenant=tenant, product_variant=v, quantity=Decimal(stock))
+            SaleItemFactory(
+                sale=SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED), product_variant=v,
+                quantity=Decimal("15.000"),
+            )
+        api_client.force_authenticate(user=tenant.owner)
+
+        with patch("apps.inventory.tasks.send_async_telegram_message_task") as mock_tg:
+            result = send_low_stock_report_for_tenant_task(tenant.id)
+            response = api_client.post(SEND_NOW_URL)
+
+        assert result == {"success": True, "count": 0, "telegram_destinations": 0, "web_notification_created": False}
+        assert response.status_code == 200
+        assert response.json() == {
+            "success": True, "count": 0, "detail": "Hozir kamaygan tovar yo‘q, shuning uchun xabar yuborilmadi.",
+        }
+        mock_tg.delay.assert_not_called()
+        assert not Notification.objects.filter(tenant=tenant).exists()
+        tenant.refresh_from_db()
+        assert tenant.last_low_stock_report_sent_at is None  # nothing was sent: today's report may still go out
+
     def test_check_and_send_periodic_runner(self, tenant):
         now = timezone.localtime()
         tenant.low_stock_report_time = now.time()

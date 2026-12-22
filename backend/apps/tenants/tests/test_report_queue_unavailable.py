@@ -11,6 +11,7 @@ from kombu.exceptions import OperationalError
 from rest_framework.test import APIClient
 
 from apps.tenants.models import Tenant
+from tests.factories import low_stock_goods
 
 DAILY_REPORT_URL = "/api/v1/tenants/current/send-report-now/"
 LOW_STOCK_REPORT_URL = "/api/v1/tenants/current/send-low-stock-report-now/"
@@ -64,6 +65,7 @@ def test_send_now_answers_503_when_the_queue_is_unavailable(url, owner, tenant):
     Tenant.objects.filter(pk=tenant.pk).update(
         telegram_group_id=GROUP, daily_report_target=Tenant.TARGET_GROUP, low_stock_report_target=Tenant.TARGET_GROUP,
     )
+    low_stock_goods(tenant)  # the low-stock report goes out only when something is low
     client = APIClient(raise_request_exception=False)
     client.force_authenticate(user=owner)
 

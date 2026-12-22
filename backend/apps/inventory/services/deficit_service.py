@@ -148,6 +148,7 @@ class DeficitService:
 
     @classmethod
     def format_telegram_deficit_report(cls, tenant, deficit_items: list[dict]) -> str:
+        """The report text; callers send it only when there is at least one item."""
         now_str = timezone.localtime().strftime("%Y-%m-%d | %H:%M")
         lines = [
             "⚠️ <b>KAMAYIB QOLGAN TOVARLAR (DEFITSIT HISOBOTI)</b>",
@@ -156,13 +157,6 @@ class DeficitService:
             "🔍 <b>Mezon:</b> minimal qoldiq qo‘yilgan tovar shu chegaraga tushganda; qolganlari so‘nggi 30 kunda 10+ sotilib, ≤5 qolganda",
             "",
         ]
-
-        if not deficit_items:
-            lines.extend([
-                "✅ <b>Kamchilik tovarlar mavjud emas!</b>",
-                "Talabgir tovarlar va minimal qoldiq qo‘yilgan tovarlar yetarli.",
-            ])
-            return "\n".join(lines)
 
         lines.append(f"📦 <b>KAMCHILIK TOVARLAR (Jami: {len(deficit_items)} ta):</b>")
         lines.append("")
