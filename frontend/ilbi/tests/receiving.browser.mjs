@@ -157,7 +157,8 @@ try {
   assert.equal(await value('Guruch / Lazer: ulgurji 2'), '', 'no Ulgurji 2 rule, the product keeps its own');
   const totals = await browser.evaluate(plain(`[...document.querySelectorAll('[data-testid="receiving-totals"] dt, [data-testid="receiving-totals"] dd')].map(node => node.textContent.trim()).join(' ')`));
   assert.match(totals, /Umumiy miqdori: 22,50 Qabul summasi: 237 500 UZS Sotuv summasi: 487 500 UZS/);
-  assert.match(totals, /To‘lov: To‘lanmagan/);
+  assert.match(totals, /To‘lov: —/, 'without a supplier there is nothing to owe');
+  assert.match(await text('[data-testid="supplier-terms"]'), /ta’minotchini tanlang/);
   await screenshot('01-qabul-jadvali.png');
   console.log('PASS header rules fill the untyped prices with rounding; totals add up');
 
@@ -228,20 +229,40 @@ try {
   console.log('PASS ✎ edits the product (name, barcodes) in place from its row');
 
   // 9. Saving: into stock in one step with the new prices; then the supplier's payment.
+  // The supplier is owed 1 500 000 already; the panel shows the balance before and after.
   await choose('3');
+  const terms = value => browser.evaluate(`document.querySelector('[data-testid="supplier-terms"] [data-terms="${value}"]').click()`);
+  const balance = () => text('[data-testid="supplier-terms-balance"]');
+  await wait(`Boolean(document.querySelector('[data-testid="supplier-terms-balance"]'))`);
+  assert.match(await balance(), /Hozir: ?qarzimiz 1 500 000 UZS ?Saqlangach: ?qarzimiz 1 937 500 UZS/);
+  await screenshot('08-nasiyaga.png', { scroll: '.receiving-topbar' });
+  await terms('paid');
+  await wait(`document.querySelector('select[aria-label="Pul qayerdan to‘landi"]')?.value === 'cash'`);
+  assert.match(await balance(), /Saqlangach: ?qarzimiz 1 500 000 UZS/);
+  assert.equal(await browser.evaluate(`Boolean(${field('To‘lov muddati')})`), false, 'goods paid for have no due date');
+  await screenshot('09-naqdga.png', { scroll: '.receiving-topbar' });
+  await terms('partial');
   await click('[data-testid="receiving-save"]', 'Saqlash');
-  await confirmDialog('Saqlash', /4 ta tovar omborga kirim qilinadi, 4 tasining narxi yangilanadi/);
+  await wait(`document.body.textContent.includes('Hozir to‘langan summani kiriting.')`);
+  await type('Hozir to‘langan summa', '100000');
+  await wait(`${plain(`document.querySelector('[data-testid="supplier-terms-balance"]')?.textContent`)}.includes('1 837 500 UZS')`);
+  await screenshot('10-qisman.png', { scroll: '.receiving-topbar' });
+  await click('[data-testid="receiving-save"]', 'Saqlash');
+  await confirmDialog('Saqlash', /4 ta tovar omborga kirim qilinadi, 4 tasining narxi yangilanadi\. Hozir 100 000 UZS to‘lanadi \(Kassadan naqd\), nasiyaga 337 500 UZS yoziladi/);
   await wait(`document.querySelector('.receiving-crumb')?.textContent.includes('KR-00003')`);
   await wait(`location.pathname === '/inventory/receiving/6'`);
   const posted = await browser.evaluate(`documentsQA.requests.find(row => row.method === 'POST' && row.path === '/api/v1/inventory/documents/').body`);
   assert.equal(posted.kind, 'intake');
   assert.equal(posted.supplier_id, 3);
+  assert.deepEqual([posted.payment_terms, posted.payment_method, posted.paid_now_amount, posted.paid_now_currency], ['partial', 'cash', '100000.00', 'UZS']);
   assert.deepEqual(posted.lines.map(line => [line.product_variant_id, line.quantity, line.cost_price, line.new_price_recommended, line.new_price_partner, line.new_price_min]), [
     [51, '10', '5000', '25000', '6000', null], [52, '12.5', '15000', '19000', '17000', null], [60, '3', '40000', '49000', '44000', null], [53, '4', '20000', '30000', '22000', '24000'],
   ]);
   assert.equal(await browser.evaluate(`documentsQA.variants.find(variant => variant.id === 52).price_recommended`), '19000.00');
   assert.equal(await browser.evaluate(`Boolean(document.querySelector('[data-testid="receiving-search"], ${SEARCH}'))`), false, 'a saved delivery is read-only');
-  assert.match(await text('[data-testid="receiving-payment"]'), /To‘lanmagan/);
+  assert.equal(await text('[data-testid="receiving-payment"]'), 'Nasiya · qisman to‘langan');
+  await wait(`${plain(`document.querySelector('[data-testid="supplier-terms-summary"]')?.textContent`)}.includes('qarzimiz 1 837 500 UZS')`);
+  assert.match(await text('[data-testid="supplier-terms-summary"]'), /Qisman to‘lab · Kassadan naqd ?To‘langan ?100 000 UZS ?Qoldi ?337 500 UZS/);
   await screenshot('04-saqlangan-qabul.png');
   await click('button', 'To‘lov kiritish');
   await wait(`document.querySelector('dialog[open]')?.textContent.includes('Ta’minotchi bilan hisob-kitob')`);

@@ -99,7 +99,7 @@ export function pageInfo(pathname, isAdmin = false) {
     case '/suppliers':
       return {
         title: 'Ta’minotchilar',
-        subtitle: 'Ta’minotchi kartalari: telefonlar, STIR va yuridik ma’lumotlar',
+        subtitle: 'Qarzimiz va haqqimiz, to‘lovlar, akt-sverka va ta’minotchi kartalari',
       };
     case '/sales':
       return {

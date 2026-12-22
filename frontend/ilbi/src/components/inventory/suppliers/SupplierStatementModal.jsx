@@ -19,7 +19,7 @@ function SignedMoney({ value, currency }) {
   if (!amount) return <>{moneyOf(0, currency)}</>;
   return (
     <span style={{ color: amount > 0 ? 'var(--danger, #b91c1c)' : 'var(--success, #047857)' }}>
-      {moneyOf(Math.abs(amount), currency)} {amount > 0 ? 'qarzimiz' : 'avans'}
+      {moneyOf(Math.abs(amount), currency)} {amount > 0 ? 'qarzimiz' : 'haqqimiz'}
     </span>
   );
 }
@@ -40,9 +40,9 @@ function TotalsLine({ label, totals, signed = false }) {
   );
 }
 
-function CorrectionForm({ supplier, onDone, onClose }) {
+function CorrectionForm({ supplier, first, onDone, onClose }) {
   const toast = useToast();
-  const [form, setForm] = useState({ kind: 'correction', direction: 'up', amount: '', currency: 'UZS', occurredOn: '', note: '' });
+  const [form, setForm] = useState({ kind: first ? 'opening' : 'correction', direction: 'up', amount: '', currency: 'UZS', occurredOn: '', note: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const sent = useRef({ fingerprint: '', key: '' });
@@ -78,15 +78,15 @@ function CorrectionForm({ supplier, onDone, onClose }) {
       <label style={{ display: 'grid', gap: 4 }}>
         <span style={{ fontSize: 13, fontWeight: 600 }}>Turi</span>
         <select className="input-field" value={form.kind} onChange={event => set('kind', event.target.value)}>
-          <option value="opening">Boshlang‘ich qoldiq (ILBIdan oldingi qarz)</option>
+          <option value="opening">Boshlang‘ich qoldiq (ILBIdan oldingi hisob)</option>
           <option value="correction">Tuzatish (akt-sverka farqi)</option>
         </select>
       </label>
       <label style={{ display: 'grid', gap: 4 }}>
         <span style={{ fontSize: 13, fontWeight: 600 }}>Natija</span>
         <select className="input-field" value={form.direction} onChange={event => set('direction', event.target.value)}>
-          <option value="up">Qarzimiz oshadi</option>
-          <option value="down">Qarzimiz kamayadi</option>
+          <option value="up">Qarzimiz oshadi (yoki haqqimiz kamayadi)</option>
+          <option value="down">Haqqimiz oshadi (yoki qarzimiz kamayadi)</option>
         </select>
       </label>
       <label style={{ display: 'grid', gap: 4 }}>
@@ -160,7 +160,7 @@ function StatementPrintSheet({ statement, shopName, period }) {
         {Object.entries(statement.closing).map(([currency, value]) => (
           <div key={currency}>
             Davr oxirida ({currency}): <strong>{moneyOf(Math.abs(tiyin(value)), currency)}</strong>
-            {tiyin(value) > 0 ? ' — do‘kon ta’minotchiga qarzdor' : tiyin(value) < 0 ? ' — ta’minotchida do‘kon avansi' : ''}
+            {tiyin(value) > 0 ? ' — do‘kon ta’minotchiga qarzdor' : tiyin(value) < 0 ? ' — ta’minotchi do‘konga qarzdor' : ''}
           </div>
         ))}
       </div>
@@ -225,7 +225,7 @@ function StatementBody({ supplier, canPay, onPay, onChanged, refreshKey }) {
           </button>
           {owner && (
             <button type="button" className="btn btn-secondary" onClick={() => setCorrecting(value => !value)}>
-              <PenLine size={16} /> Tuzatish
+              <PenLine size={16} /> Eski qarz / tuzatish
             </button>
           )}
         </div>
@@ -233,6 +233,7 @@ function StatementBody({ supplier, canPay, onPay, onChanged, refreshKey }) {
       {owner && correcting && (
         <CorrectionForm
           supplier={supplier}
+          first={statement?.rows.length === 0}
           onClose={() => setCorrecting(false)}
           onDone={() => { setCorrecting(false); setRevision(value => value + 1); onChanged(); }}
         />

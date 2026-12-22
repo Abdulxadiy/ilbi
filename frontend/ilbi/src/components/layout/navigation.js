@@ -197,7 +197,7 @@ export function getNavigation({ user, isOwner, isAdmin, isDeputy = false }) {
           {
             to: '/suppliers', group: 'stock',
             label: 'Ta’minotchilar',
-            keywords: 'yetkazib beruvchi stir',
+            keywords: 'yetkazib beruvchi stir qarz qarzimiz haqqimiz nasiya naqd tolov akt sverka',
             icon: Truck,
           },
           {

@@ -14,7 +14,9 @@ import CustomSelect from '../../common/CustomSelect';
 import IlbiLoader from '../../common/IlbiLoader';
 import Modal from '../../common/Modal';
 import SupplierPaymentModal from '../suppliers/SupplierPaymentModal';
+import SupplierTermsPanel from '../suppliers/SupplierTermsPanel';
 import { amountsText, paymentBadge, remainingTotals } from '../suppliers/supplierMoney';
+import { EMPTY_TERMS, methodLabel, termsFromServer, termsLabel, termsPayload, termsProblem, termsSentence } from '../suppliers/supplierTerms';
 import BundlePanel from './BundlePanel';
 import DocumentPrintSheet from './DocumentPrintSheet';
 import VariantSearchBox from './VariantSearchBox';
@@ -29,7 +31,7 @@ import { WHOLESALE2_PERMISSION } from '../../../utils/prices';
 import { ROUNDING, changeText, markupPercent, markupText, numberInput, priceFromMarkup, priceText } from '../../../utils/prices';
 import '../../prices/Prices.css';
 
-const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '' };
+const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '', ...EMPTY_TERMS };
 const PRINT_ID = 'printable-warehouse-document';
 
 function headerFromServer(document) {
@@ -39,6 +41,7 @@ function headerFromServer(document) {
     invoiceDate: document.invoice_date || '',
     paymentDueOn: document.payment_due_on || '',
     note: document.note || '',
+    ...termsFromServer(document),
   };
 }
 
@@ -152,6 +155,7 @@ function PaymentPanel({ document, showCost, canPay, onPay }) {
   return (
     <div className="glass-card" data-testid="document-payment" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center', justifyContent: 'space-between' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
+        <span>Tovar qanday olindi: <strong>{termsLabel(document.payment_terms)}{document.payment_method ? ` · ${methodLabel(document.payment_method)}` : ''}</strong></span>
         <span>To‘lov holati: <span style={{ padding: '3px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, color: badge.color, background: badge.background }}>{badge.label}</span></span>
         {showCost && <span>To‘langan: <strong>{amountsText(document.paid_totals) === '—' ? '0' : amountsText(document.paid_totals)}</strong></span>}
         {showCost && Object.keys(left).length > 0 && <span>Qoldi: <strong data-testid="document-payment-left">{amountsText(left)}</strong></span>}
@@ -243,6 +247,7 @@ export default function DocumentEditor({ documentId, newKind }) {
   const showSupplier = can('inventory.view_supplier') && kind !== 'write_off' && !bundleKind;
   const canManageSuppliers = can('inventory.manage_suppliers');
   const canPay = showCost && showSupplier && can('inventory.pay_supplier');
+  const canCash = can('cashbox.record_expense');
   // New sale prices on intake lines need "Mahsulotni tahrirlash"; others see the ones entered.
   const canPrice = can('catalog.change_product');
   const canWholesale2 = can(WHOLESALE2_PERMISSION);
@@ -356,7 +361,7 @@ export default function DocumentEditor({ documentId, newKind }) {
     supplier_id: kind === 'write_off' || !showSupplier ? undefined : (header.supplierId ? Number(header.supplierId) : null),
     invoice_number: header.invoiceNumber.trim(),
     invoice_date: header.invoiceDate || null,
-    payment_due_on: kind === 'intake' && showSupplier ? (header.paymentDueOn || null) : undefined,
+    ...(kind === 'intake' && showSupplier ? termsPayload(header, { canPay }) : {}),
     note: header.note.trim(),
     lines: lines.map(line => linePayload(line, kind, { prices: canPrice })),
   });
@@ -369,9 +374,10 @@ export default function DocumentEditor({ documentId, newKind }) {
   const save = async ({ quiet = false } = {}) => {
     const problems = lineProblems(lines, kind);
     if (problems.length) { report(problems); return null; }
+    const moneyProblem = kind === 'intake' ? termsProblem(header, totals.cost, { canPay, canCash }) : '';
+    if (moneyProblem) { toast.error(moneyProblem); return null; }
     const body = payload();
     if (body.supplier_id === undefined) delete body.supplier_id;
-    if (body.payment_due_on === undefined) delete body.payment_due_on;
     const data = document
       ? await documentsApi.update(document.id, body)
       : await documentsApi.create({ ...body, kind, idempotency_key: newKey() });
@@ -396,13 +402,15 @@ export default function DocumentEditor({ documentId, newKind }) {
   const onComplete = () => run('complete', async () => {
     const problems = lineProblems(lines, kind, { completing: true });
     if (problems.length) { report(problems); return; }
+    const moneyProblem = kind === 'intake' ? termsProblem(header, totals.cost, { canPay, canCash, completing: true }) : '';
+    if (moneyProblem) { toast.error(moneyProblem); return; }
     const bundleMessage = kind === 'assemble'
       ? `${formatNumber(lines[0]?.quantity || 0, 3)} ta to‘plam yig‘iladi: tarkibidagi tovarlar ombordan chiqib, to‘plam o‘zi kirim bo‘ladi. Do‘kon mulki kamaymaydi — qiymat to‘plamga o‘tadi.`
       : `${formatNumber(lines[0]?.quantity || 0, 3)} ta to‘plam ajratiladi: to‘plam ombordan chiqib, tarkibidagi tovarlar qaytadi. Do‘kon mulki kamaymaydi — qiymat tovarlarga qaytadi.`;
     const accepted = await confirm({
       title: `${meta.label} hujjatini yakunlash`,
       message: bundleKind ? bundleMessage : kind === 'intake'
-        ? `${lines.length} ta qator omborga kirim qilinadi. Yakunlangan hujjat o‘zgarmaydi; xato bo‘lsa, qaytarish yoki hisobdan chiqarish hujjati bilan tuzatiladi.`
+        ? `${lines.length} ta qator omborga kirim qilinadi. ${showSupplier && showCost ? `${termsSentence(header, totals.cost)} ` : ''}Yakunlangan hujjat o‘zgarmaydi; xato bo‘lsa, qaytarish yoki hisobdan chiqarish hujjati bilan tuzatiladi.`
         : `${lines.length} ta qator ombordan chiqariladi. Yakunlangan hujjat o‘zgarmaydi; xato bo‘lsa, kirim hujjati bilan tuzatiladi.`,
       confirmText: 'Yakunlash',
       cancelText: 'Orqaga',
@@ -604,19 +612,18 @@ export default function DocumentEditor({ documentId, newKind }) {
               onChange={event => setHeader(current => ({ ...current, invoiceDate: event.target.value }))} />
           </label>
         )}
-        {kind === 'intake' && showSupplier && (
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>To‘lov muddati</span>
-            <input className="input-field" type="date" value={header.paymentDueOn} aria-label="To‘lov muddati"
-              onChange={event => setHeader(current => ({ ...current, paymentDueOn: event.target.value }))} />
-          </label>
-        )}
         <label style={{ display: 'grid', gap: 6, gridColumn: kind === 'write_off' || bundleKind ? '1 / -1' : undefined }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{kind === 'write_off' ? 'Izoh (komissiya, sabab tafsiloti)' : 'Izoh'}</span>
           <input className="input-field" value={header.note} maxLength={2000}
             onChange={event => setHeader(current => ({ ...current, note: event.target.value }))} />
         </label>
       </div>
+      )}
+
+      {editable && kind === 'intake' && showSupplier && (
+        <SupplierTermsPanel header={header} totals={totals.cost} canPay={canPay} canCash={canCash}
+          supplier={suppliers.find(supplier => String(supplier.id) === header.supplierId)}
+          onChange={change => setHeader(current => ({ ...current, ...change }))} />
       )}
 
       {bundleKind && (

@@ -1,0 +1,73 @@
+/* «Ta’minotchi bilan hisob»: how an intake is taken (nasiya, naqd, qisman) and the balance. */
+.supplier-terms { padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; }
+.supplier-terms-field { display: grid; gap: 5px; min-width: 0; }
+.supplier-terms-field > span { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.supplier-terms-field .input-field { min-height: 40px; }
+.supplier-terms-fixed { min-height: 40px; display: flex; align-items: center; font-size: 15px; color: var(--text-primary); }
+.supplier-terms-choice {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+}
+.supplier-terms-choice button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.supplier-terms-choice button:hover { color: var(--text-primary); }
+.supplier-terms-choice button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.supplier-terms-choice button[aria-checked="true"] { background: var(--primary); color: var(--primary-foreground); }
+.supplier-terms-sum { display: grid; grid-template-columns: minmax(120px, 170px) 84px; gap: 6px; }
+.supplier-terms-balance {
+  margin-left: auto;
+  min-height: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.supplier-terms-balance strong { white-space: nowrap; margin-left: 4px; }
+.supplier-terms-balance strong[data-tone="owed"] { color: var(--accent-rose); }
+.supplier-terms-balance strong[data-tone="advance"] { color: var(--accent-emerald); }
+.supplier-terms-balance strong[data-tone="clear"] { color: var(--text-primary); }
+.supplier-terms-hint { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--text-muted); }
+
+@media (max-width: 640px) {
+  .supplier-terms-field, .supplier-terms-choice { width: 100%; }
+  .supplier-terms-choice button { flex: 1; padding: 0 8px; }
+  .supplier-terms-balance { margin-left: 0; }
+}
+
+/* The three totals of «Ta’minotchilar»; each one filters the list. */
+.supplier-totals { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.supplier-total {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.supplier-total span { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.supplier-total strong { font-size: 20px; }
+.supplier-total small { color: var(--text-muted); }
+.supplier-total[data-tone="owed"] strong { color: var(--accent-rose); }
+.supplier-total[data-tone="advance"] strong { color: var(--accent-emerald); }
+.supplier-total[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.supplier-total:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.supplier-actions { display: inline-flex; align-items: center; gap: 6px; }
+.supplier-actions .btn { padding: 6px 12px; font-size: 13px; }

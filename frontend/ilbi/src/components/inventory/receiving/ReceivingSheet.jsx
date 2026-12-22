@@ -27,7 +27,9 @@ import {
 } from '../documents/documentModel';
 import { usePermission } from '../documents/usePermission';
 import SupplierPaymentModal from '../suppliers/SupplierPaymentModal';
+import SupplierTermsPanel, { SupplierTermsSummary } from '../suppliers/SupplierTermsPanel';
 import { paymentBadge } from '../suppliers/supplierMoney';
+import { EMPTY_TERMS, termsFromServer, termsLabel, termsPayload, termsProblem, termsSentence } from '../suppliers/supplierTerms';
 import ColumnSettingsModal from './ColumnSettingsModal';
 import ProductModal from './ProductModal';
 import {
@@ -37,7 +39,7 @@ import {
 } from './receivingModel';
 import './receiving.css';
 
-const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '' };
+const EMPTY_HEADER = { supplierId: '', invoiceNumber: '', invoiceDate: '', paymentDueOn: '', note: '', ...EMPTY_TERMS };
 const EMPTY_RULES = { min: '', partner: '', sale: '', step: '0' };
 
 function newKey() {
@@ -51,6 +53,7 @@ function headerFromServer(document) {
     invoiceDate: document.invoice_date || '',
     paymentDueOn: document.payment_due_on || '',
     note: document.note || '',
+    ...termsFromServer(document),
   };
 }
 
@@ -136,6 +139,7 @@ export default function ReceivingSheet({ documentId }) {
   const wholesale2 = can(WHOLESALE2_PERMISSION);
   const canAddProduct = can('catalog.add_product');
   const canPay = showCost && showSupplier && can('inventory.pay_supplier');
+  const canCash = can('cashbox.record_expense');
   const editable = (!document || document.status === 'draft') && can('inventory.add_stock_intake');
   const pricesEditable = editable && canPrice;
 
@@ -186,7 +190,8 @@ export default function ReceivingSheet({ documentId }) {
       .then(rows => { if (!controller.signal.aborted) setSuppliers(Array.isArray(rows) ? rows : rows.results || []); })
       .catch(() => {});
     return () => controller.abort();
-  }, [showSupplier, activeTenant?.id]);
+    // Read again after a save or a payment: the cards carry each supplier's balance.
+  }, [showSupplier, activeTenant?.id, document?.status, document?.payment_status]);
 
   useEffect(() => {
     const target = pendingFocus.current;
@@ -260,7 +265,7 @@ export default function ReceivingSheet({ documentId }) {
     };
     if (showSupplier) {
       body.supplier_id = header.supplierId ? Number(header.supplierId) : null;
-      body.payment_due_on = header.paymentDueOn || null;
+      Object.assign(body, termsPayload(header, { canPay }));
     }
     return body;
   };
@@ -273,6 +278,8 @@ export default function ReceivingSheet({ documentId }) {
   const save = async ({ quiet = false } = {}) => {
     const problems = lineProblems(lines, 'intake');
     if (problems.length) { report(problems); return null; }
+    const moneyProblem = termsProblem(header, totals.cost, { canPay, canCash });
+    if (moneyProblem) { toast.error(moneyProblem); return null; }
     const data = document
       ? await documentsApi.update(document.id, payload())
       : await documentsApi.create({ ...payload(), kind: 'intake', idempotency_key: newKey() });
@@ -295,10 +302,13 @@ export default function ReceivingSheet({ documentId }) {
   const complete = async () => {
     const problems = lineProblems(lines, 'intake', { completing: true });
     if (problems.length) { report(problems); return null; }
+    const moneyProblem = termsProblem(header, totals.cost, { canPay, canCash, completing: true });
+    if (moneyProblem) { toast.error(moneyProblem); return null; }
     const priced = lines.filter(line => SHEET_PRICES.some(({ field }) => (line.newPrices?.[field] ?? '') !== '')).length;
     const accepted = await confirm({
       title: 'Qabulni saqlash',
       message: `${lines.length} ta tovar omborga kirim qilinadi${priced && canPrice ? `, ${priced} tasining narxi yangilanadi` : ''}. `
+        + (showSupplier && showCost ? `${termsSentence(header, totals.cost)} ` : '')
         + 'Saqlangan qabul o‘zgarmaydi; xato bo‘lsa, qaytarish yoki hisobdan chiqarish hujjati bilan tuzatiladi.',
       confirmText: 'Saqlash',
       cancelText: 'Orqaga',
@@ -317,13 +327,9 @@ export default function ReceivingSheet({ documentId }) {
   };
   const onComplete = () => run('complete', complete);
 
-  // «To‘lov kiritish»: a payment belongs to a saved delivery, so an unsaved one is saved first.
+  // «To‘lov kiritish»: a later payment of a saved delivery that was taken on credit.
   const onPay = () => run('pay', async () => {
-    if (!header.supplierId) { toast.error('To‘lov uchun ta’minotchini tanlang.'); return; }
-    let current = document;
-    if (!current || current.status !== 'completed') current = await complete();
-    if (!current || current.status !== 'completed') return;
-    setPayingSupplier(await suppliersApi.get(current.supplier));
+    setPayingSupplier(await suppliersApi.get(document.supplier));
   });
 
   const onPaid = () => {
@@ -424,6 +430,7 @@ export default function ReceivingSheet({ documentId }) {
   if (header.supplierId && !suppliers.some(supplier => String(supplier.id) === header.supplierId) && document?.supplier_name) {
     supplierOptions.push({ value: header.supplierId, label: document.supplier_name });
   }
+  const currentSupplier = suppliers.find(supplier => String(supplier.id) === header.supplierId);
   const steps = (ROUNDING.UZS).map(option => ({ value: option.value, label: option.value === '0' ? option.label : `${option.label}, yuqoriga` }));
   const showStock = editable;
   const columnCount = 20;
@@ -513,13 +520,6 @@ export default function ReceivingSheet({ documentId }) {
           <input className="input-field" type="date" value={header.invoiceDate} disabled={!editable}
             onChange={event => setHeader(current => ({ ...current, invoiceDate: event.target.value }))} />
         </label>
-        {showSupplier && (
-          <label className="receiving-field">
-            <span>To‘lov muddati</span>
-            <input className="input-field" type="date" value={header.paymentDueOn} disabled={!editable} aria-label="To‘lov muddati"
-              onChange={event => setHeader(current => ({ ...current, paymentDueOn: event.target.value }))} />
-          </label>
-        )}
         <label className="receiving-field">
           <span>Izoh</span>
           <input className="input-field" value={header.note} maxLength={2000} disabled={!editable}
@@ -563,6 +563,12 @@ export default function ReceivingSheet({ documentId }) {
           </>
         )}
       </section>
+
+      {showSupplier && editable && (
+        <SupplierTermsPanel header={header} supplier={currentSupplier} totals={totals.cost} canPay={canPay} canCash={canCash}
+          onChange={change => setHeader(current => ({ ...current, ...change }))} />
+      )}
+      {showSupplier && !editable && <SupplierTermsSummary document={document} supplier={currentSupplier} showCost={showCost} />}
 
       {fileProblems && (
         <div className="glass-card receiving-problems" role="alert" data-testid="receiving-file-problems">
@@ -771,11 +777,10 @@ export default function ReceivingSheet({ documentId }) {
             {showCost && totals.profit && <div style={{ fontSize: 15 }}><dt style={{ fontWeight: 600 }}>Kutilgan foyda:</dt><dd>{totalsText(totals.profit)}</dd></div>}
             {showSupplier && (
               <>
-                <div className="payment"><dt>To‘lov:</dt><dd data-testid="receiving-payment">{badge ? badge.label : 'To‘lanmagan'}</dd></div>
-                {canPay && document?.status !== 'cancelled' && (!badge || document.payment_status !== 'paid') && (
+                <div className="payment"><dt>To‘lov:</dt><dd data-testid="receiving-payment">{badge ? badge.label : header.supplierId ? termsLabel(header.paymentTerms) : '—'}</dd></div>
+                {canPay && badge && document.payment_status !== 'paid' && (
                   <div className="payment-action">
-                    <button type="button" className="receiving-pay-btn" onClick={onPay} disabled={Boolean(busy) || !lines.length}
-                      title={header.supplierId ? 'Ta’minotchiga to‘lov' : 'Avval ta’minotchini tanlang'}>
+                    <button type="button" className="receiving-pay-btn" onClick={onPay} disabled={Boolean(busy)} title="Ta’minotchiga to‘lov">
                       <Wallet size={14} /> To‘lov kiritish
                     </button>
                   </div>

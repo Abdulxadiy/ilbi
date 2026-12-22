@@ -12,7 +12,7 @@ import IlbiLoader from '../components/common/IlbiLoader';
 import Pagination from '../components/common/Pagination';
 import { STATUSES, serverTotalsText } from '../components/inventory/documents/documentModel';
 import { usePermission } from '../components/inventory/documents/usePermission';
-import { paymentBadge } from '../components/inventory/suppliers/supplierMoney';
+import { PAYMENT_FILTERS, paymentBadge, paymentFilterParams } from '../components/inventory/suppliers/supplierMoney';
 import ReceivingSheet from '../components/inventory/receiving/ReceivingSheet';
 import { receivingPath } from '../components/inventory/receiving/receivingModel';
 import '../components/inventory/receiving/receiving.css';
@@ -26,6 +26,7 @@ function ReceivingList() {
   const { activeTenant } = useTenant();
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
+  const [payment, setPayment] = useState('all');
   const [days, setDays] = useState({ preset: 'all', dateFrom: '', dateTo: '' });
   const settledSearch = useDebouncedValue(search.trim());
   const showCost = can('catalog.view_cost_price');
@@ -34,7 +35,8 @@ function ReceivingList() {
   const chooseRange = (picked, { preset = 'custom' } = {}) => setDays({
     preset, dateFrom: preset === 'custom' ? picked.dateFrom : '', dateTo: preset === 'custom' ? picked.dateTo : '',
   });
-  const filters = { kind: 'intake', status, search: settledSearch, date_from: range.dateFrom || undefined, date_to: range.dateTo || undefined };
+  const filters = { kind: 'intake', status, search: settledSearch, date_from: range.dateFrom || undefined, date_to: range.dateTo || undefined,
+    ...(showSupplier ? paymentFilterParams(payment) : {}) };
   const list = usePaginatedList(documentsApi.list, filters, { tenantId: activeTenant?.id });
   const columns = 7 + (showSupplier ? 2 : 0) + (showCost ? 1 : 0);
 
@@ -61,6 +63,9 @@ function ReceivingList() {
               onChange={event => setSearch(event.target.value)} />
           </div>
           <CustomSelect value={status} onChange={value => setStatus(String(value))} options={STATUS_OPTIONS} fullWidth aria-label="Holat" />
+          {showSupplier && (
+            <CustomSelect value={payment} onChange={value => setPayment(String(value))} options={PAYMENT_FILTERS} fullWidth aria-label="Nasiya yoki naqd" />
+          )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
           <DateRangeFilter value={range} preset={days.preset} onChange={chooseRange} allowAll label="Sana" />
@@ -82,7 +87,7 @@ function ReceivingList() {
                 <th>Faktura</th>
                 <th>Tovarlar</th>
                 {showCost && <th>Qabul summasi</th>}
-                {showSupplier && <th>To‘lov</th>}
+                {showSupplier && <th>Nasiya / naqd</th>}
                 <th>Qabul qildi</th>
                 <th>Sana</th>
                 <th />
