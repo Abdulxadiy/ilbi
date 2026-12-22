@@ -42,6 +42,8 @@ Pastki panel: **Bosh**, **Tovar**, **Savdo**, **Cheklar**, **Menyu**. Bosh sahif
 4. **+** — tovarni savatga qo‘shish.
 5. Tovar nomini bossangiz, tovar kartasi ochiladi: narx, qoldiq va rasm.
 
+**Kam qolganini oldindan bilish:** **Kategoriyalar**da kategoriyani tahrirlab, **Eng kam qoldiq (ixtiyoriy)** maydoniga son yozing, masalan 10. Shu kategoriyadagi tovarning qoldig‘i 10 ga yetganda u Tovar, Ombor va savatdagi qidiruvda qizil bo‘lib ajralib turadi. Bu faqat ogohlantirish: tovar tugaguncha sotilaveradi.
+
 ![Savat](../rasmlar/focused/p_cart.webp)
 
 1. **Mijoz tanlash** — nasiya yoki bonus uchun mijoz.
@@ -105,6 +107,7 @@ Yangi mijozni **Menyu → Mijozlar**da yoki to‘lov sahifasida («Mijozni bazag
 2. Qoldiq bo‘yicha saralash.
 3. **Ombor amallari** — kirim, tuzatish va hisobdan chiqarish.
 4. Tovarni bossangiz, uning qoldig‘i va harakatlari ochiladi.
+5. Qizil qator — qoldig‘i kategoriyasiga yoki o‘ziga qo‘yilgan chegaraga yetgan tovar.
 
 **Inventarizatsiya** (Menyu → Inventarizatsiya) telefonda kamera bilan uzluksiz sanashga qulay.
 

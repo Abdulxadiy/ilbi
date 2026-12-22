@@ -255,7 +255,7 @@ export const CatalogScreen: React.FC = () => {
 
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': batafsil'} onPress={() => navigation.navigate('Product', { id: String(item.product) })} style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>{item.product_name}</Text>
-              <Text style={[styles.productSubtext, { color: colors.textSecondary }]}>
+              <Text style={[styles.productSubtext, { color: Number(item.stock_quantity) > 0 ? colors.textSecondary : colors.danger }]}>
                 {item.unit} • Qoldiq: {showQuantity(item.stock_quantity)}
               </Text>
               {isLowStock(item, item.stock_quantity) ? <Text style={[styles.productSubtext, { color: colors.danger, fontWeight: '600' }]}>{lowStockText(item)}</Text> : null}

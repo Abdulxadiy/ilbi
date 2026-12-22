@@ -37,8 +37,10 @@ function CategoryFields({ category, initialParent, onClose }: { category: Catego
     <ApiPicker label="Ota kategoriya" endpoint="/catalog/categories/?parent=null" value={parent} error={action.fields.parent_id || action.fields.parent} optional disabled={action.busy} onChange={value => { action.clearField('parent_id'); action.clearField('parent'); const selected = value ? parseCategory(value) : null; setParent(selected); if (selected) setCurrency(selected.currency); }} />
     <ChoiceField label="Valyuta" value={parent?.currency || currency} error={action.fields.currency} onChange={value => { setCurrency(value); action.clearField('currency'); }} disabled={Boolean(parent) || action.busy} options={[{ value: 'UZS', label: 'UZS' }, { value: 'USD', label: 'USD' }]} />
     <Notice>Ichki kategoriya ota kategoriya valyutasidan foydalanadi. Eng ko‘pi bilan 2 bosqich.</Notice>
-    <Input label="Eng kam qoldiq (ixtiyoriy)" value={minimum} error={action.fields.min_quantity} onChangeText={value => { setMinimum(value); action.clearField('min_quantity'); }} keyboardType="decimal-pad" maxLength={15} editable={!action.busy} placeholder={parent?.min_quantity ? `Ota kategoriyadagidek: ${parent.min_quantity}` : 'Masalan: 10'} />
-    <Notice>{!minimum.trim() && parent?.min_quantity ? `Bo‘sh qolsa, ota kategoriyaning chegarasi (${parent.min_quantity}) amal qiladi.` : 'Qoldiq shu songa yetganda tovar qizil bo‘lib ajralib turadi. Sotuv tugaguncha davom etadi.'}</Notice>
+    <View style={catStyles.limit}>
+      <Input label="Eng kam qoldiq (ixtiyoriy)" value={minimum} error={action.fields.min_quantity} onChangeText={value => { setMinimum(value); action.clearField('min_quantity'); }} keyboardType="decimal-pad" maxLength={15} editable={!action.busy} placeholder={parent?.min_quantity ? `Ota kategoriyadagidek: ${parent.min_quantity}` : 'Masalan: 10'} />
+      <Notice>{!minimum.trim() && parent?.min_quantity ? `Bo‘sh qolsa, ota kategoriyaning chegarasi (${parent.min_quantity}) amal qiladi.` : 'Qoldiq shu songa yetganda tovar qizil bo‘lib ajralib turadi. Sotuv tugaguncha davom etadi.'}</Notice>
+    </View>
     {action.error ? <Notice error>{action.error}</Notice> : null}
     <Button title="Kategoriyani saqlash" loading={action.busy} disabled={remove.busy} onPress={() => { void save(); }} />
     {category && !category.parent && can('catalog.convert_currency') ? (converting
@@ -264,6 +266,9 @@ function CategoriesBody() {
 }
 
 const catStyles = StyleSheet.create({
+  limit: {
+    marginVertical: 12,
+  },
   headerSearchBox: {
     padding: 16,
     gap: 10,
