@@ -125,3 +125,33 @@ test('vendor guard verifies every shipped entry point, is idempotent and fails c
     assert.deepEqual(fs.readFileSync(path.join(sandbox, 'dist/umd.js')), other);
   } finally { fs.rmSync(sandbox, { recursive: true, force: true }); }
 });
+// Reviewed overrides for advisories with no fixed Expo/Jest release yet (2026-12-22):
+// plist <5.0.1 (GHSA-rwwr-mcmf-whxp) under Expo config plugins' xcode -> simple-plist, and
+// parse5 <8.1.1 (GHSA-wp8c-jm64-5g84) under jest-expo's jsdom. Both new majors are ES modules
+// that the CommonJS consumers load through Node 22's require(esm); check them as installed.
+// These packages do not export ./package.json, so read it from the folder the consumer resolves.
+function installedVersion(consumerRequire, name) {
+  for (let dir = path.dirname(consumerRequire.resolve(name)); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    const file = path.join(dir, 'package.json');
+    if (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).name === name) return JSON.parse(fs.readFileSync(file, 'utf8')).version;
+  }
+  throw Error('No package.json for ' + name);
+}
+const configPluginsRequire = createRequire(require.resolve('@expo/config-plugins/package.json'));
+const xcodeRequire = createRequire(configPluginsRequire.resolve('xcode/package.json'));
+test('Expo config plugins (xcode -> simple-plist) read and write plists with the fixed plist', () => {
+  const simplePlistRequire = createRequire(xcodeRequire.resolve('simple-plist/package.json'));
+  assert.equal(installedVersion(simplePlistRequire, 'plist'), '5.2.2');
+  const simplePlist = xcodeRequire('simple-plist');
+  const text = simplePlist.stringify({ CFBundleName: 'ILBI', list: [1, 2], nested: { on: true } });
+  assert.deepEqual(simplePlist.parse(text), { CFBundleName: 'ILBI', list: [1, 2], nested: { on: true } });
+});
+test('jest-expo jsdom parses HTML with the fixed parse5', () => {
+  const environmentRequire = createRequire(require.resolve('jest-expo/package.json'));
+  const jsdomRequire = createRequire(environmentRequire.resolve('jest-environment-jsdom/package.json'));
+  const jsdomRoot = createRequire(jsdomRequire.resolve('jsdom/package.json'));
+  assert.equal(installedVersion(jsdomRoot, 'parse5'), '8.1.1');
+  const { JSDOM } = jsdomRequire('jsdom');
+  const { document } = new JSDOM('<p id="a">sa\u{1F600}lom</p>').window;
+  assert.equal(document.getElementById('a').textContent, 'sa\u{1F600}lom');
+});
