@@ -577,7 +577,7 @@ export default function DocumentEditor({ documentId, newKind }) {
       {editable && (
       <div className="glass-card" style={{ padding: 18, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         {showSupplier && (
-          <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Ta’minotchi{kind === 'supplier_return' ? ' *' : ''}</span>
             <div style={{ display: 'flex', gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>

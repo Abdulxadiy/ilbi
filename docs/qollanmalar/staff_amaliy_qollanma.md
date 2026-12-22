@@ -74,9 +74,10 @@ Xuddi shu kirimni **Ombor hujjatlari → Yangi kirim** orqali ham qilish mumkin.
 
 1. Ta’minotchini tanlang.
 2. Faktura raqamini yozing.
-3. Tovarni skanerlang yoki nomini yozib qo‘shing.
-4. Har qatorda miqdor va kirim narxini yozing; kerak bo‘lsa partiya va yaroqlilik sanasini ham.
-5. Fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. Qoralama omborga o‘tmagan bo‘ladi.
+3. Tovar qanday olinganini belgilang: **Nasiyaga**, **Naqdga** yoki **Qisman to‘lab**. Ruxsatingiz bo‘lmasa, bu tugmalar chiqmaydi va qabul nasiyaga yoziladi.
+4. Tovarni skanerlang yoki nomini yozib qo‘shing.
+5. Har qatorda miqdor va kirim narxini yozing; kerak bo‘lsa partiya va yaroqlilik sanasini ham.
+6. Fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. Qoralama omborga o‘tmagan bo‘ladi.
 
 ## 6. Inventarizatsiyada sanash
 

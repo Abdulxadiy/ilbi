@@ -197,11 +197,23 @@
       "annotations": [
         "Ta’minotchi",
         "Faktura raqami",
+        "Nasiyaga, naqdga yoki qisman",
         "Tovarni qo‘shing (skaner ham)",
-        "Miqdor va kirim narxi",
+        "Miqdor va asl narx",
         "Omborga o‘tkazish"
       ],
-      "captured": "2026-12-18",
+      "captured": "2026-12-22",
+      "data": "synthetic"
+    },
+    {
+      "file": "receiving_terms.webp",
+      "route": "/inventory/receiving/new",
+      "annotations": [
+        "Tovar qanday olindi",
+        "Pul qayerdan",
+        "Hozir → Saqlangach"
+      ],
+      "captured": "2026-12-22",
       "data": "synthetic"
     },
     {
@@ -580,12 +592,13 @@
       "file": "suppliers.webp",
       "route": "/suppliers",
       "annotations": [
-        "Yangi ta’minotchi",
-        "Excel",
-        "To‘lov yozish",
-        "Akt-sverka"
+        "Qarzimiz, haqqimiz, muddati o‘tgan (bosiladi)",
+        "Hisob",
+        "To‘lov",
+        "Tarix",
+        "Yangi ta’minotchi"
       ],
-      "captured": "2026-12-18",
+      "captured": "2026-12-22",
       "data": "synthetic"
     },
     {
