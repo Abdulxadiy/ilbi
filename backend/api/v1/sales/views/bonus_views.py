@@ -12,7 +12,6 @@ Balances live on the server only, so the desktop forwards every one of these rou
 
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -28,6 +27,7 @@ from apps.core.spreadsheets import MONEY_FORMAT, XLSX_MIME, excel_response
 from apps.sales import bonus
 from apps.sales.models import BonusRule, Counterparty
 from apps.sales.services.bonus_service import BonusService, BonusServiceError
+from apps.sales.services.counterparty_queries import PHONE_MIN_DIGITS, match_by_phone, phone_key
 from apps.sales.services.pos_settings_service import pos_settings
 
 from ._base import SalesAPIView
@@ -376,10 +376,9 @@ class PosBonusView(SalesAPIView):
                 return Response({"detail": "Mijoz raqami noto‘g‘ri."}, status=status.HTTP_400_BAD_REQUEST)
             customer = rows.filter(pk=params["mijoz"]).first()
         elif params.get("telefon"):
-            digits = "".join(filter(str.isdigit, params["telefon"]))[-9:]
-            if len(digits) < 7:
+            if len(phone_key(params["telefon"])) < PHONE_MIN_DIGITS:
                 return Response({"detail": "Telefon raqamini to‘liq kiriting."}, status=status.HTTP_400_BAD_REQUEST)
-            customer = rows.filter(Q(phone_number__endswith=digits)).order_by("pk").first()
+            customer = match_by_phone(rows, params["telefon"]).first()
         try:
             total = cart_total(params)
         except ValueError:

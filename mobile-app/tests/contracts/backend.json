@@ -153,6 +153,7 @@
         "id": 1268,
         "name": "Contract customer",
         "phone_number": "+998930000000",
+        "phone_number_2": "",
         "target_tenant": null,
         "debt_balance_uzs": "0.00",
         "debt_balance_usd": "0.00",

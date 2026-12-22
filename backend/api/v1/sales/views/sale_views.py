@@ -86,6 +86,7 @@ class SaleListCreateView(SalesAPIView):
                 | Q(b2b_target_tenant__name__icontains=search)
                 | Q(counterparty__name__icontains=search)
                 | Q(counterparty__phone_number__icontains=search)
+                | Q(counterparty__phone_number_2__icontains=search)
                 | Q(sold_by__first_name__icontains=search)
                 | Q(sold_by__last_name__icontains=search)
                 | Q(sold_by__username__icontains=search)
@@ -146,6 +147,7 @@ class SaleListCreateView(SalesAPIView):
                 sale_currency=data.get('currency', 'UZS'),
                 usd_rate=data.get('usd_rate'),
                 wholesale2=data.get('wholesale2', False),
+                new_customer=data.get('new_customer'),
             )
         except PromotionsChanged as exc:
             return Response(

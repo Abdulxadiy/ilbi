@@ -248,7 +248,7 @@ class DebtService:
     def format_telegram_debt_warning(cls, counterparty: Counterparty, currency: str, balance: Decimal) -> str:
         tenant_name = counterparty.tenant.name if counterparty.tenant else "Noma'lum do'kon"
         cp_name = counterparty.name
-        phone = counterparty.phone_number if counterparty.phone_number else "Kiritilmagan"
+        phone = counterparty.phones or "Kiritilmagan"
         if currency == "UZS":
             balance_str = format_money(balance, "UZS")
             limit_str = format_money(cls.THRESHOLD_UZS, "UZS")

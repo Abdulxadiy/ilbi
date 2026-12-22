@@ -24,6 +24,7 @@ from .protocol import (
     digest,
     json_value,
     receipt_hint,
+    replayed_models,
     record_changes,
     reference_ids,
     replaying,
@@ -173,6 +174,7 @@ def apply_operation(user, device_id, payload):
     token = replaying.set(True)
     clock_token = event_time.set(occurred)
     receipt_token = receipt_hint.set(sale_hint)
+    models_token = replayed_models.set(frozenset(row["model"] for row in payload.get("created", [])))
     try:
         with record_changes() as changes:
             response = match.func(request, *match.args, **match.kwargs)
@@ -183,6 +185,7 @@ def apply_operation(user, device_id, payload):
         replaying.reset(token)
         event_time.reset(clock_token)
         receipt_hint.reset(receipt_token)
+        replayed_models.reset(models_token)
     # Match creations within each model; differences mean the local command's
     # assumptions no longer hold. Roll back the entire command and receipt.
     actual = defaultdict(list)

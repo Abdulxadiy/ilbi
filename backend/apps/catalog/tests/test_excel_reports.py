@@ -234,12 +234,12 @@ def test_debt_report_keeps_negative_balances_and_currency_totals(client, tenant)
     CounterpartyFactory(debt_balance_uzs="99999")
     book = workbook(client.get("/api/v1/sales/counterparties/export/"))
     header, rows = table(book.active)
-    assert header[:4] == ("Mijoz / hamkor", "Telefon", "Qarz UZS", "Qarz USD")
+    assert header[:5] == ("Mijoz / hamkor", "Telefon", "Telefon 2", "Qarz UZS", "Qarz USD")
     assert len(rows) == 2
     summary = dict(book["Hisobot"].values)
     assert summary["Qarz UZS · Jami"] == 80.25
     assert summary["Qarz USD · Jami"] == 1.75
-    assert footer(book.active)["Jami"][2:4] == (80.25, 1.75)
+    assert footer(book.active)["Jami"][3:5] == (80.25, 1.75)
     phone = next(row[1] for row in book.active.iter_rows(min_row=6) if row[0].value == "Client A")
     assert phone.value == "+998901234567"
     assert phone.data_type == "s"

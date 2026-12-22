@@ -21,6 +21,7 @@ from apps.core.models import WorkspaceReminder
 from apps.core.services.workspace_notifications import mark_reminder_notifications_read, notify_assignment
 from apps.inventory.services import DeficitService
 from apps.sales.models import Counterparty, Sale
+from apps.sales.services.counterparty_queries import search_counterparties
 
 
 class WorkspaceView(OwnerStaffOnlyAPIView):
@@ -214,8 +215,7 @@ class WorkspaceSearchView(WorkspaceView):
             )
         if permitted("sales.manage_counterparty", "sales.record_debt_payment"):
             rows = (
-                Counterparty.objects.filter(tenant=self.tenant, is_active=True)
-                .filter(Q(name__icontains=query) | Q(phone_number__icontains=query))
+                search_counterparties(Counterparty.objects.filter(tenant=self.tenant, is_active=True), query)
                 .order_by("name", "pk")[:6]
             )
             results.extend(
@@ -223,9 +223,9 @@ class WorkspaceSearchView(WorkspaceView):
                     "id": row.pk,
                     "type": "customer",
                     "title": row.name,
-                    "subtitle": row.phone_number,
+                    "subtitle": row.phones,
                     "url": "/debts",
-                    "search": row.phone_number,
+                    "search": row.phone_number or row.name,
                 }
                 for row in rows
             )

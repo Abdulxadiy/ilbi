@@ -57,6 +57,7 @@ def filtered_debt_payments(tenant, params):
         payments = payments.filter(
             Q(counterparty__name__icontains=search)
             | Q(counterparty__phone_number__icontains=search)
+            | Q(counterparty__phone_number_2__icontains=search)
             | Q(note__icontains=search)
         )
     counterparty_id = positive_id(params.get("counterparty_id"), "counterparty_id")

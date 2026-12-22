@@ -358,6 +358,7 @@ class CounterpartyExportView(SelectedExportView):
             [
                 c.name,
                 c.phone_number,
+                c.phone_number_2,
                 c.debt_balance_uzs,
                 c.debt_balance_usd,
                 c.debt_due_date,
@@ -371,6 +372,7 @@ class CounterpartyExportView(SelectedExportView):
             [
                 "Mijoz / hamkor",
                 "Telefon",
+                "Telefon 2",
                 "Qarz UZS",
                 "Qarz USD",
                 "Qarz muddati",
@@ -383,19 +385,20 @@ class CounterpartyExportView(SelectedExportView):
             "Qarzdorlik",
             formats={
                 "Telefon": "@",
+                "Telefon 2": "@",
                 "Qarz UZS": MONEY_FORMAT,
                 "Qarz USD": MONEY_FORMAT,
                 "Qarz muddati": "dd.mm.yyyy",
                 "Nasiya limiti UZS": MONEY_FORMAT,
             },
-            widths={"Mijoz / hamkor": 34, "Telefon": 22, "Muddat holati": 26, "Izoh": 48},
+            widths={"Mijoz / hamkor": 34, "Telefon": 22, "Telefon 2": 22, "Muddat holati": 26, "Izoh": 48},
             heading=True,
             report={
                 "tenant": self.tenant.name,
                 "heading": "Mijozlar qarzdorligi",
                 "scope": "Tanlangan qatorlar" if request.method == "POST" else "Joriy filtrlarga mos barcha qatorlar",
                 "details": export_details(request, self.tenant) if request.method == "GET" else [],
-                "groups": [{"title": "Qarzdorlik jamlanmasi", "columns": {2: "Qarz UZS", 3: "Qarz USD"}}],
+                "groups": [{"title": "Qarzdorlik jamlanmasi", "columns": {3: "Qarz UZS", 4: "Qarz USD"}}],
                 "footer": [0],
                 "notes": [
                     (

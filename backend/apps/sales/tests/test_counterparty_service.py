@@ -28,9 +28,9 @@ class TestCounterpartyCreate:
         assert cp.debt_balance_uzs == Decimal("0.00")
         assert cp.debt_balance_usd == Decimal("0.00")
 
-    def test_create_counterparty_empty_phone_fails(self, tenant):
-        with pytest.raises(CounterpartyServiceError, match="Telefon raqami kiritilishi shart"):
-            CounterpartyService.create(tenant=tenant, name="Ali", phone_number="   ")
+    def test_create_counterparty_without_a_phone(self, tenant):
+        cp = CounterpartyService.create(tenant=tenant, name="Ali", phone_number="   ")
+        assert cp.phone_number == ""
 
     def test_create_counterparty_duplicate_phone_fails(self, tenant):
         CounterpartyFactory(tenant=tenant, phone_number="+998901112233")
