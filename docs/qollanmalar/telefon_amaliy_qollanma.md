@@ -42,6 +42,8 @@ Pastki panel: **Bosh**, **Tovar**, **Savdo**, **Cheklar**, **Menyu**. Bosh sahif
 4. **+** — tovarni savatga qo‘shish.
 5. Tovar nomini bossangiz, tovar kartasi ochiladi: narx, qoldiq va rasm.
 
+**Kam qolganini oldindan bilish:** **Kategoriyalar**da kategoriyani tahrirlab, **Eng kam qoldiq (ixtiyoriy)** maydoniga son yozing, masalan 10. Shu kategoriyadagi tovarning qoldig‘i 10 ga yetganda u Tovar, Ombor va savatdagi qidiruvda qizil bo‘lib ajralib turadi. Bu faqat ogohlantirish: tovar tugaguncha sotilaveradi.
+
 ![Savat](../rasmlar/focused/p_cart.webp)
 
 1. **Mijoz tanlash** — nasiya yoki bonus uchun mijoz.
@@ -56,6 +58,8 @@ Pastki panel: **Bosh**, **Tovar**, **Savdo**, **Cheklar**, **Menyu**. Bosh sahif
 2. Mijoz bergan pulni yozing: qaytim o‘zi hisoblanadi.
 3. **Aralash to‘lov** — naqd, karta, nasiya va bonus bitta chekda.
 4. **Savdoni yakunlash**. Chek **Cheklar** bo‘limida darhol ko‘rinadi.
+
+**Mijozni bazaga saqlash:** mijoz tanlanmagan bo‘lsa, shu sahifa «Mijozni bazaga saqlaysizmi?» deb so‘raydi. **Ha, saqlash**ni bosib, ism, familiya va ikkita telefonni yozing (faqat ism shart, telefonlar ixtiyoriy). Mijoz chek bilan birga saqlanadi, naqd va karta savdosida ham, nasiyada ham. Raqam bazada bor bo‘lsa, ilova o‘sha mijozni ko‘rsatadi. Javob bermasangiz, savdo odatdagidek o‘tadi.
 
 Savdo uchun smena ochiq va do‘konning sotuvchi profili tasdiqlangan bo‘lishi kerak. ILBI cheki savdo nusxasi, fiskal chek emas.
 
@@ -91,7 +95,7 @@ Pastda smena hisobi: boshlang‘ich naqd, naqd savdo, kutilgan naqd va kassaga t
 3. **To‘lov qabul qilish** — mijoz bergan pulni yozing.
 4. **Ko‘chirma** — mijozning cheklari va to‘lovlari.
 
-Yangi mijozni **Menyu → Mijozlar**da qo‘shasiz. Arxivdan qaytarish va butunlay o‘chirish saytda.
+Yangi mijozni **Menyu → Mijozlar**da yoki to‘lov sahifasida («Mijozni bazaga saqlaysizmi?») qo‘shasiz. Telefon va ikkinchi telefon ixtiyoriy, ularni keyin **tahrirlash**da ham yozish mumkin. Arxivdan qaytarish va butunlay o‘chirish saytda.
 
 ## 7. Ombor
 
@@ -103,6 +107,7 @@ Yangi mijozni **Menyu → Mijozlar**da qo‘shasiz. Arxivdan qaytarish va butunl
 2. Qoldiq bo‘yicha saralash.
 3. **Ombor amallari** — kirim, tuzatish va hisobdan chiqarish.
 4. Tovarni bossangiz, uning qoldig‘i va harakatlari ochiladi.
+5. Qizil qator — qoldig‘i kategoriyasiga yoki o‘ziga qo‘yilgan chegaraga yetgan tovar.
 
 **Inventarizatsiya** (Menyu → Inventarizatsiya) telefonda kamera bilan uzluksiz sanashga qulay.
 

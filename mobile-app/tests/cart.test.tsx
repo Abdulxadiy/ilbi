@@ -106,10 +106,17 @@ describe('Cart Domain & Canonical Price Negotiation (Board 22 & Master Spec)', (
     };
 
     await act(async () => {
+      hook.result.current.setPayment({ newCustomer: { first_name: 'Sardor', last_name: '', phone_number: '', phone_number_2: '' } });
+    });
+    expect(hook.result.current.payment.newCustomer?.first_name).toBe('Sardor');
+
+    await act(async () => {
       hook.result.current.setCustomer(mockCustomer);
     });
 
     expect(hook.result.current.customer).toEqual(mockCustomer);
+    // The chosen customer takes the place of the one being typed in for saving.
+    expect(hook.result.current.payment.newCustomer).toBeUndefined();
 
     await act(async () => {
       hook.result.current.setCustomer(null);

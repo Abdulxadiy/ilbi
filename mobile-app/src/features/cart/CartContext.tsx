@@ -35,6 +35,7 @@ export interface SelectedCustomer {
   id: number;
   name: string;
   phoneNumber: string;
+  phoneNumber2?: string;
   targetTenantId?: number | null;
   targetTenantName?: string;
   debtDueDate?: string | null;
@@ -230,7 +231,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // The cashier empties the cart without a sale; nothing is reported anywhere.
   const discardCart = () => { clearCart(); };
   const setPayment = (patch: Partial<PaymentDraft>) => mutate(previous => ({ ...previous, payment: { ...previous.payment, ...patch } }));
-  const setCustomer = (value: SelectedCustomer | null) => mutate(previous => ({ ...previous, customer: value, payment: { ...previous.payment, dueDate: previous.customer?.id === value?.id ? previous.payment.dueDate : value?.debtDueDate || '' } }));
+  // A chosen customer takes the place of one being typed in for saving.
+  const setCustomer = (value: SelectedCustomer | null) => mutate(previous => ({ ...previous, customer: value, payment: { ...previous.payment, ...(value ? { newCustomer: undefined } : {}), dueDate: previous.customer?.id === value?.id ? previous.payment.dueDate : value?.debtDueDate || '' } }));
   const loadCanonicalFixture = () => {
     if (!isDesignPreview && process.env.NODE_ENV !== 'test') return;
     mutate(previous => ({ ...previous, items: CANONICAL_CART_ITEMS.map(i => ({ ...i })), customer: { ...CANONICAL_CUSTOMER } }));

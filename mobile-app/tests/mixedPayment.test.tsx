@@ -106,7 +106,7 @@ describe('splitting a receipt (F-04)', () => {
     await fireEvent.changeText(screen.getByLabelText('Naqd qismi'), '90000');
     await fireEvent.changeText(screen.getByLabelText('Nasiya qismi'), '10000');
     await fireEvent.press(screen.getByText('Savdoni yakunlash'));
-    expect(await screen.findByText('Nasiya savdo uchun mijoz tanlanishi shart')).toBeTruthy();
+    expect(await screen.findByText('Nasiya savdo uchun mijozni tanlang yoki bazaga saqlang.')).toBeTruthy();
     expect(posts()).toHaveLength(0);
   });
 });

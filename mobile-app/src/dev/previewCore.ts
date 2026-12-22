@@ -1,7 +1,7 @@
 import { previewDays } from './previewDailySummary';
 
 /** Explicit synthetic backend-shaped responses; never a fallback for live failures. */
-export function createPreviewCore({ user, customers, sales, products }: { user: any; customers: any[]; sales: Map<number, any>; products: any[] }) {
+export function createPreviewCore({ user, customers, sales, products, minimum }: { user: any; customers: any[]; sales: Map<number, any>; products: any[]; minimum: (categoryId: number) => string | null }) {
   const payments = new Map<string, { fingerprint: string; result: any }>();
   const debtQuoteTokens = new Map<string, string>();
   let nextPaymentId = 9000;
@@ -132,7 +132,7 @@ export function createPreviewCore({ user, customers, sales, products }: { user: 
     else if (path === '/cashbox/reports/71/' && method === 'GET') data = { ...cashReport };
     else if (path === '/inventory/stock/' && method === 'GET') {
       const search = (url.searchParams.get('search') || '').toLowerCase();
-      let rows = products.filter(row => (row.product_name + ' ' + row.barcode).toLowerCase().includes(search)).map(row => ({ id: row.id, product_variant: row.id, product_name: row.product_name, variant_name: row.name, quantity: String(row.stock_quantity), unit: row.unit, currency: row.currency, barcode: row.barcode, sku: row.sku, last_cost_price: String(Number(row.price_recommended) * 0.8) }));
+      let rows = products.filter(row => (row.product_name + ' ' + row.barcode).toLowerCase().includes(search)).map(row => ({ id: row.id, product_variant: row.id, product_name: row.product_name, variant_name: row.name, quantity: String(row.stock_quantity), min_quantity: minimum(row.category_id), unit: row.unit, currency: row.currency, barcode: row.barcode, sku: row.sku, last_cost_price: String(Number(row.price_recommended) * 0.8) }));
       if (url.searchParams.get('sort') === 'qty_asc') rows = rows.sort((left, right) => Number(left.quantity) - Number(right.quantity));
       data = page(rows, url);
     } else if (path === '/inventory/movements/' && method === 'GET') data = page([{ id: 81, quantity: '50.000', type: 'intake', created_at: '2026-10-27T03:00:00Z', unit: 'dona', currency: 'UZS' }], url);

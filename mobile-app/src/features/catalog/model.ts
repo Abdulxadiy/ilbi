@@ -5,6 +5,8 @@ export interface CatalogVariant {
   price_recommended: string | number; price_min: string | number; price_partner: string | number;
   barcode: string | null; stock_quantity: string | number; currency: 'UZS' | 'USD';
   is_active?: boolean; sku?: string; mxik?: string | null; package_code?: string | null;
+  /** The stock at which it turns red (platform v2.2.5): its own minimum or its category's; null when it has none. */
+  min_quantity?: string | null;
   category_id?: number | null; category_name?: string; image?: string | null; images?: string[];
   expired_batches?: { batch_id?: number; batch_code?: string; expires_on?: string; quantity?: string; days_left?: number; status?: string }[];
   /** The product card (v2.0.0): null when nothing beyond the basics was filled in; older servers leave it out. */

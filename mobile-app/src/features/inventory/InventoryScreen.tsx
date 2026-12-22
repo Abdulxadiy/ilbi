@@ -22,6 +22,7 @@ import { InventoryOperationSheet, inventoryLabels } from './InventoryOperationSh
 import { inventoryActions, type InventoryAction } from './commands';
 import { movementLabel } from './movements';
 import { offersTransfers } from './transfers';
+import { isLowStock, lowStockText } from './lowStock';
 import { Toast } from '../../components/ui/Toast';
 import { useFeedback } from '../../hooks/useFeedback';
 
@@ -32,7 +33,7 @@ const doneLabels: Record<InventoryAction, string> = {
   dispatch: 'Tovar filialga jo‘natildi.', receive: 'O‘tkazma qabul qilindi.', return: 'Tovar ortga jo‘natildi.', 'close-discrepancy': 'Tafovut yopildi.',
 };
 
-type Stock = { id: number; product_variant: number; product_name: string; variant_name: string; quantity: string; unit: string; currency: string; last_cost_price?: string; supplier?: string; barcode?: string; sku?: string };
+type Stock = { id: number; product_variant: number; product_name: string; variant_name: string; quantity: string; unit: string; currency: string; min_quantity?: string | null; last_cost_price?: string; supplier?: string; barcode?: string; sku?: string };
 function stockRow(value: any): Stock {
   if (!value || typeof value.product_name !== 'string') throw Error('Ombor qatori tasdiqlanmadi.');
   return { ...value, id: positiveId(value.id), product_variant: positiveId(value.product_variant), quantity: requiredDecimal(value.quantity), unit: String(value.unit || ''), currency: String(value.currency || '') };
@@ -91,10 +92,11 @@ export const InventoryScreen: React.FC = () => {
     <FlatList keyboardShouldPersistTaps="handled" data={stock.rows} keyExtractor={item => String(item.id)} contentContainerStyle={{ padding: 16, gap: 12 }} refreshing={stock.loading} onRefresh={stock.reload}
       ListEmptyComponent={<ListState loading={stock.loading} error={stock.error} empty onRetry={stock.retry} emptyLabel="Ombor yozuvlari topilmadi." />}
       ListFooterComponent={<>{stock.rows.length > 0 && stock.error && <ListState error={stock.error} onRetry={stock.retry} />}{stock.hasMore && <Button title="Yana ombor qoldiqlari" variant="secondary" loading={stock.loadingMore} onPress={stock.loadMore} />}</>}
-      renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': ombor tafsilotlari'} onPress={() => { setSelected(item); setTab('movements'); }} style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 7 }}>
+      renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': ombor tafsilotlari'} onPress={() => { setSelected(item); setTab('movements'); }} style={{ padding: 16, borderWidth: 1, ...(isLowStock(item, item.quantity) ? { borderColor: colors.danger, backgroundColor: colors.dangerSurface } : { borderColor: colors.border, backgroundColor: colors.surface }), borderRadius: 14, gap: 7 }}>
         <Text style={{ color: colors.text, fontWeight: '700' }}>{item.product_name}</Text>
         <Notice>{item.variant_name} · {item.sku || item.barcode || '—'}</Notice>
-        <Text style={{ color: Number(item.quantity) <= 0 ? colors.danger : colors.text, fontSize: 18, fontWeight: '600' }}>{formatAmount(item.quantity, 3)} {item.unit}</Text>
+        <Text style={{ color: Number(item.quantity) <= 0 || isLowStock(item, item.quantity) ? colors.danger : colors.text, fontSize: 18, fontWeight: '600' }}>{formatAmount(item.quantity, 3)} {item.unit}</Text>
+        {isLowStock(item, item.quantity) ? <Text style={{ color: colors.danger, fontWeight: '600' }}>{lowStockText(item)}</Text> : null}
         {can('catalog.view_cost_price') && item.last_cost_price != null && <Notice>Asl narx: {formatAmount(item.last_cost_price)} {item.currency}</Notice>}
         {can('inventory.view_supplier') && item.supplier ? <Notice>{item.supplier}</Notice> : null}
       </TouchableOpacity>} />

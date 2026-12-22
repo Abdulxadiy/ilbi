@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { InventoryOperationSheet } from '../src/features/inventory/InventoryOperationSheet';
@@ -125,6 +126,16 @@ describe('Inventory production forms', () => {
       expect(seller.queryByText('2')).toBeNull();
       expect(seller.queryByText(/Ulgurji 2/)).toBeNull(); expect(seller.queryByLabelText(/Ulgurji 2/)).toBeNull();
     } finally { Object.assign(mockTenant, { is_owner: true, permissions: [] }); }
+  });
+  test('goods at their limit stand out in red; goods without one, or used up, get no low mark', async () => {
+    const row = (id: number, product_name: string, quantity: string, min_quantity: string | null) => ({ ...stock, id, product_variant: id, product_name, variant_name: 'Standart', quantity, min_quantity, unit: 'dona', currency: 'UZS' });
+    jest.mocked(request).mockImplementation(async path => path.startsWith('/inventory/stock/') ? [row(1, 'Kola', '10.000', '10'), row(2, 'Fanta', '11.000', '10'), row(3, 'Non', '1.000', null), row(4, 'Choy', '0.000', '10')] : []);
+    const screen = await render(<ThemeProvider><InventoryScreen /></ThemeProvider>);
+    await screen.findByLabelText('Kola: ombor tafsilotlari');
+    expect(screen.getAllByText('Kam qoldi (chegara: 10)')).toHaveLength(1);
+    const fill = (name: string) => StyleSheet.flatten(screen.getByLabelText(name + ': ombor tafsilotlari').props.style).backgroundColor;
+    expect(fill('Kola')).not.toBe(fill('Fanta'));
+    expect([fill('Non'), fill('Choy')]).toEqual([fill('Fanta'), fill('Fanta')]);
   });
   test('batch expiry filter is server-backed and absent cost/supplier fields are not invented', async () => {
     jest.mocked(request).mockImplementation(async path => path.startsWith('/inventory/stock/') ? [{ ...stock, variant_name: 'Fine', quantity: '2.750', unit: 'kg', currency: 'UZS' }] : path.startsWith('/inventory/batches/') ? [{ id: 21, quantity: '2.750', received_on: '2026-01-01', expires_on: '2026-01-02', expiry_status: 'expired', batch_code: 'B21' }] : []);

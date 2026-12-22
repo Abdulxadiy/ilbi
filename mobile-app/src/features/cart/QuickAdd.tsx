@@ -10,6 +10,8 @@ import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { ProductMark } from '../../components/ui/ProductMark';
 import { usePermissions } from '../auth/usePermissions';
 import { catalogPhoto, parseVariant, priceFor, priceLabel, scaleQuantityOf, variantPrices, variantToCart, type CatalogVariant } from '../catalog/model';
+import { showQuantity } from '../../domain/quantity';
+import { isLowStock } from '../inventory/lowStock';
 import { BarcodeScanner } from '../scanner/BarcodeScanner';
 import { useCart } from './CartContext';
 
@@ -73,14 +75,14 @@ export function QuickAdd({ onMessage }: { onMessage: (text: string, type?: 'succ
     {search ? <View testID="quick-add-list" style={[styles.list, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       {rows.map((variant, index) => {
         const name = variant.product_name + (variant.name && variant.name.toLowerCase() !== 'standart' ? ' · ' + variant.name : '');
-        const prices = variantPrices(variant), photo = catalogPhoto(variant), out = !(Number(variant.stock_quantity) > 0);
-        return <TouchableOpacity key={variant.id} accessibilityRole="button" accessibilityLabel={name + ': savatga qo‘shish'} onPress={() => { add(variant); }} style={[styles.row, index ? { borderTopColor: colors.borderSubtle, borderTopWidth: 1 } : null]}>
+        const prices = variantPrices(variant), photo = catalogPhoto(variant), out = !(Number(variant.stock_quantity) > 0), low = isLowStock(variant, variant.stock_quantity);
+        return <TouchableOpacity key={variant.id} accessibilityRole="button" accessibilityLabel={name + ': savatga qo‘shish'} onPress={() => { add(variant); }} style={[styles.row, low ? { backgroundColor: colors.dangerSurface } : null, index ? { borderTopColor: colors.borderSubtle, borderTopWidth: 1 } : null]}>
           {photo
             ? <Image source={{ uri: photo }} style={[styles.photo, { backgroundColor: colors.surfaceSecondary }]} accessibilityIgnoresInvertColors />
             : <ProductMark name={variant.product_name} style={styles.photo} fontSize={14} />}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15 }} numberOfLines={2}>{name}</Text>
-            {out ? <Text style={{ color: colors.danger, fontSize: 12, marginTop: 2 }}>Qolmagan</Text> : null}
+            {out ? <Text style={{ color: colors.danger, fontSize: 12, marginTop: 2 }}>Qolmagan</Text> : low ? <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600', marginTop: 2 }}>Kam qoldi: {showQuantity(variant.stock_quantity)} {variant.unit}</Text> : null}
           </View>
           {/* One price: the sale price, or in green the wholesale one (the «Savat» badge names it). */}
           <Text accessibilityLabel={priceLabel(prices, mode) + ': ' + priceFor(prices, mode).toLocaleString('ru-RU')} style={{ color: partner ? colors.success : colors.text, fontWeight: '700', fontSize: 15 }}>{priceFor(prices, mode).toLocaleString('ru-RU')} {variant.currency === 'USD' ? '$' : 'so‘m'}</Text>

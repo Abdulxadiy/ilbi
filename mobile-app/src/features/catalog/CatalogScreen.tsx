@@ -23,6 +23,7 @@ import { radius, spacing, typography } from '../../theme/tokens';
 
 import { parseVariant, priceFor, priceLabel, scaleQuantityOf, variantPrices, variantToCart, type CatalogVariant } from './model';
 import { showQuantity } from '../../domain/quantity';
+import { isLowStock, lowStockText } from '../inventory/lowStock';
 import { failureDetails } from '../../api/errors';
 import { CurrencySheet } from './CurrencySheet';
 import { currencyName } from './CurrencyConversionPanel';
@@ -243,8 +244,8 @@ export const CatalogScreen: React.FC = () => {
             style={[
               styles.productCard,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.borderSubtle,
+                backgroundColor: isLowStock(item, item.stock_quantity) ? colors.dangerSurface : colors.surface,
+                borderColor: isLowStock(item, item.stock_quantity) ? colors.danger : colors.borderSubtle,
               },
             ]}
           >
@@ -254,9 +255,10 @@ export const CatalogScreen: React.FC = () => {
 
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.product_name + ': batafsil'} onPress={() => navigation.navigate('Product', { id: String(item.product) })} style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>{item.product_name}</Text>
-              <Text style={[styles.productSubtext, { color: colors.textSecondary }]}>
+              <Text style={[styles.productSubtext, { color: Number(item.stock_quantity) > 0 ? colors.textSecondary : colors.danger }]}>
                 {item.unit} • Qoldiq: {showQuantity(item.stock_quantity)}
               </Text>
+              {isLowStock(item, item.stock_quantity) ? <Text style={[styles.productSubtext, { color: colors.danger, fontWeight: '600' }]}>{lowStockText(item)}</Text> : null}
               {/* Only the price the sale uses: the sale price, or the Ombor box's wholesale price. */}
               <Text style={[styles.priceTag, { color: partner ? colors.success : colors.text }]}>
                 {partner ? priceLabel(variantPrices(item), mode) + ': ' : ''}{priceFor(variantPrices(item), mode).toLocaleString('ru-RU')} {item.currency === 'UZS' ? 'so‘m' : item.currency}

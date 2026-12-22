@@ -10,7 +10,7 @@ import { createPreviewStoreSettings } from './previewStoreSettings';
 import { createPreviewSupport } from './previewSupport';
 import { createPreviewNotifications, previewNotificationSettings } from './previewNotifications';
 /** Explicit, development-only design data. Never a fallback for a failed API call. */
-import { createPreviewCatalog, type PreviewVariant } from './previewCatalog';
+import { createPreviewCatalog, previewMinimum, type PreviewVariant } from './previewCatalog';
 import { createPreviewCurrency } from './previewCurrency';
 import { isDesignPreview } from '../api/environment';
 export { isDesignPreview } from '../api/environment';
@@ -21,9 +21,9 @@ export const previewUser = {
 };
 let nextCategoryId = 10;
 const categories = [
-  { id: 1, name: 'Oziq-ovqat', kod: '', parent: null as number | null, currency: 'UZS', is_active: true },
+  { id: 1, name: 'Oziq-ovqat', kod: '', parent: null as number | null, currency: 'UZS', is_active: true, min_quantity: null as string | null },
   // Never sold in the preview: its currency can be changed, unlike Oziq-ovqat's.
-  { id: 2, name: 'Aksessuarlar', kod: '', parent: null as number | null, currency: 'UZS', is_active: true },
+  { id: 2, name: 'Aksessuarlar', kod: '', parent: null as number | null, currency: 'UZS', is_active: true, min_quantity: '15' as string | null },
 ];
 const products: PreviewVariant[] = [
   ['Sut 1 L', 12000, 2], ['Non', 4000, 3], ['Suv 1.5 L', 5000, 2],
@@ -77,10 +77,10 @@ function makeSale(payload: any, id: number) {
   // Discounted line totals have tiyin: take the exact BigInt total rather than a float sum.
   const total = discount ? plan.total : items.reduce((sum: number, line: any) => sum + line.total_price, 0);
   return { id, receipt_number: 'DEMO-' + id, receipt_snapshot: storePreview.receiptSnapshot(), currency: 'UZS', status: 'completed', b2b_target_tenant: null, items, total_amount: total, refunded_amount: '0.00', net_amount: total,
-    counterparty: payload.counterparty_id || 1, counterparty_name: 'Ali Valiyev', payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
+    counterparty: payload.counterparty_id || 1, counterparty_name: customers.find(row => row.id === payload.counterparty_id)?.name || (payload.items ? '' : 'Ali Valiyev'), payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
 }
 sales.set(1043, makeSale({}, 1043));
-const coreRequest = createPreviewCore({ user: previewUser, customers, sales, products });
+const coreRequest = createPreviewCore({ user: previewUser, customers, sales, products, minimum: id => previewMinimum(categories, id) });
 const b2bRequest = createPreviewB2B(previewUser.id, previewUser.tenants[0].id);
 const cashboxRequest = createPreviewCashbox(previewUser.id, previewUser.tenants[0].id);
 const stocktakeRequest = createPreviewStocktake(products, previewUser.id);
@@ -137,7 +137,7 @@ export async function previewRequest(endpoint: string, options: { method?: strin
     const parent = body.parent_id ? categories.find(c => c.id === body.parent_id && c.is_active) : null;
     if (body.parent_id && (!parent || parent.parent || parent.id === existing?.id || (existing && categories.some(c => c.parent === existing.id)))) throw Error('Kategoriya tuzilishi noto‘g‘ri.');
     if (!body.name?.trim()) throw Error('Kategoriya nomi kerak.');
-    const saved = { id: existing?.id || nextCategoryId++, name: body.name.trim(), kod: '', parent: parent?.id || null, currency: parent?.currency || body.currency || 'UZS', is_active: true };
+    const saved = { id: existing?.id || nextCategoryId++, name: body.name.trim(), kod: '', parent: parent?.id || null, currency: parent?.currency || body.currency || 'UZS', is_active: true, min_quantity: body.min_quantity === undefined ? existing?.min_quantity ?? null : body.min_quantity };
     if (existing) Object.assign(existing, saved); else categories.push(saved);
     return { ...saved };
   }
@@ -150,7 +150,14 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   if (method === 'POST' && path === '/sales/') {
     if (!body.items?.length) throw Error('Savat bo‘sh');
     if (body.idempotency_key && intents.has(body.idempotency_key)) return [intents.get(body.idempotency_key)];
-    const sale = makeSale(body, 1044 + sales.size);
+    let buyer = body.counterparty_id;
+    if (body.new_customer) {
+      // Saved with the sale, as the server does (platform v2.2.4).
+      const { first_name, last_name = '', phone_number = '', phone_number_2 = '' } = body.new_customer;
+      buyer = 1000 + customers.length;
+      customers.push({ id: buyer, name: (first_name + ' ' + last_name).trim(), phone_number, phone_number_2, debt_amount: 0, sales_count: 1 } as typeof customers[number]);
+    }
+    const sale = makeSale({ ...body, counterparty_id: buyer }, 1044 + sales.size);
     sales.set(sale.id, sale);
     if (body.idempotency_key) intents.set(body.idempotency_key, sale);
     return [sale];

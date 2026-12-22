@@ -16,7 +16,7 @@ import { getServerScope } from '../../api/environment';
 import { assertAuthScope, captureAuthScope, request } from '../../api/client';
 import { parseMoneyMinor } from '../../domain/money';
 import { formatAmount } from '../reports/model';
-import { customerBody, customerDraft, parseCustomer, type Customer, type CustomerDraft } from './model';
+import { customerBody, customerDraft, customerPhones, parseCustomer, type Customer, type CustomerDraft } from './model';
 
 export const CustomersScreen: React.FC = () => {
   const { user, activeTenant } = useAuth();
@@ -37,7 +37,7 @@ function CustomersBody() {
   const save = async () => {
     if (!editing) return;
     const result = await action.run(async () => {
-      const body = customerBody(draft, editing !== 'new'), scope = captureAuthScope(user?.id, activeTenant?.id);
+      const body = customerBody(draft, editing !== 'new', editing === 'new' ? undefined : editing), scope = captureAuthScope(user?.id, activeTenant?.id);
       assertAuthScope(scope);
       const row = parseCustomer(await request(editing === 'new' ? '/sales/counterparties/' : '/sales/counterparties/' + editing.id + '/', { method: editing === 'new' ? 'POST' : 'PATCH', body }));
       assertAuthScope(scope);
@@ -73,7 +73,7 @@ function CustomersBody() {
       ListFooterComponent={<>{customers.rows.length > 0 && customers.error && <ListState error={customers.error} onRetry={customers.retry} />}{customers.hasMore && <Button title="Yana mijozlar" variant="secondary" loading={customers.loadingMore} onPress={customers.loadMore} />}</>}
       renderItem={({ item }) => <View style={{ padding: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, gap: 8 }}>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{item.name}</Text>
-        <Text style={{ color: colors.textSecondary }}>{item.phone_number || 'Telefon ko‘rsatilmagan'}</Text>
+        <Text style={{ color: colors.textSecondary }}>{customerPhones(item.phone_number, item.phone_number_2) || 'Telefon ko‘rsatilmagan'}</Text>
         <Text style={{ color: Number(item.debt_balance_uzs) > 0 ? colors.danger : colors.text }}>Balans: {formatAmount(item.debt_balance_uzs)} UZS / {formatAmount(item.debt_balance_usd)} USD</Text>
         {item.note ? <Notice>{item.note}</Notice> : null}
         {item.target_tenant ? <Notice>B2B: {item.target_tenant_name || 'Bog‘langan do‘kon'}</Notice> : null}
@@ -84,7 +84,8 @@ function CustomersBody() {
       </View>} />
     <BottomSheet visible={editing !== null} title={editing === 'new' ? 'Yangi mijoz' : 'Mijozni tahrirlash'} scrollable onClose={() => { if (!action.busy) setEditing(null); }}>
       <Input label="Mijoz ismi" value={draft.name} maxLength={150} editable={!action.busy} error={action.fields.name} onChangeText={value => field('name', value)} />
-      <Input label="Telefon raqami" value={draft.phone_number} keyboardType="phone-pad" maxLength={20} editable={editing === 'new' && !action.busy} error={action.fields.phone_number} onChangeText={value => field('phone_number', value)} />
+      <Input label="Telefon raqami (ixtiyoriy)" value={draft.phone_number} keyboardType="phone-pad" maxLength={20} editable={!action.busy} error={action.fields.phone_number} onChangeText={value => field('phone_number', value)} />
+      <Input label="Ikkinchi telefon (ixtiyoriy)" value={draft.phone_number_2} keyboardType="phone-pad" maxLength={20} editable={!action.busy} error={action.fields.phone_number_2} onChangeText={value => field('phone_number_2', value)} />
       {editing === 'new' ? <><Input label="B2B do‘kon kodi (ixtiyoriy)" value={draft.target_tenant_code} maxLength={12} autoCapitalize="characters" editable={!action.busy} error={action.fields.target_tenant_code} onChangeText={value => field('target_tenant_code', value)} /><Notice>Kod boshqa faol do‘konga bog‘laydi. Bu mijozga sotuv B2B qabul qilish jarayonini boshlashi mumkin.</Notice></> : editing?.target_tenant ? <Notice>B2B: {editing.target_tenant_name || 'Bog‘langan do‘kon'}. Bog‘lanish yaratilganidan keyin bu formadan o‘zgarmaydi.</Notice> : null}
       <Input label="Standart qarz muddati (YYYY-MM-DD)" value={draft.debt_due_date} placeholder="2026-12-31" maxLength={10} editable={!action.busy} error={action.fields.debt_due_date} onChangeText={value => field('debt_due_date', value)} />
       <Input label="Mijoz izohi" value={draft.note} multiline editable={!action.busy} error={action.fields.note} onChangeText={value => field('note', value)} />

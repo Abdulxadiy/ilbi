@@ -15,7 +15,7 @@ import { getServerScope } from '../../api/environment';
 import { useAuth } from '../auth/AuthContext';
 import { useApiAction } from '../../hooks/useApiAction';
 import { Input } from '../../components/ui/Input';
-import { customerBody } from '../customers/model';
+import { customerBody, customerPhones } from '../customers/model';
 import { customerSelection } from '../customers/selection';
 
 
@@ -52,7 +52,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
   const customers = resource.rows;
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newPhone, setNewPhone] = useState('');
+  const [newPhone, setNewPhone] = useState(''), [newPhone2, setNewPhone2] = useState('');
   const createLoading = create.busy, createError = create.error;
 
   const getInitials = (name: string) => {
@@ -65,7 +65,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
 
   const handleCreateCustomer = async () => {
     const newCust = await create.run(async () => {
-      const body = customerBody({ name: newName, phone_number: newPhone, note: '', target_tenant_code: '', debt_due_date: '' }, false);
+      const body = customerBody({ name: newName, phone_number: newPhone, phone_number_2: newPhone2, note: '', target_tenant_code: '', debt_due_date: '' }, false);
       const scope = captureAuthScope(user?.id, activeTenant?.id); assertAuthScope(scope);
       const selected = customerSelection(await request('/sales/counterparties/', { method: 'POST', body }));
       assertAuthScope(scope); return selected;
@@ -76,6 +76,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
       setIsCreating(false);
       setNewName('');
       setNewPhone('');
+      setNewPhone2('');
     }
   };
 
@@ -117,13 +118,21 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
               onChangeText={value => { setNewName(value); create.clearField('name'); }}
               error={create.fields.name} editable={!createLoading}
             />
-            <Input accessibilityLabel="+998 90 123 45 67"
-              placeholder="+998 90 123 45 67"
+            <Input accessibilityLabel="Telefon raqami (ixtiyoriy)"
+              placeholder="Telefon (ixtiyoriy)"
               placeholderTextColor={colors.textMuted}
               value={newPhone}
               onChangeText={value => { setNewPhone(value); create.clearField('phone_number'); }}
               keyboardType="phone-pad"
               error={create.fields.phone_number} editable={!createLoading}
+            />
+            <Input accessibilityLabel="Ikkinchi telefon (ixtiyoriy)"
+              placeholder="Ikkinchi telefon (ixtiyoriy)"
+              placeholderTextColor={colors.textMuted}
+              value={newPhone2}
+              onChangeText={value => { setNewPhone2(value); create.clearField('phone_number_2'); }}
+              keyboardType="phone-pad"
+              error={create.fields.phone_number_2} editable={!createLoading}
             />
             <View style={styles.formActionRow}>
               <Button
@@ -190,7 +199,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
                 <View style={styles.infoCol}>
                   <Text style={[styles.custName, { color: colors.text }]}>{item.name}</Text>
                   <Text style={[styles.custPhone, { color: colors.textSecondary }]}>
-                    {item.phoneNumber}
+                    {customerPhones(item.phoneNumber, item.phoneNumber2)}
                   </Text>
                   {item.targetTenantId ? <Text style={{ color: colors.textSecondary, fontSize: 12 }}>B2B: {item.targetTenantName || 'Bog‘langan do‘kon'}</Text> : null}
                 </View>

@@ -5,7 +5,7 @@ import { ThemeProvider } from '../src/theme/ThemeContext';
 import { confirmFinancialIdentity, rejectFinancialIdentity, getFinancialIntent } from '../src/api/financialIdentity';
 import { request } from '../src/api/client';
 
-const mockClearCart = jest.fn();
+const mockClearCart = jest.fn(), mockSetCustomer = jest.fn();
 const mockQuote = { totalAmount: 23000, subtotalAmount: 23000, taxAmount: 0, settings: { is_vat_payer: false, vat_rate: '12.00', price_includes_vat: true }, warnings: [] as string[], warningKey: '[]' };
 jest.mock('../src/features/checkout/useRetailQuote', () => ({ useRetailQuote: () => ({ quote: mockQuote, error: '', loading: false, reload: async () => mockQuote }) }));
 // No promotion runs in this shop (F-11), so the screen asks for no quote and sends none.
@@ -17,7 +17,7 @@ jest.mock('../src/api/financialIdentity', () => ({ withFinancialIdentity: jest.f
 jest.mock('../src/features/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, role: 'owner', terms_accepted: true, tenants: [{ id: 2, is_owner: mockOwner, permissions: [] }] }, activeTenant: { id: 2, is_owner: mockOwner, permissions: [] } }) }));
 jest.mock('../src/features/cart/CartContext', () => ({ useCart: () => { const [payment, set] = jest.requireActual('react').useState({ method: 'cash', cashReceived: '', dueDate: '' }); return ({
   ready: true, partner: false, cartId: 'cart-fixture', payment, setPayment: (patch: any) => set((old: any) => ({ ...old, ...patch })), flushDraft: async () => {},
-  items: [{ variantId: 1, quantity: 2, unitPrice: 11500 }], customer: mockCustomer,
+  items: [{ variantId: 1, quantity: 2, unitPrice: 11500 }], customer: mockCustomer, setCustomer: mockSetCustomer,
   totalAmount: 23000, totalQuantity: 2, totalTypes: 1, clearCart: mockClearCart,
 }); } }));
 describe('Checkout confirmation boundary', () => {
@@ -147,5 +147,70 @@ describe('Checkout confirmation boundary', () => {
     expect(await screen.findByText('Savdo yakunlandi')).toBeTruthy();
     expect(mockClearCart).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/7\s?000/)).toBeTruthy();
+  });
+
+  describe('«Mijozni bazaga saqlaysizmi?»', () => {
+    const complete = async (screen: any) => { await fireEvent.changeText(screen.getByLabelText('Mijoz berdi'), '30000'); await fireEvent.press(screen.getByText('Savdoni yakunlash')); };
+    const body = () => jest.mocked(request).mock.calls.find(([path]) => path === '/sales/')?.[1]?.body as any;
+
+    test('left unanswered, a sale goes out as before; a chosen customer leaves nothing to ask', async () => {
+      jest.mocked(request).mockResolvedValueOnce([{ id: 55, total_amount: '23000', payment_type: 'cash' }]);
+      const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+      expect(screen.getByText('Mijozni bazaga saqlaysizmi?')).toBeTruthy();
+      await complete(screen);
+      expect(await screen.findByText('Savdo yakunlandi')).toBeTruthy();
+      expect(body()).not.toHaveProperty('new_customer');
+      expect(screen.queryByTestId('confirmed-saved-customer')).toBeNull();
+      mockCustomer = { id: 9, name: 'Customer' };
+      const chosen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+      expect(chosen.queryByText('Mijozni bazaga saqlaysizmi?')).toBeNull();
+    });
+    test('a cash sale saves the name, surname and two numbers; only the name is a must', async () => {
+      const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+      await fireEvent.press(screen.getByText('Ha, saqlash'));
+      await complete(screen);
+      expect(screen.getByLabelText('Ism').props['aria-invalid']).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      await fireEvent.changeText(screen.getByLabelText('Ism'), ' Sardor ');
+      await fireEvent.changeText(screen.getByLabelText('Ikkinchi telefon (ixtiyoriy)'), '12');
+      await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+      expect(screen.getByText('Raqamni to‘liq kiriting yoki bo‘sh qoldiring.')).toBeTruthy();
+      expect(request).not.toHaveBeenCalled();
+      await fireEvent.changeText(screen.getByLabelText('Familiya'), 'Karimov');
+      await fireEvent.changeText(screen.getByLabelText('Telefon (ixtiyoriy)'), '+998 90 123 45 67');
+      await fireEvent.changeText(screen.getByLabelText('Ikkinchi telefon (ixtiyoriy)'), '');
+      jest.mocked(request).mockImplementation(async path => path === '/sales/' ? [{ id: 55, total_amount: '23000', payment_type: 'cash', counterparty_name: 'Sardor Karimov' }] : { results: [], count: 0, next: null });
+      await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+      expect(await screen.findByText('Mijoz bazaga saqlandi')).toBeTruthy();
+      expect(body()).toMatchObject({ counterparty_id: null, new_customer: { first_name: 'Sardor', last_name: 'Karimov', phone_number: '+998 90 123 45 67' } });
+      expect(body().new_customer).not.toHaveProperty('phone_number_2');
+    });
+    test('a credit sale may go to the customer typed in; «Saqlamaslik» puts the question back', async () => {
+      const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+      await fireEvent.press(screen.getByText('Nasiya'));
+      await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+      expect(await screen.findByText('Nasiya savdo uchun mijozni tanlang yoki bazaga saqlang.')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Ha, saqlash'));
+      await fireEvent.press(screen.getByText('Saqlamaslik'));
+      await fireEvent.press(screen.getByText('Ha, saqlash'));
+      await fireEvent.changeText(screen.getByLabelText('Ism'), 'Sardor');
+      jest.mocked(request).mockResolvedValueOnce([{ id: 55, total_amount: '23000', payment_type: 'debt', counterparty_name: 'Sardor' }]);
+      await fireEvent.press(screen.getByText('Savdoni yakunlash'));
+      expect(await screen.findByText('Mijoz bazaga saqlandi')).toBeTruthy();
+      expect(body()).toMatchObject({ payment_type: 'debt', new_customer: { first_name: 'Sardor' } });
+    });
+    test('a number the base has offers its customer; an old server is reported', async () => {
+      jest.mocked(request).mockImplementation(async path => path === '/sales/' ? [{ id: 55, total_amount: '23000', payment_type: 'cash' }]
+        : { results: [{ id: 4, name: 'Boshqa', phone_number: '+998901234568' }, { id: 5, name: 'Vali', phone_number: '90 123 45 67', phone_number_2: '935556677' }], count: 2, next: null });
+      const screen = await render(<ThemeProvider><CheckoutScreen /></ThemeProvider>);
+      await fireEvent.press(screen.getByText('Ha, saqlash'));
+      await fireEvent.changeText(screen.getByLabelText('Ism'), 'Vali');
+      await fireEvent.changeText(screen.getByLabelText('Telefon (ixtiyoriy)'), '+998 (90) 123-45-67');
+      expect(await screen.findByText(/Bu raqam bazada bor: Vali \(90 123 45 67, 935556677\)/)).toBeTruthy();
+      await fireEvent.press(screen.getByText('Shu mijozni tanlash'));
+      expect(mockSetCustomer).toHaveBeenCalledWith(expect.objectContaining({ id: 5, name: 'Vali', phoneNumber2: '935556677' }));
+      await complete(screen);
+      expect(await screen.findByText('Mijoz bazaga saqlanmadi: avval platformani yangilang.')).toBeTruthy();
+    });
   });
 });
