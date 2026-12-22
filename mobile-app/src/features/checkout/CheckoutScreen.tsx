@@ -33,6 +33,8 @@ import { EMPTY_PARTS, PART_KINDS, PART_LABELS, fillRemainder, mixedPaymentPlan, 
 import { earnsOnReceipt, saleBonusView } from '../cart/bonus';
 import { useBonusCustomer } from '../cart/useBonusCustomer';
 import { cartCurrency, currencySign, currencyWord } from '../cart/currency';
+import { SaveCustomerCard } from './SaveCustomerCard';
+import { newCustomerErrors, newCustomerName, newCustomerPayload } from './newCustomer';
 
 export type PaymentMethod = 'cash' | 'card' | 'debt' | 'mixed';
 
@@ -52,6 +54,7 @@ const CheckoutBody: React.FC = () => {
     totalTypes,
     clearCart,
     receiptDiscount,
+    setCustomer,
   } = useCart();
 
   // Discounts (F-03): the quote counts them with the shop's VAT; until it answers, the cart's own sum.
@@ -92,6 +95,10 @@ const CheckoutBody: React.FC = () => {
   const bonusEarns = earnsOnReceipt(bonusCard, payableTotal, bonusSpent);
   const creditAmount = paymentMethod === 'debt' ? payableTotal : mixed ? mixedPlan.debt : 0;
   const needsCustomer = paymentMethod === 'debt' || creditAmount > 0;
+  // The customer this sale saves into the base; one already chosen leaves nobody to save.
+  const newCustomer = customer ? undefined : payment.newCustomer;
+  const customerName = customer?.name || (newCustomer ? newCustomerName(newCustomer) : '');
+  const [savedCustomer, setSavedCustomer] = useState('');
   const setParts = (next: PaymentParts) => { setPayment({ parts: next }); validation.clear('payments'); setOverLimit(null); };
   const [loading, setLoading] = useState(false);
   const [confirmedSale, setConfirmedSale] = useState<any | null>(null);
@@ -119,7 +126,9 @@ const CheckoutBody: React.FC = () => {
     if (!ready || !cartId) { setError('Savat qoralamasi tayyor emas.'); return; }
     if (!items.length) { setError('Savat bo‘sh'); return; }
     if (mixed && mixedPlan.problem) { validation.setErrors({ payments: mixedPlan.problem }); return; }
-    if (needsCustomer && !customer) { setError('Nasiya savdo uchun mijoz tanlanishi shart'); return; }
+    if (needsCustomer && !customer && !newCustomer) { setError('Nasiya savdo uchun mijozni tanlang yoki bazaga saqlang.'); return; }
+    const customerErrors = newCustomer ? newCustomerErrors(newCustomer) : {};
+    if (Object.keys(customerErrors).length) { validation.setErrors(customerErrors); setError('Yangi mijoz ma’lumotini tekshiring yoki «Saqlamaslik»ni bosing.'); return; }
     if (bonusSpent > 0 && !customer) { setError('Bonus ball bilan to‘lash uchun mijozni tanlang.'); return; }
     if (mixed && customer?.targetTenantId) { setError('B2B savdo bitta to‘lov turida rasmiylashtiriladi.'); return; }
     if (needsCustomer && payment.dueDate && !isIsoDate(payment.dueDate)) { validation.setErrors({ debt_due_date: 'Qaytarish sanasini YYYY-MM-DD ko‘rinishida kiriting.' }); return; }
@@ -132,6 +141,7 @@ const CheckoutBody: React.FC = () => {
     let identity: string | null = null;
     const payload = {
       is_partner_sale: partner, payment_type: paymentMethod, counterparty_id: customer?.id || null,
+      ...(newCustomer ? { new_customer: newCustomerPayload(newCustomer) } : {}),
       // Ulgurji 2 (the hidden Ombor box): the server checks the permission again.
       ...(partner && wholesale2 && can('catalog.view_wholesale2') ? { wholesale2: true } : {}),
       ...(mixed ? { payments: mixedPlan.payload } : {}),
@@ -175,6 +185,10 @@ const CheckoutBody: React.FC = () => {
         counterparty_phone: result.counterparty_phone || customer?.phoneNumber,
         total_amount: acceptedTotal, ...(paymentMethod === 'cash' ? { cash_received: cashReceived, change: moneyDifference(cashReceived, acceptedTotal) } : {}),
       };
+      // A number the base already had puts the receipt on its customer. No name back: a server
+      // before v2.2.4, which takes the sale and knows nothing of `new_customer`.
+      setSavedCustomer(!newCustomer ? '' : !accepted.counterparty_name ? 'Mijoz bazaga saqlanmadi: avval platformani yangilang.'
+        : accepted.counterparty_name === newCustomerName(newCustomer) ? 'Mijoz bazaga saqlandi' : 'Chek bazadagi mijoz nomiga yozildi');
       setConfirmedSale(accepted); setConfirmationIntent({ operation, key: identity });
       await persistConfirmation(accepted, operation, identity);
     } catch (err) {
@@ -257,6 +271,7 @@ const CheckoutBody: React.FC = () => {
                 <Text style={[styles.detailSubValue, { color: colors.textSecondary }]}>
                   {confirmedSale.counterparty_phone || customer?.phoneNumber || ''}
                 </Text>
+                {savedCustomer ? <Text testID="confirmed-saved-customer" style={[styles.detailSubValue, { color: colors.success }]}>{savedCustomer}</Text> : null}
               </View>
             </View>
 
@@ -374,12 +389,12 @@ const CheckoutBody: React.FC = () => {
         <View style={[styles.customerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={[styles.initialsCircle, { backgroundColor: colors.surfaceSecondary }]}>
             <Text style={[styles.initialsText, { color: colors.text }]}>
-              {customer?.name ? customer.name.slice(0, 2).toUpperCase() : 'AV'}
+              {customerName ? customerName.slice(0, 2).toUpperCase() : 'AV'}
             </Text>
           </View>
           <View style={styles.customerTextCol}>
             <Text style={[styles.customerCardName, { color: colors.text }]}>
-              {customer?.name || 'Umumiy mijoz'}
+              {customerName || 'Umumiy mijoz'}
             </Text>
             <Text style={[styles.customerCardStats, { color: colors.textSecondary }]}>
               {totalTypes} tur • {totalQuantity} dona
@@ -387,6 +402,12 @@ const CheckoutBody: React.FC = () => {
           </View>
           <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
         </View>
+
+        {!customer ? (
+          <SaveCustomerCard draft={newCustomer} errors={validation.errors} disabled={loading} onCredit={needsCustomer}
+            onChange={(draft, field) => { setPayment({ newCustomer: draft }); if (field) validation.clear('new_customer.' + field); else validation.clear(); setError(null); }}
+            onChooseKnown={known => { setCustomer(known); validation.clear(); setError(null); }} />
+        ) : null}
 
         {/* Grand Total */}
         <Text style={[styles.dueLabel, { color: colors.textSecondary }]}>Jami summa</Text>
@@ -533,7 +554,7 @@ const CheckoutBody: React.FC = () => {
         ) : null}
 
         {/* Bonus ball (F-10): mijozning qoldig'i, shu chekka ishlatiladigan qismi va yig'iladigan ball */}
-        {bonusOn && (!customer || bonusCard.rulesRunning > 0 || bonusCard.balance > 0) ? (
+        {bonusOn && !newCustomer && (!customer || bonusCard.rulesRunning > 0 || bonusCard.balance > 0) ? (
           <View testID="bonus-panel" style={[styles.bonusPanel, { borderColor: colors.border, backgroundColor: colors.surface }]}>
             {!customer ? (
               <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Bonus ball uchun mijozni tanlang.</Text>

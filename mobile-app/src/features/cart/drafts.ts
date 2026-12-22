@@ -4,13 +4,15 @@ import { scopedKey, getServerScope } from '../../api/environment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isIsoDate } from '../../domain/date';
 import { parseDiscountRequest, type DiscountRequest } from './discounts';
+import { isNewCustomerDraft, type NewCustomerDraft } from '../checkout/newCustomer';
 
 /**
  * `parts` holds a mixed receipt's cash, card, credit and bonus points (F-04, F-10) while they are
  * typed. `bonus` is optional: a draft written before bonus points has none, and no points is
  * exactly what an absent part means.
+ * `newCustomer` is the customer this sale will save, while they are typed; absent when nobody is.
  */
-export interface PaymentDraft { method: 'cash' | 'card' | 'debt' | 'mixed'; cashReceived: string; dueDate: string; parts?: { cash: string; card: string; debt: string; bonus?: string }; }
+export interface PaymentDraft { method: 'cash' | 'card' | 'debt' | 'mixed'; cashReceived: string; dueDate: string; parts?: { cash: string; card: string; debt: string; bonus?: string }; newCustomer?: NewCustomerDraft; }
 export const emptyPayment = (): PaymentDraft => ({ method: 'cash', cashReceived: '', dueDate: '' });
 export interface CartDraft {
   version: 3; id: string; payment: PaymentDraft; server: string; userId: number; tenantId: number;
@@ -38,6 +40,7 @@ export function validateCartDraft(input: unknown, userId: number, tenantId: numb
   if (draft.version === 3 && draft.payment.parts != null && (typeof draft.payment.parts !== 'object'
     || (['cash', 'card', 'debt'] as const).some(kind => typeof draft.payment.parts![kind] !== 'string')
     || (draft.payment.parts.bonus !== undefined && typeof draft.payment.parts.bonus !== 'string'))) throw Error('Aralash to‘lov qoralamasi tasdiqlanmadi. Asl nusxa saqlandi.');
+  if (draft.version === 3 && draft.payment.newCustomer !== undefined && !isNewCustomerDraft(draft.payment.newCustomer)) throw Error('Qoralamadagi yangi mijoz tasdiqlanmadi. Asl nusxa saqlandi.');
   if (draft.discount != null && !parseDiscountRequest(draft.discount)) throw Error('Qoralamadagi chek chegirmasi tasdiqlanmadi. Asl nusxa saqlandi.');
   return draft.version === 3 ? draft : newDraft(userId, tenantId, draft.items, draft.customer, { partner: draft.partner });
 }

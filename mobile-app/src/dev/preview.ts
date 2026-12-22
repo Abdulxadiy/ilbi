@@ -77,7 +77,7 @@ function makeSale(payload: any, id: number) {
   // Discounted line totals have tiyin: take the exact BigInt total rather than a float sum.
   const total = discount ? plan.total : items.reduce((sum: number, line: any) => sum + line.total_price, 0);
   return { id, receipt_number: 'DEMO-' + id, receipt_snapshot: storePreview.receiptSnapshot(), currency: 'UZS', status: 'completed', b2b_target_tenant: null, items, total_amount: total, refunded_amount: '0.00', net_amount: total,
-    counterparty: payload.counterparty_id || 1, counterparty_name: 'Ali Valiyev', payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
+    counterparty: payload.counterparty_id || 1, counterparty_name: customers.find(row => row.id === payload.counterparty_id)?.name || (payload.items ? '' : 'Ali Valiyev'), payment_type: payload.payment_type || 'cash', created_at: new Date().toISOString(), discount, _preview: true };
 }
 sales.set(1043, makeSale({}, 1043));
 const coreRequest = createPreviewCore({ user: previewUser, customers, sales, products });
@@ -150,7 +150,14 @@ export async function previewRequest(endpoint: string, options: { method?: strin
   if (method === 'POST' && path === '/sales/') {
     if (!body.items?.length) throw Error('Savat bo‘sh');
     if (body.idempotency_key && intents.has(body.idempotency_key)) return [intents.get(body.idempotency_key)];
-    const sale = makeSale(body, 1044 + sales.size);
+    let buyer = body.counterparty_id;
+    if (body.new_customer) {
+      // Saved with the sale, as the server does (platform v2.2.4).
+      const { first_name, last_name = '', phone_number = '', phone_number_2 = '' } = body.new_customer;
+      buyer = 1000 + customers.length;
+      customers.push({ id: buyer, name: (first_name + ' ' + last_name).trim(), phone_number, phone_number_2, debt_amount: 0, sales_count: 1 } as typeof customers[number]);
+    }
+    const sale = makeSale({ ...body, counterparty_id: buyer }, 1044 + sales.size);
     sales.set(sale.id, sale);
     if (body.idempotency_key) intents.set(body.idempotency_key, sale);
     return [sale];

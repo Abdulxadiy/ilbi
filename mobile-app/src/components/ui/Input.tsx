@@ -128,6 +128,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // Two fields side by side: the browser gives an input its own least width.
+    minWidth: 0,
     paddingVertical: spacing.sm,
   },
   affix: {

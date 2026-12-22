@@ -41,10 +41,15 @@ beforeEach(() => {
   });
 });
 describe('Customer metadata and lifecycle', () => {
-  test('create sends code/note/date; edit retains immutable phone and B2B link', () => {
+  test('create sends code/note/date; edit retains the B2B link and sends only changed phones', () => {
     const draft = { ...customerDraft(), name: 'Ali', phone_number: '+998901234567', target_tenant_code: 'abc12345', debt_due_date: '2026-12-31', note: 'Regular' };
     expect(customerBody(draft, false)).toEqual({ name: 'Ali', phone_number: '+998901234567', target_tenant_code: 'ABC12345', debt_due_date: '2026-12-31', note: 'Regular' });
     expect(customerBody(draft, true)).toEqual({ name: 'Ali', debt_due_date: '2026-12-31', note: 'Regular' });
+    const saved = parseCustomer(customer());
+    expect(customerBody(customerDraft(saved), true, saved)).toEqual({ name: 'Ali', debt_due_date: '2026-12-31', note: 'Regular' });
+    expect(customerBody({ ...customerDraft(saved), phone_number: '', phone_number_2: '90 555 66 77' }, true, saved)).toMatchObject({ phone_number: '', phone_number_2: '90 555 66 77' });
+    expect(customerBody({ ...customerDraft(), name: 'Ali', phone_number: '+998' }, false)).toEqual({ name: 'Ali', phone_number: '', target_tenant_code: '', debt_due_date: null, note: '' });
+    expect(() => customerBody({ ...customerDraft(), name: 'Ali', phone_number_2: '12345' }, false)).toThrow();
     expect(() => customerBody({ ...draft, debt_due_date: '2026-02-30' }, false)).toThrow();
     expect(() => customerBody({ ...draft, target_tenant_code: 'bad/code' }, false)).toThrow();
     expect(() => parseCustomer(customer({ debt_due_date: '2026-02-30' }))).toThrow();
@@ -53,7 +58,8 @@ describe('Customer metadata and lifecycle', () => {
     const screen = await renderList(); await screen.findByText('Ali');
     await fireEvent.press(screen.getByText('Yangi mijoz'));
     await fireEvent.changeText(screen.getByLabelText('Mijoz ismi'), 'New customer');
-    await fireEvent.changeText(screen.getByLabelText('Telefon raqami'), '+998991234567');
+    await fireEvent.changeText(screen.getByLabelText('Telefon raqami (ixtiyoriy)'), '+998991234567');
+    await fireEvent.changeText(screen.getByLabelText('Ikkinchi telefon (ixtiyoriy)'), '+998935556677');
     await fireEvent.changeText(screen.getByLabelText('B2B do‘kon kodi (ixtiyoriy)'), 'abc12345');
     await fireEvent.changeText(screen.getByLabelText('Standart qarz muddati (YYYY-MM-DD)'), '2026-02-30');
     await fireEvent.press(screen.getByText('Mijozni saqlash'));
@@ -61,11 +67,11 @@ describe('Customer metadata and lifecycle', () => {
     expect(jest.mocked(request).mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Standart qarz muddati (YYYY-MM-DD)'), '2026-12-31');
     await fireEvent.press(screen.getByText('Mijozni saqlash'));
-    expect(request).toHaveBeenCalledWith('/sales/counterparties/', { method: 'POST', body: { name: 'New customer', phone_number: '+998991234567', target_tenant_code: 'ABC12345', note: '', debt_due_date: '2026-12-31' } });
+    expect(request).toHaveBeenCalledWith('/sales/counterparties/', { method: 'POST', body: { name: 'New customer', phone_number: '+998991234567', phone_number_2: '+998935556677', target_tenant_code: 'ABC12345', note: '', debt_due_date: '2026-12-31' } });
   });
   test('edit can remove the due date without rewriting phone/code or balances', async () => {
     const screen = await renderList(); await fireEvent.press(await screen.findByText('Ali: tahrirlash'));
-    expect(screen.getByLabelText('Telefon raqami').props.editable).toBe(false);
+    expect(screen.getByLabelText('Telefon raqami (ixtiyoriy)').props.value).toBe('+998901234567');
     expect(screen.queryByLabelText('B2B do‘kon kodi (ixtiyoriy)')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Standart qarz muddati (YYYY-MM-DD)'), '');
     await fireEvent.press(screen.getByText('Mijozni saqlash'));
@@ -193,7 +199,7 @@ describe('POS customer metadata and validation', () => {
     await fireEvent.press(screen.getByText('Yangi mijoz'));
     await fireEvent.press(screen.getByText('Saqlash'));
     expect(screen.getByLabelText('Mijoz ismi').props['aria-invalid']).toBe(true);
-    expect(screen.getByLabelText('+998 90 123 45 67').props['aria-invalid']).toBe(true);
+    expect(screen.getByLabelText('Telefon raqami (ixtiyoriy)').props['aria-invalid']).toBe(false);
     expect(select).not.toHaveBeenCalled();
     expect(jest.mocked(request).mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
   });
