@@ -1481,9 +1481,35 @@ input[type="number"] {
   color: var(--accent-emerald);
 }
 
-.pos-tile-stock.is-out {
+.pos-tile-stock.is-out,
+.pos-tile-stock.is-low {
   background: rgba(var(--danger-rgb), 0.14);
   color: var(--accent-rose);
+}
+
+/* Goods at their «Eng kam qoldiq»: they stand out in red, and still sell. */
+.glass-card.is-low-stock,
+.glass-card.is-low-stock:hover {
+  border-color: rgba(var(--danger-rgb), 0.55);
+  background: linear-gradient(rgba(var(--danger-rgb), 0.07), rgba(var(--danger-rgb), 0.07)), var(--bg-card);
+}
+
+/* An opaque base: the pinned cell of .table-actions lies over the others. */
+tr.is-low-stock > td,
+.table-actions tr.is-low-stock > td:last-child {
+  background: linear-gradient(rgba(var(--danger-rgb), 0.07), rgba(var(--danger-rgb), 0.07)), var(--bg-card);
+}
+
+.low-stock-tag {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(var(--danger-rgb), 0.14);
+  color: var(--accent-rose);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .pos-tile-name {

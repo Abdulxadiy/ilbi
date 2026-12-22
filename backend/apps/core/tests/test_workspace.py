@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 import pytest
 from django.db import connection
@@ -16,6 +15,7 @@ from tests.factories import (
     SaleFactory,
     StaffFactory,
     TenantFactory,
+    low_stock_goods,
 )
 
 pytestmark = pytest.mark.django_db
@@ -119,7 +119,7 @@ def test_search_permissions_and_revoked_membership(tenant):
 
 
 def test_overview_has_bounded_queries_and_scoped_results(client, tenant, owner):
-    ProductVariantFactory(tenant=tenant, product__tenant=tenant)
+    low_stock_goods(tenant)
     SaleFactory.create_batch(8, tenant=tenant, sold_by=owner)
     SaleFactory(receipt_number="FOREIGN")
     with CaptureQueriesContext(connection) as first:
@@ -134,23 +134,16 @@ def test_overview_has_bounded_queries_and_scoped_results(client, tenant, owner):
     assert not any(row["receipt_number"] == "FOREIGN" for row in second.data["recent_sales"])
 
 
-def test_overview_counts_low_stock_at_the_level_it_reports(client, tenant, monkeypatch):
+def test_overview_counts_the_shortage_list_it_opens(client, tenant):
     from apps.inventory.models import Stock
-    from apps.inventory.services import DeficitService
 
-    for quantity in ("5", "5.001", "8", "20"):
-        variant = ProductVariantFactory(tenant=tenant, product__tenant=tenant)
-        Stock.objects.create(tenant=tenant, product_variant=variant, quantity=quantity)
-    ProductVariantFactory(tenant=tenant, product__tenant=tenant)  # never stocked: counts as none left
-    ProductVariantFactory(tenant=tenant, product__tenant=tenant, is_active=False)
+    low_stock_goods(tenant)
+    quiet = ProductVariantFactory(tenant=tenant, product__tenant=tenant)
+    Stock.objects.create(tenant=tenant, product_variant=quiet, quantity="1")  # little left, but it does not sell
+    ProductVariantFactory(tenant=tenant, product__tenant=tenant)  # never stocked
 
-    response = client.get(ROOT + "overview/")
-    assert (response.data["low_stock_count"], response.data["low_stock_threshold"]) == (2, "5")
-
-    # The number on the card and the level named under it move together.
-    monkeypatch.setattr(DeficitService, "DEFAULT_STOCK_THRESHOLD", Decimal("8"))
-    response = client.get(ROOT + "overview/")
-    assert (response.data["low_stock_count"], response.data["low_stock_threshold"]) == (4, "8")
+    shortage = client.get("/api/v1/inventory/deficits/").json()
+    assert client.get(ROOT + "overview/").data["low_stock_count"] == len(shortage) == 1
 
 
 def test_reminder_validation_anonymous_and_platform_admin(client, platform_admin):

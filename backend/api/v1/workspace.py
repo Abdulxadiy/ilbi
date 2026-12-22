@@ -251,15 +251,10 @@ class WorkspaceOverviewView(WorkspaceView):
         def allowed(code):
             return PermissionService.has_permission(request.user, code, tenant=self.tenant)
 
-        # The same stock level the deficit list uses; the card names it, so it must come from here.
-        threshold = DeficitService.DEFAULT_STOCK_THRESHOLD
+        # The card counts the shortage list it opens, so the two never disagree.
         low_stock = None
         if allowed("inventory.view_stock"):
-            low_stock = (
-                ProductVariant.objects.filter(tenant=self.tenant, is_active=True, product__is_active=True)
-                .filter(Q(stock__quantity__lte=threshold) | Q(stock__isnull=True))
-                .count()
-            )
+            low_stock = len(DeficitService.get_deficit_variants(self.tenant))
         sales = []
         if allowed("sales.view_sale"):
             rows = (
@@ -280,9 +275,7 @@ class WorkspaceOverviewView(WorkspaceView):
                 }
                 for row in rows
             ]
-        return Response(
-            {"low_stock_count": low_stock, "low_stock_threshold": f"{threshold.normalize():f}", "recent_sales": sales}
-        )
+        return Response({"low_stock_count": low_stock, "recent_sales": sales})
 
 
 urlpatterns = [

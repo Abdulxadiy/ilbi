@@ -2,7 +2,7 @@ import logging
 from decimal import Decimal
 from datetime import timedelta
 from django.utils import timezone
-from django.db.models import Sum, DecimalField, Q
+from django.db.models import DecimalField, Exists, OuterRef, Q, Sum
 
 from apps.sales.models import Sale, SaleItem
 from apps.sales.quantities import effective_quantity_expression
@@ -14,17 +14,21 @@ logger = logging.getLogger(__name__)
 
 class DeficitService:
     """
-    Identifies short product variants by two rules:
-      1. A product with its own minimum (F-09, ``StockNorm.min_quantity``) is short when its
-         stock is at or below that minimum, whatever it sold.
-      2. Every other product follows the general rule: sold ``threshold_sales`` (10) or more
-         in the last 30 days, and ``threshold_stock`` (5) or fewer left.
+    Identifies short product variants. The first rule that applies to a product decides:
+      1. Its own minimum (F-09, ``StockNorm.min_quantity``): short when the stock is at or below
+         it, whatever it sold.
+      2. Its category's minimum (``CategoryStockNorm``, a parent's counts for its subcategories):
+         short at or below it, whatever it sold. Goods that never reached the shelf are left out:
+         they have not run low.
+      3. The general rule (owner, 2026-12-22): sold ``threshold_sales`` (5) or more in the last
+         30 days, and fewer than ``threshold_stock`` (5) left.
     A new intake that lifts the stock above the line takes the product off the list.
     """
 
-    DEFAULT_SALES_THRESHOLD = Decimal('10')
+    DEFAULT_SALES_THRESHOLD = Decimal('5')
     DEFAULT_STOCK_THRESHOLD = Decimal('5')
     RULE_MINIMUM = "minimum"
+    RULE_CATEGORY = "category"
     RULE_GENERAL = "general"
 
     @classmethod
@@ -35,7 +39,8 @@ class DeficitService:
         threshold_stock: Decimal = DEFAULT_STOCK_THRESHOLD,
         search_query: str = None,
     ) -> list[dict]:
-        from apps.inventory.services.stock_norm_service import norms_by_variant
+        from apps.inventory.models import StockMovement
+        from apps.inventory.services.minimum_service import StockMinimums
 
         thirty_days_ago = timezone.now() - timedelta(days=30)
 
@@ -62,23 +67,21 @@ class DeficitService:
             )
         )
         sold_map = {row["product_variant_id"]: row["total_sold"] or Decimal("0") for row in sales_qs}
-        minimums = {
-            variant_id: minimum
-            for variant_id, (minimum, _) in norms_by_variant(tenant).items()
-            if minimum is not None
-        }
-        # A product with its own minimum leaves the general rule.
-        variant_ids = set(minimums) | {
-            variant_id for variant_id, sold in sold_map.items()
-            if sold >= threshold_sales and variant_id not in minimums
-        }
-        if not variant_ids:
-            return []
+        minimums = StockMinimums(tenant.pk)
+        fast_sellers = {variant_id for variant_id, sold in sold_map.items() if sold >= threshold_sales}
+        candidates = Q(id__in=set(minimums.goods) | fast_sellers)
+        if minimums.categories:
+            candidates |= Q(
+                Exists(StockMovement.objects.filter(product_variant=OuterRef("pk"))),
+                product__category_id__in=minimums.categories,
+                # The highest line of them all; each product meets its own category's below.
+                stock__quantity__lte=max(minimums.categories.values()),
+            )
 
         # 2. Fetch active ProductVariants
         variants_qs = (
             ProductVariant.objects.filter(
-                id__in=variant_ids,
+                candidates,
                 tenant=tenant,
                 is_active=True,
                 product__is_active=True,
@@ -100,10 +103,16 @@ class DeficitService:
         for variant in variants_qs:
             stock_obj = getattr(variant, "stock", None)
             current_qty = stock_obj.quantity if stock_obj else Decimal("0.000")
-            minimum = minimums.get(variant.id)
+            minimum = minimums.of(variant.id, variant.product.category_id)
+            if variant.id in minimums.goods:
+                rule = cls.RULE_MINIMUM
+            else:
+                rule = cls.RULE_GENERAL if minimum is None else cls.RULE_CATEGORY
             line = threshold_stock if minimum is None else minimum
+            # A minimum warns as soon as the stock reaches it; the general rule once it is below 5.
+            is_short = current_qty < line if minimum is None else current_qty <= line
 
-            if current_qty <= line:
+            if is_short:
                 sold_qty = sold_map.get(variant.id, Decimal("0.000"))
                 gap = max(Decimal("0.000"), line - current_qty)
                 is_out_of_stock = current_qty <= Decimal("0.000")
@@ -114,7 +123,9 @@ class DeficitService:
 
                 if is_out_of_stock:
                     label = f"Tugagan (0 {variant.unit})"
-                elif minimum is not None:
+                elif rule == cls.RULE_CATEGORY:
+                    label = f"Kam qolgan ({_number(current_qty)} {variant.unit}, kategoriya chegarasi {_number(minimum)})"
+                elif rule == cls.RULE_MINIMUM:
                     label = f"Minimal qoldiqdan kam ({_number(current_qty)} / {_number(minimum)} {variant.unit})"
                 else:
                     label = f"Kam qolgan ({_number(current_qty)} {variant.unit})"
@@ -136,7 +147,7 @@ class DeficitService:
                     "current_stock": float(current_qty),
                     "threshold_stock": float(line),
                     "min_quantity": None if minimum is None else float(minimum),
-                    "rule": cls.RULE_GENERAL if minimum is None else cls.RULE_MINIMUM,
+                    "rule": rule,
                     "deficit_gap": float(gap),
                     "status": "out_of_stock" if is_out_of_stock else "critical",
                     "status_label": label,
@@ -154,7 +165,7 @@ class DeficitService:
             "⚠️ <b>KAMAYIB QOLGAN TOVARLAR (DEFITSIT HISOBOTI)</b>",
             f"🏢 <b>Do'kon:</b> {escape_html(tenant.name)}",
             f"📅 <b>Sana:</b> {now_str}",
-            "🔍 <b>Mezon:</b> minimal qoldiq qo‘yilgan tovar shu chegaraga tushganda; qolganlari so‘nggi 30 kunda 10+ sotilib, ≤5 qolganda",
+            "🔍 <b>Mezon:</b> tovar yoki kategoriyaga qo‘yilgan chegaraga yetganda; qolganlari so‘nggi 30 kunda 5+ sotilib, 5 dan kam qolganda",
             "",
         ]
 
@@ -174,7 +185,8 @@ class DeficitService:
 
             lines.append(f"<b>{idx}. {escape_html(name)}</b>")
             if item.get("min_quantity") is not None:
-                lines.append(f"   • Minimal qoldiq: <code>{_number(item['min_quantity'])} {escape_html(unit)}</code>")
+                line_name = "Kategoriya chegarasi" if item.get("rule") == cls.RULE_CATEGORY else "Minimal qoldiq"
+                lines.append(f"   • {line_name}: <code>{_number(item['min_quantity'])} {escape_html(unit)}</code>")
             lines.append(f"   • 30 kundagi sotuv: <code>{_number(sold)} {escape_html(unit)}</code>")
             lines.append(f"   • Ombordagi qoldiq: {stock_str}")
             lines.append("")

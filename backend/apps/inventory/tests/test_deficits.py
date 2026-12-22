@@ -65,7 +65,7 @@ class TestDeficitService:
             quantity=Decimal("15.000"),
         )
 
-        # Variant C: Sold 5 in last 30 days (less than 10), stock = 2 -> NOT deficit (not high demand)
+        # Variant C: Sold 4 in last 30 days (less than 5), stock = 2 -> NOT deficit (not high demand)
         variant_c = ProductVariantFactory(tenant=tenant, name="Yashil")
         Stock.objects.create(tenant=tenant, product_variant=variant_c, quantity=Decimal("2.000"))
 
@@ -73,18 +73,26 @@ class TestDeficitService:
         SaleItemFactory(
             sale=sale_c,
             product_variant=variant_c,
-            quantity=Decimal("5.000"),
+            quantity=Decimal("4.000"),
         )
 
-        # Variant D: Sold 10 in last 30 days, stock = 5 -> DEFICIT (boundary condition stock <= 5)
+        # Variant D: Sold 5 in last 30 days, stock = 4 -> DEFICIT (the boundary: 5 sold, fewer than 5 left)
         variant_d = ProductVariantFactory(tenant=tenant, name="Oq")
-        Stock.objects.create(tenant=tenant, product_variant=variant_d, quantity=Decimal("5.000"))
+        Stock.objects.create(tenant=tenant, product_variant=variant_d, quantity=Decimal("4.000"))
 
         sale_d = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
         SaleItemFactory(
             sale=sale_d,
             product_variant=variant_d,
-            quantity=Decimal("10.000"),
+            quantity=Decimal("5.000"),
+        )
+
+        # Variant E: Sold 30 in last 30 days, stock = 5 -> NOT deficit ("fewer than 5" is 4 or less)
+        variant_e = ProductVariantFactory(tenant=tenant, name="Sariq")
+        Stock.objects.create(tenant=tenant, product_variant=variant_e, quantity=Decimal("5.000"))
+        SaleItemFactory(
+            sale=SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED), product_variant=variant_e,
+            quantity=Decimal("30.000"),
         )
 
         deficits = DeficitService.get_deficit_variants(tenant)
@@ -94,6 +102,7 @@ class TestDeficitService:
         assert variant_d.id in deficit_ids
         assert variant_b.id not in deficit_ids
         assert variant_c.id not in deficit_ids
+        assert variant_e.id not in deficit_ids
         assert len(deficits) == 2
 
         # Dynamic Restock: Intake on variant_a bringing stock to 15 (> 5)

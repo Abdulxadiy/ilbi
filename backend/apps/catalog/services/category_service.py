@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import F
 
 from apps.catalog.models import Category
+from apps.inventory.services.minimum_service import UNCHANGED, set_category_minimum
 
 
 class CategoryServiceError(Exception):
@@ -17,9 +18,10 @@ class CategoryService:
     @classmethod
     @transaction.atomic
     def create(
-        cls, *, tenant, name: str, parent: Category = None, currency: str = "UZS"
+        cls, *, tenant, name: str, parent: Category = None, currency: str = "UZS", min_quantity=None, actor=None
     ) -> Category:
-        """Create a Category. Subcategories automatically inherit the parent's currency."""
+        """Create a Category. Subcategories automatically inherit the parent's currency, and its
+        minimum stock while they have none of their own."""
         from apps.tenants.models import Tenant
         Tenant.objects.select_for_update().get(pk=tenant.pk)
         if parent is not None:
@@ -34,7 +36,10 @@ class CategoryService:
         elif currency not in ("UZS", "USD"):
             raise CategoryServiceError("currency must be 'UZS' or 'USD'.")
 
-        return Category.objects.create(tenant=tenant, name=name, parent=parent, currency=currency)
+        category = Category.objects.create(tenant=tenant, name=name, parent=parent, currency=currency)
+        if min_quantity is not None:
+            set_category_minimum(category, min_quantity, actor=actor)
+        return category
 
     @classmethod
     @transaction.atomic
@@ -70,8 +75,10 @@ class CategoryService:
         parent: Category = None,
         clear_parent: bool = False,
         currency: str = None,
+        min_quantity=UNCHANGED,
+        actor=None,
     ) -> Category:
-        """Owner-driven edit of name, parent, and/or currency."""
+        """Owner-driven edit of name, parent, currency and/or minimum stock (``None`` removes it)."""
         from apps.tenants.models import Tenant
         from apps.catalog.models import ProductVariant
         from django.db.models import Q
@@ -112,6 +119,8 @@ class CategoryService:
             category.subcategories.update(currency=currency)
 
         category.save()
+        if min_quantity is not UNCHANGED:
+            set_category_minimum(category, min_quantity, actor=actor)
         return category
 
     @classmethod

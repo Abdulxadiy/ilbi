@@ -62,6 +62,8 @@ Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili
 3. Qolganini bir bosishda karta yoki nasiyaga to‘ldiring.
 4. Qolgan summa 0 bo‘lgach **Tasdiqlash**.
 
+Qizil bo‘lib ajralib turgan tovar — kam qolgan. Uni tugaguncha sotaverasiz, do‘kon egasiga aytib qo‘ying.
+
 Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing (buning uchun «USD’da sotish» ruxsati kerak). ILBI cheki savdo nusxasi, fiskal chek emas.
 
 ## 4. Chekni topish va qaytarish

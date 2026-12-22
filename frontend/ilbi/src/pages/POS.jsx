@@ -71,6 +71,7 @@ import { usePromotionQuote } from '../hooks/usePromotionQuote';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 import { WHOLESALE2_PERMISSION } from '../utils/prices';
+import { isLowStock } from '../utils/lowStock';
 
 const EMPTY_CART = [];
 
@@ -1458,6 +1459,8 @@ export default function POS() {
               const activePrice = getDefaultPrice(v);
               const inStock = Number(v.stock_quantity || 0) > 0;
               const available = inStock;
+              // A warning only: a product at its limit sells like any other until none is left.
+              const low = inStock && isLowStock(v);
               const title = v.product_name || v.name;
               const variantName = v.name && v.name !== v.product_name && v.name.toLowerCase() !== 'standart' ? v.name : '';
               return (
@@ -1473,13 +1476,14 @@ export default function POS() {
                     event.preventDefault();
                     addToCart(v);
                   }}
-                  className={`glass-card pos-product-card${available ? ' interactive' : ' is-unavailable'}`}
+                  className={`glass-card pos-product-card${available ? ' interactive' : ' is-unavailable'}${low ? ' is-low-stock' : ''}`}
                 >
                   <div className="pos-tile-top">
                     <span className="pos-tile-art" style={{ '--tile-hue': tileHue(title) }} aria-hidden="true">
                       {tileInitials(title)}
                     </span>
-                    <span className={`pos-tile-stock${inStock ? '' : ' is-out'}`}>
+                    <span className={`pos-tile-stock${inStock ? '' : ' is-out'}${low ? ' is-low' : ''}`}
+                      title={low ? `Kam qoldi. Eng kam qoldiq: ${v.min_quantity} ${v.unit || 'ta'}` : undefined}>
                       {inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
                     </span>
                   </div>

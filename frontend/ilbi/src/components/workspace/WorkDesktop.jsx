@@ -266,7 +266,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
               <div>
                 <span>Kam qolgan tovar</span>
                 <Figure value={overview?.low_stock_count} unit="ta" loading={overview?.low_stock_count == null} />
-                <small>Qoldiq {overview?.low_stock_threshold ?? 5} birlik yoki kam</small>
+                <small>Ogohlantirish chegarasiga yetgan</small>
               </div>
               <ArrowUpRight size={15} />
             </div>
