@@ -1,7 +1,7 @@
 {
   "name": "ilbi-frontend",
   "private": true,
-  "version": "2.2.1",
+  "version": "2.2.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "test:history": "node tests/history.browser.mjs",
     "test:platform-search": "node tests/platformSearch.browser.mjs",
     "test:sidebar-tabs": "node tests/sidebarTabs.browser.mjs",
+    "test:low-stock": "node tests/lowStock.browser.mjs",
     "test:category-currency": "node tests/categoryCurrency.browser.mjs",
     "test:usd-sale": "node tests/usdSale.browser.mjs",
     "test:my-tenants": "node tests/myTenants.browser.mjs",
@@ -34,6 +35,7 @@
     "test:receiving": "node tests/receiving.browser.mjs",
     "test:stocktake": "node tests/stocktake.browser.mjs",
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
+    "test:save-customer": "node tests/saveCustomer.browser.mjs",
     "test:customers": "node tests/customers.browser.mjs",
     "test:branch-messages": "node tests/branchMessages.browser.mjs",
     "test:payroll": "node tests/payroll.browser.mjs",

@@ -4,9 +4,11 @@ from django.db import transaction
 
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
+from apps.desktop_sync.protocol import replayed_models, replaying
 from apps.sales.models import Counterparty, CounterpartyDebtLimit, DebtPayment, Sale
 from apps.sales.models.counterparty_model import ERASED_NAME, ERASED_PHONE_PREFIX
 from apps.tenants.models import Tenant
+from .counterparty_queries import match_by_phone, phone_key
 from .debt_reminder_service import UNSET, set_debt_due_date
 
 
@@ -27,18 +29,33 @@ def is_erased(counterparty) -> bool:
 
 def _clean_phone(phone_number: str) -> str:
     phone_number = (phone_number or "").strip()
-    if not phone_number:
-        raise CounterpartyServiceError("Telefon raqami kiritilishi shart.")
     if phone_number.lower().startswith(ERASED_PHONE_PREFIX):
         raise CounterpartyServiceError("Telefon raqamini to‘g‘ri kiriting.")
     return phone_number
 
 
+def _clean_phones(phone_number: str, phone_number_2: str) -> tuple[str, str]:
+    """Both numbers are optional; one number alone is the main one, and it is not kept twice."""
+    main, second = _clean_phone(phone_number), _clean_phone(phone_number_2)
+    if not main:
+        main, second = second, ""
+    if second and phone_key(second) == phone_key(main):
+        second = ""
+    return main, second
+
+
 def _check_phone_free(tenant, phone_number: str, *, exclude_pk=None):
-    taken = Counterparty.objects.filter(tenant=tenant, phone_number=phone_number)
+    """One main number, one customer, however the number was spaced. A second number may
+    repeat: a family or a shop often shares one."""
+    if not phone_number:
+        return
+    customers = Counterparty.objects.filter(tenant=tenant)
     if exclude_pk is not None:
-        taken = taken.exclude(pk=exclude_pk)
-    other = taken.first()
+        customers = customers.exclude(pk=exclude_pk)
+    other = (
+        customers.filter(phone_number=phone_number).first()
+        or match_by_phone(customers, phone_number).filter(is_main_phone=True).first()
+    )
     if other is None:
         return
     if not other.is_active:
@@ -54,18 +71,23 @@ def _balance_open(counterparty) -> bool:
 
 
 def _snapshot(counterparty) -> dict:
-    return {"name": counterparty.name, "phone_number": counterparty.phone_number}
+    return {
+        "name": counterparty.name,
+        "phone_number": counterparty.phone_number,
+        **({"phone_number_2": counterparty.phone_number_2} if counterparty.phone_number_2 else {}),
+    }
 
 
 class CounterpartyService:
     @classmethod
     @transaction.atomic
     def create(
-        cls, *, tenant, name: str, phone_number: str, note: str = '', target_tenant_code: str = '', debt_due_date=None,
+        cls, *, tenant, name: str, phone_number: str = '', phone_number_2: str = '', note: str = '',
+        target_tenant_code: str = '', debt_due_date=None,
         opening_debt_uzs=Decimal("0"), opening_debt_usd=Decimal("0"), recorded_by=None,
     ) -> Counterparty:
         Tenant.objects.select_for_update().get(pk=tenant.pk)
-        phone_number = _clean_phone(phone_number)
+        phone_number, phone_number_2 = _clean_phones(phone_number, phone_number_2)
         _check_phone_free(tenant, phone_number)
 
         target_tenant = None
@@ -77,6 +99,7 @@ class CounterpartyService:
             tenant=tenant,
             name=name.strip(),
             phone_number=phone_number,
+            phone_number_2=phone_number_2,
             target_tenant=target_tenant,
             note=note.strip(),
             debt_due_date=debt_due_date,
@@ -110,9 +133,48 @@ class CounterpartyService:
 
     @classmethod
     @transaction.atomic
+    def save_at_sale(
+        cls, *, tenant, name: str, phone_number: str = '', phone_number_2: str = '', on_credit: bool, actor,
+    ) -> Counterparty:
+        """The customer a cashier saves while selling (2026-12-22), or the one already in the
+        base with this number.
+
+        A known number means a known customer: the receipt goes to them and nobody is saved
+        twice; one from the archive comes back, since they are buying again. Two cases need the
+        cashier to choose the customer knowingly: credit, which would land on that person's
+        balance, and a partner shop, whose sales are B2B transfers.
+
+        A queued desktop sale has already happened, so the cloud never refuses it. If the till
+        saved a new customer whose number another customer took meanwhile, the new card is kept
+        with the number in its note.
+        """
+        phone_number, phone_number_2 = _clean_phones(phone_number, phone_number_2)
+        note = ""
+        known = match_by_phone(
+            Counterparty.objects.filter(tenant=tenant).select_related("target_tenant"), phone_number,
+        ).first()
+        if known is not None:
+            saved_at_the_till = replaying.get() and "sales.counterparty" in replayed_models.get()
+            if not saved_at_the_till and not on_credit and known.target_tenant_id is None:
+                return known if known.is_active else cls.update(known, is_active=True, actor=actor)
+            if not replaying.get():
+                raise CounterpartyServiceError(
+                    f"{phone_number} raqami bazadagi «{known.name}» mijozga tegishli"
+                    + (". Uni mijozlar ro‘yxatidan tanlang." if known.is_active
+                       else ", u arxivda. Avval «Arxiv» bo‘limidan qaytaring.")
+                )
+            numbers = ", ".join(filter(None, (phone_number, phone_number_2)))
+            note = f"Oflayn savdoda saqlangan. Telefon: {numbers}. Bu raqam «{known.name}» mijozda ham bor."
+            phone_number = phone_number_2 = ""
+        return cls.create(
+            tenant=tenant, name=name, phone_number=phone_number, phone_number_2=phone_number_2, note=note,
+        )
+
+    @classmethod
+    @transaction.atomic
     def update(
         cls, counterparty: Counterparty, *, name: str = None, note: str = None, is_active: bool = None,
-        debt_due_date=UNSET, phone_number: str = None, actor=None,
+        debt_due_date=UNSET, phone_number: str = None, phone_number_2: str = None, actor=None,
     ) -> Counterparty:
         counterparty = Counterparty.objects.select_for_update().get(pk=counterparty.pk)
         if is_erased(counterparty):
@@ -124,13 +186,16 @@ class CounterpartyService:
             if not name.strip():
                 raise CounterpartyServiceError("Mijoz ismini kiriting.")
             counterparty.name = name.strip()
-        if phone_number is not None:
-            phone_number = _clean_phone(phone_number)
-            if phone_number != counterparty.phone_number:
+        if phone_number is not None or phone_number_2 is not None:
+            main, second = _clean_phones(
+                counterparty.phone_number if phone_number is None else phone_number,
+                counterparty.phone_number_2 if phone_number_2 is None else phone_number_2,
+            )
+            if main != counterparty.phone_number:
                 # The same lock as create(): two saves cannot both take one free number.
                 Tenant.objects.select_for_update().get(pk=counterparty.tenant_id)
-                _check_phone_free(counterparty.tenant, phone_number, exclude_pk=counterparty.pk)
-                counterparty.phone_number = phone_number
+                _check_phone_free(counterparty.tenant, main, exclude_pk=counterparty.pk)
+            counterparty.phone_number, counterparty.phone_number_2 = main, second
         if note is not None:
             counterparty.note = note.strip()
         if is_active is not None:
@@ -147,7 +212,7 @@ class CounterpartyService:
                 target_id=str(counterparty.pk),
                 changes=_snapshot(counterparty),
                 description=(
-                    f"{counterparty.name} ({counterparty.phone_number}) "
+                    f"{counterparty} "
                     + ("arxivlandi" if archived else "arxivdan qaytarildi")
                 ),
             )
@@ -195,7 +260,7 @@ class CounterpartyService:
         plan = cls.delete_plan(counterparty)
         if plan["blocker"]:
             raise CounterpartyServiceError(plan["blocker"])
-        before = _snapshot(counterparty)
+        before, label = _snapshot(counterparty), str(counterparty)
         tenant, pk = counterparty.tenant, counterparty.pk
         if plan["mode"] == "remove":
             counterparty.delete()
@@ -203,6 +268,7 @@ class CounterpartyService:
             CounterpartyDebtLimit.objects.filter(counterparty=counterparty).delete()
             counterparty.name = ERASED_NAME
             counterparty.phone_number = f"{ERASED_PHONE_PREFIX}{pk}"
+            counterparty.phone_number_2 = ""
             counterparty.note = ""
             counterparty.target_tenant = None
             counterparty.debt_due_date = None
@@ -224,7 +290,7 @@ class CounterpartyService:
                 "payments_count": plan["payments_count"],
             },
             description=(
-                f"{before['name']} ({before['phone_number']}) butunlay o‘chirildi"
+                f"{label} butunlay o‘chirildi"
                 + (
                     f"; {plan['sales_count']} ta chek va {plan['payments_count']} ta to‘lov nomsiz saqlandi"
                     if plan["mode"] == "erase" else ""

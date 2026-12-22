@@ -58,6 +58,7 @@ export function installDocumentsFixture() {
   const addDocument = (fields, lines) => {
     const row = {
       id: nextDocument++, status: 'draft', supplier: null, invoice_number: '', invoice_date: null, payment_due_on: null, note: '',
+      payment_terms: '', payment_method: '', paid_now_amount: null, paid_now_currency: '',
       created_by_name: 'Sessiya Sinov', created_at: now, completed_by_name: '', completed_at: null,
       cancelled_by_name: '', cancel_reason: '', ...fields,
     };
@@ -142,14 +143,15 @@ export function installDocumentsFixture() {
       id: row.id, kind: row.kind, kind_label: kinds[row.kind][1], status: row.status, number: row.number,
       display_number: displayNumber(row),
       supplier: row.supplier, supplier_name: supplierName(row), invoice_number: row.invoice_number, invoice_date: row.invoice_date,
-      payment_due_on: row.payment_due_on, note: row.note, lines_count: row.lines.length, cost_totals: costTotals(row),
+      payment_due_on: row.payment_due_on, payment_terms: row.payment_terms, payment_method: row.payment_method,
+      paid_now_amount: row.paid_now_amount, paid_now_currency: row.paid_now_currency, note: row.note, lines_count: row.lines.length, cost_totals: costTotals(row),
       payment_status: info?.status ?? null,
       payment_overdue: Boolean(info && info.status !== 'paid' && row.payment_due_on && row.payment_due_on < today),
       paid_totals: info ? Object.fromEntries(Object.entries(info.paid).map(([currency, value]) => [currency, (value / 100).toFixed(2)])) : null,
       created_by_name: row.created_by_name, created_at: row.created_at, completed_by_name: row.completed_by_name, completed_at: row.completed_at,
     };
-    if (!showCost) { delete out.cost_totals; delete out.paid_totals; }
-    if (!showSupplier) { delete out.supplier; delete out.supplier_name; delete out.payment_status; delete out.payment_overdue; }
+    if (!showCost) { delete out.cost_totals; delete out.paid_totals; delete out.paid_now_amount; delete out.paid_now_currency; }
+    if (!showSupplier) { delete out.payment_terms; delete out.payment_method; delete out.supplier; delete out.supplier_name; delete out.payment_status; delete out.payment_overdue; }
     return out;
   };
   const detail = row => {
@@ -227,10 +229,11 @@ export function installDocumentsFixture() {
       }
       if (path === '/api/v1/inventory/supplier-directory/summary/') {
         const owed = {}, advance = {}, overdue = {};
-        let suppliersOwed = 0, overdueDocuments = 0;
+        let suppliersOwed = 0, suppliersAdvance = 0, overdueDocuments = 0;
         for (const supplier of suppliers) {
           const balances = balancesOf(supplier.id);
           if (Object.values(balances).some(value => cents(value) > 0)) suppliersOwed += 1;
+          if (Object.values(balances).some(value => cents(value) < 0)) suppliersAdvance += 1;
           for (const [currency, value] of Object.entries(balances)) {
             const target = cents(value) > 0 ? owed : advance;
             target[currency] = ((cents(target[currency] || 0) + Math.abs(cents(value))) / 100).toFixed(2);
@@ -244,7 +247,7 @@ export function installDocumentsFixture() {
             overdue[currency] = ((cents(overdue[currency] || 0) + info.amounts[currency] - info.paid[currency]) / 100).toFixed(2);
           }
         }
-        return json({ owed, advance, suppliers_owed: suppliersOwed, overdue, overdue_documents: overdueDocuments });
+        return json({ owed, advance, suppliers_owed: suppliersOwed, suppliers_advance: suppliersAdvance, overdue, overdue_documents: overdueDocuments });
       }
       const ledger = path.match(/^\/api\/v1\/inventory\/supplier-directory\/(\d+)\/(ledger\/|ledger\/export\/|payments\/|corrections\/)$/);
       if (ledger) {
@@ -292,11 +295,11 @@ export function installDocumentsFixture() {
       if (method === 'GET') {
         const active = params.get('active') || 'true', search = (params.get('search') || '').toLowerCase();
         const balance = params.get('balance') || 'all';
-        const sign = balance === 'owed' ? 1 : -1;
+        const sign = { owed: 1, advance: -1 }[balance] || 0;
         const rows = suppliers
           .filter(supplier => (active === 'all' || String(supplier.is_active) === active)
             && `${supplier.name} ${supplier.legal_name} ${supplier.tax_id} ${supplier.phone_number}`.toLowerCase().includes(search)
-            && (balance === 'all' || Object.values(balancesOf(supplier.id)).some(value => sign * cents(value) > 0)))
+            && (balance === 'all' || (balance === 'overdue' ? [...qa.docs.values()].some(row => row.supplier === supplier.id && listRow(row).payment_overdue) : false) || Object.values(balancesOf(supplier.id)).some(value => sign * cents(value) > 0)))
           .sort((a, b) => a.name.localeCompare(b.name))
           .map(card);
         return page ? paged(rows) : json(rows);
@@ -341,12 +344,13 @@ export function installDocumentsFixture() {
       if (method === 'GET') {
         if (!page) return json({ detail: 'Ro‘yxat juda katta.', code: 'pagination_required' }, 400);
         const kind = params.get('kind'), state = params.get('status'), supplierId = Number(params.get('supplier_id') || 0);
-        const wanted = params.get('payment'), from = params.get('date_from'), to = params.get('date_to');
+        const terms = params.get('terms'), wanted = params.get('payment'), from = params.get('date_from'), to = params.get('date_to');
         const shopDay = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date(value));
         const rows = [...qa.docs.values()]
           .filter(row => (!kind || kind === 'all' || row.kind === kind) && (!state || state === 'all' || row.status === state))
           .filter(row => (!from || shopDay(row.created_at) >= from) && (!to || shopDay(row.created_at) <= to))
           .filter(row => !supplierId || row.supplier === supplierId)
+          .filter(row => !terms || (row.kind === 'intake' && row.supplier && (row.payment_terms === 'paid') === (terms === 'paid')))
           .sort((a, b) => b.id - a.id)
           .map(listRow)
           .filter(row => !wanted || (wanted === 'open' && ['unpaid', 'partial'].includes(row.payment_status))
@@ -354,8 +358,10 @@ export function installDocumentsFixture() {
         return paged(rows);
       }
       const number = Math.max(0, ...[...qa.docs.values()].filter(row => row.kind === body.kind).map(row => row.number)) + 1;
-      const { lines, kind, supplier_id: supplier = null, invoice_number = '', invoice_date = null, payment_due_on = null, note = '' } = body;
-      return json(detail(addDocument({ kind, number, supplier, invoice_number, invoice_date, payment_due_on, note }, lines)), 201);
+      const { lines, kind, supplier_id: supplier = null, invoice_number = '', invoice_date = null, payment_due_on = null, note = '',
+        payment_terms = '', payment_method = '', paid_now_amount = null, paid_now_currency = '' } = body;
+      return json(detail(addDocument({ kind, number, supplier, invoice_number, invoice_date, payment_due_on, note,
+        payment_terms, payment_method, paid_now_amount, paid_now_currency }, lines)), 201);
     }
     const match = path.match(/^\/api\/v1\/inventory\/documents\/(\d+)\/(complete\/|cancel\/|export\/)?$/);
     const row = match && qa.docs.get(Number(match[1]));
@@ -368,7 +374,8 @@ export function installDocumentsFixture() {
       const old = new Map(row.lines.map(line => [line.id, line]));
       const keep = line => (line.id && old.get(line.id)?.product_variant === Number(line.product_variant_id) ? old.get(line.id) : null);
       if (body.lines) row.lines = body.lines.map(line => makeLine(line, row.kind, keep(line)));
-      for (const name of ['invoice_number', 'invoice_date', 'payment_due_on', 'note']) if (name in body) row[name] = body[name];
+      for (const name of ['invoice_number', 'invoice_date', 'payment_due_on', 'note',
+        'payment_terms', 'payment_method', 'paid_now_amount', 'paid_now_currency']) if (name in body) row[name] = body[name];
       if ('supplier_id' in body) row.supplier = body.supplier_id;
       return json(detail(row));
     }
@@ -385,6 +392,14 @@ export function installDocumentsFixture() {
       Object.assign(row, { status: 'completed', completed_by_name: 'Sessiya Sinov', completed_at: `${day}T09:45:00Z` });
       row.lines.forEach((line, index) => { line.movement = 700 + index; });
       recordDocument(row);
+      // Like the server: goods paid as they are taken are paid with the document itself.
+      if (row.kind === 'intake' && row.supplier) {
+        row.payment_terms ||= 'credit';
+        const now = row.payment_terms === 'paid' ? costTotals(row) : row.payment_terms === 'partial' ? { [row.paid_now_currency]: row.paid_now_amount } : {};
+        for (const [currency, amount] of Object.entries(now)) {
+          addEntry({ supplier: row.supplier, kind: 'payment', currency, amount: (-Number(amount)).toFixed(2), method: row.payment_method, document: row.id });
+        }
+      }
       return json(detail(row));
     }
     if (match[2] === 'cancel/') {

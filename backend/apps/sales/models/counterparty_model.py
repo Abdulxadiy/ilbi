@@ -14,7 +14,9 @@ ERASED_NAME = "O‘chirilgan mijoz"
 
 class Counterparty(BaseModel):
     name = models.CharField(max_length=150)
-    phone_number = models.CharField(max_length=20, db_index=True)
+    # Both numbers are optional: the till saves a customer by name alone. "" means none.
+    phone_number = models.CharField(max_length=20, blank=True, default='', db_index=True)
+    phone_number_2 = models.CharField(max_length=20, blank=True, default='')
     target_tenant = models.ForeignKey(
         'tenants.Tenant',
         null=True,
@@ -39,10 +41,16 @@ class Counterparty(BaseModel):
         constraints = [
             models.UniqueConstraint(
                 fields=['tenant', 'phone_number'],
+                condition=~models.Q(phone_number=''),
                 name='unique_counterparty_phone_per_tenant',
             )
         ]
         verbose_name_plural = 'counterparties'
 
+    @property
+    def phones(self) -> str:
+        """Every number on the card, for a message or a file; "" without one."""
+        return ", ".join(phone for phone in (self.phone_number, self.phone_number_2) if phone)
+
     def __str__(self):
-        return f"{self.name} ({self.phone_number})"
+        return f"{self.name} ({self.phones})" if self.phones else self.name

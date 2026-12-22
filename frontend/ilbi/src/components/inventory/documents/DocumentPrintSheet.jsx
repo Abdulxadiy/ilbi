@@ -1,3 +1,4 @@
+import { termsLabel } from '../suppliers/supplierTerms';
 import { formatDate, formatNumber } from '../../../utils/displayFormat';
 import { KINDS, REASONS, lineCost, lineCostTotal, moneyText } from './documentModel';
 
@@ -38,6 +39,7 @@ export default function DocumentPrintSheet({ id, document, lines, shopName, show
         {showSupplier && document.supplier_name && (
           <div>Ta’minotchi: <strong>{document.supplier_name}</strong>{document.supplier_tax_id ? ` (STIR ${document.supplier_tax_id})` : ''}</div>
         )}
+        {showSupplier && document.payment_terms && document.supplier_name && <div>Olingan: {termsLabel(document.payment_terms).toLowerCase()}</div>}
         {document.invoice_number && (
           <div>Faktura (nakladnoy): № {document.invoice_number}{document.invoice_date ? `, ${dateText(document.invoice_date)}` : ''}</div>
         )}

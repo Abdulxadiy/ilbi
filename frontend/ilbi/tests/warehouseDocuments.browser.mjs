@@ -71,8 +71,8 @@ try {
   const rowText = await browser.evaluate(`[...document.querySelectorAll('[data-testid="warehouse-documents"] tbody tr')].map(row => row.textContent.replace(/\\u00a0/g, ' '))`);
   assert.match(rowText[2], /Asl Ta’minot MCHJ.*F-12.*1 500 000 UZS/, 'A completed intake shows its supplier, invoice and sum');
   assert.match(rowText[1], /Qoralama.*37 500 UZS/, 'A write-off draft is valued at the last purchase price');
-  assert.match(rowText[2], /1 500 000 UZSMuddati o‘tgan/, 'An unpaid intake past its due date says so');
-  assert.ok((await headers()).includes('To‘lov'));
+  assert.match(rowText[2], /1 500 000 UZSNasiya · muddati o‘tgan/, 'An unpaid intake past its due date says so');
+  assert.ok((await headers()).includes('Nasiya / naqd'));
   await click('[role="tab"]', 'Hisobdan chiqarish');
   await wait(`${NUMBERS} === 'HC-00001'`);
   const listQueries = (await requests('GET', '^/api/v1/inventory/documents/\\?')).map(row => row.query).filter((query, index, all) => query !== all[index - 1]);
@@ -172,6 +172,7 @@ try {
   assert.match(created.body.idempotency_key, /^[0-9a-f-]{36}$/);
   assert.deepEqual({ ...created.body, idempotency_key: 'uuid' }, {
     kind: 'intake', idempotency_key: 'uuid', supplier_id: 4, invoice_number: 'F-77', invoice_date: null, payment_due_on: '2026-12-01', note: '',
+    payment_terms: 'credit', payment_method: '', paid_now_amount: null, paid_now_currency: '',
     lines: [
       { product_variant_id: 51, quantity: '3', note: '', cost_price: '5000', batch_code: '', expires_on: null, new_price_recommended: '6000', new_price_min: '5500', new_price_partner: null },
       { product_variant_id: 52, quantity: '1', note: '', cost_price: '15000', batch_code: '', expires_on: null, new_price_recommended: '18000', new_price_min: '17500', new_price_partner: null },
@@ -213,7 +214,7 @@ try {
   for (const part of ['KR-00003', 'Yangi Ta’minot', '123456789', 'F-77', 'Devzira', '45 000 UZS']) assert.ok(sheet.includes(part), `The A4 sheet shows ${part}`);
 
   // The finished intake is now owed to its supplier; part of it is paid from the document.
-  await wait(`(document.querySelector('[data-testid="document-payment"]')?.textContent || '').includes('Muddati o‘tgan')`);
+  await wait(`(document.querySelector('[data-testid="document-payment"]')?.textContent || '').includes('muddati o‘tgan')`);
   assert.equal(await text('[data-testid="document-payment-left"]'), '45 000 UZS');
   await click('[data-testid="document-payment"] button', 'To‘lash');
   await wait(`document.querySelector('[data-testid="supplier-payment-form"] input[aria-label="Summa"]')?.value === '45000.00'`);
@@ -269,7 +270,7 @@ try {
 
   // Money: what is owed in total, and who is owed, archived cards included.
   const summaryText = await text('[data-testid="supplier-summary"]');
-  for (const part of ['Ta’minotchilarga qarzimiz1 500 000 UZS1 ta ta’minotchi', 'Muddati o‘tgan to‘lovlar1 500 000 UZS1 ta kirim hujjati']) {
+  for (const part of ['Ta’minotchilarga qarzimiz1 500 000 UZS1 ta ta’minotchi', 'Ta’minotchilarda haqqimiz00 ta ta’minotchi', 'Muddati o‘tgan qarzimiz1 500 000 UZS1 ta qabul']) {
     assert.ok(summaryText.includes(part), `Summary: ${summaryText}`);
   }
   await setValue(`document.querySelector('input[aria-label="Ta’minotchi qidirish"]')`, '');
@@ -312,7 +313,7 @@ try {
   }
   await click('[data-testid="supplier-statement"] button', 'Excel');
   await wait(`documentsQA.requests.some(row => row.path.endsWith('/ledger/export/'))`);
-  await click('[data-testid="supplier-statement"] button', 'Tuzatish');
+  await click('[data-testid="supplier-statement"] button', 'Eski qarz / tuzatish');
   await wait(`Boolean(document.querySelector('[data-testid="supplier-correction-form"]'))`);
   await choose(selectWith('down'), 'down');
   await setValue(`document.querySelector('input[aria-label="Tuzatish summasi"]')`, '1000');
@@ -330,16 +331,54 @@ try {
   await browser.evaluate(`document.querySelector('dialog[open] button[aria-label="Yopish"]').click()`);
   await wait(`!document.querySelector('dialog[open]')`);
 
+  // A new card that starts with what the supplier owes us; its money form opens on "gave back".
+  const shot = async (name, width = 1440) => {
+    if (!process.env.DOCUMENTS_SHOTS) return;
+    await browser.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style id="qa-shot">.toast-container,.help-launcher{display:none!important}</style>')`);
+    if (width !== 1440) await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: true });
+    await delay(300);
+    const image = await browser.call('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(process.env.DOCUMENTS_SHOTS, name), Buffer.from(image.data, 'base64'));
+    if (width !== 1440) await browser.call('Emulation.clearDeviceMetricsOverride');
+    await browser.evaluate(`document.getElementById('qa-shot')?.remove()`);
+  };
+  await click('button', 'Yangi ta’minotchi');
+  await wait(`Boolean(document.querySelector('select[aria-label="Hozirgi hisob"]'))`);
+  await setValue(byLabel('Nomi *'), 'Haqdor Savdo');
+  await choose(`document.querySelector('select[aria-label="Hozirgi hisob"]')`, 'advance');
+  await wait(`Boolean(document.querySelector('input[aria-label="Hozirgi hisob summasi"]'))`);
+  await setValue(`document.querySelector('input[aria-label="Hozirgi hisob summasi"]')`, '250 000');
+  await shot('21-yangi-taminotchi-hisobi.png');
+  await browser.evaluate(`${byLabel('Nomi *')}.form.requestSubmit()`);
+  await wait(`!document.querySelector('dialog[open]')`);
+  const opened = (await requests('POST', '/corrections/$')).at(-1);
+  assert.deepEqual([opened.body.kind, opened.body.amount, opened.body.currency], ['opening', '-250000.00', 'UZS']);
+  // The three totals filter the list and keep the choice in the address.
+  const total = label => browser.evaluate(`[...document.querySelectorAll('[data-testid="supplier-summary"] button')].find(node => node.textContent.includes(${JSON.stringify(label)})).click()`);
+  await total('Ta’minotchilarda haqqimiz');
+  await wait(`location.search === '?hisob=advance' && ${supplierNames} === 'Haqdor Savdo'`);
+  assert.equal(await text('[data-testid="supplier-balance"]'), '250 000 UZS haqqimiz');
+  await browser.evaluate(`document.querySelector('button[aria-label="Haqdor Savdo: to‘lash"]').click()`);
+  await wait(`document.querySelector('[data-testid="supplier-payment-form"] [role="radio"][aria-checked="true"]')?.textContent === 'Ta’minotchi pul qaytardi'`);
+  await click('[data-testid="supplier-payment-form"] button', 'Hammasi:');
+  await wait(`document.querySelector('[data-testid="supplier-payment-form"] input[aria-label="Summa"]')?.value === '250000.00'`);
+  await shot('22-pul-qaytardi.png');
+  await browser.evaluate(`document.querySelector('dialog[open] button[aria-label="Yopish"]').click()`);
+  await wait(`!document.querySelector('dialog[open]')`);
+  await total('Muddati o‘tgan qarzimiz');
+  await wait(`location.search === '?hisob=overdue' && ${supplierNames}.startsWith('Asl Ta’minot MCHJ')`);
+  await total('Muddati o‘tgan qarzimiz');
+  await wait(`location.search === '' && ${supplierNames}.split(',').length > 2`);
+  await shot('23-taminotchilar.png');
+  await shot('24-taminotchilar-telefon.png', 390);
+  await total('Ta’minotchilarga qarzimiz');
+  await wait(`location.search === '?hisob=owed' && ${supplierNames}.startsWith('Asl Ta’minot MCHJ')`);
+
   // The owner's Excel of all suppliers: the list's filters, and the days picked for the turnover.
   await click('button', 'Excel: hisob-kitob');
   await wait(`Boolean(document.querySelector('dialog[open] [data-testid="supplier-balances-export"]'))`);
   await click('dialog[open] [data-testid="date-range-filter"] button', 'O‘tgan oy');
-  if (process.env.DOCUMENTS_SHOTS) {
-    await browser.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style id="qa-shot">.toast-container,.help-launcher{display:none!important}</style>')`);
-    await delay(300);
-    const shot = await browser.call('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(process.env.DOCUMENTS_SHOTS, '20-taminotchilar-hisob-kitobi-excel.png'), Buffer.from(shot.data, 'base64'));
-  }
+  await shot('20-taminotchilar-hisob-kitobi-excel.png');
   await click('dialog[open] button', 'Excelga yuklash');
   await wait(`documentsQA.requests.some(row => row.path === '/api/v1/inventory/supplier-directory/export/')`);
   const lastMonth = presetRange('last_month', shopDayKey());
@@ -354,7 +393,7 @@ try {
   await browser.call('Page.navigate', { url: `${base}/inventory/documents` });
   await wait(`document.querySelectorAll('[data-testid="warehouse-documents"] tbody tr strong').length === 3`, 750);
   const listHeaders = await headers();
-  assert.ok(!listHeaders.includes('Summa') && !listHeaders.includes('Ta’minotchi') && !listHeaders.includes('To‘lov'), `Clerk list headers: ${listHeaders}`);
+  assert.ok(!listHeaders.includes('Summa') && !listHeaders.includes('Ta’minotchi') && !listHeaders.includes('Nasiya / naqd'), `Clerk list headers: ${listHeaders}`);
   await browser.call('Page.navigate', { url: `${base}/inventory/documents/5` });
   await wait(`document.querySelector('[data-testid="document-editor"] h2')?.textContent.trim() === 'Kirim KR-00002'`, 750);
   const editorHeaders = await headers();

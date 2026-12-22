@@ -18,6 +18,7 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
     """
     Identifies deficit/low-stock product variants for the tenant and dispatches
     the report to Telegram (group/personal/both) and in-app Notification.
+    With nothing running low there is nothing to report: no message goes anywhere.
     """
     tenant = Tenant.objects.filter(pk=tenant_id, is_active=True).select_related("owner").first()
     if not tenant:
@@ -31,6 +32,9 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
         return {"success": False, "detail": "Hisobot o'chirib qo'yilgan"}
 
     deficit_items = DeficitService.get_deficit_variants(tenant)
+    if not deficit_items:
+        return {"success": True, "count": 0, "telegram_destinations": 0, "web_notification_created": False}
+
     # The owner and the shop group only; never a platform admin's chat.
     dest_chat_ids = shop_report_chats(tenant, target)
 
@@ -41,7 +45,7 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
             send_async_telegram_message_task.delay(chat_id, msg, parse_mode="HTML")
 
     # 2. In-app Web Notification
-    if notify_web and deficit_items:
+    if notify_web:
         count = len(deficit_items)
         first_names = ", ".join(item["product_name"] for item in deficit_items[:3])
         if count > 3:
@@ -53,8 +57,8 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
             type=Notification.TYPE_LOW_STOCK_ALERT,
             title=f"⚠️ Kamayib qolgan tovarlar ({count} ta)",
             message=(
-                f"{count} ta tovar kamayib qolgan (minimal qoldiqqa tushgan yoki so‘nggi 30 kunda 10+ sotilib, "
-                f"≤5 qolgan): {first_names}. Ombor bo‘limida kamchiliklarni, “Ombor tahlili”da buyurtma "
+                f"{count} ta tovar kamayib qolgan (belgilangan chegaraga yetgan yoki so‘nggi 30 kunda 5+ sotilib, "
+                f"5 dan kam qolgan): {first_names}. Ombor bo‘limida kamchiliklarni, “Ombor tahlili”da buyurtma "
                 f"tavsiyasini ko‘rishingiz mumkin."
             ),
             link="/inventory?workspace_action=low_stock",
@@ -68,7 +72,7 @@ def send_low_stock_report_for_tenant_task(tenant_id: int):
         "success": True,
         "count": len(deficit_items),
         "telegram_destinations": len(dest_chat_ids),
-        "web_notification_created": bool(notify_web and deficit_items),
+        "web_notification_created": bool(notify_web),
     }
 
 

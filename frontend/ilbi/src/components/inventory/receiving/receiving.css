@@ -57,7 +57,7 @@
   align-items: end;
 }
 
-.receiving-field { display: grid; gap: 5px; min-width: 0; }
+.receiving-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
 .receiving-field > span,
 .receiving-field > label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
 .receiving-field .required { color: var(--accent-rose); }

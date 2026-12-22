@@ -46,6 +46,7 @@ import DiscountEditor, { AddDiscountButton } from '../components/sales/DiscountE
 import MixedPaymentFields from '../components/pos/MixedPaymentFields';
 import { EMPTY_PARTS, mixedPaymentPlan } from '../utils/mixedPayment';
 import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
+import SaveCustomerPanel, { SaveCustomerQuestion } from '../components/pos/SaveCustomerPanel';
 import { useBonusCustomer } from '../hooks/useBonusCustomer';
 import { addQuantity, scaleQuantityOf, transferPriceOf } from '../utils/variantCard';
 import { switchCart, switchReceiptDiscount, usdVariant } from '../utils/usdSale';
@@ -56,6 +57,7 @@ import { useToast } from '../context/ToastContext';
 import { useAlert, useConfirm } from '../context/ConfirmContext';
 import { useTenant } from '../context/TenantContext';
 import { getOrCreateRequestKey } from '../utils/requestKey';
+import { customerPhones, newCustomerName, newCustomerPayload, newCustomerProblem } from '../utils/newCustomer';
 import { useAuth } from '../hooks/useAuth';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useAccountDraft } from '../hooks/useAccountDraft';
@@ -69,6 +71,7 @@ import { usePromotionQuote } from '../hooks/usePromotionQuote';
 import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { formatNumber, formatUSD } from '../utils/displayFormat';
 import { WHOLESALE2_PERMISSION } from '../utils/prices';
+import { isLowStock } from '../utils/lowStock';
 
 const EMPTY_CART = [];
 
@@ -160,6 +163,9 @@ export default function POS() {
   const counterparties = [...counterpartyList.items];
   if (selectedCounterpartyRow && !counterparties.some(row => row.id === selectedCounterpartyRow.id)) counterparties.unshift(selectedCounterpartyRow);
   const [selectedCounterparty, setSelectedCounterparty, resetCounterparty] = useAccountDraft('checkout_customer_id', '');
+  // A customer the cashier types in to save with this sale; null when nobody is being saved.
+  const [newCustomerDraft, setNewCustomer, resetNewCustomer] = useAccountDraft('checkout_new_customer', null);
+  const newCustomer = selectedCounterparty ? null : newCustomerDraft;
   const [debtDueDateDraft, setDebtDueDate, resetDebtDueDate] = useAccountDraft('checkout_debt_due_date', null);
   const debtDueDate = debtDueDateDraft ?? selectedCounterpartyRow?.debt_due_date ?? '';
   const [submittingSale, setSubmittingSale] = useState(false);
@@ -498,6 +504,7 @@ export default function POS() {
       resetCounterpartySearch();
       resetCounterpartyRow();
       resetCounterparty();
+      resetNewCustomer();
       toast.info('Savat tozalandi');
     }
   };
@@ -573,6 +580,13 @@ export default function POS() {
   // Credit needs a customer, whether the whole receipt or a part of it is on credit.
   const creditAmount = paymentMethod === 'DEBT' ? cartTotalUZS : isMixed ? mixedPlan.debt : 0;
   const needsCustomer = creditAmount > 0 || paymentMethod === 'DEBT';
+  const customerChosen = Boolean(selectedCounterparty || newCustomer);
+  const chooseCustomer = (customer) => {
+    setSelectedCounterparty(customer?.id || '');
+    setSelectedCounterpartyRow(customer);
+    setDebtDueDate(customer?.debt_due_date || '');
+    if (customer) resetNewCustomer();
+  };
 
   // The dollar receipt next to a so'm one: its lines with their own discounts, VAT as the server counts it.
   const usdPlan = useMemo(
@@ -767,8 +781,13 @@ export default function POS() {
       toast.error(`Aralash to‘lov: ${mixedPlan.problem}`);
       return;
     }
-    if (needsCustomer && !selectedCounterparty) {
+    if (needsCustomer && !customerChosen) {
       toast.warning('Nasiya uchun kontragent (mijoz)ni tanlash majburiy');
+      return;
+    }
+    const customerProblem = newCustomerProblem(newCustomer);
+    if (customerProblem) {
+      toast.warning(customerProblem);
       return;
     }
     if (isMixed && (selectedCounterpartyRow?.target_tenant || selectedCounterpartyRow?.target_tenant_name)) {
@@ -820,6 +839,7 @@ export default function POS() {
         ...(wholesale2On ? { wholesale2: true } : {}),
         ...(usdMode ? { currency: 'USD', usd_rate: String(usdSaleRate) } : {}),
         counterparty_id: selectedCounterparty ? parseInt(selectedCounterparty, 10) : null,
+        ...(newCustomer ? { new_customer: newCustomerPayload(newCustomer) } : {}),
         ...(creditAmount > 0 ? { debt_due_date: debtDueDate || null } : {}),
         items: cart.map((i) => {
           const discount = discountPayload(i.discount);
@@ -868,12 +888,19 @@ export default function POS() {
       resetCounterpartySearch();
       resetCounterpartyRow();
       resetCounterparty();
+      resetNewCustomer();
       resetDebtDueDate();
       setMobileTab('catalog');
       loadVariants();
       setCheckoutOpen(false);
       setReceiptOpen(true);
       toast.success('Sotuv muvaffaqiyatli amalga oshirildi!');
+      const savedName = newCustomer && salesList[0]?.counterparty_name;
+      if (savedName) {
+        // A number the base already had puts the receipt on its customer.
+        toast.success(savedName === newCustomerName(newCustomer)
+          ? `Mijoz bazaga saqlandi: ${savedName}` : `Chek bazadagi mijoz nomiga yozildi: ${savedName}`);
+      }
       window.dispatchEvent(new CustomEvent('shift_status_changed'));
       window.dispatchEvent(new CustomEvent('refresh_notifications'));
     } catch (err) {
@@ -1432,6 +1459,8 @@ export default function POS() {
               const activePrice = getDefaultPrice(v);
               const inStock = Number(v.stock_quantity || 0) > 0;
               const available = inStock;
+              // A warning only: a product at its limit sells like any other until none is left.
+              const low = inStock && isLowStock(v);
               const title = v.product_name || v.name;
               const variantName = v.name && v.name !== v.product_name && v.name.toLowerCase() !== 'standart' ? v.name : '';
               return (
@@ -1447,13 +1476,14 @@ export default function POS() {
                     event.preventDefault();
                     addToCart(v);
                   }}
-                  className={`glass-card pos-product-card${available ? ' interactive' : ' is-unavailable'}`}
+                  className={`glass-card pos-product-card${available ? ' interactive' : ' is-unavailable'}${low ? ' is-low-stock' : ''}`}
                 >
                   <div className="pos-tile-top">
                     <span className="pos-tile-art" style={{ '--tile-hue': tileHue(title) }} aria-hidden="true">
                       {tileInitials(title)}
                     </span>
-                    <span className={`pos-tile-stock${inStock ? '' : ' is-out'}`}>
+                    <span className={`pos-tile-stock${inStock ? '' : ' is-out'}${low ? ' is-low' : ''}`}
+                      title={low ? `Kam qoldi. Eng kam qoldiq: ${v.min_quantity} ${v.unit || 'ta'}` : undefined}>
                       {inStock ? `${formatQuantity(v.stock_quantity, v.unit)} ${v.unit || 'ta'}` : 'Tugagan'}
                     </span>
                   </div>
@@ -2123,7 +2153,7 @@ export default function POS() {
                   style={{
                     fontSize: 13,
                     fontWeight: needsCustomer ? 700 : 500,
-                    color: needsCustomer && !selectedCounterparty ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                    color: needsCustomer && !customerChosen ? 'var(--accent-amber)' : 'var(--text-secondary)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
@@ -2136,7 +2166,7 @@ export default function POS() {
                       ? 'Ulgurji xaridor / kontragent'
                       : 'Mijoz / Hamkor biriktirish (Ixtiyoriy)'}
                   </span>
-                  {needsCustomer && !selectedCounterparty && (
+                  {needsCustomer && !customerChosen && (
                     <span
                       style={{
                         fontSize: 10.5,
@@ -2216,7 +2246,7 @@ export default function POS() {
                         )}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
-                        <span>{selectedCounterpartyRow.phone_number || 'Telefon kiritilmagan'}</span>
+                        <span>{customerPhones(selectedCounterpartyRow) || 'Telefon kiritilmagan'}</span>
                         {(Number(selectedCounterpartyRow.debt_balance_uzs || 0) > 0 || Number(selectedCounterpartyRow.debt_balance_usd || 0) > 0) && (
                           <span style={{ color: 'var(--accent-rose)', fontWeight: 600 }}>
                             • Qarz: {selectedCounterpartyRow.debt_balance_uzs ? `${formatNumber(Number(selectedCounterpartyRow.debt_balance_uzs))} UZS` : ''} {selectedCounterpartyRow.debt_balance_usd ? `${selectedCounterpartyRow.debt_balance_usd} USD` : ''}
@@ -2254,17 +2284,22 @@ export default function POS() {
                     <span>O‘zgartirish</span>
                   </button>
                 </div>
+              ) : newCustomer ? (
+                <SaveCustomerPanel
+                  draft={newCustomer}
+                  onChange={setNewCustomer}
+                  onCancel={resetNewCustomer}
+                  onChooseKnown={chooseCustomer}
+                  onCredit={needsCustomer}
+                  canSearch={can('sales.manage_counterparty') || can('sales.record_debt_payment')}
+                  tenantId={activeTenant?.id}
+                />
               ) : (
                 /* Single, Unified Searchable Select */
-                <CustomSelect
+                <><CustomSelect
                   aria-labelledby="pos-counterparty-label"
                   value={selectedCounterparty}
-                  onChange={(val) => {
-                    setSelectedCounterparty(val);
-                    const customer = counterparties.find((row) => String(row.id) === String(val)) || null;
-                    setSelectedCounterpartyRow(customer);
-                    setDebtDueDate(customer?.debt_due_date || '');
-                  }}
+                  onChange={(val) => chooseCustomer(counterparties.find((row) => String(row.id) === String(val)) || null)}
                   searchable
                   searchValue={counterpartySearch}
                   onSearchChange={setCounterpartySearch}
@@ -2316,6 +2351,7 @@ export default function POS() {
                       : {}),
                   }}
                 />
+                <SaveCustomerQuestion onSave={setNewCustomer} /></>
               )}
             </div>
           )}
@@ -2330,7 +2366,7 @@ export default function POS() {
               currency={mainCurrency}
             />
           )}
-          {bonusAllowed && (
+          {bonusAllowed && !newCustomer && (
             <BonusPaymentPanel
               card={bonusCard.card}
               rulesRunning={bonusRulesRunning}
@@ -2343,7 +2379,7 @@ export default function POS() {
               }}
             />
           )}
-          {needsCustomer && selectedCounterparty && (
+          {needsCustomer && customerChosen && (
             <DebtDueDateField value={debtDueDate} onChange={setDebtDueDate} />
           )}
           {needsCustomer && selectedCounterparty && (

@@ -25,7 +25,8 @@ class StockNorm(BaseModel):
         "catalog.ProductVariant", on_delete=models.CASCADE, related_name="stock_norm"
     )
     # At or below this the product is short: it shows in the shortage list and the Telegram
-    # report, whatever it sold. Empty: the general rule (sold 10+ in 30 days, 5 or fewer left).
+    # report, whatever it sold. Empty: the category's minimum (``CategoryStockNorm``), else the
+    # general rule of ``DeficitService``.
     min_quantity = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
     # Days from ordering until the goods are on the shelf. Empty: the shop's default.
     lead_days = models.PositiveSmallIntegerField(
@@ -49,6 +50,30 @@ class StockNorm(BaseModel):
 
     def __str__(self):
         return f"{self.product_variant_id}: min {self.min_quantity}, {self.lead_days} kun"
+
+
+class CategoryStockNorm(BaseModel):
+    """The least a shop wants of every product in a category. No row means no such limit.
+
+    Set on the category form. A subcategory without its own uses its parent's, and a product's own
+    ``StockNorm.min_quantity`` comes before both. It only warns: sales go on until nothing is left.
+    """
+
+    category = models.OneToOneField("catalog.Category", on_delete=models.CASCADE, related_name="stock_norm")
+    min_quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(min_quantity__gt=0), name="category_stock_norm_min_quantity_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.category_id}: min {self.min_quantity}"
 
 
 class StockPlanningSettings(models.Model):

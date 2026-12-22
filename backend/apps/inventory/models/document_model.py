@@ -65,6 +65,17 @@ class WarehouseDocument(BaseModel):
         (STATUS_CANCELLED, "Bekor qilingan"),
     ]
 
+    # How an intake was taken from its supplier. Empty: nobody chose; such an intake counts as credit.
+    TERMS_CREDIT = "credit"
+    TERMS_PAID = "paid"
+    TERMS_PARTIAL = "partial"
+    TERMS_CHOICES = [
+        (TERMS_CREDIT, "Nasiyaga"),
+        (TERMS_PAID, "Naqdga"),
+        (TERMS_PARTIAL, "Qisman to‘lab"),
+    ]
+    PAID_NOW_TERMS = (TERMS_PAID, TERMS_PARTIAL)
+
     kind = models.CharField(max_length=20, choices=KIND_CHOICES)
     number = models.PositiveIntegerField()
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_DRAFT)
@@ -77,6 +88,14 @@ class WarehouseDocument(BaseModel):
     invoice_date = models.DateField(null=True, blank=True)
     # When an intake is to be paid for ("to‘lov muddati"); shown as overdue after it.
     payment_due_on = models.DateField(null=True, blank=True)
+    # Intake with a supplier: on credit, paid at once, or part paid. Completing the document
+    # writes the payment (``SupplierLedgerService.pay``) in the same transaction as the goods.
+    payment_terms = models.CharField(max_length=8, choices=TERMS_CHOICES, blank=True)
+    # How the money paid at once went out (``SupplierLedgerEntry.METHOD_CHOICES``).
+    payment_method = models.CharField(max_length=8, blank=True)
+    # "Qisman to‘lab" only: how much was paid at once. "Naqdga" always pays the whole value.
+    paid_now_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    paid_now_currency = models.CharField(max_length=3, blank=True)
     note = models.TextField(blank=True)
     # A stocktake may cover one category (with its subcategories) or the goods still
     # held from one supplier; that part decides what counts as "not counted yet".

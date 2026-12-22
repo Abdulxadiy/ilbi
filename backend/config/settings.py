@@ -244,6 +244,8 @@ SPECTACULAR_SETTINGS = {
         'PromotionKindEnum': ['gift', 'percent'],
         # Staff pay: how a payout or advance left the shop.
         'PayrollPaymentMethodEnum': 'apps.payroll.models.PayrollEntry.METHOD_CHOICES',
+        # An intake names the currency of the money paid at once next to its other currencies.
+        'CurrencyEnum': 'apps.inventory.models.SupplierLedgerEntry.CURRENCY_CHOICES',
     },
 }
 

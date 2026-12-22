@@ -71,9 +71,8 @@ def test_phone_can_be_changed_and_stays_unique(api, tenant):
     assert response.status_code == 400
     assert "allaqachon mavjud" in response.data["detail"]
 
-    for bad in ("   ", "ochirilgan-5"):
-        response = api.patch(detail_url(customer), {"phone_number": bad}, format="json")
-        assert response.status_code == 400
+    response = api.patch(detail_url(customer), {"phone_number": "ochirilgan-5"}, format="json")
+    assert response.status_code == 400
     customer.refresh_from_db()
     assert customer.phone_number == "+998903330000"
 

@@ -258,3 +258,13 @@ class DebtPaymentFactory(DjangoModelFactory):
     recorded_by = factory.SubFactory(OwnerFactory)
     is_correction = False
     note = ""
+
+
+def low_stock_goods(tenant):
+    """A fast seller that is running out: 12 sold in the last 30 days, 2 left."""
+    from apps.inventory.models import Stock
+
+    variant = ProductVariantFactory(tenant=tenant)
+    Stock.objects.update_or_create(product_variant=variant, defaults={"tenant": tenant, "quantity": Decimal("2.000")})
+    SaleItemFactory(sale=SaleFactory(tenant=tenant), product_variant=variant, quantity=Decimal("12.000"))
+    return variant

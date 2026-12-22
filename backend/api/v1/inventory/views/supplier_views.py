@@ -76,7 +76,7 @@ def render_ledger_entry(entry, request, tenant):
 
 
 ACTIVE_FILTERS = {"true": "Faol", "false": "Arxivlangan", "all": "Hammasi"}
-BALANCE_FILTERS = {"owed": "Qarzimiz bor", "advance": "Avansimiz bor"}
+BALANCE_FILTERS = {"owed": "Qarzimiz bor", "advance": "Haqqimiz bor", "overdue": "Muddati o‘tgan qarz bor"}
 
 
 def filtered_suppliers(view, params):
@@ -97,10 +97,13 @@ def filtered_suppliers(view, params):
     known = None
     wanted = params.get("balance") or "all"
     if wanted not in ("all", *BALANCE_FILTERS):
-        raise ValidationError({"balance": "Qiymat all, owed yoki advance bo‘lsin."})
+        raise ValidationError({"balance": "Qiymat all, owed, advance yoki overdue bo‘lsin."})
     if wanted != "all":
         _require_money(view.request, view)
         known = balances(view.tenant)
+        if wanted == "overdue":
+            late = overdue_by_supplier(view.tenant, known)
+            return suppliers.filter(pk__in={pk for pk, _currency in late}).order_by("name", "pk"), known
         sign = 1 if wanted == "owed" else -1
         suppliers = suppliers.filter(
             pk__in=[pk for pk, amounts in known.items() if any(sign * value > 0 for value in amounts.values())]
@@ -138,7 +141,8 @@ class SupplierBalancesExportQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False, allow_blank=True, help_text="Name, legal name, tax id or phone.")
     active = serializers.ChoiceField(choices=list(ACTIVE_FILTERS), required=False)
     balance = serializers.ChoiceField(choices=["all", *BALANCE_FILTERS], required=False,
-                                      help_text="Suppliers by today's balance: owed (we owe) or advance (they hold).")
+                                      help_text="Suppliers by today's balance: owed (we owe), advance (they owe us) "
+                                                "or overdue (an unpaid intake is past its due date).")
     date_from = serializers.DateField(required=False, help_text="First Tashkent day of the turnover (YYYY-MM-DD).")
     date_to = serializers.DateField(required=False, help_text="Last Tashkent day of the turnover (YYYY-MM-DD).")
 
@@ -151,7 +155,7 @@ class SupplierBalancesExportQuerySerializer(serializers.Serializer):
 def balance_state(amount):
     if amount > 0:
         return "Qarzimiz bor"
-    return "Avansimiz bor" if amount < 0 else "Hisob toza"
+    return "Haqqimiz bor" if amount < 0 else "Hisob toza"
 
 
 class SupplierBalancesExportView(InventoryAPIView):
@@ -241,16 +245,16 @@ class SupplierBalancesExportView(InventoryAPIView):
                     "title": "Davr oxiridagi holat",
                     "value_header": "Qatorlar",
                     "format": INTEGER_FORMAT,
-                    "lines": [(state, states[state]) for state in ("Qarzimiz bor", "Avansimiz bor", "Hisob toza")
+                    "lines": [(state, states[state]) for state in ("Qarzimiz bor", "Haqqimiz bor", "Hisob toza")
                               if state in states],
                 }],
                 "notes": [
-                    ("Davr boshida, Davr oxirida", "Musbat — do‘kon ta’minotchiga qarzdor; manfiy — ta’minotchida "
-                                                   "do‘konning avansi bor. Jami — sof qoldiq."),
+                    ("Davr boshida, Davr oxirida", "Musbat — do‘kon ta’minotchiga qarzdor; manfiy — ta’minotchi "
+                                                   "do‘konga qarz (haqqimiz bor). Jami — sof qoldiq."),
                     ("Qarz oshdi", "Kirim hujjatlari, ta’minotchi qaytargan pul va qarzni oshirgan tuzatishlar."),
                     ("Qarz kamaydi", "To‘lovlar, ta’minotchiga qaytarilgan tovar va qarzni kamaytirgan tuzatishlar."),
                     ("Muddati o‘tgan qarz", "To‘lov muddati o‘tgan kirimlarning to‘lanmagan qismi, bugungi holat bo‘yicha."),
-                    ("Bugungi balans filtri", "“Qarzimiz bor” / “Avansimiz bor” ta’minotchini bugungi balansi bo‘yicha "
+                    ("Bugungi balans filtri", "“Qarzimiz bor” / “Haqqimiz bor” ta’minotchini bugungi balansi bo‘yicha "
                                               "tanlaydi; summalar tanlangan davr bo‘yicha."),
                     ("Bitta ta’minotchining batafsil hisobi", "Ta’minotchilar sahifasidagi “Hisob-kitob (akt-sverka)” "
                                                               "oynasidan alohida Excel qilib olinadi."),
@@ -320,7 +324,7 @@ class SupplierHistoryView(InventoryAPIView):
 
 
 class SupplierBalanceSummaryView(InventoryAPIView):
-    """What the shop owes all suppliers, advances they hold, and overdue intakes."""
+    """What the shop owes all suppliers, what they owe the shop, and overdue intakes."""
 
     permission_classes = [HasEmployeePermission]
     required_permission = "inventory.view_supplier"
@@ -334,6 +338,7 @@ class SupplierBalanceSummaryView(InventoryAPIView):
                 "owed": money_map(result["owed"]),
                 "advance": money_map(result["advance"]),
                 "suppliers_owed": result["suppliers_owed"],
+                "suppliers_advance": result["suppliers_advance"],
                 "overdue": money_map(result["overdue"]),
                 "overdue_documents": result["overdue_documents"],
             }
@@ -448,7 +453,7 @@ class SupplierLedgerExportView(_LedgerView):
                 ],
                 "footer": [0],
                 "notes": [
-                    ("Qoldiq", "Musbat: do‘kon ta’minotchiga qarzdor. Manfiy: ta’minotchida do‘konning avansi bor."),
+                    ("Qoldiq", "Musbat: do‘kon ta’minotchiga qarzdor. Manfiy: ta’minotchi do‘konga qarz (haqqimiz bor)."),
                     ("Qarz oshdi", "Kirim hujjati, ta’minotchi qaytargan pul yoki tuzatish."),
                     ("Qarz kamaydi", "To‘lov, ta’minotchiga qaytarilgan tovar yoki tuzatish."),
                 ],

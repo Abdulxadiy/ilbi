@@ -14,7 +14,7 @@ import Pagination from '../components/common/Pagination';
 import DocumentEditor from '../components/inventory/documents/DocumentEditor';
 import { KINDS, STATUSES, documentPath, serverTotalsText } from '../components/inventory/documents/documentModel';
 import { usePermission } from '../components/inventory/documents/usePermission';
-import { PAYMENT_FILTERS, paymentBadge } from '../components/inventory/suppliers/supplierMoney';
+import { PAYMENT_FILTERS, paymentBadge, paymentFilterParams } from '../components/inventory/suppliers/supplierMoney';
 
 const KIND_TABS = [{ value: 'all', label: 'Hammasi' }, ...Object.entries(KINDS).map(([value, meta]) => ({ value, label: meta.label }))];
 const STATUS_OPTIONS = [{ value: 'all', label: 'Barcha holatlar' }, ...Object.entries(STATUSES).map(([value, meta]) => ({ value, label: meta.label }))];
@@ -38,7 +38,7 @@ function DocumentList() {
   });
   const filters = {
     kind, status, search: settledSearch, date_from: range.dateFrom || undefined, date_to: range.dateTo || undefined,
-    ...(showSupplier && payment !== 'all' ? { payment } : {}),
+    ...(showSupplier ? paymentFilterParams(payment) : {}),
   };
   const list = usePaginatedList(documentsApi.list, filters, { tenantId: activeTenant?.id });
   const exportParams = { ...filters, kind: kind === 'all' ? undefined : kind, status: status === 'all' ? undefined : status };
@@ -108,7 +108,7 @@ function DocumentList() {
                 <th>Faktura</th>
                 <th>Qatorlar</th>
                 {showCost && <th>Summa</th>}
-                {showSupplier && <th>To‘lov</th>}
+                {showSupplier && <th>Nasiya / naqd</th>}
                 <th>Tuzdi</th>
                 <th>Sana</th>
               </tr>

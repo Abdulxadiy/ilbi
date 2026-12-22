@@ -67,12 +67,13 @@ def balances(tenant, supplier_ids=None):
 
 
 def summary(tenant):
-    """What the shop owes all its suppliers, the advances suppliers hold (per currency),
-    how many suppliers are owed money, and the unpaid part of intakes past their due date."""
+    """What the shop owes all its suppliers and what suppliers owe the shop (per currency), how
+    many suppliers are on each side, and the unpaid part of intakes past their due date."""
     owed, advance = defaultdict(Decimal), defaultdict(Decimal)
-    suppliers_owed = 0
+    suppliers_owed = suppliers_advance = 0
     for amounts in balances(tenant).values():
         suppliers_owed += any(amount > 0 for amount in amounts.values())
+        suppliers_advance += any(amount < 0 for amount in amounts.values())
         for currency, amount in amounts.items():
             if amount > 0:
                 owed[currency] += amount
@@ -96,6 +97,7 @@ def summary(tenant):
         "owed": dict(owed),
         "advance": dict(advance),
         "suppliers_owed": suppliers_owed,
+        "suppliers_advance": suppliers_advance,
         "overdue": {currency: amount for currency, amount in overdue.items() if amount},
         "overdue_documents": overdue_documents,
     }

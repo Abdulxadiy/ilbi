@@ -4,18 +4,28 @@
 import { formatMoney } from '../../../utils/displayFormat.js';
 
 export const PAYMENT_STATUSES = {
-  paid: { label: 'To‘langan', color: '#047857', background: 'rgba(16, 185, 129, 0.14)' },
-  partial: { label: 'Qisman to‘langan', color: '#b45309', background: 'rgba(245, 158, 11, 0.14)' },
-  unpaid: { label: 'To‘lanmagan', color: '#b91c1c', background: 'rgba(239, 68, 68, 0.12)' },
-  overdue: { label: 'Muddati o‘tgan', color: '#ffffff', background: '#b91c1c' },
+  // Paid as the goods were taken; ``paid`` is a debt that was paid off later.
+  paidAtOnce: { label: 'Naqdga', color: '#047857', background: 'rgba(16, 185, 129, 0.14)' },
+  paid: { label: 'Nasiya · to‘langan', color: '#047857', background: 'rgba(16, 185, 129, 0.14)' },
+  partial: { label: 'Nasiya · qisman to‘langan', color: '#b45309', background: 'rgba(245, 158, 11, 0.14)' },
+  unpaid: { label: 'Nasiya · to‘lanmagan', color: '#b91c1c', background: 'rgba(239, 68, 68, 0.12)' },
+  overdue: { label: 'Nasiya · muddati o‘tgan', color: '#ffffff', background: '#b91c1c' },
 };
 
 export const PAYMENT_FILTERS = [
-  { value: 'all', label: 'Barcha to‘lov holatlari' },
-  { value: 'open', label: 'To‘lanmagan va qisman' },
-  { value: 'overdue', label: 'Muddati o‘tgan' },
-  { value: 'paid', label: 'To‘langan' },
+  { value: 'all', label: 'Nasiya va naqd: hammasi' },
+  { value: 'terms-credit', label: 'Nasiyaga olingan' },
+  { value: 'terms-paid', label: 'Naqdga olingan' },
+  { value: 'open', label: 'Nasiya: to‘lanmagan va qisman' },
+  { value: 'overdue', label: 'Nasiya: muddati o‘tgan' },
+  { value: 'paid', label: 'To‘liq to‘langan' },
 ];
+
+/** A PAYMENT_FILTERS value as the documents list takes it: ``terms`` or ``payment``. */
+export function paymentFilterParams(value) {
+  if (!value || value === 'all') return {};
+  return value.startsWith('terms-') ? { terms: value.slice(6) } : { payment: value };
+}
 
 export const METHODS = [
   { value: 'cash', label: 'Kassadan naqd' },
@@ -27,7 +37,8 @@ export const METHODS = [
 export const BALANCE_FILTERS = [
   { value: 'all', label: 'Barcha balanslar' },
   { value: 'owed', label: 'Qarzimiz bor' },
-  { value: 'advance', label: 'Avansimiz bor' },
+  { value: 'advance', label: 'Haqqimiz bor' },
+  { value: 'overdue', label: 'Muddati o‘tgan' },
 ];
 
 export const CURRENCIES = ['UZS', 'USD'];
@@ -55,11 +66,11 @@ export function amountsText(amounts) {
   return entries.map(([currency, value]) => moneyOf(Math.abs(tiyin(value)), currency)).join(' · ');
 }
 
-/** "Qarzimiz: 15 000 UZS · Avans: 5 USD", or "Hisob-kitob yo‘q". */
+/** "Qarzimiz: 15 000 UZS · Haqqimiz: 5 USD", or "Hisob-kitob yo‘q". */
 export function balanceText(balances) {
   const entries = balanceEntries(balances);
   if (!entries.length) return 'Hisob-kitob yo‘q';
-  return entries.map(entry => `${entry.owed ? 'Qarzimiz' : 'Avans'}: ${moneyOf(Math.abs(entry.amount), entry.currency)}`).join(' · ');
+  return entries.map(entry => `${entry.owed ? 'Qarzimiz' : 'Haqqimiz'}: ${moneyOf(Math.abs(entry.amount), entry.currency)}`).join(' · ');
 }
 
 /** What is still unpaid on a completed intake, per currency, as "123.45" strings. */
@@ -76,6 +87,7 @@ export function remainingTotals(document) {
 export function paymentBadge(document) {
   if (!document?.payment_status) return null;
   if (document.payment_overdue) return { key: 'overdue', ...PAYMENT_STATUSES.overdue };
+  if (document.payment_terms === 'paid' && document.payment_status === 'paid') return { key: 'paidAtOnce', ...PAYMENT_STATUSES.paidAtOnce };
   return { key: document.payment_status, ...PAYMENT_STATUSES[document.payment_status] };
 }
 

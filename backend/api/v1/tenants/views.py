@@ -746,6 +746,12 @@ class TenantSendLowStockReportNowView(TelegramActionMixin, TenantContextMixin, A
             return _queue_unavailable()
         if res.get("success"):
             count = res.get("count", 0)
+            if not count:
+                return Response({
+                    "success": True,
+                    "count": 0,
+                    "detail": "Hozir kamaygan tovar yo‘q, shuning uchun xabar yuborilmadi.",
+                })
             return Response({
                 "success": True,
                 "count": count,

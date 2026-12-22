@@ -48,7 +48,7 @@ def notify_due_debts(*, tenant_id=None):
             Notification.objects.create(
                 tenant_id=cp.tenant_id, recipient_id=shop.owner_id,
                 type=Notification.TYPE_DEBT_DUE, title='Qarzni qaytarish sanasi keldi',
-                message=(f'{cp.name} ({cp.phone_number})\n'
+                message=(f'{cp}\n'
                          f'Qaytarish sanasi: {cp.debt_due_date:%d.%m.%Y}\n'
                          f'Qolgan qarz: {" / ".join(balances)}'),
                 link=f'/debts?workspace_id={cp.pk}',

@@ -58,7 +58,7 @@ const fieldLabels = {
   name: 'Nomi', product: 'Tovar', category: 'Kategoriya', parent: 'Asosiy kategoriya', kod: 'Kategoriya kodi',
   unit: 'O‘lchov birligi', code: 'Tovar kodi', barcode: 'Shtrix-kod', is_active: 'Faolligi', currency: 'Valyuta',
   price_partner: 'Ulgurji 1', price_min: 'Ulgurji 2', price_recommended: 'Sotuv narxi',
-  mxik: 'MXIK', package_code: 'Qadoq kodi', image: 'Asosiy rasm', image_count: 'Rasmlar soni',
+  min_quantity: 'Eng kam qoldiq', mxik: 'MXIK', package_code: 'Qadoq kodi', image: 'Asosiy rasm', image_count: 'Rasmlar soni',
   fields: 'O‘zgartirilgan sozlamalar', quantity: 'Miqdor', type: 'Harakat turi', direction: 'Yo‘nalish',
   note: 'Izoh', reason: 'Sabab', usd_rate: 'Ichki dollar kursi', auto_usd_rate: 'CBU avtomatik kursi',
   description: 'Tavsif', address: 'Manzil', first_name: 'Ism', last_name: 'Familiya', position: 'Lavozim',

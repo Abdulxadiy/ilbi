@@ -21,6 +21,7 @@ from apps.core.models import WorkspaceReminder
 from apps.core.services.workspace_notifications import mark_reminder_notifications_read, notify_assignment
 from apps.inventory.services import DeficitService
 from apps.sales.models import Counterparty, Sale
+from apps.sales.services.counterparty_queries import search_counterparties
 
 
 class WorkspaceView(OwnerStaffOnlyAPIView):
@@ -214,8 +215,7 @@ class WorkspaceSearchView(WorkspaceView):
             )
         if permitted("sales.manage_counterparty", "sales.record_debt_payment"):
             rows = (
-                Counterparty.objects.filter(tenant=self.tenant, is_active=True)
-                .filter(Q(name__icontains=query) | Q(phone_number__icontains=query))
+                search_counterparties(Counterparty.objects.filter(tenant=self.tenant, is_active=True), query)
                 .order_by("name", "pk")[:6]
             )
             results.extend(
@@ -223,9 +223,9 @@ class WorkspaceSearchView(WorkspaceView):
                     "id": row.pk,
                     "type": "customer",
                     "title": row.name,
-                    "subtitle": row.phone_number,
+                    "subtitle": row.phones,
                     "url": "/debts",
-                    "search": row.phone_number,
+                    "search": row.phone_number or row.name,
                 }
                 for row in rows
             )
@@ -251,15 +251,10 @@ class WorkspaceOverviewView(WorkspaceView):
         def allowed(code):
             return PermissionService.has_permission(request.user, code, tenant=self.tenant)
 
-        # The same stock level the deficit list uses; the card names it, so it must come from here.
-        threshold = DeficitService.DEFAULT_STOCK_THRESHOLD
+        # The card counts the shortage list it opens, so the two never disagree.
         low_stock = None
         if allowed("inventory.view_stock"):
-            low_stock = (
-                ProductVariant.objects.filter(tenant=self.tenant, is_active=True, product__is_active=True)
-                .filter(Q(stock__quantity__lte=threshold) | Q(stock__isnull=True))
-                .count()
-            )
+            low_stock = len(DeficitService.get_deficit_variants(self.tenant))
         sales = []
         if allowed("sales.view_sale"):
             rows = (
@@ -280,9 +275,7 @@ class WorkspaceOverviewView(WorkspaceView):
                 }
                 for row in rows
             ]
-        return Response(
-            {"low_stock_count": low_stock, "low_stock_threshold": f"{threshold.normalize():f}", "recent_sales": sales}
-        )
+        return Response({"low_stock_count": low_stock, "recent_sales": sales})
 
 
 urlpatterns = [

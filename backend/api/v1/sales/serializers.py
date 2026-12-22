@@ -14,7 +14,12 @@ from apps.sales.models import (
     SaleItem,
 )
 from apps.sales.models.pos_settings_model import MESSAGE_TARGET_CHOICES
-from apps.sales.services.counterparty_queries import DUE_STATUSES
+from apps.sales.services.counterparty_queries import (
+    DUE_STATUSES,
+    PHONE_KEY_LENGTH,
+    PHONE_MIN_DIGITS,
+    phone_digits,
+)
 from apps.sales.services.debt_limit_service import limit_of
 
 
@@ -31,6 +36,7 @@ class CounterpartyOutputSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "phone_number",
+            "phone_number_2",
             "target_tenant",
             "target_tenant_name",
             "debt_balance_uzs",
@@ -95,7 +101,9 @@ class CounterpartyCreateSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     target_tenant_code = serializers.CharField(max_length=12, required=False, allow_blank=True, default="")
     name = serializers.CharField(max_length=150)
-    phone_number = serializers.CharField(max_length=20)
+    # Both numbers are optional; a second one alone becomes the main one.
+    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    phone_number_2 = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     note = serializers.CharField(required=False, allow_blank=True, default="")
     # Debt the customer already owes without a sale here (old notebook, earlier program).
     opening_debt_uzs = serializers.DecimalField(
@@ -109,7 +117,8 @@ class CounterpartyCreateSerializer(serializers.Serializer):
 class CounterpartyUpdateSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     name = serializers.CharField(max_length=150, required=False)
-    phone_number = serializers.CharField(max_length=20, required=False)
+    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    phone_number_2 = serializers.CharField(max_length=20, required=False, allow_blank=True)
     note = serializers.CharField(required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
@@ -438,6 +447,40 @@ class SalePaymentPartsSerializer(serializers.Serializer):
     bonus = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False)
 
 
+class SaleNewCustomerSerializer(serializers.Serializer):
+    """A customer saved into the base together with the sale (2026-12-22): cash, card or credit.
+
+    Only the first name is a must. A number is kept as "+" and its digits, so the same number
+    typed at the till, on the phone or in an import file reads the same."""
+
+    first_name = serializers.CharField(max_length=75)
+    last_name = serializers.CharField(max_length=74, required=False, allow_blank=True, default="")
+    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    phone_number_2 = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+
+    def _phone(self, value):
+        digits = phone_digits(value)
+        # "+998" alone is what an empty phone field leaves behind.
+        if digits in ("", "998"):
+            return ""
+        if not PHONE_MIN_DIGITS <= len(digits) <= 15:
+            raise serializers.ValidationError("Telefon raqamini to‘liq kiriting yoki bo‘sh qoldiring.")
+        return "+998" + digits if len(digits) == PHONE_KEY_LENGTH else "+" + digits
+
+    def validate_phone_number(self, value):
+        return self._phone(value)
+
+    def validate_phone_number_2(self, value):
+        return self._phone(value)
+
+    def validate(self, attrs):
+        return {
+            "name": " ".join(part for part in (attrs["first_name"], attrs["last_name"]) if part),
+            "phone_number": attrs["phone_number"],
+            "phone_number_2": attrs["phone_number_2"],
+        }
+
+
 class SaleCreateInputSerializer(serializers.Serializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     expected_tax_settings = serializers.JSONField(required=False)
@@ -446,6 +489,8 @@ class SaleCreateInputSerializer(serializers.Serializer):
     # Only with payment_type "mixed".
     payments = SalePaymentPartsSerializer(required=False, allow_null=True)
     counterparty_id = serializers.IntegerField(required=False, allow_null=True)
+    # Instead of counterparty_id: the customer is new, or found by the number.
+    new_customer = SaleNewCustomerSerializer(required=False, allow_null=True)
     # The till's wholesale boxes: Ulgurji 1, and the hidden Ulgurji 2 (catalog.view_wholesale2).
     is_partner_sale = serializers.BooleanField(default=False)
     wholesale2 = serializers.BooleanField(default=False)
@@ -463,6 +508,10 @@ class SaleCreateInputSerializer(serializers.Serializer):
     usd_rate = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True)
 
     def validate(self, attrs):
+        if attrs.get('new_customer') and attrs.get('counterparty_id'):
+            raise serializers.ValidationError(
+                {'new_customer': 'Mijozni ro‘yxatdan tanlang yoki yangisini kiriting: ikkalasi birga bo‘lmaydi.'}
+            )
         if attrs.get('currency') == 'USD' and not attrs.get('usd_rate'):
             raise serializers.ValidationError({'usd_rate': 'USD savdo uchun kurs (1 USD = ? UZS) kerak.'})
         mixed = attrs['payment_type'] == 'mixed'

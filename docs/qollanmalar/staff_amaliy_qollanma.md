@@ -45,12 +45,24 @@ Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili
 4. Mijozdan olingan pulni yozing va qaytimni tekshiring.
 5. **Tasdiqlash**ni bosing.
 
+**Mijozni bazaga saqlash.** Mijoz tanlanmagan bo‘lsa, to‘lov oynasi «Mijozni bazaga saqlaysizmi?» deb so‘raydi. **Ha, saqlash**ni bosib, ism, familiya va ikkita telefon raqamni yozing: faqat ism shart, telefonlar ixtiyoriy. Mijoz chek bilan birga saqlanadi va chek uning nomiga yoziladi, naqd va karta savdosida ham. Raqam bazada bor bo‘lsa, kassa o‘sha mijozni ko‘rsatadi. Savolga javob bermasangiz, savdo odatdagidek o‘tadi.
+
+![Mijozni bazaga saqlash](../rasmlar/focused/pos_save_customer.webp)
+
+1. **Ism** — faqat shu maydon shart.
+2. **Familiya** — bo‘sh qoldirish mumkin.
+3. **Ikkita telefon** — ixtiyoriy.
+4. **Saqlamaslik** — fikringizdan qaytsangiz.
+5. **Tasdiqlash** — chek va mijoz birga saqlanadi.
+
 ![Aralash to‘lov](../rasmlar/focused/pos_mixed.webp)
 
 1. **Aralash**ni tanlang.
 2. Naqd qismini yozing.
 3. Qolganini bir bosishda karta yoki nasiyaga to‘ldiring.
 4. Qolgan summa 0 bo‘lgach **Tasdiqlash**.
+
+Qizil bo‘lib ajralib turgan tovar — kam qolgan. Uni tugaguncha sotaverasiz, do‘kon egasiga aytib qo‘ying.
 
 Mijoz dollarda to‘lasa, **USD savdo** tugmasini yoqing (buning uchun «USD’da sotish» ruxsati kerak). ILBI cheki savdo nusxasi, fiskal chek emas.
 
@@ -74,9 +86,10 @@ Xuddi shu kirimni **Ombor hujjatlari → Yangi kirim** orqali ham qilish mumkin.
 
 1. Ta’minotchini tanlang.
 2. Faktura raqamini yozing.
-3. Tovarni skanerlang yoki nomini yozib qo‘shing.
-4. Har qatorda miqdor va kirim narxini yozing; kerak bo‘lsa partiya va yaroqlilik sanasini ham.
-5. Fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. Qoralama omborga o‘tmagan bo‘ladi.
+3. Tovar qanday olinganini belgilang: **Nasiyaga**, **Naqdga** yoki **Qisman to‘lab**. Ruxsatingiz bo‘lmasa, bu tugmalar chiqmaydi va qabul nasiyaga yoziladi.
+4. Tovarni skanerlang yoki nomini yozib qo‘shing.
+5. Har qatorda miqdor va kirim narxini yozing; kerak bo‘lsa partiya va yaroqlilik sanasini ham.
+6. Fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. Qoralama omborga o‘tmagan bo‘ladi.
 
 ## 6. Inventarizatsiyada sanash
 

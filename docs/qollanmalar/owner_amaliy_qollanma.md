@@ -53,6 +53,8 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 3. Tovarlarni nomi yoki shtrix-kodi bilan qidirib (skaner ham bo‘ladi) qo‘shing va nusxalar sonini yozing. Narx tushgan bo‘lsa, eski narx ustidan chizilib chiqadi.
 4. Namunani tekshirib **Chop etish**ni bosing. Brauzerda 100% masshtabni qo‘llang.
 
+**Kategoriyaga eng kam qoldiq qo‘yish:** kategoriya yaratish yoki tahrirlash oynasidagi **Eng kam qoldiq (ixtiyoriy)** maydoniga son yozing, masalan 10. Shu kategoriyadagi tovarning qoldig‘i 10 ga yetganda u Savdo, Katalog va Omborda qizil bo‘lib ajralib turadi hamda kam qolgan tovarlar xabariga tushadi. Bu faqat ogohlantirish: tovar tugaguncha sotilaveradi. Maydon bo‘sh bo‘lsa, chegara yo‘q.
+
 **Dollardagi kategoriyani so‘mga o‘tkazish:** **Katalog → Kategoriyalar → Tahrirlash** (asosiy kategoriya) → **Valyutani almashtirish** panelida kursni yozib **Hisoblab ko‘rish**ni bosing, natijani tekshirib tasdiqlang. Faqat egasi yoki o‘rinbosar qiladi.
 
 ## 3. Narxlar: ommaviy qayta baholash
@@ -93,24 +95,38 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 
 ![Kirim hujjati](../rasmlar/focused/inventory_intake.webp)
 
-1. Ta’minotchini tanlang: uning oldidagi qarzingiz shu kirim bilan ortadi.
+1. Ta’minotchini tanlang.
 2. Faktura raqami va sanasini yozing.
-3. Tovarni skanerlang yoki nomini yozib qo‘shing.
-4. Har qatorda miqdor va asl narxni (kirim narxi) yozing; kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini ham. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
-5. Qatorlar va jami summani fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
+3. Tovar qanday olinganini belgilang: **Nasiyaga**, **Naqdga** yoki **Qisman to‘lab** (pastda, «Nasiyaga yoki naqdga»).
+4. Tovarni skanerlang yoki nomini yozib qo‘shing.
+5. Har qatorda miqdor va asl narxni (kirim narxi) yozing; kerak bo‘lsa yangi sotuv narxi, partiya va yaroqlilik sanasini ham. Qadoqli tovarga necha qadoq kelganini yozsangiz, miqdor o‘zi hisoblanadi (3 quti × 12 = 36 dona).
+6. Qatorlar va jami summani fakturaga solishtirib **Yakunlash**ni bosing: kirim shundagina omborga o‘tadi. «Qoralama saqlandi» — kirim omborga o‘tdi degani emas.
 
 ### Tovar qabul qilish: tezkor jadval
 
 **Ombor → Tovar qabul qilish** — yetkazib berilgan tovarni bitta jadvalda tez qabul qilish. Bu ham o‘sha kirim hujjati (KR-): ta’minotchi qarzi, Ombor hujjatlari ro‘yxati, Excel va chop etish o‘zgarmaydi.
 
-1. **Yangi qabul** — yuqorida do‘kon, ta’minotchi, faktura raqami va sanasi, to‘lov muddati, izoh.
+1. **Yangi qabul** — yuqorida do‘kon, ta’minotchi, faktura raqami va sanasi, izoh. Ta’minotchi tanlangach, tovar nasiyaga yoki naqdga olinganini belgilang.
 2. Pastdagi qidiruvda tovarni skanerlang yoki nomini yozing: tovar jadvalga oxirgi kirim narxi bilan tushadi, kursor «Soni» katagiga o‘tadi. Qayta skanerlansa, soni bittaga oshadi. **Enter** qatordagi keyingi katakka o‘tkazadi.
 3. Har qatorda: soni, asl narx, Ulgurji 2, Ulgurji 1, sotuv narxi, ustama % va marja %. Bo‘sh narx katagida hozirgi narx kulrang ko‘rinadi; yozilgan narx tovarning yangi narxi bo‘ladi.
 4. Yuqoridagi **Ustama ulgurji 2 / ulgurji 1 / sotuv** foizlari yozilmagan narxlarni asl narxdan o‘zi hisoblaydi; **Yaxlitlash** narxni yuqoriga yaxlitlaydi (masalan, 1 000 so‘mgacha). Qo‘lda yozilgan narx o‘zgarmaydi.
 5. Ro‘yxatda yo‘q tovar uchun **+** (Yangi mahsulot): nom, kategoriya, o‘lchov birligi va bir nechta shtrix-kod; kerak bo‘lsa ichki shtrix-kod yaratiladi. Qatordagi **✎** xuddi shu oynada tovarning nomi, kategoriyasi va shtrix-kodlarini o‘zgartiradi (qadoq, mavsum kabilar **Tovar kartasi**da); **✕** adashib qo‘shilgan qatorni olib tashlaydi.
 6. **⚙** — ustunlarni yoqish va o‘chirish (SKU, Artikul, MXIK, Qadoq soni, Partiya kodi, Yaroqlilik muddati, Izoh). Tanlov har xodim va do‘kon uchun eslab qolinadi.
 7. **Amallar → Fayldan yuklash** — Excel yoki CSV fayldan qatorlar (avval **Excel shablonni yuklab oling**). Faylda bitta xato bo‘lsa ham hech narsa qo‘shilmaydi, xato qatorlar ro‘yxati chiqadi.
-8. **Saqlash** — tovarlar omborga kirim qilinadi va yozilgan yangi narxlar tovarga o‘tadi. Keyin **To‘lov kiritish** bilan ta’minotchiga to‘lovni yozing. Tugatmagan ishni **Amallar → Qoralama sifatida saqlash** bilan qoldirib, ro‘yxatdan **Davom ettirish** mumkin.
+8. **Saqlash** — tovarlar omborga kirim qilinadi va yozilgan yangi narxlar tovarga o‘tadi, qarz yoki to‘lov ham shu zahoti yoziladi. Nasiyaga olingan qabulni keyin **To‘lov kiritish** bilan to‘laysiz. Tugatmagan ishni **Amallar → Qoralama sifatida saqlash** bilan qoldirib, ro‘yxatdan **Davom ettirish** mumkin.
+
+### Nasiyaga yoki naqdga
+
+![Tovar nasiyaga yoki naqdga olinganini belgilash](../rasmlar/focused/receiving_terms.webp)
+
+1. **Tovar qanday olindi:**
+   - **Nasiyaga** — hech narsa to‘lanmadi: qabul summasi ta’minotchiga qarzimiz bo‘lib yoziladi. **To‘lov muddati**ni qo‘ysangiz, muddat o‘tganda qabul «muddati o‘tgan» bo‘lib ko‘rinadi.
+   - **Naqdga** — pul darhol to‘landi: qarz yozilmaydi.
+   - **Qisman to‘lab** — hozir to‘langan summani yozasiz, qolgani nasiyaga o‘tadi.
+2. **Pul qayerdan** — Kassadan naqd, Karta, Bank o‘tkazmasi yoki Boshqa. «Kassadan naqd» tanlansa, pul ochiq smenadan «Ta’minotchiga to‘lov» chiqimi bo‘lib o‘zi yoziladi; smena yopiq bo‘lsa, qabul saqlanmaydi va sababi chiqadi.
+3. **Hozir → Saqlangach** — shu ta’minotchi bilan hisob qabuldan oldin va keyin qancha bo‘lishi.
+
+Naqdga yoki qisman to‘lab belgilash uchun xodimga «Ta’minotchiga to‘lov» ruxsati kerak; ruxsati bo‘lmasa, qabul nasiyaga yoziladi. Ta’minotchisiz qabul qarz hisobiga tushmaydi. Qabullar va Ombor hujjatlari ro‘yxatini «Nasiyaga olingan», «Naqdga olingan», «to‘lanmagan» va «muddati o‘tgan» bo‘yicha saralash mumkin.
 
 **Ustama va marja.** Ustama — asl narx ustiga qo‘shilgan foiz: (sotuv narxi − asl narx) ÷ asl narx × 100. Marja — sotuv narxining qancha qismi foyda: (sotuv narxi − asl narx) ÷ sotuv narxi × 100. Masalan, asl narx 8 000, sotuv narxi 25 000: ustama 212,5 %, marja 68 %. Ustama foizini yozsangiz, sotuv narxi o‘zi hisoblanadi.
 
@@ -121,7 +137,7 @@ Tovar qatoridagi **Karta** tugmasida: 20 tagacha qo‘shimcha shtrix-kod, artiku
 ![Ombor sahifasi tablari](../rasmlar/focused/inventory_tabs.webp)
 
 1. **Qoldiqlar** — har tovarning hozirgi miqdori va qiymati.
-2. **Kam qolganlar** — minimal qoldiqdan kam tovarlar.
+2. **Kamchiliklar** — kam qolgan tovarlar: tovar yoki kategoriyaga qo‘yilgan chegaraga yetganlar, chegarasi yo‘qlaridan esa oxirgi 30 kunda 5 ta va undan ko‘p sotilib, qoldig‘i 5 dan kam qolganlar.
 3. **Harakatlar** — kirim, savdo, qaytarish, tuzatish va ko‘chirishlar.
 4. **Yaroqlilik muddati** — partiyalar va muddatlar.
 5. **Excel** — joriy filtr bo‘yicha faylga olish (20 000 qatorgacha).
@@ -184,12 +200,13 @@ Tavsiya sotuv tarixidan hisoblanadi: yangi do‘konda bir-ikki hafta savdo bo‘
 
 ![Ta’minotchilar](../rasmlar/focused/suppliers.webp)
 
-1. **Yangi ta’minotchi** — nomi, telefon va to‘lov muddati.
-2. **Excel** — ro‘yxat va qarzlar.
-3. **To‘lov yozish** — ta’minotchiga to‘langan pul. Ochiq smenada kassadan to‘lansa, kassa chiqimi bo‘lib yoziladi.
-4. **Akt-sverka** — tanlangan davr uchun solishtirma dalolatnoma.
+1. **Qarzimiz, haqqimiz, muddati o‘tgan** — hamma ta’minotchilar bo‘yicha jami. Ustiga bossangiz, ro‘yxatda faqat shular qoladi; yana bossangiz, hammasi qaytadi.
+2. **Hisob** — har ta’minotchi bo‘yicha: qizil «qarzimiz» — biz to‘lashimiz kerak, yashil «haqqimiz» — ta’minotchi bizga qarz.
+3. **To‘lov** — ta’minotchiga to‘langan pul yoki ta’minotchi qaytargan pul. Kassadan naqd bo‘lsa, ochiq smenaga chiqim yoki kirim bo‘lib yoziladi.
+4. **Tarix** — hamma qabul, qaytarish va to‘lovlar (akt-sverka), Excel va A4 chop etish bilan. ILBIdan oldingi hisobni egasi shu yerda **Eski qarz / tuzatish** bilan yozadi.
+5. **Yangi ta’minotchi** — nomi va telefoni; ILBIdan oldingi qarzimiz yoki haqqimiz bo‘lsa, shu oynaning o‘zida kiritiladi.
 
-Kirim ta’minotchi oldidagi qarzni oshiradi, qaytarish va to‘lov kamaytiradi.
+Nasiyaga qabul qarzimizni oshiradi; to‘lov va ta’minotchiga qaytarish kamaytiradi. Puli to‘langan tovar qaytarilsa, uning summasi haqqimizga aylanadi.
 
 ## 11. Kassa (POS): sotish va to‘lov
 
@@ -211,6 +228,16 @@ Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktiri
 3. Mijozni tanlang. Nasiya uchun mijoz shart; uning qarz limiti tekshiriladi. Bonus ball ham mijoz tanlanganda ishlaydi.
 4. Mijozdan olingan pulni yozing va qaytimni tekshiring.
 5. **Tasdiqlash**ni bosing.
+
+**Mijozni bazaga saqlash.** Mijoz tanlanmagan bo‘lsa, to‘lov oynasi «Mijozni bazaga saqlaysizmi?» deb so‘raydi. **Ha, saqlash**ni bosib, ism, familiya va ikkita telefon raqamni yozing: faqat ism shart, telefonlar ixtiyoriy. Mijoz chek bilan birga saqlanadi va chek uning nomiga yoziladi, naqd va karta savdosida ham. Raqam bazada bor bo‘lsa, kassa o‘sha mijozni ko‘rsatadi. Savolga javob bermasangiz, savdo odatdagidek o‘tadi.
+
+![Mijozni bazaga saqlash](../rasmlar/focused/pos_save_customer.webp)
+
+1. **Ism** — faqat shu maydon shart.
+2. **Familiya** — bo‘sh qoldirish mumkin.
+3. **Ikkita telefon** — ixtiyoriy.
+4. **Saqlamaslik** — fikringizdan qaytsangiz.
+5. **Tasdiqlash** — chek va mijoz birga saqlanadi.
 
 ![Aralash to‘lov](../rasmlar/focused/pos_mixed.webp)
 
@@ -255,7 +282,7 @@ Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktiri
 ![Mijoz qo‘shish](../rasmlar/focused/customer_add.webp)
 
 1. Ism yoki firma nomi.
-2. Telefon (bir do‘konda bir raqam bitta mijozda bo‘ladi).
+2. Telefon va ikkinchi telefon — ikkalasi ham ixtiyoriy (bir do‘konda bir raqam bitta mijozda bo‘ladi).
 3. **Boshlang‘ich qarz** (ixtiyoriy) — eski daftardan qolgan qarz: savdosiz yoziladi, kassaga tushum bo‘lmaydi.
 4. **Saqlash**.
 

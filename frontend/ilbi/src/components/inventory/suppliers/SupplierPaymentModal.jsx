@@ -9,7 +9,7 @@ import { getOrCreateRequestKey } from '../../../utils/requestKey';
 import Modal from '../../common/Modal';
 import { usePermission } from '../documents/usePermission';
 import {
-  CURRENCIES, METHODS, amountInput, amountsText, balanceEntries, balanceText, paymentPayload, paymentProblems,
+  CURRENCIES, METHODS, amountInput, amountsText, balanceEntries, balanceText, moneyOf, paymentPayload, paymentProblems,
   remainingTotals,
 } from './supplierMoney';
 
@@ -20,13 +20,19 @@ function firstOwed(supplier, document) {
   return owed?.currency || 'UZS';
 }
 
+/** Only the supplier owes: the money to write is most likely what they give back. */
+function owesUsOnly(supplier) {
+  const entries = balanceEntries(supplier?.balances);
+  return entries.length > 0 && entries.every(entry => !entry.owed);
+}
+
 function PaymentForm({ supplier, document, onClose, onPaid }) {
   const toast = useToast();
   const can = usePermission();
   const { user } = useAuth();
   const { activeTenant } = useTenant();
-  const [direction, setDirection] = useState('payment');
-  const [currency, setCurrency] = useState(() => firstOwed(supplier, document));
+  const [direction, setDirection] = useState(() => (!document && owesUsOnly(supplier) ? 'refund' : 'payment'));
+  const [currency, setCurrency] = useState(() => (!document && owesUsOnly(supplier) ? balanceEntries(supplier.balances)[0].currency : firstOwed(supplier, document)));
   const [amount, setAmount] = useState(() => (document ? remainingTotals(document)[firstOwed(supplier, document)] || '' : ''));
   const [method, setMethod] = useState(() => (can('cashbox.record_expense') ? 'cash' : 'card'));
   const [documentId, setDocumentId] = useState(document ? String(document.id) : '');
@@ -50,6 +56,8 @@ function PaymentForm({ supplier, document, onClose, onPaid }) {
     return () => controller.abort();
   }, [document, supplier.id]);
 
+  // The whole debt (or what the supplier owes us) in the chosen currency, one press away.
+  const whole = document ? null : balanceEntries(supplier.balances).find(entry => entry.currency === currency && entry.owed === (direction === 'payment'));
   const chosen = openDocuments.find(item => String(item.id) === documentId);
   const pickDocument = value => {
     setDocumentId(value);
@@ -114,12 +122,18 @@ function PaymentForm({ supplier, document, onClose, onPaid }) {
           {fieldError('document_id')}
         </label>
       )}
-      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(160px, 2fr) minmax(110px, 1fr)' }}>
+      <div style={{ display: 'grid', gap: 12, alignItems: 'start', gridTemplateColumns: 'minmax(160px, 2fr) minmax(110px, 1fr)' }}>
         <label style={{ display: 'grid', gap: 4 }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>Summa *</span>
           <input className="input-field" inputMode="decimal" value={amount} autoFocus aria-label="Summa"
             onChange={event => { const next = amountInput(event.target.value); if (next !== null) setAmount(next); }} />
           {fieldError('amount')}
+          {whole && !documentId && (
+            <button type="button" className="btn btn-secondary" style={{ justifySelf: 'start', padding: '4px 10px', fontSize: 12.5 }}
+              onClick={() => setAmount((Math.abs(whole.amount) / 100).toFixed(2))}>
+              Hammasi: {moneyOf(Math.abs(whole.amount), whole.currency)}
+            </button>
+          )}
         </label>
         <label style={{ display: 'grid', gap: 4 }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>Valyuta</span>

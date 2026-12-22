@@ -404,7 +404,9 @@ def report_rows(tenant, *, since=None, until=None, query="", limit=500) -> list:
     rows = BonusAccount.objects.filter(tenant=tenant).select_related("counterparty")
     if query:
         rows = rows.filter(
-            Q(counterparty__name__icontains=query) | Q(counterparty__phone_number__icontains=query)
+            Q(counterparty__name__icontains=query)
+            | Q(counterparty__phone_number__icontains=query)
+            | Q(counterparty__phone_number_2__icontains=query)
         )
     credited = Q(counterparty__bonus_entries__kind=BonusEntry.KIND_ACCRUAL) & window
     spent = Q(counterparty__bonus_entries__kind=BonusEntry.KIND_SPEND) & window

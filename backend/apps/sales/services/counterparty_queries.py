@@ -1,6 +1,7 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import CharField, F, Func, Q, Value
+from django.db.models.functions import Right
 from django.utils import timezone
 
 from apps.sales.models import Counterparty
@@ -8,6 +9,50 @@ from apps.sales.models.counterparty_model import ERASED_PHONE_PREFIX
 
 DUE_SOON_DAYS = 7
 DUE_STATUSES = ('overdue', 'today', 'soon', 'future', 'undated')
+
+
+# A number is stored as it was typed ("+998 90 123 45 67", "901234567"), so numbers are
+# compared by their digits: the last nine, a whole Uzbek number without its country code.
+PHONE_KEY_LENGTH = 9
+PHONE_MIN_DIGITS = 7
+
+
+def phone_digits(phone) -> str:
+    return "".join(char for char in str(phone or "") if char in "0123456789")
+
+
+def phone_key(phone) -> str:
+    return phone_digits(phone)[-PHONE_KEY_LENGTH:]
+
+
+def _digits(field):
+    return Func(
+        F(field), Value(r"\D"), Value(""), Value("g"), function="regexp_replace", output_field=CharField(),
+    )
+
+
+def match_by_phone(queryset, phone):
+    """The customers with this number, whoever has it as the main one first."""
+    key = phone_key(phone)
+    if len(key) < PHONE_MIN_DIGITS:
+        return queryset.none()
+    # An erased customer's row holds "ochirilgan-<id>", whose id is no phone number.
+    return queryset.exclude(is_active=False, phone_number__startswith=ERASED_PHONE_PREFIX).annotate(
+        main_phone_key=Right(_digits("phone_number"), PHONE_KEY_LENGTH),
+        second_phone_key=Right(_digits("phone_number_2"), PHONE_KEY_LENGTH),
+        is_main_phone=Q(main_phone_key=key),
+    ).filter(Q(main_phone_key=key) | Q(second_phone_key=key)).order_by("-is_main_phone", "-is_active", "pk")
+
+
+def search_counterparties(queryset, search):
+    """By name, note or either number, however the number was spaced."""
+    found = Q(name__icontains=search) | Q(note__icontains=search)
+    found |= Q(phone_number__icontains=search) | Q(phone_number_2__icontains=search)
+    digits = phone_digits(search)
+    if len(digits) >= 3 and not any(char.isalpha() for char in search):
+        queryset = queryset.annotate(main_digits=_digits("phone_number"), second_digits=_digits("phone_number_2"))
+        found |= Q(main_digits__contains=digits) | Q(second_digits__contains=digits)
+    return queryset.filter(found)
 
 
 def counterparty_business_date():
@@ -27,7 +72,7 @@ def filtered_counterparties(tenant, params, *, today=None):
         qs = qs.filter(is_active=False)
     search = (params.get('search') or '').strip()
     if search:
-        qs = qs.filter(Q(name__icontains=search) | Q(phone_number__icontains=search) | Q(note__icontains=search))
+        qs = search_counterparties(qs, search)
     balance = params.get('balance_status')
     if balance == 'debtors' or params.get('has_debt', '').lower() in ('true', '1'):
         qs = qs.filter(Q(debt_balance_uzs__gt=0) | Q(debt_balance_usd__gt=0))
@@ -51,7 +96,7 @@ def filtered_counterparties(tenant, params, *, today=None):
             qs = qs.filter(debt_due_date__isnull=True)
     if params.get('ordering') == 'recent':
         # The till's customer picker: whoever bought here last comes first, then by name.
-        from django.db.models import F, OuterRef, Subquery
+        from django.db.models import OuterRef, Subquery
 
         from apps.sales.models import Sale
 

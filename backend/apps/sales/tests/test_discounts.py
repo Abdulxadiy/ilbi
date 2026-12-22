@@ -394,6 +394,7 @@ def test_desktop_register_checks_the_limit_the_cloud_sent(tenant, owner):
     assert snapshot.data["pos_policy"] == {
         "max_discount_percent": "25.00", "promotions": [],
         "barcodes": {}, "scale": {"prefixes": [], "code_length": 5, "plu": {}},
+        "stock_minimums": {"goods": {}, "categories": {}},
     }
     with override_settings(DESKTOP_MODE=True):
         assert max_discount_percent(tenant) == DEFAULT_MAX_PERCENT

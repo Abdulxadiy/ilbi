@@ -65,7 +65,7 @@ class TestDeficitService:
             quantity=Decimal("15.000"),
         )
 
-        # Variant C: Sold 5 in last 30 days (less than 10), stock = 2 -> NOT deficit (not high demand)
+        # Variant C: Sold 4 in last 30 days (less than 5), stock = 2 -> NOT deficit (not high demand)
         variant_c = ProductVariantFactory(tenant=tenant, name="Yashil")
         Stock.objects.create(tenant=tenant, product_variant=variant_c, quantity=Decimal("2.000"))
 
@@ -73,18 +73,26 @@ class TestDeficitService:
         SaleItemFactory(
             sale=sale_c,
             product_variant=variant_c,
-            quantity=Decimal("5.000"),
+            quantity=Decimal("4.000"),
         )
 
-        # Variant D: Sold 10 in last 30 days, stock = 5 -> DEFICIT (boundary condition stock <= 5)
+        # Variant D: Sold 5 in last 30 days, stock = 4 -> DEFICIT (the boundary: 5 sold, fewer than 5 left)
         variant_d = ProductVariantFactory(tenant=tenant, name="Oq")
-        Stock.objects.create(tenant=tenant, product_variant=variant_d, quantity=Decimal("5.000"))
+        Stock.objects.create(tenant=tenant, product_variant=variant_d, quantity=Decimal("4.000"))
 
         sale_d = SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED)
         SaleItemFactory(
             sale=sale_d,
             product_variant=variant_d,
-            quantity=Decimal("10.000"),
+            quantity=Decimal("5.000"),
+        )
+
+        # Variant E: Sold 30 in last 30 days, stock = 5 -> NOT deficit ("fewer than 5" is 4 or less)
+        variant_e = ProductVariantFactory(tenant=tenant, name="Sariq")
+        Stock.objects.create(tenant=tenant, product_variant=variant_e, quantity=Decimal("5.000"))
+        SaleItemFactory(
+            sale=SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED), product_variant=variant_e,
+            quantity=Decimal("30.000"),
         )
 
         deficits = DeficitService.get_deficit_variants(tenant)
@@ -94,6 +102,7 @@ class TestDeficitService:
         assert variant_d.id in deficit_ids
         assert variant_b.id not in deficit_ids
         assert variant_c.id not in deficit_ids
+        assert variant_e.id not in deficit_ids
         assert len(deficits) == 2
 
         # Dynamic Restock: Intake on variant_a bringing stock to 15 (> 5)
@@ -209,6 +218,36 @@ class TestLowStockReportTasksAndTriggerNow:
 
         tenant.refresh_from_db()
         assert tenant.last_low_stock_report_sent_at is not None
+
+    @pytest.mark.parametrize("stock", [None, "6.000"])
+    def test_nothing_low_sends_no_message_anywhere(self, api_client, tenant, stock):
+        """Owner, 2026-12-22: with no low stock there is no message, scheduled or by the button."""
+        tenant.telegram_group_id = "-100123456789"
+        tenant.notify_web_low_stock = True
+        tenant.low_stock_report_target = "both"
+        tenant.save()
+        if stock:  # a fast seller that still has enough left
+            v = ProductVariantFactory(tenant=tenant, name="Suv")
+            Stock.objects.create(tenant=tenant, product_variant=v, quantity=Decimal(stock))
+            SaleItemFactory(
+                sale=SaleFactory(tenant=tenant, status=Sale.STATUS_COMPLETED), product_variant=v,
+                quantity=Decimal("15.000"),
+            )
+        api_client.force_authenticate(user=tenant.owner)
+
+        with patch("apps.inventory.tasks.send_async_telegram_message_task") as mock_tg:
+            result = send_low_stock_report_for_tenant_task(tenant.id)
+            response = api_client.post(SEND_NOW_URL)
+
+        assert result == {"success": True, "count": 0, "telegram_destinations": 0, "web_notification_created": False}
+        assert response.status_code == 200
+        assert response.json() == {
+            "success": True, "count": 0, "detail": "Hozir kamaygan tovar yo‘q, shuning uchun xabar yuborilmadi.",
+        }
+        mock_tg.delay.assert_not_called()
+        assert not Notification.objects.filter(tenant=tenant).exists()
+        tenant.refresh_from_db()
+        assert tenant.last_low_stock_report_sent_at is None  # nothing was sent: today's report may still go out
 
     def test_check_and_send_periodic_runner(self, tenant):
         now = timezone.localtime()

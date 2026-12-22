@@ -19,6 +19,8 @@ DOMAIN_APPS = {"catalog", "inventory", "sales", "cashbox", "tenants", "accounts"
 capture = ContextVar("desktop_sync_capture", default=None)
 replaying = ContextVar("desktop_sync_replaying", default=False)
 receipt_hint = ContextVar("desktop_sync_receipt", default=None)
+# The models of the rows the replayed command created on the till ("sales.sale", ...).
+replayed_models = ContextVar("desktop_sync_replayed_models", default=frozenset())
 
 # Explicit allow-list: account/security, cross-store settlement, external providers
 # and privileged platform actions are never replayed as arbitrary HTTP requests.

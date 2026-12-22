@@ -51,7 +51,7 @@ Xodim olish/bo‘shatish, ruxsat taqsimlash va qarz to‘lovini tuzatish egaga t
 1. Savdodan oldin to‘g‘ri do‘kon, smena va mahsulotni tekshiring.
 2. Skaner yoki nom orqali tovarni toping; variant, miqdor va narxni tekshiring.
 3. Ulgurji narxni faqat ulgurji savdo uchun qo‘llang.
-4. To‘lov turini haqiqiy olingan pulga mos belgilang. Nasiya uchun to‘g‘ri mijozni tanlang. Bitta chekni naqd, karta va nasiyaga bo‘lish mumkin: har qism alohida yoziladi, qolgan summa ko‘rinib turadi.
+4. To‘lov turini haqiqiy olingan pulga mos belgilang. Nasiya uchun to‘g‘ri mijozni tanlang. Yangi mijozni shu oynaning o‘zida saqlang: «Mijozni bazaga saqlaysizmi?» — ism yozing, familiya va telefonlar ixtiyoriy. Bitta chekni naqd, karta va nasiyaga bo‘lish mumkin: har qism alohida yoziladi, qolgan summa ko‘rinib turadi.
 5. Xatolik bo‘lsa, xabarni o‘qing; sahifani yangilab yana sotuv kiritishdan oldin tarixni tekshiring.
 6. Aksiyani kassa o‘zi qo‘llaydi. «Yana 1 dona qo‘shilsa, sovg‘a bo‘ladi» degan maslahat chiqsa, mijozga aytib, tugma bilan qo‘shing. Aksiya o‘zgargani uchun savdo yuborilmasa, kassa ko‘rsatgan yangi summani o‘qib, qaytadan tasdiqlaysiz — bu xato emas.
 7. Bonus ball — pul emas, to‘lov qismi. Ball bilan to‘lash uchun mijozni tanlash kerak; kassa qancha ball ishlatilishi mumkinligini o‘zi aytadi, undan ko‘pini yozib bo‘lmaydi. Ball bilan to‘langan qism yangi ball keltirmaydi.

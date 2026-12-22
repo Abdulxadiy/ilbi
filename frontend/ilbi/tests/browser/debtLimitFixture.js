@@ -2,7 +2,8 @@
 // installAuthFixture: it answers its own routes and hands the rest on. Like the server, it
 // refuses a credit sale that takes the customer past their limit, unless the request carries
 // allow_over_limit from a user who may confirm it; the flag is not part of the cart, so the
-// same key serves both attempts. No real API is ever called.
+// same key serves both attempts. A sale may also save a new customer (tests/saveCustomer.browser.mjs):
+// a number the base has puts the receipt on its customer, except on credit. No real API is ever called.
 export function installDebtLimitFixture() {
   const role = sessionStorage.getItem('debtLimitQA.role') || 'owner';
   if (role !== 'owner') {
@@ -52,7 +53,7 @@ export function installDebtLimitFixture() {
     let match;
     if (path === '/api/v1/sales/counterparties/' && method === 'GET') {
       const search = (url.searchParams.get('search') || '').toLowerCase();
-      const rows = customers.filter(row => !search || row.name.toLowerCase().includes(search) || row.phone_number.includes(search));
+      const rows = customers.filter(row => !search || row.name.toLowerCase().includes(search) || row.phone_number.includes(search) || (row.phone_number_2 || '').includes(search));
       return paged(rows, {
         summary: {
           total_count: rows.length, debtors_count: 1, credit_count: 1, settled_count: 1,
@@ -75,9 +76,15 @@ export function installDebtLimitFixture() {
     }
     if (path === '/api/v1/sales/' && method === 'POST') {
       const total = body.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
-      const buyer = customer(body.counterparty_id);
+      let buyer = customer(body.counterparty_id);
       const known = qa.sales.find(sale => sale.idempotency_key === body.idempotency_key);
       if (known) return json([known], 201);
+      if (body.new_customer) {
+        const { first_name, last_name = '', phone_number = '', phone_number_2 = '' } = body.new_customer;
+        buyer = phone_number && customers.find(row => row.phone_number === phone_number);
+        if (buyer && body.payment_type === 'debt') return json({ detail: `${phone_number} raqami bazadagi «${buyer.name}» mijozga tegishli. Uni mijozlar ro‘yxatidan tanlang.` }, 400);
+        if (!buyer) customers.push(buyer = { ...customers[1], id: 20 + customers.length, name: `${first_name} ${last_name}`.trim(), phone_number, phone_number_2 });
+      }
       if (body.payment_type === 'debt' && buyer?.debt_limit_uzs !== null && buyer) {
         const limit = Number(buyer.debt_limit_uzs), debt = Number(buyer.debt_balance_uzs), after = debt + total;
         if (after > limit && !(body.allow_over_limit && canManage)) {

@@ -212,6 +212,7 @@ class SaleService:
         sale_currency: str = Sale.CURRENCY_UZS,
         usd_rate=None,
         wholesale2: bool = False,
+        new_customer: dict = None,
     ) -> list[Sale]:
         """
         Creates a POS sale. Goods of a dollar category are always sold in dollars: a cart
@@ -250,6 +251,11 @@ class SaleService:
         (``price_partner``). ``wholesale2`` is the second, hidden box: a wholesale sale whose
         lines default to Ulgurji 2 (``price_min``), or to Ulgurji 1 where Ulgurji 2 is not set.
         It needs ``catalog.view_wholesale2`` and enters the fingerprint only when set.
+
+        ``new_customer`` is the customer the cashier saves with this sale, any kind of payment:
+        ``{"name", "phone_number", "phone_number_2"}``, the numbers optional. They are saved
+        together with the receipt or not at all (see CounterpartyService.save_at_sale), so a
+        repeated request never saves them twice. Whoever may sell may save one.
         """
         from apps.tenants.models import Tenant
         # A stable row exists even on a shop's first sale. Acquire it BEFORE the
@@ -273,6 +279,10 @@ class SaleService:
                 for item in items_data
             ], key=lambda item: (item['variant'], item['quantity'], str(item['price']))),
         }
+        if new_customer and counterparty:
+            raise SaleServiceError("Mijozni ro‘yxatdan tanlang yoki yangisini kiriting: ikkalasi birga bo‘lmaydi.")
+        if new_customer:
+            canonical["new_customer"] = {key: str(value) for key, value in new_customer.items() if value}
         if discount:
             canonical["discount"] = discounts.canonical(discount)
         if sale_currency not in (Sale.CURRENCY_UZS, Sale.CURRENCY_USD):
@@ -330,6 +340,15 @@ class SaleService:
             raise SaleServiceError("Savatda kamida bitta tovar bo'lishi shart.")
 
         cls._assert_seller_ready(tenant)
+
+        if new_customer:
+            from apps.sales.services.counterparty_service import CounterpartyService, CounterpartyServiceError
+            try:
+                counterparty = CounterpartyService.save_at_sale(
+                    tenant=tenant, actor=user, on_credit=debt_part, **new_customer,
+                )
+            except CounterpartyServiceError as exc:
+                raise SaleServiceError(str(exc)) from exc
 
         is_b2b_sale = bool(counterparty and counterparty.target_tenant)
         if is_b2b_sale:

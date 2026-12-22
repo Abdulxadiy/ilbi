@@ -13,6 +13,7 @@ from apps.accounts.services.permission_service import PermissionService
 from apps.catalog.models import ProductVariant
 from apps.catalog.services import card_service
 from apps.inventory.models import Stock, StockBatch, StockMovement
+from apps.inventory.services.minimum_service import StockMinimums, quantity_text
 
 from ._base import InventoryAPIView
 
@@ -114,6 +115,9 @@ class StockDetailView(InventoryAPIView):
                 "product_variant": variant.id,
                 "quantity": "0.000",
                 "last_cost_price": None,
+                "min_quantity": quantity_text(
+                    StockMinimums(self.tenant.pk).of(variant.pk, variant.product.category_id)
+                ),
             })
         return Response(StockOutputSerializer(stock, context={"request": request}).data)
 
@@ -121,7 +125,8 @@ class StockDetailView(InventoryAPIView):
 class DeficitStockListView(InventoryAPIView):
     """
     GET /api/v1/inventory/deficits/
-    Returns list of products whose 30-day sales >= 10 and current stock <= 5.
+    The products running low, by the rules of ``DeficitService``: at or below their own or their
+    category's minimum, else sold 5 or more in 30 days with fewer than 5 left.
     """
 
     permission_classes = [HasEmployeePermission]

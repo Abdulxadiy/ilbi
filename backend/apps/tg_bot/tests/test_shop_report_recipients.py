@@ -22,7 +22,7 @@ from apps.sales.tasks import notify_sale_task
 from apps.support.models import SupportTelegramSettings
 from apps.tg_bot.models import TelegramContact
 from apps.tg_bot.recipients import owner_chat, platform_admin_chats, shop_report_chats
-from tests.factories import CounterpartyFactory, OwnerFactory, PlatformAdminFactory, SaleFactory
+from tests.factories import CounterpartyFactory, OwnerFactory, PlatformAdminFactory, SaleFactory, low_stock_goods
 
 pytestmark = pytest.mark.django_db
 
@@ -123,6 +123,7 @@ class TestEveryShopSender:
     @patch("apps.inventory.tasks.send_async_telegram_message_task.delay")
     def test_low_stock_report(self, delay, linked):
         legacy_group(linked, ADMIN_CHAT)
+        low_stock_goods(linked)
 
         result = send_low_stock_report_for_tenant_task(linked.id)
 
