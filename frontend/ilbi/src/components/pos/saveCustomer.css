@@ -1,0 +1,30 @@
+/* «Mijozni bazaga saqlaysizmi?» in the till's checkout. */
+.save-customer-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px dashed var(--border-card);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.save-customer-ask > span { flex: 1; min-width: 0; }
+.save-customer-ask .btn { flex-shrink: 0; min-height: 36px; padding: 6px 14px; font-size: 13px; }
+.save-customer { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border-card); border-radius: var(--radius-sm); background: var(--bg-input); }
+.save-customer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.save-customer-head strong { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-primary); }
+.save-customer-head .btn { min-height: 34px; padding: 5px 12px; font-size: 12.5px; }
+.save-customer-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.save-customer-fields label { display: grid; gap: 5px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.save-customer-fields small { font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.save-customer-fields .input-field { background: var(--bg-card); }
+.save-customer-known { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--accent-amber); border-radius: var(--radius-xs); font-size: 13px; color: var(--text-primary); }
+.save-customer-known > span { flex: 1; min-width: 0; }
+.save-customer-known .btn { flex-shrink: 0; min-height: 34px; padding: 5px 12px; font-size: 12.5px; }
+
+@media (max-width: 480px) {
+  .save-customer-fields { grid-template-columns: minmax(0, 1fr); }
+  .save-customer-known { flex-wrap: wrap; }
+}

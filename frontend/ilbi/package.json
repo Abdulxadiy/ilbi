@@ -34,6 +34,7 @@
     "test:receiving": "node tests/receiving.browser.mjs",
     "test:stocktake": "node tests/stocktake.browser.mjs",
     "test:debt-limit": "node tests/debtLimit.browser.mjs",
+    "test:save-customer": "node tests/saveCustomer.browser.mjs",
     "test:customers": "node tests/customers.browser.mjs",
     "test:branch-messages": "node tests/branchMessages.browser.mjs",
     "test:payroll": "node tests/payroll.browser.mjs",

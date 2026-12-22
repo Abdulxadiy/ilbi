@@ -93,12 +93,15 @@ try {
   await wait(`(${plain(`[...document.querySelectorAll('dialog[open]')].at(-1)?.textContent`)}).includes('Yangi mijoz qo‘shish')`);
   await type('#debts-name', 'Gulnora');
   await type('#debts-phone-number', '905556677');
+  await type('#debts-phone-number-2', '935556677');
   await screenshot('02-yangi-mijoz.png');
   await click('dialog[open] button[type="submit"]', 'Saqlash');
   await wait(`document.querySelector('tbody')?.textContent.includes('Gulnora')`);
   const [created] = await requests('POST', '^/api/v1/sales/counterparties/$');
   assert.equal(created.name, 'Gulnora');
   assert.equal(created.phone_number, '+998905556677');
+  assert.equal(created.phone_number_2, '+998935556677');
+  assert.match(await browser.evaluate(`[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('Gulnora')).textContent`), /\+998905556677\+998935556677/);
   assert.equal(created.opening_debt_uzs, undefined, 'No opening debt typed: none sent');
   console.log('PASS the owner adds a customer');
 
@@ -106,13 +109,13 @@ try {
   await browser.evaluate(`document.querySelector('[data-add-customer]').click()`);
   await wait(`Boolean(${live('[data-opening-debt]')}.length)`);
   await type('#debts-name', 'Hamid aka');
-  await type('#debts-phone-number', '907778899');
   await type('#debts-opening-uzs', '250000');
   await screenshot('08-yangi-qarzdor-boshlangich-qarz.png');
   await click('dialog[open] button[type="submit"]', 'Saqlash');
   await wait(`document.querySelector('tbody')?.textContent.includes('Hamid aka')`);
   const debtor = (await requests('POST', '^/api/v1/sales/counterparties/$')).at(-1);
   assert.equal(debtor.opening_debt_uzs, '250000');
+  assert.equal(debtor.phone_number, '', 'A phone is optional');
   assert.equal(debtor.opening_debt_usd, undefined);
   assert.match(await browser.evaluate(`[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('Hamid aka')).textContent.replace(/[\u00a0\u202f]/g, ' ')`), /Qarzdor.*250 000 UZS/);
   console.log('PASS a new debtor is added with an opening debt, without a sale');

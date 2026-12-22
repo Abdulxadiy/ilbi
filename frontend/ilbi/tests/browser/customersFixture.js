@@ -64,13 +64,12 @@ export function installCustomersFixture() {
       });
     }
     if (path === '/api/v1/sales/counterparties/' && method === 'POST') {
-      if (!body?.phone_number) return fail('Telefon raqami kiritilishi shart.');
-      const taken = phoneTaken(body.phone_number);
+      const taken = body.phone_number && phoneTaken(body.phone_number);
       if (taken) return fail(taken.is_active ? `${body.phone_number} raqamli kontragent allaqachon mavjud.` : `${body.phone_number} raqami arxivdagi «${taken.name}» mijozga tegishli. Uni «Arxiv» bo‘limidan qaytaring.`);
       const opening = [body.opening_debt_uzs, body.opening_debt_usd].map(value => Number(value || 0));
       if (opening.some(value => !Number.isFinite(value) || value < 0)) return json({ opening_debt_uzs: ['Noto‘g‘ri summa.'] }, 400);
       const row = {
-        ...customers[2], id: nextId++, name: body.name, phone_number: body.phone_number, note: body.note || '', debt_due_date: body.debt_due_date,
+        ...customers[2], id: nextId++, name: body.name, phone_number: body.phone_number, phone_number_2: body.phone_number_2, note: body.note || '', debt_due_date: body.debt_due_date,
         debt_balance_uzs: opening[0].toFixed(2), debt_balance_usd: opening[1].toFixed(2), is_active: true,
         sales: 0, payments: opening.filter(Boolean).length, erased: false,
       };
@@ -92,6 +91,7 @@ export function installCustomersFixture() {
         const taken = phoneTaken(body.phone_number, row.id);
         if (taken) return fail(`${body.phone_number} raqamli kontragent allaqachon mavjud.`);
         row.phone_number = body.phone_number;
+        row.phone_number_2 = body.phone_number_2;
       }
       for (const key of ['name', 'note', 'debt_due_date', 'is_active']) if (body[key] !== undefined) row[key] = body[key];
       return json(view(row));

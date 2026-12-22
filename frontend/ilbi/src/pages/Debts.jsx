@@ -48,6 +48,7 @@ import { useTenantCurrency } from '../hooks/useTenantCurrency';
 import { showFormErrors } from '../utils/formValidation.js';
 import { formatNumber, formatUSD, formatDate, formatDateTime } from '../utils/displayFormat';
 import { debtPart, debtPaymentText, saleHasDebt } from '../utils/paymentLabels';
+import { customerPhones } from '../utils/newCustomer';
 
 export default function Debts() {
   const { activeTenant, tenants } = useTenant();
@@ -71,6 +72,7 @@ export default function Debts() {
   const [newCpModalOpen, setNewCpModalOpen] = useState(false);
   const [newCpName, setNewCpName] = useState('');
   const [newCpPhone, setNewCpPhone] = useState('');
+  const [newCpPhone2, setNewCpPhone2] = useState('');
   const [newCpNote, setNewCpNote] = useState('');
   const [newCpDueDate, setNewCpDueDate] = useState('');
   const [newCpCode, setNewCpCode] = useState('');
@@ -169,6 +171,7 @@ export default function Debts() {
       const data = {
         name: newCpName.trim(),
         phone_number: newCpPhone.trim(),
+        phone_number_2: newCpPhone2.trim(),
         target_tenant_code: newCpCode.trim(),
         note: newCpNote.trim(),
         debt_due_date: newCpDueDate || null,
@@ -180,7 +183,7 @@ export default function Debts() {
       }
       if (editingCp) {
         const saved = await salesApi.updateCounterparty(editingCp.id, {
-          name: data.name, phone_number: data.phone_number, note: data.note, debt_due_date: data.debt_due_date,
+          name: data.name, phone_number: data.phone_number, phone_number_2: data.phone_number_2, note: data.note, debt_due_date: data.debt_due_date,
         });
         if (saved?.id && selectedCpDetail?.id === saved.id) setSelectedCpDetail(saved);
       } else await salesApi.createCounterparty(data);
@@ -195,6 +198,7 @@ export default function Debts() {
       setNewCpModalOpen(false);
       setNewCpName('');
       setNewCpPhone('');
+      setNewCpPhone2('');
       setNewCpNote('');
       setNewCpDueDate('');
       setNewCpOpeningUzs('');
@@ -230,12 +234,12 @@ export default function Debts() {
 
   // Add / edit / archive / restore / delete a customer.
   const openNewCustomer = () => {
-    setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode('');
+    setEditingCp(null); setNewCpName(''); setNewCpPhone(''); setNewCpPhone2(''); setNewCpNote(''); setNewCpDueDate(''); setNewCpCode('');
     setNewCpOpeningUzs(''); setNewCpOpeningUsd(''); setNewCpModalOpen(true);
   };
   const openEditCustomer = (cp) => {
-    setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number || ''); setNewCpNote(cp.note || '');
-    setNewCpDueDate(cp.debt_due_date || ''); setNewCpCode(''); setNewCpModalOpen(true);
+    setEditingCp(cp); setNewCpName(cp.name); setNewCpPhone(cp.phone_number || '');
+    setNewCpPhone2(cp.phone_number_2 || ''); setNewCpNote(cp.note || ''); setNewCpDueDate(cp.debt_due_date || ''); setNewCpCode(''); setNewCpModalOpen(true);
   };
   const balanceOpen = (cp) => Number(cp.debt_balance_uzs || 0) !== 0 || Number(cp.debt_balance_usd || 0) !== 0;
   const handleArchiveCustomer = async (cp) => {
@@ -708,6 +712,7 @@ export default function Debts() {
                       {/* Phone */}
                       <td style={{ padding: '14px 12px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                         {cp.phone_number || '—'}
+                        {cp.phone_number_2 && <div style={{ marginTop: 2 }}>{cp.phone_number_2}</div>}
                       </td>
 
                       {/* B2B target */}
@@ -1012,18 +1017,31 @@ export default function Debts() {
             </div>
           )}
 
-          <div>
-            <label htmlFor="debts-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-              Telefon Raqami <span style={{ color: 'var(--accent-rose)' }}>*</span>
-            </label>
-            <PhoneInput
-              id="debts-phone-number"
-              placeholder="+998 90 123 45 67"
-              required
-              data-api-field="phone_number" value={newCpPhone}
-              onChange={(e) => setNewCpPhone(e.target.value)}
-              className="input-field"
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+            <div>
+              <label htmlFor="debts-phone-number" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                Telefon <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}>(ixtiyoriy)</span>
+              </label>
+              <PhoneInput
+                id="debts-phone-number"
+                placeholder="+998 90 123 45 67"
+                data-api-field="phone_number" value={newCpPhone}
+                onChange={(e) => setNewCpPhone(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="debts-phone-number-2" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                Ikkinchi telefon <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}>(ixtiyoriy)</span>
+              </label>
+              <PhoneInput
+                id="debts-phone-number-2"
+                placeholder="+998 90 123 45 67"
+                data-api-field="phone_number_2" value={newCpPhone2}
+                onChange={(e) => setNewCpPhone2(e.target.value)}
+                className="input-field"
+              />
+            </div>
           </div>
 
           <div>
@@ -1324,7 +1342,7 @@ export default function Debts() {
                 {selectedCpDetail?.name}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, fontFamily: 'monospace' }}>
-                {selectedCpDetail?.phone_number || 'Telefon kiritilmagan'}
+                {customerPhones(selectedCpDetail) || 'Telefon kiritilmagan'}
               </div>
               {selectedCpDetail?.note && (
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic' }}>
