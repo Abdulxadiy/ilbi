@@ -1,9 +1,9 @@
 /** Synthetic day-by-day report (F-27) for the design preview. Every figure is made up from the day's number. */
-const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount', 'gross_profit', 'expenses', 'write_offs'] as const;
+const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'discount', 'gross_profit', 'expenses', 'salaries', 'write_offs'] as const;
 const NOTES = [
   { label: 'Savdo', text: 'Kun ichidagi cheklar summasi, keyin qaytarilgan tovarlarsiz. Bosh sahifadagi savdo bilan bir xil hisoblanadi.' },
   { label: 'Xarajat', text: 'Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda.' },
-  { label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Hisobdan chiqarildi.' },
+  { label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.' },
 ];
 const money = (value: number) => (Math.round(value * 100) / 100).toFixed(2);
 const utc = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
@@ -19,11 +19,12 @@ function row(key: string, currency: string) {
       returned: day % 5 === 0 ? 45000 * scale : 0, debt_collected: day % 2 ? 150000 * scale : 0, discount: day % 3 === 0 ? 27000 * scale : 0,
       expenses: (day % 7 === 1 ? 350000 : 60000) * scale, write_offs: day % 6 === 2 ? 38000 * scale : 0 });
   }
+  if (day === 5 || day === 20) values.salaries = 900000 * scale;
   if (day % 3 === 1) values.intake = 2400000 * scale;
   if (day % 10 === 3) values.supplier_returns = 120000 * scale;
   if (day % 3 === 2) values.supplier_paid = 1800000 * scale;
   const out: Record<string, string | number> = { date: key, receipts, ...Object.fromEntries(KEYS.map(name => [name, money(values[name])])) };
-  out.net_profit = money(Number(out.gross_profit) - Number(out.expenses) - Number(out.write_offs));
+  out.net_profit = money(Number(out.gross_profit) - Number(out.expenses) - Number(out.salaries) - Number(out.write_offs));
   return out;
 }
 

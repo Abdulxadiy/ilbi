@@ -29,8 +29,8 @@ export function createPreviewPeriodReport() {
       ] },
       { key: 'profit', title: 'Foyda', rows: [
         row('gross_profit', 'Yalpi foyda', money(n('gross_profit')), 'Savdo (QQSsiz) − sotilgan tovar tannarxi.'), row('margin', 'Marja', share(n('gross_profit'), sales), 'Yalpi foyda ÷ Savdo.', 'percent'),
-        row('expenses', 'Xarajat', money(n('expenses'))), row('write_offs', 'Hisobdan chiqarildi', money(n('write_offs'))),
-        row('net_profit', 'Sof foyda', money(n('net_profit')), 'Yalpi foyda − Xarajat − Hisobdan chiqarildi.'),
+        row('expenses', 'Xarajat', money(n('expenses'))), row('salaries', 'Ish haqi to‘landi', money(n('salaries'))), row('write_offs', 'Hisobdan chiqarildi', money(n('write_offs'))),
+        row('net_profit', 'Sof foyda', money(n('net_profit')), 'Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.'),
       ] },
       { key: 'payments', title: 'To‘lov turlari', rows: [['cash', 'Naqd'], ['card', 'Karta'], ['debt', 'Nasiya']].map(([key, label]) => row(key, label, money(n(key)), share(n(key), sales) ? (Number(share(n(key), sales)) * 100).toFixed(1).replace('.', ',') + '%' : '')) },
       { key: 'stock', title: 'Ombor va ta’minotchilar', rows: [
