@@ -101,8 +101,10 @@ class Sale(BaseModel):
                 fields=['tenant', 'receipt_number'],
                 name='unique_sale_receipt_number_per_tenant',
             ),
+            # One request makes one receipt per currency: a cart with so'm and dollar goods
+            # is two receipts under one key.
             models.UniqueConstraint(
-                fields=['tenant', 'idempotency_key'],
+                fields=['tenant', 'idempotency_key', 'currency'],
                 condition=models.Q(idempotency_key__isnull=False) & ~models.Q(idempotency_key=''),
                 name='unique_sale_idempotency_per_tenant',
             ),

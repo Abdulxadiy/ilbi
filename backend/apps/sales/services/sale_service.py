@@ -53,10 +53,10 @@ class SaleService:
             raise SaleServiceError(f"Qabul qiluvchi do‘kon: {reason}" if buyer else reason)
 
     @staticmethod
-    def _next_receipt_number(tenant) -> str:
-        from apps.desktop_sync.protocol import receipt_hint
-        if receipt_hint.get():
-            return receipt_hint.get()["receipt_number"]
+    def _next_receipt_number(tenant, currency) -> str:
+        from apps.desktop_sync.protocol import hinted_receipt
+        if hint := hinted_receipt(currency=currency):
+            return hint["receipt_number"]
         from apps.tenants.models import Tenant
         # Row-level lock on tenant serializes receipt number generation per tenant
         tenant = Tenant.objects.select_for_update(of=("self",)).select_related("seller_profile").get(pk=tenant.pk)
@@ -322,7 +322,9 @@ class SaleService:
         fingerprint = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
         idempotency_key = (idempotency_key or "").strip() or None
         if idempotency_key:
-            existing_sales = list(Sale.objects.filter(tenant=tenant, idempotency_key=idempotency_key))
+            existing_sales = list(
+                Sale.objects.filter(tenant=tenant, idempotency_key=idempotency_key).order_by('pk')
+            )
             if existing_sales:
                 if any(sale.request_fingerprint != fingerprint for sale in existing_sales):
                     raise SaleServiceError("Idempotency kaliti boshqa savat uchun ishlatilgan.")
@@ -477,10 +479,14 @@ class SaleService:
 
         created_sales = []
 
-        # Sort each currency's items by variant id to prevent deadlocks
-        for currency, currency_items in items_by_currency.items():
+        # Sort each currency's items by variant id to prevent deadlocks,
+        # and the so'm receipt always first, so the till and the cloud make them in one order.
+        for currency in (Sale.CURRENCY_UZS, Sale.CURRENCY_USD):
+            currency_items = items_by_currency.get(currency)
+            if not currency_items:
+                continue
             sorted_items = sorted(currency_items, key=lambda x: x['variant'].id)
-            receipt_number = cls._next_receipt_number(tenant)
+            receipt_number = cls._next_receipt_number(tenant, currency)
 
             is_b2b = bool(counterparty and counterparty.target_tenant)
             status = Sale.STATUS_B2B_PENDING if is_b2b else Sale.STATUS_COMPLETED

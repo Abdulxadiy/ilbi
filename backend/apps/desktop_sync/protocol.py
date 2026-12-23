@@ -18,7 +18,8 @@ LOCAL_ID_START = 1_000_000_000_000
 DOMAIN_APPS = {"catalog", "inventory", "sales", "cashbox", "tenants", "accounts", "core"}
 capture = ContextVar("desktop_sync_capture", default=None)
 replaying = ContextVar("desktop_sync_replaying", default=False)
-receipt_hint = ContextVar("desktop_sync_receipt", default=None)
+# The till's own rows of the receipts the replayed command made: one per currency.
+receipt_hints = ContextVar("desktop_sync_receipts", default=())
 # The models of the rows the replayed command created on the till ("sales.sale", ...).
 replayed_models = ContextVar("desktop_sync_replayed_models", default=frozenset())
 
@@ -42,6 +43,13 @@ ROUTES = [
     (r"cashbox/(?:expenses/|income/|shift/open/|shift/close/)", {"POST"}),
     (r"inventory/(?:intake/|intake/batch/|adjust/|customer-return/|supplier-return/|write-off/)", {"POST"}),
 ]
+
+
+def hinted_receipt(**fields):
+    """The till's row of the receipt being saved again in the cloud, or None."""
+    return next(
+        (hint for hint in receipt_hints.get() if all(hint.get(key, value) == value for key, value in fields.items())), None
+    )
 
 
 def allowed(method, path):
@@ -101,8 +109,10 @@ def before_save(sender, instance, raw=False, **kwargs):
         return
     if instance._state.adding and event_time.get() and hasattr(instance, "opened_at"):
         instance.opened_at = event_time.get()
-    if instance._state.adding and sender._meta.label_lower == "sales.sale" and receipt_hint.get():
-        instance.public_token = receipt_hint.get()["public_token"]
+    if instance._state.adding and sender._meta.label_lower == "sales.sale":
+        hint = hinted_receipt(receipt_number=instance.receipt_number)
+        if hint:
+            instance.public_token = hint["public_token"]
     key = f"{sender._meta.label_lower}:{instance.pk}"
     if instance.pk and key not in ctx["before"]:
         old = sender.objects.filter(pk=instance.pk).first()

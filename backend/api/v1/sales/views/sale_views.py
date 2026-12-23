@@ -167,6 +167,7 @@ class SaleListCreateView(SalesAPIView):
             Sale.objects.filter(id__in=sale_ids)
             .select_related('tenant', 'sold_by', 'counterparty', 'b2b_target_tenant')
             .prefetch_related('items__product_variant__product')
+            .order_by('pk')
         )
         return Response(SaleOutputSerializer(sales_qs, many=True, context={"request": request}).data, status=status.HTTP_201_CREATED)
 

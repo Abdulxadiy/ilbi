@@ -23,7 +23,7 @@ from .protocol import (
     allowed,
     digest,
     json_value,
-    receipt_hint,
+    receipt_hints,
     replayed_models,
     record_changes,
     reference_ids,
@@ -163,17 +163,18 @@ def apply_operation(user, device_id, payload):
         raise ValidationError("Operatsiya vaqti noto‘g‘ri.")
     if grant.get("lease_until") and occurred > parse_datetime(grant["lease_until"]):
         raise PermissionDenied("Operatsiya offline ruxsat muddatidan tashqarida bajarilgan.")
-    sale_hint = next((row["fields"] for row in payload.get("created", []) if row["model"] == "sales.sale"), None)
-    if sale_hint is not None and (
-        not isinstance(sale_hint.get("receipt_number"), str)
-        or not isinstance(sale_hint.get("public_token"), str)
-        or not re.fullmatch(r"O" + device.id.hex[:6] + r"-\d{8}-\d{4,}", sale_hint.get("receipt_number", ""))
-        or not re.fullmatch(r"[A-Za-z0-9_-]{40,64}", sale_hint.get("public_token", ""))
-    ):
-        raise ValidationError("Offline chek identifikatori noto‘g‘ri.")
+    sale_hints = tuple(row["fields"] for row in payload.get("created", []) if row["model"] == "sales.sale")
+    for hint in sale_hints:
+        if (
+            not isinstance(hint.get("receipt_number"), str)
+            or not isinstance(hint.get("public_token"), str)
+            or not re.fullmatch(r"O" + device.id.hex[:6] + r"-\d{8}-\d{4,}", hint["receipt_number"])
+            or not re.fullmatch(r"[A-Za-z0-9_-]{40,64}", hint["public_token"])
+        ):
+            raise ValidationError("Offline chek identifikatori noto‘g‘ri.")
     token = replaying.set(True)
     clock_token = event_time.set(occurred)
-    receipt_token = receipt_hint.set(sale_hint)
+    receipt_token = receipt_hints.set(sale_hints)
     models_token = replayed_models.set(frozenset(row["model"] for row in payload.get("created", [])))
     try:
         with record_changes() as changes:
@@ -184,7 +185,7 @@ def apply_operation(user, device_id, payload):
     finally:
         replaying.reset(token)
         event_time.reset(clock_token)
-        receipt_hint.reset(receipt_token)
+        receipt_hints.reset(receipt_token)
         replayed_models.reset(models_token)
     # Match creations within each model; differences mean the local command's
     # assumptions no longer hold. Roll back the entire command and receipt.
