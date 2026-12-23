@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtemp, readFile, writeFile, access, rm } = require('node:fs/promises');
+const { mkdtemp, readFile, readdir, writeFile, access, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { createHash } = require('node:crypto');
@@ -78,6 +78,29 @@ test('offline checks preserve a known update and do not launch an installer', as
   await updater.check(); assert.equal(updater.status().phase, 'error');
   await updater.update(); assert.equal(updater.status().phase, 'error');
   assert.equal(counts().installations, 0);
+});
+test('a check removes packages of earlier updates and keeps the offered one and other files', async t => {
+  const { updater, cache, counts } = await fixture(t);
+  const offered = 'b'.repeat(40) + '-ILBI-1.2.0-linux-x64.tar.gz';
+  const old = ['c'.repeat(40) + '-ILBI-1.1.0-linux-x64.tar.gz', 'c'.repeat(40) + '-ILBI-Setup-1.1.0-x64.exe', 'd'.repeat(40) + '-ILBI-1.1.9-linux-x64.tar.gz.part'];
+  const others = ['install-job.json', 'windows-install.ini', 'notes.tar.gz'];
+  for (const name of [...old, ...others]) await writeFile(join(cache, name), 'x');
+  await writeFile(join(cache, offered), body);
+  await updater.check();
+  assert.deepEqual((await readdir(cache)).sort(), [offered, ...others].sort());
+  await updater.update();
+  assert.deepEqual(counts(), { downloads: 0, installations: 1 });
+});
+test('an installed update leaves no package behind, and an offline check removes nothing', async t => {
+  const { updater, cache, published } = await fixture(t);
+  const name = published.sourceCommit + '-ILBI-1.2.0-linux-x64.tar.gz';
+  await writeFile(join(cache, name), body);
+  updater.current = { ...current, sourceCommit: published.sourceCommit, buildTimestamp: published.buildTimestamp };
+  const online = updater.fetcher; updater.fetcher = async () => { throw Error('offline'); };
+  await updater.check(); assert.deepEqual(await readdir(cache), [name]);
+  updater.fetcher = online;
+  await updater.check(); assert.equal(updater.status().phase, 'current');
+  assert.deepEqual(await readdir(cache), []);
 });
 test('a corrupt cached file is verified again and replaced before installation', async t => {
   const { updater, cache, counts } = await fixture(t);

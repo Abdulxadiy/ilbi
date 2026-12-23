@@ -21,7 +21,8 @@ class IsInternalService(BasePermission):
             raise PermissionDenied("Internal service token talab qilinadi.")
         token = auth_header.split('Internal ')[1].strip()
         expected = getattr(settings, 'INTERNAL_SERVICE_TOKEN', '') or ''
-        if not expected or not secrets.compare_digest(token, expected):
+        # Bytes: a str comparison refuses anything outside ASCII with a TypeError.
+        if not expected or not secrets.compare_digest(token.encode(), expected.encode()):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Yaroqsiz internal service token.")
         return True

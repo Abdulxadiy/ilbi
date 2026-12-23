@@ -41,6 +41,8 @@ export interface SelectedCustomer {
   debtDueDate?: string | null;
   // Credit limit (F-30) and UZS debt when the customer was chosen; the server checks again.
   debtBalanceUzs?: string;
+  /** Dollar debt, only when there is some: shown next to the so'm one, the limit does not count it. */
+  debtBalanceUsd?: string;
   debtLimitUzs?: string | null;
 }
 

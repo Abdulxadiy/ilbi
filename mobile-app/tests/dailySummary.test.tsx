@@ -4,7 +4,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { request } from '../src/api/client';
 import { DailySummarySection } from '../src/features/reports/DailySummarySection';
 import {
-  activeDailyRows, dailyDayLabel, dailyExcel, dailyFileName, dailySummaryPath, parseDailySummary, type DailyRow,
+  activeDailyRows, DAILY_LINES, dailyDayLabel, dailyExcel, dailyFileName, dailySummaryPath, parseDailySummary, type DailyRow,
 } from '../src/features/reports/dailySummary';
 import { presetRange, shopToday } from '../src/domain/dateRange';
 import { shareServerExcel } from '../src/features/reports/excelShare';
@@ -22,14 +22,14 @@ jest.mock('expo-file-system', () => ({
   File: jest.fn(function (folder: { uri: string }, name: string) { return { uri: folder.uri + name, create: jest.fn(), write: mockWrite }; }),
 }));
 
-const MONEY = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'gross_profit', 'expenses', 'write_offs', 'net_profit'];
+const MONEY = ['intake', 'supplier_returns', 'supplier_paid', 'sales', 'returned', 'cash', 'card', 'debt', 'debt_collected', 'gross_profit', 'expenses', 'salaries', 'write_offs', 'net_profit'];
 const quiet = (date: string) => ({ date, receipts: 0, ...Object.fromEntries(MONEY.map(key => [key, '0.00'])) });
 const busy = (date: string, sales: string, net: string) => ({ ...quiet(date), receipts: 3, sales, cash: sales, gross_profit: net, net_profit: net });
 const sample = (currency = 'UZS') => ({
   currency, date_from: '2026-12-01', date_to: '2026-12-03',
   days: [busy('2026-12-01', '120000.00', '30000.00'), quiet('2026-12-02'), busy('2026-12-03', '50000.00', '-12000.00')],
   totals: { ...quiet('x'), date: undefined, receipts: 6, sales: '170000.00', cash: '170000.00', gross_profit: '18000.00', net_profit: '18000.00' },
-  notes: [{ label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Hisobdan chiqarildi.' }],
+  notes: [{ label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.' }],
 });
 
 const originalReader = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
@@ -70,7 +70,7 @@ describe('day-by-day summary on the phone (F-27)', () => {
     const parsed = parseDailySummary(sample());
     expect(parsed.days).toHaveLength(3);
     expect(parsed.totals.sales).toBe('170000.00');
-    expect(parsed.notes).toEqual([{ label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Hisobdan chiqarildi.' }]);
+    expect(parsed.notes).toEqual([{ label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.' }]);
     expect(activeDailyRows(parsed.days).map((row: DailyRow) => row.date)).toEqual(['2026-12-03', '2026-12-01']);
     expect(() => parseDailySummary({ ...sample(), currency: 'EUR' })).toThrow('valyutasi');
     expect(() => parseDailySummary({ ...sample(), days: [{ ...quiet('2026-02-30') }] })).toThrow('sanasi');
@@ -79,6 +79,17 @@ describe('day-by-day summary on the phone (F-27)', () => {
     const missing: Record<string, unknown> = { ...quiet('2026-12-01') }; delete missing.net_profit;
     expect(() => parseDailySummary({ ...sample(), days: [missing] })).toThrow();
     expect(() => parseDailySummary(null)).toThrow();
+  });
+
+  test('staff pay stands between the gross and the net profit', () => {
+    expect(DAILY_LINES.map(line => line.key).slice(-7, -3)).toEqual(['expenses', 'salaries', 'write_offs', 'net_profit']);
+    const paid = parseDailySummary({ ...sample(), days: [{ ...quiet('2026-12-01'), salaries: '900000.00', net_profit: '-900000.00' }] });
+    expect(paid.days[0].salaries).toBe('900000.00');
+    // A day with nothing but a salary is not a quiet one.
+    expect(activeDailyRows(paid.days)).toHaveLength(1);
+    // A server from before staff pay sends no such figure.
+    const before: Record<string, unknown> = { ...quiet('2026-12-01') }; delete before.salaries;
+    expect(parseDailySummary({ ...sample(), days: [before] }).days[0].salaries).toBe('0.00');
   });
 
   test('the section shows the totals, busy days only, and opens a day', async () => {
@@ -94,7 +105,7 @@ describe('day-by-day summary on the phone (F-27)', () => {
     expect(screen.getByLabelText('01.12.2026 · seshanba, yopish')).toBeTruthy();
     expect(screen.getAllByText('Ta’minotchiga to‘landi')).toHaveLength(2);
     await fireEvent.press(screen.getByText('Qanday hisoblanadi?'));
-    expect(screen.getByText('Yalpi foyda − Xarajat − Hisobdan chiqarildi.')).toBeTruthy();
+    expect(screen.getByText('Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.')).toBeTruthy();
     // The screen's days and currency drive the report.
     const lastMonth = { dateFrom: '2026-11-01', dateTo: '2026-11-30' };
     await screen.rerender(<ThemeProvider><DailySummarySection range={lastMonth} currency="USD" /></ThemeProvider>);

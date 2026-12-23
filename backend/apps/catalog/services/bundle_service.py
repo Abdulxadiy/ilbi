@@ -44,8 +44,8 @@ def _local():
 def recipes_of(tenant, variant_ids=None):
     """Active and stopped recipes of this shop, with their lines, by bundle variant id."""
     rows = BundleRecipe.objects.filter(tenant=tenant).select_related(
-        "product_variant", "product_variant__product", "updated_by",
-    ).prefetch_related("lines__product_variant__product")
+        "product_variant__product__category", "updated_by",
+    ).prefetch_related("lines__product_variant__product__category")
     if variant_ids is not None:
         rows = rows.filter(product_variant_id__in=list(variant_ids))
     return {row.product_variant_id: row for row in rows}
@@ -59,6 +59,20 @@ def recipe_for(tenant, variant_id):
 def components_of(recipe):
     """``[(variant, quantity per bundle)]`` in the recipe's own order."""
     return [(line.product_variant, line.quantity) for line in recipe.lines.all()]
+
+
+def foreign_currency(bundle, components):
+    """The first component priced in another currency than the bundle, or None.
+
+    A bundle takes its cost from its components, so dollars would be added to so'm."""
+    return next((variant for variant in components if variant.currency != bundle.currency), None)
+
+
+def currency_error(bundle, variant):
+    return (
+        f"«{variant}» va «{bundle}» narxi har xil valyutada (so‘m va dollar): to‘plam tannarxi noto‘g‘ri "
+        "chiqadi. Ikkalasi bir xil valyutadagi kategoriyada bo‘lsin."
+    )
 
 
 def buildable(tenant, recipe, stock=None):
@@ -93,7 +107,11 @@ def stock_of(tenant, variant_ids):
 class BundleService:
     @staticmethod
     def _variant(tenant, variant_id, what):
-        row = ProductVariant.objects.filter(tenant=tenant, pk=variant_id).select_related("product").first()
+        row = (
+            ProductVariant.objects.filter(tenant=tenant, pk=variant_id)
+            .select_related("product__category")
+            .first()
+        )
         if row is None:
             raise BundleServiceError(f"{what} topilmadi.")
         return row
@@ -105,6 +123,17 @@ class BundleService:
             raise BundleServiceError("To‘plam tarkibida kamida bitta tovar bo‘lishi kerak.")
         if len(lines) > MAX_LINES:
             raise BundleServiceError(f"To‘plam tarkibi {MAX_LINES} qatordan oshmasin.")
+        # The other direction of the rule below: this product must not already be a part of a bundle.
+        outer = (
+            BundleRecipeLine.objects.filter(recipe__tenant=tenant, product_variant=bundle)
+            .select_related("recipe__product_variant__product")
+            .first()
+        )
+        if outer is not None:
+            raise BundleServiceError(
+                f"«{bundle}» allaqachon «{outer.recipe.product_variant}» to‘plami tarkibida: "
+                "to‘plam ichiga to‘plam qo‘shilmaydi."
+            )
         seen, checked = set(), []
         for index, line in enumerate(lines, start=1):
             variant_id = line.get("product_variant")
@@ -119,6 +148,8 @@ class BundleService:
             # and nothing in the shop's stock would say which it was.
             if BundleRecipe.objects.filter(tenant=tenant, product_variant_id=variant.pk).exists():
                 raise BundleServiceError(f"«{variant}» ham to‘plam: to‘plam ichiga to‘plam qo‘shilmaydi.")
+            if foreign_currency(bundle, [variant]):
+                raise BundleServiceError(currency_error(bundle, variant))
             quantity = Decimal(str(line.get("quantity")))
             if quantity <= 0:
                 raise BundleServiceError(f"{index}-qator: miqdor 0 dan katta bo‘lsin.")

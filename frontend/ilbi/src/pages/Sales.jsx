@@ -31,7 +31,7 @@ import { useDebouncedValue, usePaginatedList } from '../hooks/usePaginatedList';
 import { useTenant } from '../context/TenantContext';
 import { paymentParts, paymentTypeLabel, saleHasDebt } from '../utils/paymentLabels';
 import { formatNumber, formatUSD, formatTimeSeconds, shopDayKey, formatLongDate, weekdayName } from '../utils/displayFormat';
-import { itemDiscountView, voidRefund } from '../utils/discounts.js';
+import { itemDiscountView, remainingQuantity, voidRefund } from '../utils/discounts.js';
 import { itemPromotionView } from '../utils/promotions.js';
 import { rangeFileName, rangeOfChoice } from '../utils/dateRange.js';
 
@@ -234,7 +234,7 @@ export default function Sales() {
   // Void item in sale
   const handleOpenVoidItem = (item) => {
     setSelectedItemToVoid(item);
-    setVoidItemQuantity(String(item.quantity - (item.voided_quantity || 0)));
+    setVoidItemQuantity(String(remainingQuantity(item)));
     setVoidItemReason('');
     setVoidItemModalOpen(true);
   };
@@ -912,7 +912,7 @@ export default function Sales() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {(selectedSaleDetail.items || []).map((it) => {
-                    const remainingQty = (it.quantity || 0) - (it.voided_quantity || 0);
+                    const remainingQty = remainingQuantity(it);
                     if (remainingQty <= 0) return null;
                     return (
                       <div
@@ -929,7 +929,7 @@ export default function Sales() {
                       >
                         <div>
                           <strong>{it.product_name}</strong>
-                          {it.product_variant_name ? ` (${it.product_variant_name})` : ''} — {remainingQty} dona qoldi
+                          {it.product_variant_name ? ` (${it.product_variant_name})` : ''} — {formatNumber(remainingQty, 3)} {it.unit || 'dona'} qoldi
                         </div>
                         <button
                           type="button"
@@ -1162,7 +1162,7 @@ export default function Sales() {
             <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{selectedItemToVoid.product_name}</div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-                Mavjud miqdor: {selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0)} dona · Narxi: {formatNumber(Number(selectedItemToVoid.unit_price))} UZS
+                Mavjud miqdor: {formatNumber(remainingQuantity(selectedItemToVoid), 3)} {selectedItemToVoid.unit || 'dona'} · Narxi: {formatNumber(Number(selectedItemToVoid.unit_price))} {String(selectedSaleDetail?.currency || 'UZS').toUpperCase()}
               </div>
               {itemDiscountView(selectedItemToVoid) && (
                 <div style={{ fontSize: 12, color: 'var(--accent-emerald)', marginTop: 4 }}>
@@ -1191,7 +1191,7 @@ export default function Sales() {
               type="number"
               step="any"
               min="0.001"
-              max={selectedItemToVoid ? selectedItemToVoid.quantity - (selectedItemToVoid.voided_quantity || 0) : 1}
+              max={selectedItemToVoid ? remainingQuantity(selectedItemToVoid) : 1}
               value={voidItemQuantity}
               onChange={(e) => setVoidItemQuantity(e.target.value)}
               required

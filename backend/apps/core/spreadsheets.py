@@ -454,7 +454,8 @@ def read_import_file(upload, *, max_rows=MAX_IMPORT_ROWS):
     rows = []
     try:
         if suffix == ".csv":
-            text = content.decode("utf-8-sig")
+            # A broken export can hold NUL characters, which the database refuses to store.
+            text = content.decode("utf-8-sig").replace("\x00", "")
             try:
                 dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
             except csv.Error:

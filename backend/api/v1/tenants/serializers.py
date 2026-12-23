@@ -84,7 +84,7 @@ class TenantCreateSerializer(serializers.ModelSerializer):
         owner_phone = attrs.get("owner_phone_number")
         if not owner_phone and not attrs.get("owner"):
             raise serializers.ValidationError(
-                "Either owner_phone_number or owner_id must be provided."
+                "Do‘kon egasining telefon raqamini yoki hisobini kiriting."
             )
         owner_email = attrs.get("owner_email")
         owner_user = attrs.get("owner")

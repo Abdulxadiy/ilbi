@@ -545,6 +545,49 @@ def test_changed_default_sale_price_cannot_silently_change_offline_receipt(owner
     assert Sale.objects.get(tenant=tenant).total_amount == Decimal("12000")
 
 
+def test_offline_cart_with_both_currencies_keeps_the_numbers_of_both_receipts(owner, tenant, device):
+    from decimal import Decimal
+
+    from apps.inventory.services import StockService
+    from apps.sales.models import Sale
+    from tests.factories import CategoryFactory
+
+    dollars = ProductVariantFactory(
+        tenant=tenant, product__tenant=tenant, product__category=CategoryFactory(tenant=tenant, currency="USD"),
+        price_recommended=Decimal("48.00"),
+    )
+    sums = ProductVariantFactory(tenant=tenant, product__category__tenant=tenant, price_recommended=Decimal("20000"))
+    for variant in (dollars, sums):
+        StockService.intake(
+            tenant=tenant, product_variant=variant, quantity=Decimal("5"), cost_price=Decimal("10"), created_by=owner
+        )
+    prefix = f"O{device.id.hex[:6]}-20261223-"
+
+    def receipt(offset, currency, total):
+        return {
+            "model": "sales.sale", "id": LOCAL_ID_START + offset,
+            "fields": {
+                "receipt_number": f"{prefix}000{offset}", "public_token": str(offset) * 48,
+                "currency": currency, "total_amount": total,
+            },
+        }
+
+    payload = command(
+        device, path="sales/",
+        body={
+            "items": [{"product_variant_id": dollars.pk, "quantity": "1"}, {"product_variant_id": sums.pk, "quantity": "1"}],
+            "payment_type": "cash", "idempotency_key": "offline-ikki-valyuta",
+        },
+        created=[receipt(1, "UZS", "20000.00"), receipt(2, "USD", "48.00")],
+    )
+    result = apply_operation(owner, device.pk, payload)
+    saved = {sale.pk: sale for sale in Sale.objects.filter(tenant=tenant)}
+    assert len(saved) == 2
+    first, second = (saved[result["id_map"][str(LOCAL_ID_START + offset)]] for offset in (1, 2))
+    assert (first.currency, first.receipt_number, first.public_token) == ("UZS", f"{prefix}0001", "1" * 48)
+    assert (second.currency, second.receipt_number, second.public_token) == ("USD", f"{prefix}0002", "2" * 48)
+
+
 def test_fast_workspace_reminder_replay_and_conflict(owner, tenant, device):
     from apps.core.models import WorkspaceReminder
 

@@ -175,6 +175,9 @@ def custom_exception_handler(exc, context):
         from apps.sales.services.void_service import VoidServiceError
         if isinstance(exc, (StockServiceError, SaleServiceError, VoidServiceError)):
             return error_response(str(exc), "business_logic_error")
+        if isinstance(exc, OverflowError) and str(exc) == "date value out of range":
+            # A day such as 0001-01-01 reads as a date, but no period can be counted from it.
+            return error_response("Sana ruxsat etilgan oraliqdan tashqarida.", "validation_error")
         # Standard Python exceptions (like ImproperlyConfigured) should bubble up
         # to allow Django's default handler or pytest.raises to catch them.
         return None

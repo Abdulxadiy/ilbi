@@ -53,6 +53,15 @@ describe('Till discounts (F-03)', () => {
     }
   });
 
+  test('a dollar receipt’s messages name dollars', () => {
+    const said = (lines: PlanLineInput[], receipt: DiscountRequest | null) => planCart(lines, receipt, {}, null, 'USD').problem?.message;
+    expect(said([line(1, 'Telefon', 1, '1250.50', { kind: 'amount', value: '1250.50' })], null))
+      .toBe('«Telefon» uchun chegirma summadan kam bo‘lishi kerak ($1,250.50).');
+    expect(said([line(1, 'Telefon', 1, 5)], { kind: 'amount', value: '6' })).toBe('Chek uchun chegirma summadan kam bo‘lishi kerak ($5.00).');
+    expect(said([line(1, 'Telefon', 1, '0.10', { kind: 'percent', value: '1' })], null))
+      .toBe('«Telefon» uchun chegirma $0.00 ga yaxlitlandi: kattaroq qiymat kiriting.');
+  });
+
   test('the limit counts a line’s own discount and its receipt share together', () => {
     expect(planCart([line(1, 'Olma', 1, 10000, { kind: 'percent', value: '10' })], null, {}, '10').problem).toBeNull();
     expect(planCart([line(1, 'Olma', 1, 10000, { kind: 'amount', value: '1000' })], null, {}, '10.00').problem).toBeNull();

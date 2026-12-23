@@ -215,3 +215,57 @@ def test_a_soum_sale_hashes_as_before_and_the_currency_is_part_of_the_cart(tenan
     assert client.post(SALES, body, format="json").status_code == 201
     as_usd = client.post(SALES, {**body, "items": [{**body["items"][0], "unit_price": "8"}], "currency": "USD", "usd_rate": "12500"}, format="json")
     assert as_usd.status_code == 400 and "Idempotency" in as_usd.data["detail"]
+
+
+def test_one_request_with_both_currencies_saves_two_receipts_under_one_key(tenant, owner, shop):
+    dollars = CategoryFactory(tenant=tenant, currency="USD")
+    camera = ProductVariantFactory(tenant=tenant, product__tenant=tenant, product__category=dollars, price_recommended=Decimal("48.00"))
+    StockService.intake(tenant=tenant, product_variant=camera, quantity=Decimal("4"), cost_price=Decimal("30"), created_by=owner)
+    client = client_for(owner, tenant)
+    body = {
+        "items": [{"product_variant_id": camera.pk, "quantity": "1"}, {"product_variant_id": shop.pk, "quantity": "2"}],
+        "payment_type": "cash", "idempotency_key": "ikki-valyuta",
+    }
+    saved = client.post(SALES, body, format="json")
+    assert saved.status_code == 201, saved.data
+    assert [(sale["currency"], sale["total_amount"]) for sale in saved.data] == [("UZS", "200000.00"), ("USD", "48.00")]
+    assert len({sale["receipt_number"] for sale in saved.data}) == 2
+
+    # The same request again (the answer was lost): the same two receipts, nothing sold twice.
+    again = client.post(SALES, body, format="json")
+    assert [sale["id"] for sale in again.data] == [sale["id"] for sale in saved.data]
+    assert Sale.objects.filter(tenant=tenant).count() == 2
+    assert Stock.objects.get(product_variant=camera).quantity == Decimal("3")
+    assert Stock.objects.get(product_variant=shop).quantity == Decimal("8")
+
+    # Another cart may not take the key, whichever currency it is in.
+    other = client.post(SALES, {**body, "items": body["items"][:1]}, format="json")
+    assert other.status_code == 400
+    assert Sale.objects.filter(tenant=tenant).count() == 2
+
+
+def test_a_usd_receipt_names_its_money_in_dollars_when_it_refuses(tenant, owner, shop):
+    client = client_for(owner, tenant)
+    discounted = usd_body(shop, 1, "8.00", discount={"kind": "amount", "value": "9.00"})
+    refused = client.post(SALES, discounted, format="json")
+    assert refused.status_code == 400
+    assert "$8.00" in refused.data["detail"] and "so‘m" not in refused.data["detail"]
+    split = client.post(
+        SALES, usd_body(shop, 1, "8.00", payment_type="mixed", payments={"cash": "3.00", "card": "4.00"}), format="json",
+    )
+    assert split.status_code == 400
+    assert "$7.00" in split.data["detail"] and "$8.00" in split.data["detail"]
+    assert not Sale.objects.exists()
+
+
+def test_a_shortage_is_told_in_uzbek_with_the_goods_name(tenant, owner, shop):
+    client = client_for(owner, tenant)
+    short = client.post(SALES, {"items": [{"product_variant_id": shop.pk, "quantity": "11"}], "payment_type": "cash"}, format="json")
+    assert short.status_code == 400
+    assert "Zaryadka" in short.data["detail"] and "mavjud: 10, so'ralgan: 11." in short.data["detail"]
+    adjusted = client.post(
+        "/api/v1/inventory/adjust/",
+        {"product_variant_id": shop.pk, "quantity": "11", "direction": "out", "note": "x"}, format="json",
+    )
+    assert adjusted.status_code == 400
+    assert adjusted.data["detail"].startswith("Zaryadka") and "omborda 10 bor, 11 chiqarilmoqda" in adjusted.data["detail"]

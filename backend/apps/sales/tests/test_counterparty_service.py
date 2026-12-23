@@ -32,6 +32,15 @@ class TestCounterpartyCreate:
         cp = CounterpartyService.create(tenant=tenant, name="Ali", phone_number="   ")
         assert cp.phone_number == ""
 
+    def test_a_short_number_is_saved_as_it_is(self, tenant):
+        # A shop may keep an extension or a placeholder; too short to name one customer.
+        first = CounterpartyService.create(tenant=tenant, name="Qo‘shni", phone_number="102")
+        second = CounterpartyService.create(tenant=tenant, name="Bozor", phone_number="103")
+        CounterpartyService.update(second, phone_number="104")
+        assert first.phone_number == "102"
+        with pytest.raises(CounterpartyServiceError, match="allaqachon mavjud"):
+            CounterpartyService.create(tenant=tenant, name="Yana", phone_number="102")
+
     def test_create_counterparty_duplicate_phone_fails(self, tenant):
         CounterpartyFactory(tenant=tenant, phone_number="+998901112233")
         with pytest.raises(CounterpartyServiceError, match="allaqachon mavjud"):

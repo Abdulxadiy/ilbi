@@ -8,10 +8,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.db import transaction
 
+from apps.accounts.services import deputy_service
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
+from apps.inventory.services.stock_service import quantity_text
 from apps.inventory.services.batch_service import BatchService
 from apps.sales import bonus, discounts, payments, promotions as promos
 from apps.sales.document_identity import document_snapshot
@@ -53,10 +55,10 @@ class SaleService:
             raise SaleServiceError(f"Qabul qiluvchi do‘kon: {reason}" if buyer else reason)
 
     @staticmethod
-    def _next_receipt_number(tenant) -> str:
-        from apps.desktop_sync.protocol import receipt_hint
-        if receipt_hint.get():
-            return receipt_hint.get()["receipt_number"]
+    def _next_receipt_number(tenant, currency) -> str:
+        from apps.desktop_sync.protocol import hinted_receipt
+        if hint := hinted_receipt(currency=currency):
+            return hint["receipt_number"]
         from apps.tenants.models import Tenant
         # Row-level lock on tenant serializes receipt number generation per tenant
         tenant = Tenant.objects.select_for_update(of=("self",)).select_related("seller_profile").get(pk=tenant.pk)
@@ -95,14 +97,14 @@ class SaleService:
         checked = not replaying.get()
         if checked and not PermissionService.has_permission(user, discounts.PERMISSION, tenant=tenant):
             raise SaleServiceError("Chegirma berishga ruxsatingiz yo‘q. Do‘kon egasidan “Chegirma berish” ruxsatini so‘rang.")
-        limit = None if not checked or tenant.owner_id == user.pk else discounts.max_discount_percent(tenant)
+        limit = None if not checked or deputy_service.acts_as_owner(user, tenant) else discounts.max_discount_percent(tenant)
         plans = {}
         try:
             for currency, items in items_by_currency.items():
                 plans[currency] = discounts.plan_discounts(
                     [(item['variant'].id, variant_label(item['variant']), item['base'], item['discount'])
                      for item in items],
-                    receipt,
+                    receipt, currency,
                 )
                 if limit is not None:
                     discounts.check_limit(plans[currency], limit)
@@ -322,7 +324,9 @@ class SaleService:
         fingerprint = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
         idempotency_key = (idempotency_key or "").strip() or None
         if idempotency_key:
-            existing_sales = list(Sale.objects.filter(tenant=tenant, idempotency_key=idempotency_key))
+            existing_sales = list(
+                Sale.objects.filter(tenant=tenant, idempotency_key=idempotency_key).order_by('pk')
+            )
             if existing_sales:
                 if any(sale.request_fingerprint != fingerprint for sale in existing_sales):
                     raise SaleServiceError("Idempotency kaliti boshqa savat uchun ishlatilgan.")
@@ -410,7 +414,7 @@ class SaleService:
             variant = variants_by_id[item['product_variant_id']]
             qty = Decimal(str(item['quantity']))
             if qty <= 0:
-                raise SaleServiceError(f"{variant.name} uchun miqdor 0 dan katta bo'lishi shart.")
+                raise SaleServiceError(f"{variant_label(variant)} uchun miqdor 0 dan katta bo'lishi shart.")
             if message := whole_pieces_error(variant, qty):
                 raise SaleServiceError(message)
             # A so'm-priced line of a USD sale: its catalog prices and cost in dollars.
@@ -430,7 +434,7 @@ class SaleService:
                 )
                 if effective_partner is None or effective_partner <= 0:
                     raise SaleServiceError(
-                        f"{variant.product.name} ({variant.name}) uchun ulgurji narx belgilanmagan. To'ldirish majburiy."
+                        f"{variant_label(variant)} uchun ulgurji narx belgilanmagan. To'ldirish majburiy."
                     )
                 unit_price = Decimal(str(item.get('unit_price', effective_partner)))
             else:
@@ -438,7 +442,7 @@ class SaleService:
                 unit_price = Decimal(str(item.get('unit_price', effective_rec)))
 
             if unit_price <= 0:
-                raise SaleServiceError(f"{variant.name} narxi 0 dan katta bo'lishi shart.")
+                raise SaleServiceError(f"{variant_label(variant)} narxi 0 dan katta bo'lishi shart.")
 
             items_by_currency[Sale.CURRENCY_USD if usd_sale else variant.currency].append({
                 'variant': variant,
@@ -477,10 +481,14 @@ class SaleService:
 
         created_sales = []
 
-        # Sort each currency's items by variant id to prevent deadlocks
-        for currency, currency_items in items_by_currency.items():
+        # Sort each currency's items by variant id to prevent deadlocks,
+        # and the so'm receipt always first, so the till and the cloud make them in one order.
+        for currency in (Sale.CURRENCY_UZS, Sale.CURRENCY_USD):
+            currency_items = items_by_currency.get(currency)
+            if not currency_items:
+                continue
             sorted_items = sorted(currency_items, key=lambda x: x['variant'].id)
-            receipt_number = cls._next_receipt_number(tenant)
+            receipt_number = cls._next_receipt_number(tenant, currency)
 
             is_b2b = bool(counterparty and counterparty.target_tenant)
             status = Sale.STATUS_B2B_PENDING if is_b2b else Sale.STATUS_COMPLETED
@@ -566,7 +574,7 @@ class SaleService:
                         logger.warning("Could not read the stock left for a shortage message", exc_info=True)
                     product_label = variant_label(variant)
                     raise InsufficientStockError(
-                        f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {stock_qty}, so'ralgan: {qty}. (Not enough stock)"
+                        f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {quantity_text(stock_qty)}, so'ralgan: {quantity_text(qty)}."
                     ) from err
 
                 last_cost = (st_rec.last_cost_price if st_rec else None) or (variant.stock.last_cost_price if variant.stock else None) or Decimal('0.00')
@@ -606,7 +614,7 @@ class SaleService:
             sale.save(update_fields=['total_amount', 'subtotal_amount', 'tax_amount'])
             if parts is not None:
                 try:
-                    payments.check_total(parts, total_amount)
+                    payments.check_total(parts, total_amount, currency)
                 except payments.PaymentError as exc:
                     raise SaleServiceError(str(exc)) from exc
 

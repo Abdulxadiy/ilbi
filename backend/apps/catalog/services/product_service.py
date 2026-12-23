@@ -78,7 +78,7 @@ class ProductService:
         real size/color variation get one named "Standart" by default.
         """
         if category.tenant_id != tenant.id:
-            raise ProductServiceError("category must belong to the same tenant.")
+            raise ProductServiceError("Kategoriya shu do‘konga tegishli bo‘lishi kerak.")
 
         try:
             fiscal_metadata = clean_fiscal_metadata(mxik=mxik, package_code=package_code)

@@ -98,6 +98,26 @@ def test_daily_rate_counts_days_worked_and_a_typed_number_wins(tenant, owner, pe
         PayrollService.set_worked_days(tenant, person, actor=owner, month=first, days=40)
 
 
+def test_typed_days_are_all_paid_when_the_rate_changed_late_in_the_month(tenant, owner, person, two_months):
+    first, _ = two_months
+    days = month_end(first).day
+    change = days - 4  # the new rate covers the last five days
+    term(tenant, owner, person, first, daily_rate="100000")
+    term(tenant, owner, person, first + timedelta(days=change - 1), daily_rate="150000")
+    milk = goods(tenant)
+    sell(tenant, person.user, local(first, time(10)), [(milk, "1", "10000", "8000")])
+
+    # 22 days from the timesheet: five at the new rate, the other seventeen at the old one.
+    PayrollService.set_worked_days(tenant, person, actor=owner, month=first, days=22, note="Tabel bo‘yicha")
+    line = row_of(sheet(tenant, first), person)["line"]
+    assert line["worked_days"] == 22
+    assert line["daily_part"] == D("150000") * 5 + D("100000") * 17
+
+    # Fewer than fit the latest term: the counted day stays at the old rate, the rest is new.
+    PayrollService.set_worked_days(tenant, person, actor=owner, month=first, days=4, note="Tabel bo‘yicha")
+    assert row_of(sheet(tenant, first), person)["line"]["daily_part"] == D("100000") + D("150000") * 3
+
+
 def test_percent_of_own_sales_or_profit_in_the_terms_currency(tenant, owner, person, two_months):
     first, _ = two_months
     milk = goods(tenant)

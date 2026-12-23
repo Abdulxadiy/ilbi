@@ -8,6 +8,7 @@
 // get the extra tiyin, ties go to the line with the smaller variant id. A line a promotion made
 // free takes no share. VAT is worked out after the discount.
 import type { TaxSettings } from '../../domain/tax';
+import type { CartCurrency } from './currency';
 
 export type DiscountKind = 'percent' | 'amount';
 export interface DiscountRequest { kind: DiscountKind; value: string; }
@@ -31,6 +32,11 @@ function formatSum(minor: bigint) {
   const whole = (minor / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const fraction = minor % 100n;
   return whole + (fraction ? '.' + fraction.toString().padStart(2, '0') : '');
+}
+/** The receipt's money in the server's words: "12 500 so‘m" or "$1,250.00". */
+function inCurrency(minor: bigint, currency: CartCurrency) {
+  if (currency !== 'USD') return formatSum(minor) + ' so‘m';
+  return '$' + (minor / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + (minor % 100n).toString().padStart(2, '0');
 }
 export function formatPercent(value: unknown) {
   const number = Number(value);
@@ -57,7 +63,7 @@ export const isGiven = (discount: DiscountRequest | null | undefined): discount 
   Boolean(discount && discount.value !== '' && discount.value !== null && discount.value !== undefined);
 
 /** What a request takes off `base` tiyin; throws DiscountProblem in the server's words. */
-function cut(request: DiscountRequest, base: bigint, what: string, key: ProblemKey): { off: bigint; fraction: Fraction } {
+function cut(request: DiscountRequest, base: bigint, what: string, key: ProblemKey, currency: CartCurrency): { off: bigint; fraction: Fraction } {
   const value = scaled(request?.value, 2);
   if (!['percent', 'amount'].includes(request?.kind) || value === null || value <= 0n) {
     throw problem('Chegirma foiz yoki summa bo‘lib, 0 dan katta bo‘lishi kerak.', key);
@@ -69,8 +75,8 @@ function cut(request: DiscountRequest, base: bigint, what: string, key: ProblemK
   } else {
     off = value;
   }
-  if (off <= 0n) throw problem(`${what} uchun chegirma 0 so‘mga yaxlitlandi: kattaroq qiymat kiriting.`, key);
-  if (off >= base) throw problem(`${what} uchun chegirma summadan kam bo‘lishi kerak (${formatSum(base)} so‘m).`, key);
+  if (off <= 0n) throw problem(`${what} uchun chegirma ${currency === 'USD' ? '$0.00 ga' : '0 so‘mga'} yaxlitlandi: kattaroq qiymat kiriting.`, key);
+  if (off >= base) throw problem(`${what} uchun chegirma summadan kam bo‘lishi kerak (${inCurrency(base, currency)}).`, key);
   return { off, fraction: request.kind === 'percent' ? [value, 10000n] : [off, base] };
 }
 
@@ -90,9 +96,10 @@ export interface CartPlan {
 /**
  * A cart's money after its discounts. `limit` is the most percent any one line may lose (its own
  * discount and its share of the receipt discount together); null means no limit (the owner).
+ * `currency` is the receipt's own, for the messages.
  * A discount that cannot be given leaves the plain totals and says why in `problem`.
  */
-export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null = null, tax: Partial<TaxSettings> = {}, limit: string | number | null = null): CartPlan {
+export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null = null, tax: Partial<TaxSettings> = {}, limit: string | number | null = null, currency: CartCurrency = 'UZS'): CartPlan {
   const sorted = lines.map(line => {
     const full = roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n);
     const promo = scaled(line.promoOff || '0', 2) ?? 0n;
@@ -103,7 +110,7 @@ export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null
   try {
     for (const line of sorted) {
       if (isGiven(line.discount)) {
-        const taken = cut(line.discount, line.base, `«${line.label}»`, line.key);
+        const taken = cut(line.discount, line.base, `«${line.label}»`, line.key, currency);
         line.lineOff = taken.off;
         line.fraction = taken.fraction;
       }
@@ -112,7 +119,7 @@ export function planCart(lines: PlanLineInput[], receipt: DiscountRequest | null
     if (isGiven(receipt) && sorted.length) {
       const remaining = sorted.map(line => line.base - line.lineOff);
       const whole = remaining.reduce((sum, value) => sum + value, 0n);
-      const taken = cut(receipt, whole, 'Chek', 'receipt');
+      const taken = cut(receipt, whole, 'Chek', 'receipt', currency);
       receiptFraction = taken.fraction;
       const exact = remaining.map(value => taken.off * value);
       const shares = exact.map(value => value / whole);

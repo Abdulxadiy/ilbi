@@ -33,6 +33,13 @@ function formatSum(cents) {
   return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction.toString().padStart(2, '0')}` : ''}`;
 }
 
+// The receipt's money in the server's words: "12 500 so‘m" or "$1,250.00".
+function inCurrency(cents, currency) {
+  if (currency !== 'USD') return `${formatSum(cents)} so‘m`;
+  const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `$${whole}.${(cents % 100n).toString().padStart(2, '0')}`;
+}
+
 export function formatPercent(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '';
@@ -58,7 +65,7 @@ class DiscountProblem extends Error {
 }
 
 // What a request takes off `base` tiyin. Throws DiscountProblem in the server's words.
-function cut(request, base, what, key) {
+function cut(request, base, what, key, currency) {
   const value = scaled(request?.value, 2);
   if (!['percent', 'amount'].includes(request?.kind) || value === null || value <= 0n) {
     throw new DiscountProblem('Chegirma foiz yoki summa bo‘lib, 0 dan katta bo‘lishi kerak.', key);
@@ -70,8 +77,8 @@ function cut(request, base, what, key) {
   } else {
     off = value;
   }
-  if (off <= 0n) throw new DiscountProblem(`${what} uchun chegirma 0 so‘mga yaxlitlandi: kattaroq qiymat kiriting.`, key);
-  if (off >= base) throw new DiscountProblem(`${what} uchun chegirma summadan kam bo‘lishi kerak (${formatSum(base)} so‘m).`, key);
+  if (off <= 0n) throw new DiscountProblem(`${what} uchun chegirma ${currency === 'USD' ? '$0.00 ga' : '0 so‘mga'} yaxlitlandi: kattaroq qiymat kiriting.`, key);
+  if (off >= base) throw new DiscountProblem(`${what} uchun chegirma summadan kam bo‘lishi kerak (${inCurrency(base, currency)}).`, key);
   // The share of the line it takes, as a fraction (numerator, denominator).
   const fraction = request.kind === 'percent' ? [value, 10000n] : [off, base];
   return { off, fraction };
@@ -87,11 +94,12 @@ const isGiven = (discount) => Boolean(discount && discount.value !== '' && disco
  * @param receipt { kind, value } | null
  * @param tax     { is_vat_payer, vat_rate, price_includes_vat }
  * @param limit   most percent any one line may lose (null: no limit, the owner)
+ * @param currency the receipt's own currency, for the messages
  * @returns { lines: Map(key → line money), total, totalBefore, saved: { lines, receipt, amount },
  *            problem: { message, key } | null }   key is a variant id, 'receipt' or null.
  *          totalBefore is before discounts but after promotions; a line's `full` is before both.
  */
-export function planCart(lines, receipt = null, tax = {}, limit = null) {
+export function planCart(lines, receipt = null, tax = {}, limit = null, currency = 'UZS') {
   const sorted = [...lines]
     .map((line) => {
       const full = roundDivide((scaled(line.quantity, 3) ?? 0n) * (scaled(line.price, 2) ?? 0n), 1000n);
@@ -119,7 +127,7 @@ export function planCart(lines, receipt = null, tax = {}, limit = null) {
       line.lineOff = 0n;
       line.fraction = [0n, 1n];
       if (isGiven(line.discount)) {
-        const taken = cut(line.discount, line.base, `«${line.label}»`, line.key);
+        const taken = cut(line.discount, line.base, `«${line.label}»`, line.key, currency);
         line.lineOff = taken.off;
         line.fraction = taken.fraction;
       }
@@ -129,7 +137,7 @@ export function planCart(lines, receipt = null, tax = {}, limit = null) {
     if (isGiven(receipt) && sorted.length) {
       const remaining = sorted.map((line) => line.base - line.lineOff);
       const whole = remaining.reduce((sum, value) => sum + value, 0n);
-      const taken = cut(receipt, whole, 'Chek', 'receipt');
+      const taken = cut(receipt, whole, 'Chek', 'receipt', currency);
       receiptFraction = taken.fraction;
       const exact = remaining.map((value) => taken.off * value);
       const shares = exact.map((value) => value / whole);
@@ -238,6 +246,11 @@ export function voidRefund(item, quantity) {
   if (total === null || !sold || extra === null || extra <= 0n) return null;
   const upTo = (count) => (count >= sold ? total : roundDivide(total * count, sold));
   return tiyin(upTo(before + extra) - upTo(before));
+}
+
+// How much of a saved line is still sold: 0.3 kg less 0.1 kg is 0.2, not 0.19999999999999998.
+export function remainingQuantity(item) {
+  return Math.round((Number(item?.quantity || 0) - Number(item?.voided_quantity || 0)) * 1000) / 1000;
 }
 
 // The shop's limit as typed in the settings: 0 to 100, at most two decimals ("12,5" is fine).

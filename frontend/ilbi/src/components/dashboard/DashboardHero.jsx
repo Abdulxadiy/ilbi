@@ -61,7 +61,7 @@ export default function DashboardHero({ kpi, chart, range, loading }) {
           )}
         </div>
         <p className="dashboard-hero-meta">
-          O‘rtacha chek {formatNumber(Math.round(amount(kpi.average_check_uzs)))} so‘m · Sof foyda{' '}
+          O‘rtacha chek {formatNumber(Math.round(amount(kpi.average_check_uzs)))} so‘m · Yalpi foyda{' '}
           {formatNumber(Math.round(amount(kpi.net_profit_uzs)))} so‘m
         </p>
         <div className="dashboard-hero-split" role="img" aria-label={parts.map((part) => `${part.label} ${formatNumber(Math.round(part.value))} so‘m`).join(', ')}>

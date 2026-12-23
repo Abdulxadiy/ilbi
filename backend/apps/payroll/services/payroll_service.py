@@ -247,6 +247,28 @@ def term_text(term):
     return (", ".join(parts) + f" {term.currency}") if parts else "Oylik to‘xtatilgan"
 
 
+def _paid_days(segments, worked_dates, typed_days):
+    """{term id: days its daily rate pays}.
+
+    Without a typed total each term pays the days worked under it. A typed total goes to the
+    latest daily term while earlier ones keep their counted days; what does not fit in the
+    latest term's own days goes back to the earlier ones, so no typed day is left unpaid."""
+    daily = [(term.pk, (end - start).days + 1, sum(1 for day in worked_dates if start <= day <= end))
+             for term, start, end in segments if term.daily_rate]
+    if typed_days is None or not daily:
+        return {pk: counted for pk, _days, counted in daily}
+    result, left = {}, typed_days
+    for pk, days, counted in daily[:-1]:
+        result[pk] = min(counted, days, left)
+        left -= result[pk]
+    result[daily[-1][0]] = 0
+    for pk, days, _counted in reversed(daily):
+        more = min(days - result[pk], left)
+        result[pk] += more
+        left -= more
+    return result
+
+
 def count_line(tenant, employee, terms, first, *, worked_dates=None, typed_days=None):
     """One person's pay for the month, counted from their terms (see the module doc)."""
     last = month_end(first)
@@ -261,21 +283,14 @@ def count_line(tenant, employee, terms, first, *, worked_dates=None, typed_days=
     monthly = daily = percent = base_total = Decimal("0")
     covered = 0
     calendar_days = last.day
-    daily_segments = [segment for segment in segments if segment[0].daily_rate]
-    left = typed_days
+    paid_days = _paid_days(segments, worked_dates, typed_days)
     for term, start, end in segments:
         days = (end - start).days + 1
         if term.monthly_amount:
             covered += days
             monthly += term.monthly_amount * days / calendar_days
         if term.daily_rate:
-            counted = sum(1 for day in worked_dates if start <= day <= end)
-            if typed_days is not None:
-                # A typed total goes to the latest daily term; earlier ones keep their counted days.
-                counted = left if (term, start, end) == daily_segments[-1] else min(counted, left)
-                counted = min(counted, days)
-                left -= counted
-            daily += term.daily_rate * counted
+            daily += term.daily_rate * paid_days[term.pk]
         if term.percent:
             base = _percent_base(tenant, employee.user_id, term.currency, start, end)[term.percent_base]
             base_total += base

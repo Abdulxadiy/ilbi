@@ -26,7 +26,8 @@ import CustomSelect from '../components/common/CustomSelect';
 import { formatNumber, formatDateTime } from '../utils/displayFormat';
 import { useSearchTab } from '../hooks/useSearchTarget';
 
-const pendingQuantity = (item) => Math.max(0, Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0));
+// In thousandths: 0.3 less 0.1 kg is 0.2, a quantity the server takes.
+const pendingQuantity = (item) => Math.max(0, Math.round((Number(item.quantity || 0) - ['voided_quantity', 'b2b_accepted_quantity', 'b2b_rejected_quantity', 'b2b_return_pending_quantity', 'b2b_discrepancy_closed_quantity'].reduce((sum, field) => sum + Number(item[field] || 0), 0)) * 1000) / 1000);
 
 
 const NEW_B2B_CATEGORY = '__new__';

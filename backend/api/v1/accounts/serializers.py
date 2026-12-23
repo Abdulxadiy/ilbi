@@ -105,7 +105,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         tenant_id = request.META.get("HTTP_X_TENANT_ID") if request else None
         if tenant_id:
-            if not str(tenant_id).isdigit():
+            if not str(tenant_id).isdecimal():
                 return []
             employee = memberships.filter(tenant_id=tenant_id).first()
         else:
@@ -147,7 +147,7 @@ class EmployeeHireSerializer(serializers.Serializer):
     def validate(self, attrs):
         if not attrs.get("phone_number") and attrs.get("target_user_id") is None:
             raise serializers.ValidationError(
-                "Either phone_number or target_user_id must be provided."
+                "Xodimning telefon raqamini kiriting."
             )
         return attrs
 

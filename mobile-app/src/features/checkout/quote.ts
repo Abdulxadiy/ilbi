@@ -50,7 +50,7 @@ export function buildRetailQuote(items: CartItem[], currentVariants: unknown[], 
     return { ...base, totalAmount: Number(total) / 100, subtotalAmount: Number(net) / 100, taxAmount: Number(tax) / 100, discount: null, promotion: null };
   }
   // Promotions come off first, then the discounts, all before VAT, exactly as the server counts them.
-  const plan = planCart(cartPlanLines(items, null, promoOffs), receipt, settings, discounts.limit ?? null);
+  const plan = planCart(cartPlanLines(items, null, promoOffs), receipt, settings, discounts.limit ?? null, currency);
   if (plan.problem) throw Error(plan.problem.message);
   const promotion = [...plan.lines.values()].reduce((sum, line) => sum + (line.full - line.gross), 0);
   return {

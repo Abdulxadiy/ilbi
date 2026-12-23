@@ -16,6 +16,11 @@ test('a split adds up to the receipt to the tiyin', () => {
   assert.deepEqual(cents.payload, { cash: '0.10', card: '0.20' });
 });
 
+test('a dollar receipt’s parts are counted in dollars', () => {
+  assert.equal(mixedPaymentPlan({ cash: '5' }, 12.5, 0, '$').problem, 'Yana 7.50 $ taqsimlanishi kerak.');
+  assert.equal(mixedPaymentPlan({ cash: '13' }, 12.5, 0, '$').problem, 'Qismlar chekdan 0.50 $ ko‘p.');
+});
+
 test('what is missing or too much is said in so‘m', () => {
   assert.equal(mixedPaymentPlan({ cash: '50000', card: '40000' }, 100000).problem, 'Yana 10000 so‘m taqsimlanishi kerak.');
   assert.equal(mixedPaymentPlan({ cash: '60000', card: '40000.5' }, 100000).problem, 'Qismlar chekdan 0.50 so‘m ko‘p.');

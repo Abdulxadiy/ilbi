@@ -101,6 +101,21 @@ def test_a_bad_receipt_saves_nothing(client, tenant):
     assert not LegacySale.objects.exists()
 
 
+@pytest.mark.parametrize("sold_at", ["2026-13-01T10:00:00", "0001-01-01T00:00:00", "9999-12-31T23:59:59", "kecha", None])
+def test_an_impossible_sale_day_is_refused(client, tenant, sold_at):
+    response = client.post(IMPORT, {"receipts": [{**receipt("1", "2026-05-01T10:00:00"), "sold_at": sold_at}]}, format="json")
+    assert response.status_code == 400
+    assert response.data["detail"].startswith("1-chek: ")
+    assert not LegacySale.objects.exists()
+
+
+def test_nul_characters_of_a_broken_export_are_dropped(client, tenant):
+    broken = {**receipt("a\x001", "2026-05-01T10:00:00"), "items": [{"name": "Non\x00", "quantity": "1", "total": "5000"}]}
+    assert client.post(IMPORT, {"receipts": [broken]}, format="json").status_code == 201
+    saved = LegacySale.objects.get()
+    assert (saved.source_id, saved.items[0]["name"]) == ("a1", "Non")
+
+
 def test_list_filters_search_dates_and_totals(client, tenant):
     client.post(IMPORT, {"receipts": [
         receipt("1", "2026-11-03T12:00:00", total="100000", customer="Dilnoza"),

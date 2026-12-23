@@ -428,6 +428,8 @@
   .workspace-support-live-btn span:not(.workspace-live-badge) { display: none; }
   .workspace-shift-control > div, .workspace-shift-control .sync-status { padding: 4px 8px !important; font-size: 10.5px; }
   .workspace-middle-grid { grid-template-columns: minmax(0,1.35fr) minmax(300px,1fr); }
+  /* The gear and the star keep their titles; the room goes to the page links. */
+  .workspace-nav-manage > summary span, .workspace-nav-favorites > summary span { display: none; }
 }
 @media (max-width: 1100px) {
   /* Narrow search keeps its words rather than the Ctrl K hint. */

@@ -1,4 +1,3 @@
-import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
@@ -11,7 +10,7 @@ from apps.core.services.audit_service import AuditService
 from apps.cashbox.services.cashbox_service import CashboxService, CashboxServiceError
 from apps.inventory.models import Stock, StockBatch, SupplierLedgerEntry, WarehouseDocument, WarehouseDocumentLine
 
-from .stock_service import StockService, StockServiceError, whole_pieces_error
+from .stock_service import NotEnoughStockError, StockService, StockServiceError, whole_pieces_error
 from .supplier_ledger_service import CURRENCIES, METHODS, SupplierLedgerError, SupplierLedgerService
 
 MAX_LINES = 500
@@ -24,7 +23,6 @@ KIND_PERMISSIONS = {
     WarehouseDocument.KIND_ASSEMBLE: "inventory.adjust_stock",
     WarehouseDocument.KIND_DISASSEMBLE: "inventory.adjust_stock",
 }
-_NOT_ENOUGH = re.compile(r"Not enough stock: ([\d.]+) available, ([\d.]+) requested\.")
 PAYMENT_FIELDS = ("payment_terms", "payment_method", "paid_now_amount", "paid_now_currency")
 COMPLETING = "Inventarizatsiya yakunlanmoqda. Tugaguncha uni o‘zgartirib bo‘lmaydi; biroz kuting."
 
@@ -39,11 +37,9 @@ def _plain(value):
 
 
 def _user_message(exc):
-    text = str(exc)
-    match = _NOT_ENOUGH.fullmatch(text)
-    if match:
-        return f"omborda {_plain(Decimal(match[1]))} bor, {_plain(Decimal(match[2]))} chiqarilmoqda."
-    return text
+    if isinstance(exc, NotEnoughStockError):
+        return f"omborda {_plain(exc.available)} bor, {_plain(exc.requested)} chiqarilmoqda."
+    return str(exc)
 
 
 class WarehouseDocumentService:

@@ -69,7 +69,7 @@ const CheckoutBody: React.FC = () => {
   const promoOffs = Object.fromEntries(quoteOffs(promotion.shown));
   const discounts = { receipt: receiptDiscount ?? null, promoOffs };
   const quoteState = useRetailQuote(items, partner, discounts);
-  const localPlan = planCart(cartPlanLines(items, null, quoteOffs(promotion.shown)), discounts.receipt);
+  const localPlan = planCart(cartPlanLines(items, null, quoteOffs(promotion.shown)), discounts.receipt, {}, null, currency);
   const payableTotal = quoteState.quote?.totalAmount ?? (localPlan.problem ? totalAmount : localPlan.total);
   const discounted = Boolean(discountPayload(discounts.receipt)) || items.some(item => Boolean(discountPayload(item.discount)));
   const [expiryConsent, setExpiryConsent] = useState('');

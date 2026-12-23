@@ -304,7 +304,7 @@ class TestSaleServiceCreation:
 
     def test_insufficient_stock_fails(self, tenant, staff, uzs_variant):
         # Current stock is 50.000, request 100.000
-        with pytest.raises(StockServiceError, match="Not enough stock"):
+        with pytest.raises(StockServiceError, match="Omborda yetarli mahsulot"):
             SaleService.create_sale(
                 tenant=tenant,
                 user=staff,

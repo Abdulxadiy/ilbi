@@ -4,7 +4,7 @@ import { axisTicks, chartDayLabel, chartDayTitle, chartRows } from '../../utils/
 
 const SERIES = [
   { key: 'revenue_uzs', label: 'Tushum', color: 'var(--accent-emerald)' },
-  { key: 'profit_uzs', label: 'Sof foyda', color: 'var(--chart-profit, #3671e9)' },
+  { key: 'profit_uzs', label: 'Yalpi foyda', color: 'var(--chart-profit, #3671e9)' },
   { key: 'debt_sales_uzs', label: 'Nasiya savdo', color: 'var(--accent-amber)' },
 ];
 
@@ -21,7 +21,7 @@ export default function CompactSalesChart({ rows: sent = [], period }) {
   const x = index => rows.length === 1 ? width / 2 : left + index * (width - left - right) / (rows.length - 1);
   const y = value => top + (maximum - value) / (maximum - minimum) * (height - top - bottom);
   return <div className="workspace-compact-chart">
-    {!rows.length ? <p className="workspace-empty">Tanlangan davrda grafik uchun ma’lumot yo‘q.</p> : <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Haqiqiy savdo tushumi, sof foyda va nasiya grafigi">
+    {!rows.length ? <p className="workspace-empty">Tanlangan davrda grafik uchun ma’lumot yo‘q.</p> : <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Haqiqiy savdo tushumi, yalpi foyda va nasiya grafigi">
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent-emerald)" stopOpacity=".16" /><stop offset="100%" stopColor="var(--accent-emerald)" stopOpacity="0" /></linearGradient></defs>
       {ticks.map((value, index) => {
         return <g key={index}><line x1={left} x2={width - right} y1={y(value)} y2={y(value)} stroke="var(--border-subtle)" /><text x={left - 10} y={y(value) + 4} textAnchor="end">{formatCompactNumber(value)}</text></g>;

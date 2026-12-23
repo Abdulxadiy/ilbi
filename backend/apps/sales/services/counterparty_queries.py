@@ -34,14 +34,14 @@ def _digits(field):
 def match_by_phone(queryset, phone):
     """The customers with this number, whoever has it as the main one first."""
     key = phone_key(phone)
-    if len(key) < PHONE_MIN_DIGITS:
-        return queryset.none()
     # An erased customer's row holds "ochirilgan-<id>", whose id is no phone number.
-    return queryset.exclude(is_active=False, phone_number__startswith=ERASED_PHONE_PREFIX).annotate(
+    matches = queryset.exclude(is_active=False, phone_number__startswith=ERASED_PHONE_PREFIX).annotate(
         main_phone_key=Right(_digits("phone_number"), PHONE_KEY_LENGTH),
         second_phone_key=Right(_digits("phone_number_2"), PHONE_KEY_LENGTH),
         is_main_phone=Q(main_phone_key=key),
     ).filter(Q(main_phone_key=key) | Q(second_phone_key=key)).order_by("-is_main_phone", "-is_active", "pk")
+    # Too short to tell two people apart: nobody, but with the same columns to filter by.
+    return matches if len(key) >= PHONE_MIN_DIGITS else matches.none()
 
 
 def search_counterparties(queryset, search):

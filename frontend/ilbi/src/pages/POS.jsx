@@ -553,8 +553,8 @@ export default function POS() {
   // receipt takes line discounts only.
   const activeReceiptDiscount = cartUZS.length > 0 && cartUSD.length === 0 ? receiptDiscount : null;
   const discountPlan = useMemo(
-    () => planCart(discountLines, activeReceiptDiscount, receiptSettings || {}, discountLimit),
-    [discountLines, activeReceiptDiscount, receiptSettings, discountLimit]
+    () => planCart(discountLines, activeReceiptDiscount, receiptSettings || {}, discountLimit, mainCurrency),
+    [discountLines, activeReceiptDiscount, receiptSettings, discountLimit, mainCurrency]
   );
   const cartTotalUZS = discountPlan.total;
   // What the promotions saved the customer (VAT included), as the till shows it now.
@@ -575,7 +575,8 @@ export default function POS() {
   // can say "choose a customer" before there is a card to read it from.
   const bonusRulesRunning = Number(policy?.bonus_rules_running) || bonusCard.card.rulesRunning;
   const mixedPlan = useMemo(
-    () => mixedPaymentPlan(mixedParts, cartTotalUZS, maxBonus), [mixedParts, cartTotalUZS, maxBonus]
+    () => mixedPaymentPlan(mixedParts, cartTotalUZS, maxBonus, dollarReceipt ? '$' : 'so‘m'),
+    [mixedParts, cartTotalUZS, maxBonus, dollarReceipt]
   );
   // Credit needs a customer, whether the whole receipt or a part of it is on credit.
   const creditAmount = paymentMethod === 'DEBT' ? cartTotalUZS : isMixed ? mixedPlan.debt : 0;
@@ -597,7 +598,7 @@ export default function POS() {
       price: getItemEffectivePrice(item),
       discount: item.discount || null,
       promoOff: 0,
-    })), null, receiptSettings || {}, discountLimit),
+    })), null, receiptSettings || {}, discountLimit, 'USD'),
     [cartUSD, getItemEffectivePrice, receiptSettings, discountLimit]
   );
   const cartTotalUSD = usdPlan.total;
@@ -688,7 +689,7 @@ export default function POS() {
       if (String(checkingTenantId) !== String(previousTenantId.current)) return;
       if (fresh) checkoutLines = linesWithOffs(quoteOffs(fresh));
     }
-    const refreshedPlan = planCart(checkoutLines, activeReceiptDiscount, checkoutSettings, discountLimit);
+    const refreshedPlan = planCart(checkoutLines, activeReceiptDiscount, checkoutSettings, discountLimit, mainCurrency);
     if (refreshedPlan.problem) {
       toast.error(refreshedPlan.problem.message);
       return;

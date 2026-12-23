@@ -71,8 +71,9 @@ NOTES = [
     ("Aksiya", "Shu kuni aksiyalar (sovg‘a tovar, foizli aksiya) tushirgan summa, keyin qaytarilganlari ayirilgan. U ham savdo va foydadan allaqachon ayirilgan."),
     ("Yalpi foyda", "Savdo summasidan (QQSsiz) sotilgan tovarlar tannarxi ayirilgan."),
     ("Xarajat", "Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda."),
+    ("Ish haqi to‘landi", "Xodimlarga shu kuni berilgan avans va oyliklar, qaysi usulda berilganidan qat’i nazar."),
     ("Hisobdan chiqarildi", "Buzilgan, muddati o‘tgan tovarlar tannarxi. Inventarizatsiya farqlari kirmaydi."),
-    ("Sof foyda", "Yalpi foyda − Xarajat − Hisobdan chiqarildi."),
+    ("Sof foyda", "Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi."),
     ("Kirim va qaytarish", "Omborga kelgan va ta’minotchiga qaytarilgan tovarlar tannarxi (do‘konlararo transferlarsiz)."),
     ("Ta’minotchiga to‘landi", "Ta’minotchilarga to‘langan pul, ular qaytargan pul ayirilgan."),
 ]

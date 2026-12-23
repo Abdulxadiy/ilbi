@@ -44,6 +44,7 @@ from django.db.models import Case, DecimalField, F, OuterRef, Q, Subquery, Sum, 
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import Cast, Coalesce, NullIf
 
+from apps.sales.discounts import in_currency
 from apps.sales.taxes import CENT
 
 CASH, CARD, DEBT, MIXED = "cash", "card", "debt", "mixed"
@@ -100,11 +101,12 @@ def canonical(parts: dict) -> dict:
     return {kind: str(amount.normalize()) for kind, amount in parts.items()}
 
 
-def check_total(parts: dict, total: Decimal):
+def check_total(parts: dict, total: Decimal, currency: str = "UZS"):
     paid = sum(parts.values(), ZERO)
     if paid != total:
         raise PaymentError(
-            f"To‘lov qismlari jami {_fmt(paid)} so‘m, chek esa {_fmt(total)} so‘m: ular teng bo‘lishi kerak."
+            f"To‘lov qismlari jami {in_currency(paid, currency)}, chek esa {in_currency(total, currency)}: "
+            "ular teng bo‘lishi kerak."
         )
 
 

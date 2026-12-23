@@ -30,7 +30,7 @@ class EmployeeService:
         """Validate that hired_by is allowed to assign the given role."""
         if role == "owner":
             if hired_by.role != "platform_admin":
-                raise PermissionDeniedError("Only platform_admin can assign the owner role.")
+                raise PermissionDeniedError("Do‘kon egasini faqat platforma administratori tayinlaydi.")
         elif role == "staff":
             if hired_by.role == "platform_admin":
                 return
@@ -39,7 +39,7 @@ class EmployeeService:
                 return
             if hired_by.role == "owner":
                 raise PermissionDeniedError("Owner faqat o‘z do‘koniga xodim yollashi mumkin.")
-            raise PermissionDeniedError("Only owner or platform_admin can hire staff.")
+            raise PermissionDeniedError("Xodimni faqat do‘kon egasi yoki platforma administratori ishga oladi.")
         else:
             raise EmployeeServiceError(f"hire() cannot assign role '{role}'.")
 
@@ -62,7 +62,7 @@ class EmployeeService:
             and deputy_service.is_deputy(fired_by, employee.tenant)
         ):
             return
-        raise PermissionDeniedError("You are not allowed to fire this employee.")
+        raise PermissionDeniedError("Bu xodimni ishdan bo‘shatishga ruxsatingiz yo‘q.")
 
     @classmethod
     @transaction.atomic
@@ -129,7 +129,7 @@ class EmployeeService:
                 target_user.email = email
                 target_user.save(update_fields=["email"])
         elif target_user is None:
-            raise EmployeeServiceError("Either phone_number or target_user must be provided.")
+            raise EmployeeServiceError("Xodimning telefon raqamini kiriting.")
         elif email and target_user.email and target_user.email.casefold() != email.casefold():
             raise EmployeeServiceError("Bu hisobga boshqa email biriktirilgan.")
         elif email and not target_user.email:
@@ -156,7 +156,7 @@ class EmployeeService:
         existing_active = existing_active_qs.first()
         if existing_active:
             raise EmployeeServiceError(
-                "User already has an active employment. They must be fired from their current position before being hired."
+                "Bu foydalanuvchi hozir ishlayapti. Avval uni amaldagi ish joyidan bo‘shatish kerak."
             )
 
         try:

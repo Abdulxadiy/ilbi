@@ -4,7 +4,7 @@ import {
   Search, Plus, ChevronDown, Star, SlidersHorizontal, Calculator, Maximize, Minimize,
   Sun, Moon, Bell, BellRing, Keyboard, LogOut, User, ShoppingCart, PackagePlus,
   Package, CreditCard, FileSpreadsheet, UserPlus, Download, Headphones,
-  Store, Sliders, BookOpen, Layers, Settings
+  Store, Sliders, BookOpen, Layers, LayoutGrid, Settings
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useOwnerRights } from '../../hooks/useOwnerRights';
@@ -15,7 +15,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { canUse } from '../../utils/workspace';
-import { getNavigation } from './navigation';
+import { getNavigation, NAV_TABS, tabOfGroup } from './navigation';
 import WorkspaceSwitch from './WorkspaceSwitch';
 import TenantSwitcher from './TenantSwitcher';
 import IlbiLogo from '../common/IlbiLogo';
@@ -130,6 +130,15 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
     : [];
 
   const isManagementActive = managementItems.some(item => location.pathname === item.to);
+
+  // Every other page of the side menu, under the same headings, so that no page is left without
+  // a link here: a page added to the menu appears by itself. The help pages have their own buttons.
+  const linkedPaths = [...primaryTabs, ...managementItems].map(item => item.to).concat('/support', '/docs', '/download', '/profile');
+  const otherItems = navItems.filter(item => !linkedPaths.includes(item.to));
+  const otherSections = [...NAV_TABS, { id: null, label: 'Shaxsiy' }]
+    .map(tab => ({ label: tab.label, items: otherItems.filter(item => tabOfGroup(item.group) === tab.id) }))
+    .filter(section => section.items.length > 0);
+  const isOtherActive = otherItems.some(item => location.pathname === item.to);
 
   const link = (item) => {
     if (!item) return null;
@@ -399,8 +408,30 @@ export default function WorkspaceNavbar({ statusControl, unreadCount, notificati
 
         {/* Right side navigation actions (outside scrollable links to prevent dropdown clipping) */}
         <div className="workspace-nav-right-actions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {otherSections.length > 0 && (
+            <details className={`workspace-dropdown workspace-nav-dropdown ${isOtherActive ? 'active' : ''}`} name="workspace-menu">
+              <summary
+                className="workspace-nav-settings-trigger"
+                style={isOtherActive ? { color: 'var(--text-primary)', background: 'var(--bg-chip)', fontWeight: 700 } : undefined}
+                title="Qolgan bo‘limlar"
+              >
+                <LayoutGrid size={15} />
+                <span>Yana bo‘limlar</span>
+                <ChevronDown size={13} />
+              </summary>
+              <div className="workspace-dropdown-panel workspace-nav-settings-panel" style={{ right: 0, minWidth: 220 }}>
+                {otherSections.map(section => (
+                  <React.Fragment key={section.label}>
+                    <strong>{section.label}</strong>
+                    {section.items.map(item => link(item))}
+                  </React.Fragment>
+                ))}
+              </div>
+            </details>
+          )}
+
           {managementItems.length > 0 && (
-            <details className={`workspace-dropdown workspace-nav-dropdown ${isManagementActive ? 'active' : ''}`} name="workspace-menu">
+            <details className={`workspace-dropdown workspace-nav-dropdown workspace-nav-manage ${isManagementActive ? 'active' : ''}`} name="workspace-menu">
               <summary
                 className="workspace-nav-settings-trigger"
                 style={isManagementActive ? { color: 'var(--text-primary)', background: 'var(--bg-chip)', fontWeight: 700 } : undefined}
