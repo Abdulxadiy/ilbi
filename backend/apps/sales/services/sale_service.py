@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.db import transaction
 
+from apps.accounts.services import deputy_service
 from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
@@ -96,7 +97,7 @@ class SaleService:
         checked = not replaying.get()
         if checked and not PermissionService.has_permission(user, discounts.PERMISSION, tenant=tenant):
             raise SaleServiceError("Chegirma berishga ruxsatingiz yo‘q. Do‘kon egasidan “Chegirma berish” ruxsatini so‘rang.")
-        limit = None if not checked or tenant.owner_id == user.pk else discounts.max_discount_percent(tenant)
+        limit = None if not checked or deputy_service.acts_as_owner(user, tenant) else discounts.max_discount_percent(tenant)
         plans = {}
         try:
             for currency, items in items_by_currency.items():

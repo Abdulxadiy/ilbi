@@ -23,6 +23,7 @@ from apps.desktop_sync.protocol import LOCAL_ID_START, replaying
 from apps.desktop_sync.snapshots import LABELS, export_snapshot
 from apps.inventory.services import StockService
 from apps.permissions.models import Permission
+from apps.accounts.models import DeputyTerm
 from apps.sales.discounts import DEFAULT_MAX_PERCENT, DiscountError, check_limit, max_discount_percent, plan_discounts
 from apps.sales.models import PosSettings, Sale, SaleItem
 from apps.sales.services import SaleService
@@ -241,6 +242,17 @@ def test_staff_need_the_permission_and_stay_within_the_limit(tenant, owner, appl
     owner_sale = client_for(owner, tenant).post(SALES, sale_body(line(apples, 1, "10000", ("percent", 60))), format="json")
     assert owner_sale.status_code == 201
     assert Sale.objects.filter(tenant=tenant).count() == 4
+
+
+def test_the_owners_deputy_has_no_limit_either(tenant, owner, apples):
+    user = staff_with(tenant, "sales.add_sale")
+    DeputyTerm.objects.create(
+        tenant=tenant, employee=user.employments.get(), user=user, owner=owner, owner_name="Do‘kon egasi",
+    )
+    deputy = client_for(user, tenant)
+    assert deputy.get(SETTINGS).data["discount_limit_percent"] is None
+    sold = deputy.post(SALES, sale_body(line(apples, 1, "10000", ("percent", 60))), format="json")
+    assert sold.status_code == 201, sold.data
 
 
 def test_till_settings_tell_each_user_what_they_may_give(tenant, owner):
