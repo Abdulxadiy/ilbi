@@ -21,10 +21,25 @@ MAX_IMPORT_RECEIPTS = 1000
 MAX_ITEMS_PER_RECEIPT = 500
 CURRENCIES = ("UZS", "USD")
 MONEY_LIMIT = Decimal("99999999999999.99")
+# Till programs did not exist earlier; a year typed wrong would break every list that sorts by day.
+EARLIEST_YEAR = 1990
 
 
 def _text(value, limit):
-    return str(value if value is not None else "").strip()[:limit]
+    # The database keeps no NUL characters; a broken export may carry them.
+    return str(value if value is not None else "").replace("\x00", "").strip()[:limit]
+
+
+def _sold_at(value, number):
+    try:
+        sold_at = parse_datetime(str(value or ""))
+    except ValueError:  # reads like a date, but there is no such day: 2026-13-01
+        sold_at = None
+    if sold_at is None:
+        raise ValidationError({"detail": f"{number}-chek: sana noto‘g‘ri (ISO ko‘rinishida bo‘lsin)."})
+    if not EARLIEST_YEAR <= sold_at.year <= timezone.localdate().year + 1:
+        raise ValidationError({"detail": f"{number}-chek: {sold_at.year}-yil savdo sanasi bo‘la olmaydi."})
+    return timezone.make_aware(sold_at) if timezone.is_naive(sold_at) else sold_at
 
 
 def _money(value, field, number):
@@ -55,11 +70,7 @@ def _clean_receipt(raw, number):
     source_id = _text(raw.get("source_id"), 64)
     if not source_id:
         raise ValidationError({"detail": f"{number}-chek: source_id yo‘q."})
-    sold_at = parse_datetime(str(raw.get("sold_at") or ""))
-    if sold_at is None:
-        raise ValidationError({"detail": f"{number}-chek: sana noto‘g‘ri (ISO ko‘rinishida bo‘lsin)."})
-    if timezone.is_naive(sold_at):
-        sold_at = timezone.make_aware(sold_at)
+    sold_at = _sold_at(raw.get("sold_at"), number)
     raw_items = raw.get("items") or []
     raw_payments = raw.get("payments") or []
     if not isinstance(raw_items, list) or not isinstance(raw_payments, list):
