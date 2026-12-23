@@ -17,6 +17,7 @@ from django.urls import get_resolver
 from rest_framework.test import APIClient
 from rest_framework.throttling import SimpleRateThrottle
 
+from apps.core.models import WorkspaceReminder
 from tests.factories import (
     CategoryFactory,
     CounterpartyFactory,
@@ -36,8 +37,8 @@ pytestmark = pytest.mark.django_db
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 NON_OBJECT_BODIES = ("[]", "[1, 2]", '"text"', "7", "null", "true")
 # Each value has broken a filter before: not a number, out of range, a digit
-# int() rejects, an impossible date, an empty flag, non-finite decimals.
-JUNK_QUERY_VALUES = ("abc", "-1", "99999999999999999999999", "²", "2024-13-45", "", "1e400", "NaN")
+# int() rejects, an impossible date, days at the ends of the calendar, an empty flag, non-finite decimals.
+JUNK_QUERY_VALUES = ("abc", "-1", "99999999999999999999999", "²", "2024-13-45", "0001-01-01", "9999-12-31", "", "1e400", "NaN")
 MISSING_ID = 999999999
 OVERSIZED_ID = 99999999999999999999999
 _PARAMETER = re.compile(r"<(?:(\w+):)?(\w+)>")
@@ -239,3 +240,22 @@ def test_malformed_filters_name_the_offending_field(api):
     for action in ("test-telegram", "send-report-now", "send-low-stock-report-now"):
         response = api.call("admin", "POST", f"/api/v1/tenants/current/{action}/", raw_body='{"tenant_id": ["x"]}')
         assert response.status_code == 400, action
+
+
+def test_a_reminder_for_an_impossible_day_is_refused_and_not_saved(tenant, owner):
+    client = APIClient()
+    client.force_authenticate(owner)
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.pk))
+    response = client.post("/api/v1/workspace/reminders/", {"title": "x", "due_at": "0001-01-01"}, format="json")
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Sana ruxsat etilgan oraliqdan tashqarida."
+    assert not WorkspaceReminder.objects.exists()
+
+
+def test_a_variant_id_that_only_looks_like_a_number_is_a_bad_request(tenant, owner):
+    product = ProductVariantFactory(tenant=tenant, product__tenant=tenant, product__category__tenant=tenant).product
+    client = APIClient()
+    client.force_authenticate(owner)
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.pk))
+    response = client.patch(f"/api/v1/catalog/products/{product.pk}/", {"variant_id": "²"}, format="json")
+    assert response.status_code == 400

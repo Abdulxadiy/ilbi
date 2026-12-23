@@ -105,7 +105,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         tenant_id = request.META.get("HTTP_X_TENANT_ID") if request else None
         if tenant_id:
-            if not str(tenant_id).isdigit():
+            if not str(tenant_id).isdecimal():
                 return []
             employee = memberships.filter(tenant_id=tenant_id).first()
         else:

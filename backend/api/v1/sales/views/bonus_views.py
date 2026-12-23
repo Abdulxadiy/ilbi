@@ -372,7 +372,7 @@ class PosBonusView(SalesAPIView):
         customer = None
         rows = Counterparty.objects.filter(tenant=self.tenant, is_active=True, target_tenant__isnull=True)
         if params.get("mijoz"):
-            if not str(params["mijoz"]).isdigit():
+            if not str(params["mijoz"]).isdecimal():
                 return Response({"detail": "Mijoz raqami noto‘g‘ri."}, status=status.HTTP_400_BAD_REQUEST)
             customer = rows.filter(pk=params["mijoz"]).first()
         elif params.get("telefon"):

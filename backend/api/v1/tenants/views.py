@@ -321,7 +321,7 @@ class TenantListCreateView(generics.ListCreateAPIView):
         if search:
             condition = Q(name__icontains=search) | Q(description__icontains=search) | Q(owner__phone_number__icontains=search)
             condition |= Q(owner__first_name__icontains=search) | Q(owner__last_name__icontains=search)
-            if search.isdigit():
+            if search.isdecimal():
                 condition |= Q(pk=int(search))
             qs = qs.filter(condition)
         active = params.get('is_active')

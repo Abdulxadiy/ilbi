@@ -146,7 +146,7 @@ class _DocumentView(InventoryAPIView):
         search = (params.get("search") or "").strip()
         if search:
             match = Q(invoice_number__icontains=search) | Q(note__icontains=search)
-            digits = "".join(ch for ch in search if ch.isdigit())
+            digits = "".join(ch for ch in search if ch.isdecimal())
             if digits and len(digits) <= 9:
                 match |= Q(number=int(digits))
             if _allowed(request, self, "inventory.view_supplier"):
