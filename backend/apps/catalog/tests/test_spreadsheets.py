@@ -412,3 +412,9 @@ def test_commit_releases_the_shop_lock_between_chunks(owner, tenant, monkeypatch
             assert pool.submit(shop_is_free).result() is False
     assert CatalogImportService.commit(job_id=job.pk, tenant=tenant, user=owner)["created_count"] == 5
     assert free == [True, True, True]
+
+
+def test_nul_characters_of_a_broken_export_are_dropped(client):
+    preview = client.post(PREVIEW, {"file": csv_file("mahsulot,kategoriya,sotuv_narxi\nChoy\x00,Test,100\n")})
+    assert preview.status_code == 201, preview.data
+    assert preview.data["rows"][0]["data"]["name"] == "Choy"

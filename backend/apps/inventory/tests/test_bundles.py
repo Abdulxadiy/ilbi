@@ -16,7 +16,14 @@ from apps.core.models import AuditAction, AuditLog
 from apps.inventory.models import Stock, StockMovement
 from apps.inventory.services import StockService
 from apps.permissions.models import Permission
-from tests.factories import EmployeeFactory, ProductVariantFactory, StaffFactory, TenantFactory
+from tests.factories import (
+    CategoryFactory,
+    EmployeeFactory,
+    ProductFactory,
+    ProductVariantFactory,
+    StaffFactory,
+    TenantFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -143,6 +150,45 @@ def test_recipe_refuses_itself_a_bundle_inside_a_bundle_and_a_second_recipe(
     )
     assert nested.status_code == 400
     assert "to‘plam ichiga to‘plam" in nested.data["detail"]
+
+
+def test_a_product_already_inside_a_bundle_does_not_become_a_bundle(owner_client, tenant, parts, basket):
+    tea, cup = parts
+    make_recipe(owner_client, basket, tea, cup)
+    nested = owner_client.post(
+        BUNDLES, {"variant_id": tea.pk, "lines": [{"product_variant": cup.pk, "quantity": "1"}]}, format="json",
+    )
+    assert nested.status_code == 400
+    assert "to‘plam ichiga to‘plam" in nested.data["detail"]
+
+
+def dollar_variant(tenant, name):
+    category = CategoryFactory(tenant=tenant, currency="USD")
+    return ProductVariantFactory(tenant=tenant, name=name, product=ProductFactory(tenant=tenant, category=category))
+
+
+def test_a_bundle_does_not_add_dollars_to_soms(owner_client, tenant, parts, basket):
+    """A 10 dollar component would make the bundle cost 10 so‘m more, and its profit false."""
+    phone = dollar_variant(tenant, "Telefon")
+    refused = owner_client.post(
+        BUNDLES, {"variant_id": basket.pk, "lines": [{"product_variant": phone.pk, "quantity": "1"}]}, format="json",
+    )
+    assert refused.status_code == 400
+    assert "har xil valyutada" in refused.data["detail"]
+
+
+def test_an_assembly_stops_when_a_component_moved_to_dollars(owner_client, tenant, parts, basket):
+    tea, cup = parts
+    make_recipe(owner_client, basket, tea, cup)
+    draft = owner_client.post(DOCUMENTS, assemble_payload(basket, 1), format="json")
+    assert draft.status_code == 201, draft.data
+    tea.product.category = CategoryFactory(tenant=tenant, currency="USD")
+    tea.product.save(update_fields=["category"])
+
+    done = owner_client.post(f"{DOCUMENTS}{draft.data['id']}/complete/", format="json")
+    assert done.status_code == 400
+    assert "har xil valyutada" in done.data["detail"]
+    assert held(tenant, tea) == D("100")
 
 
 def test_recipe_refuses_a_duplicate_line_and_a_fraction_of_a_piece(owner_client, tenant, parts, basket):
@@ -582,3 +628,7 @@ def test_taking_apart_splits_the_value_to_the_last_cent(owner_client, tenant, ba
     even = _share(D("10.00"), [D("0"), D("0"), D("0")], 3)
     assert sum(even) == D("10.00")
     assert _share(None, [D("1")], 1) == [None]
+    # A value too small to share out never leaves a component below zero.
+    tiny = _share(D("0.02"), [D("1")] * 4, 4)
+    assert sum(tiny) == D("0.02")
+    assert min(tiny) >= 0

@@ -20,7 +20,13 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from apps.catalog.services.bundle_service import BundleConflict, components_of, recipe_for
+from apps.catalog.services.bundle_service import (
+    BundleConflict,
+    components_of,
+    currency_error,
+    foreign_currency,
+    recipe_for,
+)
 from apps.core.models import AuditAction
 from apps.core.services.audit_service import AuditService
 from apps.inventory.models import Stock, WarehouseDocument
@@ -60,6 +66,10 @@ def check_line(tenant, variant, quantity, label):
     components = components_of(recipe)
     if not components:
         raise BundleDocumentError(f"{label}: «{variant}» tarkibi bo‘sh.")
+    # A product can move to a category of the other currency after the recipe was written.
+    foreign = foreign_currency(variant, [component for component, _ in components])
+    if foreign is not None:
+        raise BundleDocumentError(currency_error(variant, foreign))
     return recipe, components
 
 
@@ -103,7 +113,8 @@ def _share(total_value, weights, count):
         if index == count - 1:
             parts.append(_money(total_value - used))
             break
-        part = _money(total_value * weight / weight_total)
+        # Rounding up several small parts must not leave the last one below zero.
+        part = min(_money(total_value * weight / weight_total), total_value - used)
         used += part
         parts.append(part)
     return parts
