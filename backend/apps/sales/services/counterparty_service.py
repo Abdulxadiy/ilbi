@@ -176,6 +176,10 @@ class CounterpartyService:
         cls, counterparty: Counterparty, *, name: str = None, note: str = None, is_active: bool = None,
         debt_due_date=UNSET, phone_number: str = None, phone_number_2: str = None, actor=None,
     ) -> Counterparty:
+        if phone_number is not None or phone_number_2 is not None:
+            # The same lock as create(): two saves cannot both take one free number. Taken
+            # before the customer's row, in the order a sale and a debt payment take them.
+            Tenant.objects.select_for_update().get(pk=counterparty.tenant_id)
         counterparty = Counterparty.objects.select_for_update().get(pk=counterparty.pk)
         if is_erased(counterparty):
             raise CounterpartyServiceError("Bu mijoz butunlay o‘chirilgan.")
@@ -192,8 +196,6 @@ class CounterpartyService:
                 counterparty.phone_number_2 if phone_number_2 is None else phone_number_2,
             )
             if main != counterparty.phone_number:
-                # The same lock as create(): two saves cannot both take one free number.
-                Tenant.objects.select_for_update().get(pk=counterparty.tenant_id)
                 _check_phone_free(counterparty.tenant, main, exclude_pk=counterparty.pk)
             counterparty.phone_number, counterparty.phone_number_2 = main, second
         if note is not None:

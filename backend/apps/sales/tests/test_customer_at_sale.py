@@ -274,3 +274,18 @@ def test_offline_sale_to_a_known_customer_stays_with_them(owner, tenant, device,
     known = CounterpartyFactory(tenant=tenant, name="Vali", phone_number="+998901234567")
     replay(owner, device, goods, saved_customer=False)
     assert Sale.objects.get().counterparty == known and Counterparty.objects.count() == 1
+
+
+def test_a_number_change_locks_the_shop_before_the_customer(tenant):
+    """A sale and a debt payment lock the shop first: the other order could deadlock with them."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.sales.services import CounterpartyService
+
+    customer = CounterpartyFactory(tenant=tenant, phone_number="+998901112233")
+    with CaptureQueriesContext(connection) as queries:
+        CounterpartyService.update(customer, phone_number="+998904445566")
+    locks = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
+    assert "tenants_tenant" in locks[0]
+    assert "sales_counterparty" in locks[1]

@@ -42,6 +42,11 @@ def test_internal_service_authentication():
     resp = client.get(url)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
 
+    # A token outside ASCII is a wrong token too, not a server error.
+    client.credentials(HTTP_AUTHORIZATION="Internal noto‘g‘ri")
+    resp = client.get(url)
+    assert resp.status_code == status.HTTP_403_FORBIDDEN
+
 
 def test_shop_tenant_products_list_and_detail(internal_client, tenant, owner):
     cat = CategoryFactory(tenant=tenant, name="Books")

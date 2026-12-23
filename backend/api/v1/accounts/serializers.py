@@ -147,7 +147,7 @@ class EmployeeHireSerializer(serializers.Serializer):
     def validate(self, attrs):
         if not attrs.get("phone_number") and attrs.get("target_user_id") is None:
             raise serializers.ValidationError(
-                "Either phone_number or target_user_id must be provided."
+                "Xodimning telefon raqamini kiriting."
             )
         return attrs
 
