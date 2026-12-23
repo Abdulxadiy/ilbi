@@ -9,6 +9,9 @@ describe('customer credit limit (F-30)', () => {
     expect(customerSelection({ id: 9, name: 'Aziz', phone_number: '', debt_balance_uzs: '60000.00', debt_limit_uzs: '100000.00' }))
       .toEqual(expect.objectContaining({ debtBalanceUzs: '60000.00', debtLimitUzs: '100000.00' }));
     expect(customerSelection({ id: 9, name: 'Aziz', debt_balance_uzs: '0.00', debt_limit_uzs: null }).debtLimitUzs).toBeNull();
+    // A dollar debt comes along too, only when there is one.
+    expect(customerSelection({ id: 9, name: 'Aziz', debt_balance_uzs: '0.00', debt_balance_usd: '25.50' }).debtBalanceUsd).toBe('25.50');
+    expect(customerSelection({ id: 9, name: 'Aziz', debt_balance_uzs: '5.00', debt_balance_usd: '0.00' })).not.toHaveProperty('debtBalanceUsd');
     // An older server without limits: nothing is invented.
     expect(customerSelection({ id: 9, name: 'Aziz' })).not.toHaveProperty('debtLimitUzs');
   });

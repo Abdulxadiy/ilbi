@@ -166,7 +166,8 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
           ListFooterComponent={customers.length ? <><ListState loading={resource.loadingMore} error={resource.error} onRetry={resource.retry} />{resource.hasMore && <Button title="Yana mijozlar" variant="secondary" onPress={() => { void resource.loadMore(); }} />}</> : undefined}
           renderItem={({ item }) => {
             const isSelected = selectedCustomerId === item.id;
-            const debt = Number(item.debtBalanceUzs || 0);
+            const debt = Number(item.debtBalanceUzs || 0), debtUsd = Number(item.debtBalanceUsd || 0);
+            const owes = [debt > 0 ? debt.toLocaleString('ru-RU') + ' so‘m' : '', debtUsd > 0 ? '$' + debtUsd.toLocaleString('ru-RU') : ''].filter(Boolean).join(' + ');
             return (
               <TouchableOpacity accessibilityRole="button"
                 accessibilityLabel={item.name + ': tanlash'}
@@ -203,7 +204,7 @@ const CustomerPickerBody: React.FC<CustomerPickerSheetProps> = ({
                   </Text>
                   {item.targetTenantId ? <Text style={{ color: colors.textSecondary, fontSize: 12 }}>B2B: {item.targetTenantName || 'Bog‘langan do‘kon'}</Text> : null}
                 </View>
-                {debt > 0 ? <Text style={[styles.debt, { color: colors.danger }]}>{debt.toLocaleString('ru-RU')} so‘m qarz</Text> : null}
+                {owes ? <Text style={[styles.debt, { color: colors.danger }]}>{owes} qarz</Text> : null}
 
                 {isSelected ? (
                   <Check size={18} color={colors.text} strokeWidth={2.5} />
