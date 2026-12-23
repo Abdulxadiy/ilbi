@@ -10,6 +10,9 @@ from apps.catalog.models import Category
 from apps.inventory.services.minimum_service import UNCHANGED, set_category_minimum
 
 
+NESTING = "Kategoriya ikki bosqichli: ichki kategoriya ichida yana kategoriya ochilmaydi."
+
+
 class CategoryServiceError(Exception):
     """Raised for invalid Category operations (e.g. depth violation)."""
 
@@ -26,15 +29,12 @@ class CategoryService:
         Tenant.objects.select_for_update().get(pk=tenant.pk)
         if parent is not None:
             if parent.tenant_id != tenant.id:
-                raise CategoryServiceError("parent must belong to the same tenant.")
+                raise CategoryServiceError("Yuqori kategoriya shu do‘konga tegishli bo‘lishi kerak.")
             if parent.parent_id is not None:
-                raise CategoryServiceError(
-                    "Categories are limited to 2 levels -- the chosen parent is "
-                    "already a subcategory."
-                )
+                raise CategoryServiceError(NESTING)
             currency = parent.currency
         elif currency not in ("UZS", "USD"):
-            raise CategoryServiceError("currency must be 'UZS' or 'USD'.")
+            raise CategoryServiceError("Kategoriya valyutasi so‘m (UZS) yoki dollar (USD) bo‘lishi kerak.")
 
         category = Category.objects.create(tenant=tenant, name=name, parent=parent, currency=currency)
         if min_quantity is not None:
@@ -100,11 +100,9 @@ class CategoryService:
             if parent.pk == category.pk:
                 raise CategoryServiceError("Kategoriya o‘ziga o‘zi ota kategoriya bo‘la olmaydi.")
             if parent.tenant_id != category.tenant_id:
-                raise CategoryServiceError("parent must belong to the same tenant.")
+                raise CategoryServiceError("Yuqori kategoriya shu do‘konga tegishli bo‘lishi kerak.")
             if parent.parent_id is not None:
-                raise CategoryServiceError(
-                    "Categories are limited to 2 levels -- the chosen parent is already a subcategory."
-                )
+                raise CategoryServiceError(NESTING)
             if category.subcategories.filter(is_active=True).exists():
                 raise CategoryServiceError(
                     "Ichida subkategoriyalari bo‘lgan kategoriyani boshqa kategoriyaga bola qilib bo‘lmaydi (maksimal 2 bosqich)."
@@ -114,7 +112,7 @@ class CategoryService:
 
         if currency is not None and category.parent is None:
             if currency not in ("UZS", "USD"):
-                raise CategoryServiceError("currency must be 'UZS' or 'USD'.")
+                raise CategoryServiceError("Kategoriya valyutasi so‘m (UZS) yoki dollar (USD) bo‘lishi kerak.")
             category.currency = currency
             category.subcategories.update(currency=currency)
 

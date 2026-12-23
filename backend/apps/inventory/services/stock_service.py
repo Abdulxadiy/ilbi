@@ -12,6 +12,22 @@ class StockServiceError(Exception):
     """
 
 
+class NotEnoughStockError(StockServiceError):
+    """More goes out than the shelf holds. Callers may word it their own way."""
+
+    def __init__(self, product_variant, *, available, requested):
+        self.available, self.requested = available, requested
+        super().__init__(
+            f"{product_variant}: omborda {quantity_text(available)} bor, {quantity_text(requested)} chiqarilmoqda."
+        )
+
+
+def quantity_text(value) -> str:
+    """Decimal("3.000") -> "3", Decimal("1.250") -> "1.25"."""
+    text = format(Decimal(str(value)).normalize(), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def fractional_pieces(unit, quantity) -> bool:
     """True for a fractional quantity of goods counted in pieces. “Dona” goods are
     counted in whole pieces; kg, litr and metr may be fractional."""
@@ -93,9 +109,9 @@ class StockService:
         supplier: str = "",
     ) -> StockMovement:
         if product_variant.tenant_id != tenant.id:
-            raise StockServiceError("product_variant must belong to the same tenant.")
+            raise StockServiceError("Tovar shu do‘konga tegishli emas.")
         if quantity <= 0:
-            raise StockServiceError("quantity must be positive.")
+            raise StockServiceError("Miqdor 0 dan katta bo‘lishi kerak.")
 
         from apps.tenants.models import Tenant
         Tenant.objects.select_for_update().get(pk=tenant.pk)
@@ -105,9 +121,7 @@ class StockService:
 
         if direction == StockMovement.DIRECTION_OUT:
             if stock.quantity < quantity:
-                raise StockServiceError(
-                    f"Not enough stock: {stock.quantity} available, {quantity} requested."
-                )
+                raise NotEnoughStockError(product_variant, available=stock.quantity, requested=quantity)
             stock.quantity -= quantity
         else:
             stock.quantity += quantity
@@ -166,7 +180,7 @@ class StockService:
         cost_price, and the only one gated by `add_stock_intake` rather
         than `adjust_stock` (see api/v1/inventory/views)."""
         if cost_price is None:
-            raise StockServiceError("cost_price is required for an intake.")
+            raise StockServiceError("Kirim uchun tannarx kiritilishi kerak.")
         return cls.apply_movement(
             tenant=tenant,
             product_variant=product_variant,
@@ -324,7 +338,7 @@ class StockService:
         """An inventory-count correction -- the one type without a fixed
         direction; the caller (a stocktake) says which way it goes."""
         if direction not in (StockMovement.DIRECTION_IN, StockMovement.DIRECTION_OUT):
-            raise StockServiceError("direction must be 'in' or 'out' for an adjustment.")
+            raise StockServiceError("Tuzatish yo‘nalishi kirim yoki chiqim bo‘lishi kerak.")
         movement = cls.apply_movement(
             tenant=tenant, product_variant=product_variant, type=StockMovement.TYPE_TUZATISH,
             quantity=quantity, direction=direction, created_by=created_by, note=note, batch_id=batch_id,

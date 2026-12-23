@@ -242,3 +242,30 @@ def test_one_request_with_both_currencies_saves_two_receipts_under_one_key(tenan
     other = client.post(SALES, {**body, "items": body["items"][:1]}, format="json")
     assert other.status_code == 400
     assert Sale.objects.filter(tenant=tenant).count() == 2
+
+
+def test_a_usd_receipt_names_its_money_in_dollars_when_it_refuses(tenant, owner, shop):
+    client = client_for(owner, tenant)
+    discounted = usd_body(shop, 1, "8.00", discount={"kind": "amount", "value": "9.00"})
+    refused = client.post(SALES, discounted, format="json")
+    assert refused.status_code == 400
+    assert "$8.00" in refused.data["detail"] and "so‘m" not in refused.data["detail"]
+    split = client.post(
+        SALES, usd_body(shop, 1, "8.00", payment_type="mixed", payments={"cash": "3.00", "card": "4.00"}), format="json",
+    )
+    assert split.status_code == 400
+    assert "$7.00" in split.data["detail"] and "$8.00" in split.data["detail"]
+    assert not Sale.objects.exists()
+
+
+def test_a_shortage_is_told_in_uzbek_with_the_goods_name(tenant, owner, shop):
+    client = client_for(owner, tenant)
+    short = client.post(SALES, {"items": [{"product_variant_id": shop.pk, "quantity": "11"}], "payment_type": "cash"}, format="json")
+    assert short.status_code == 400
+    assert "Zaryadka" in short.data["detail"] and "mavjud: 10, so'ralgan: 11." in short.data["detail"]
+    adjusted = client.post(
+        "/api/v1/inventory/adjust/",
+        {"product_variant_id": shop.pk, "quantity": "11", "direction": "out", "note": "x"}, format="json",
+    )
+    assert adjusted.status_code == 400
+    assert adjusted.data["detail"].startswith("Zaryadka") and "omborda 10 bor, 11 chiqarilmoqda" in adjusted.data["detail"]

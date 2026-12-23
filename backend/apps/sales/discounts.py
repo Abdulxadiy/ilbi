@@ -40,6 +40,7 @@ from django.db.models import DecimalField
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
 
+from apps.core.formatting import format_usd
 from apps.sales.taxes import CENT, calculate_amount, money
 
 PERCENT, AMOUNT = "percent", "amount"
@@ -108,6 +109,11 @@ def _fmt(value: Decimal) -> str:
     return text[:-3] if text.endswith(".00") else text
 
 
+def in_currency(value: Decimal, currency: str) -> str:
+    """The receipt's money as its cashier reads it: "$1,250.00" or "12 500 so‘m"."""
+    return format_usd(value) if currency == "USD" else f"{_fmt(value)} so‘m"
+
+
 def _percent(value: Decimal, rounding=None) -> str:
     return f"{value.quantize(CENT, rounding=rounding).normalize():f}"
 
@@ -142,7 +148,7 @@ class DiscountPlan:
         return {line.key: line for line in self.lines}
 
 
-def _cut(kind, value, base, *, what):
+def _cut(kind, value, base, *, what, currency):
     value = Decimal(str(value))
     if kind not in KINDS or not value.is_finite() or value <= 0:
         raise DiscountError("Chegirma foiz yoki summa bo‘lib, 0 dan katta bo‘lishi kerak.")
@@ -153,19 +159,19 @@ def _cut(kind, value, base, *, what):
     else:
         cut = money(value)
     if cut <= 0:
-        raise DiscountError(f"{what} uchun chegirma 0 so‘mga yaxlitlandi: kattaroq qiymat kiriting.")
+        raise DiscountError(f"{what} uchun chegirma {'$0.00 ga' if currency == 'USD' else '0 so‘mga'} yaxlitlandi: kattaroq qiymat kiriting.")
     if cut >= base:
-        raise DiscountError(f"{what} uchun chegirma summadan kam bo‘lishi kerak ({_fmt(base)} so‘m).")
+        raise DiscountError(f"{what} uchun chegirma summadan kam bo‘lishi kerak ({in_currency(base, currency)}).")
     return cut
 
 
-def plan_discounts(lines, receipt=None) -> DiscountPlan:
+def plan_discounts(lines, receipt=None, currency="UZS") -> DiscountPlan:
     """Work out each line's discount.
 
     ``lines`` are ``(key, label, base, request)`` in any order; ``base`` is the line's
     quantity × price rounded to the tiyin, less what promotions took off it (F-11), and
     ``request`` its own ``{"kind", "value"}`` or None. ``receipt`` is the receipt's request
-    or None.
+    or None. ``currency`` is what the messages name the money in.
     """
     plans = sorted(
         (LinePlan(key=key, label=label, base=money(base), request=request) for key, label, base, request in lines),
@@ -173,7 +179,7 @@ def plan_discounts(lines, receipt=None) -> DiscountPlan:
     )
     for line in plans:
         if line.request:
-            line.line_cut = _cut(line.request["kind"], line.request["value"], line.base, what=f"«{line.label}»")
+            line.line_cut = _cut(line.request["kind"], line.request["value"], line.base, what=f"«{line.label}»", currency=currency)
             line.fraction = line.line_cut / line.base if line.request["kind"] == AMOUNT else (
                 Decimal(str(line.request["value"])) / HUNDRED
             )
@@ -182,7 +188,7 @@ def plan_discounts(lines, receipt=None) -> DiscountPlan:
         return plan
     remaining = [line.base - line.line_cut for line in plans]
     total = sum(remaining, Decimal("0.00"))
-    plan.receipt_cut = _cut(receipt["kind"], receipt["value"], total, what="Chek")
+    plan.receipt_cut = _cut(receipt["kind"], receipt["value"], total, what="Chek", currency=currency)
     plan.receipt_fraction = (
         Decimal(str(receipt["value"])) / HUNDRED if receipt["kind"] == PERCENT else plan.receipt_cut / total
     )

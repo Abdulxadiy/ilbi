@@ -43,7 +43,7 @@ class TestCategoryCreate:
         assert sub.currency == "USD"
 
     def test_invalid_currency_is_rejected(self, tenant):
-        with pytest.raises(CategoryServiceError, match="currency must be 'UZS' or 'USD'"):
+        with pytest.raises(CategoryServiceError, match="Kategoriya valyutasi"):
             CategoryService.create(tenant=tenant, name="X", currency="EUR")
 
 

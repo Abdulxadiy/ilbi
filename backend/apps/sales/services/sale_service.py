@@ -12,6 +12,7 @@ from apps.catalog.models import ProductVariant
 from apps.core import event_clock as timezone
 from apps.core.formatting import format_money
 from apps.inventory.services import StockService, StockServiceError, whole_pieces_error
+from apps.inventory.services.stock_service import quantity_text
 from apps.inventory.services.batch_service import BatchService
 from apps.sales import bonus, discounts, payments, promotions as promos
 from apps.sales.document_identity import document_snapshot
@@ -102,7 +103,7 @@ class SaleService:
                 plans[currency] = discounts.plan_discounts(
                     [(item['variant'].id, variant_label(item['variant']), item['base'], item['discount'])
                      for item in items],
-                    receipt,
+                    receipt, currency,
                 )
                 if limit is not None:
                     discounts.check_limit(plans[currency], limit)
@@ -412,7 +413,7 @@ class SaleService:
             variant = variants_by_id[item['product_variant_id']]
             qty = Decimal(str(item['quantity']))
             if qty <= 0:
-                raise SaleServiceError(f"{variant.name} uchun miqdor 0 dan katta bo'lishi shart.")
+                raise SaleServiceError(f"{variant_label(variant)} uchun miqdor 0 dan katta bo'lishi shart.")
             if message := whole_pieces_error(variant, qty):
                 raise SaleServiceError(message)
             # A so'm-priced line of a USD sale: its catalog prices and cost in dollars.
@@ -432,7 +433,7 @@ class SaleService:
                 )
                 if effective_partner is None or effective_partner <= 0:
                     raise SaleServiceError(
-                        f"{variant.product.name} ({variant.name}) uchun ulgurji narx belgilanmagan. To'ldirish majburiy."
+                        f"{variant_label(variant)} uchun ulgurji narx belgilanmagan. To'ldirish majburiy."
                     )
                 unit_price = Decimal(str(item.get('unit_price', effective_partner)))
             else:
@@ -440,7 +441,7 @@ class SaleService:
                 unit_price = Decimal(str(item.get('unit_price', effective_rec)))
 
             if unit_price <= 0:
-                raise SaleServiceError(f"{variant.name} narxi 0 dan katta bo'lishi shart.")
+                raise SaleServiceError(f"{variant_label(variant)} narxi 0 dan katta bo'lishi shart.")
 
             items_by_currency[Sale.CURRENCY_USD if usd_sale else variant.currency].append({
                 'variant': variant,
@@ -572,7 +573,7 @@ class SaleService:
                         logger.warning("Could not read the stock left for a shortage message", exc_info=True)
                     product_label = variant_label(variant)
                     raise InsufficientStockError(
-                        f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {stock_qty}, so'ralgan: {qty}. (Not enough stock)"
+                        f"Omborda yetarli mahsulot qoldig'i yo'q: {product_label}. Omborda mavjud: {quantity_text(stock_qty)}, so'ralgan: {quantity_text(qty)}."
                     ) from err
 
                 last_cost = (st_rec.last_cost_price if st_rec else None) or (variant.stock.last_cost_price if variant.stock else None) or Decimal('0.00')
@@ -612,7 +613,7 @@ class SaleService:
             sale.save(update_fields=['total_amount', 'subtotal_amount', 'tax_amount'])
             if parts is not None:
                 try:
-                    payments.check_total(parts, total_amount)
+                    payments.check_total(parts, total_amount, currency)
                 except payments.PaymentError as exc:
                     raise SaleServiceError(str(exc)) from exc
 
