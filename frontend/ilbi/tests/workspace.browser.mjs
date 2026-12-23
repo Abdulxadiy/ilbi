@@ -104,6 +104,11 @@ try {
   const tabLinks = await browser.evaluate('[...document.querySelectorAll(".workspace-nav-row a")].map(node=>node.getAttribute("href"))');
   const fastLinks = await browser.evaluate('[...document.querySelectorAll(".workspace-navbar a")].map(node=>node.getAttribute("href"))');
   assert.deepEqual([...new Set(classicLinks)].filter(href => !fastLinks.includes(href)), [], 'Every classic navigation destination must exist in the new navbar');
+  // Pages without a tab open from "Yana bo‘limlar", under the side menu's headings.
+  await browser.evaluate('[...document.querySelectorAll(".workspace-nav-row summary")].find(node=>node.textContent.trim()==="Yana bo‘limlar").click()'); await delay(150);
+  assert.equal(await browser.evaluate('(()=>{const panel=document.querySelector(".workspace-nav-row details[open] .workspace-dropdown-panel"),box=panel.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&["/reports","/payroll","/suppliers"].every(path=>panel.querySelector(`a[href="${path}"]`));})()'), true, 'Reports, pay and suppliers open from the "Yana bo‘limlar" menu');
+  await shot('fast-more-pages');
+  await browser.evaluate('document.querySelector(".workspace-nav-row details[open]").open=false');
   assert.deepEqual([...new Set(tabLinks)].filter(href => !classicLinks.includes(href)), [], 'The tab row leads only to pages of the classic menu');
   const duplicated = await browser.evaluate('workspaceQA.requests.slice(beforeSwitchRequests).filter(row=>row.path.includes("/counterparties/")||row.path.includes("/shift/current/")||row.path.includes("/notifications/")).length');
   assert.equal(duplicated, 0, 'Switching layouts must not restart the page, shift or notification requests');
@@ -197,7 +202,9 @@ try {
   await click('Bajarilganlarni ko‘rish'); await settled();
   await wait('document.querySelector("dialog[open]").textContent.includes("QA yangi eslatma")');
   await browser.evaluate('document.querySelector("button[aria-label=\\\"QA yangi eslatma — o‘chirish\\\"]").click()');
-  await wait('document.querySelectorAll("dialog[open]").length===2'); await click('O‘chirish'); await settled();
+  await wait('document.querySelectorAll("dialog[open]").length===2');
+  // The customers page behind the dialogs has an "O‘chirish" button of its own.
+  await browser.evaluate('[...[...document.querySelectorAll("dialog[open]")].at(-1).querySelectorAll("button")].find(node=>node.textContent.trim()==="O‘chirish").click()'); await settled();
   await wait('document.querySelectorAll("dialog[open]").length===1'); await close();
 
   // POS cart remains mounted and retains quantity while changing shells.
@@ -294,9 +301,10 @@ try {
   assert.equal(await browser.evaluate('document.querySelector("#workspace-search-results").textContent.includes("Anvar Abdullayev")'), true);
   assert.equal(await browser.evaluate('document.querySelector("#workspace-search-results").textContent.includes("Tovarlar ·")'), false); await close();
   await browser.call('Page.navigate', { url: origin + '/profile?role=admin' });
-  await wait('Boolean(document.querySelector(".sidebar"))'); await settled(); await toggle(true);
-  await search('Hisoblar'); await settled();
-  assert.equal(await browser.evaluate('workspaceQA.requests.some(row=>row.path.startsWith("/api/v1/workspace/"))'), false, 'Platform admin never queries tenant workspace records'); await close();
+  await wait('Boolean(document.querySelector(".sidebar"))'); await settled();
+  // The administrator has one layout: the fast desktop is a shop's tool, so there is no switch to it.
+  assert.equal(await browser.evaluate('Boolean(document.querySelector(".workspace-switch"))'), false, 'The administrator has no layout switch');
+  assert.equal(await browser.evaluate('workspaceQA.requests.some(row=>row.path.startsWith("/api/v1/workspace/"))'), false, 'Platform admin never queries tenant workspace records');
   assert.deepEqual(browser.errors, []);
   console.log(`PASS live workspace: navigation parity, repeated animated switches without page/shift remounts, preserved inputs/forms, search for products/customers/receipts, quick actions/imports, reminders CRUD, optional debt date in checkout/customer edit, owner reminder and customer link, calculator, favorites/reload, tenant/account/role isolation, 1024–1536px and mobile fallback. Screenshots: ${artifacts}`);
 } catch (error) {
