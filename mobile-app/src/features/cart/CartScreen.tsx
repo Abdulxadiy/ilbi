@@ -80,7 +80,7 @@ export const CartScreen: React.FC = () => {
   const promotion = usePromotionQuote(items, promotionsOn);
   const promoOffs = quoteOffs(promotion.shown);
   const promoLines = quoteLines(promotion.shown);
-  const plan = planCart(cartPlanLines(items, null, promoOffs), receiptDiscount, {}, policy.limit);
+  const plan = planCart(cartPlanLines(items, null, promoOffs), receiptDiscount, {}, policy.limit, cartCurrency(items));
   const promotionAmount = Math.round([...plan.lines.values()].reduce((sum, line) => sum + (line.full - line.gross), 0) * 100) / 100;
   const deductionsLabel = promotionAmount > 0 && plan.saved.amount > 0
     ? 'Aksiya va chegirmasiz' : promotionAmount > 0 ? 'Aksiyasiz' : 'Chegirmasiz';
@@ -103,8 +103,8 @@ export const CartScreen: React.FC = () => {
   const previewDiscount = (draft: DiscountRequest | null) => {
     const variantId = discountFor?.variantId ?? null;
     const next = variantId === null
-      ? planCart(cartPlanLines(items, null, promoOffs), draft, {}, policy.limit)
-      : planCart(cartPlanLines(items, { variantId, discount: draft }, promoOffs), receiptDiscount, {}, policy.limit);
+      ? planCart(cartPlanLines(items, null, promoOffs), draft, {}, policy.limit, cartCurrency(items))
+      : planCart(cartPlanLines(items, { variantId, discount: draft }, promoOffs), receiptDiscount, {}, policy.limit, cartCurrency(items));
     const saved = variantId === null ? next.saved.receipt : next.lines.get(variantId)?.saved.line ?? 0;
     return { saved, total: next.total, problem: next.problem?.message ?? null };
   };
