@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.db import transaction
 
 from apps.tenants.models import Tenant
+from apps.tenants.report_times import due_report_time
 from apps.inventory.services.deficit_service import DeficitService
 from apps.tg_bot.recipients import shop_report_chats
 from apps.sales.models import Notification
@@ -84,7 +85,6 @@ def check_and_send_low_stock_reports_task():
     match the current time window, and dispatches send_low_stock_report_for_tenant_task.
     """
     now = timezone.localtime()
-    today = now.date()
 
     tenants = Tenant.objects.filter(is_active=True)
     count = 0
@@ -95,20 +95,13 @@ def check_and_send_low_stock_reports_task():
         if target == Tenant.TARGET_NONE and not notify_web:
             continue
 
-        report_time = tenant.low_stock_report_time
-        if not report_time:
+        scheduled = due_report_time(
+            tenant.low_stock_report_time, now=now, last_sent=tenant.last_low_stock_report_sent_at
+        )
+        if scheduled is None:
             continue
-
-        # Check hour & 5-minute window
-        scheduled = now.replace(hour=report_time.hour, minute=report_time.minute, second=0, microsecond=0)
-        if not 0 <= (now - scheduled).total_seconds() < 300:
-            continue
-
-        # Check if already sent today
-        if tenant.last_low_stock_report_sent_at:
-            last_date = timezone.localtime(tenant.last_low_stock_report_sent_at).date()
-            if last_date == today:
-                continue
+        # The day the report belongs to: a time just before midnight is answered after it.
+        today = scheduled.date()
 
         frequency = getattr(tenant, "low_stock_frequency", Tenant.FREQUENCY_DAILY)
 
@@ -129,7 +122,9 @@ def check_and_send_low_stock_reports_task():
         if should_send:
             with transaction.atomic():
                 locked = Tenant.objects.select_for_update(skip_locked=True).filter(pk=tenant.pk).first()
-                if locked is None or (locked.last_low_stock_report_sent_at and timezone.localtime(locked.last_low_stock_report_sent_at).date() == today):
+                if locked is None or due_report_time(
+                    locked.low_stock_report_time, now=now, last_sent=locked.last_low_stock_report_sent_at
+                ) is None:
                     continue
                 send_low_stock_report_for_tenant_task.delay(locked.id)
                 locked.last_low_stock_report_sent_at = now

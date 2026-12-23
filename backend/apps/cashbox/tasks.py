@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.db import transaction
 
 from apps.tenants.models import Tenant
+from apps.tenants.report_times import due_report_time
 from apps.cashbox.services.cashbox_service import CashboxService
 from apps.tg_bot.formatting import escape_html
 from apps.tg_bot.recipients import shop_report_chats
@@ -120,7 +121,7 @@ def send_daily_report_for_tenant_task(tenant_id: int):
 @shared_task(name="apps.cashbox.tasks.check_and_send_daily_reports_task")
 def check_and_send_daily_reports_task():
     """
-    Periodic task: checks active tenants whose daily_report_time matches current hour/minute window.
+    Periodic task: sends each active shop's daily report once its time has come.
     """
     now = timezone.localtime()
     count = 0
@@ -129,10 +130,7 @@ def check_and_send_daily_reports_task():
             tenant = Tenant.objects.select_for_update(skip_locked=True).filter(pk=tenant_id, is_active=True).first()
             if tenant is None or tenant.daily_report_target == Tenant.TARGET_NONE:
                 continue
-            if tenant.last_daily_report_sent_at and timezone.localtime(tenant.last_daily_report_sent_at).date() == now.date():
-                continue
-            scheduled = now.replace(hour=tenant.daily_report_time.hour, minute=tenant.daily_report_time.minute, second=0, microsecond=0)
-            if not 0 <= (now - scheduled).total_seconds() < 300:
+            if due_report_time(tenant.daily_report_time, now=now, last_sent=tenant.last_daily_report_sent_at) is None:
                 continue
             send_daily_report_for_tenant_task.delay(tenant.pk)
             tenant.last_daily_report_sent_at = now
