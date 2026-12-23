@@ -68,7 +68,7 @@ export const SEARCH_PLACES = [
 
   // ── Shop: the desk ───────────────────────────────────────────────────────────────────────
   { id: 'desk-overview', kind: 'card', role: 'shop', title: 'Do‘konning umumiy holati va balansi', where: ['Ish stoli'],
-    to: '/dashboard', anchor: 'desk-overview', keywords: 'balans kapital nasiya qarz ombor qiymati sof foyda aylanma' },
+    to: '/dashboard', anchor: 'desk-overview', keywords: 'balans kapital nasiya qarz ombor qiymati yalpi foyda sof foyda aylanma' },
   { id: 'desk-period', kind: 'card', role: 'shop', title: 'Davriy moliyaviy tahlil', where: ['Ish stoli'],
     to: '/dashboard', anchor: 'desk-period', keywords: 'tushum xarajat chiqim foyda davr bugun kecha oy yil' },
   { id: 'desk-payments', kind: 'card', role: 'shop', title: 'To‘lov turlari taqsimoti', where: ['Ish stoli'],

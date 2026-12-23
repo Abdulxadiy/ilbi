@@ -22,13 +22,13 @@ export function installDailySummaryFixture() {
     return click.call(this);
   };
   const KEYS = ['intake', 'supplier_returns', 'supplier_paid', 'receipts', 'sales', 'returned', 'cash', 'card', 'debt',
-    'debt_collected', 'discount', 'promotion', 'gross_profit', 'expenses', 'write_offs', 'net_profit'];
+    'debt_collected', 'discount', 'promotion', 'gross_profit', 'expenses', 'salaries', 'write_offs', 'net_profit'];
   const money = value => (Math.round(value * 100) / 100).toFixed(2);
   const utc = key => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
   const row = (key, currency) => {
     const day = Number(key.slice(8, 10));
     const scale = currency === 'USD' ? 1 / 12800 : 1;
-    const figures = { receipts: 0, intake: 0, supplier_returns: 0, supplier_paid: 0, sales: 0, returned: 0, cash: 0, card: 0, debt: 0, debt_collected: 0, discount: 0, promotion: 0, gross_profit: 0, expenses: 0, write_offs: 0 };
+    const figures = { receipts: 0, intake: 0, supplier_returns: 0, supplier_paid: 0, sales: 0, returned: 0, cash: 0, card: 0, debt: 0, debt_collected: 0, discount: 0, promotion: 0, gross_profit: 0, expenses: 0, salaries: 0, write_offs: 0 };
     if (day % 4 !== 0) {
       const sales = (1200000 + day * 85000) * scale;
       Object.assign(figures, {
@@ -51,14 +51,14 @@ export function installDailySummaryFixture() {
     if (day % 3 === 2) figures.supplier_paid = 1800000 * scale;
     const out = { date: key };
     for (const name of KEYS) if (name !== 'net_profit') out[name] = name === 'receipts' ? figures[name] : money(figures[name]);
-    out.net_profit = money(Number(out.gross_profit) - Number(out.expenses) - Number(out.write_offs));
+    out.net_profit = money(Number(out.gross_profit) - Number(out.expenses) - Number(out.salaries) - Number(out.write_offs));
     return out;
   };
   const notes = [
     { label: 'Savdo', text: 'Kun ichidagi cheklar summasi, keyin qaytarilgan tovarlarsiz. Bosh sahifadagi savdo bilan bir xil hisoblanadi.' },
     { label: 'Qaytarildi', text: 'Shu kuni sotilib, keyin qaytarilgan (bekor qilingan) tovarlar summasi.' },
     { label: 'Xarajat', text: 'Kassa chiqimlari. Ta’minotchiga to‘lovlar bu yerga kirmaydi: ular alohida ustunda.' },
-    { label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Hisobdan chiqarildi.' },
+    { label: 'Sof foyda', text: 'Yalpi foyda − Xarajat − Ish haqi − Hisobdan chiqarildi.' },
   ];
   const previous = window.fetch;
   window.fetch = async (input, options = {}) => {

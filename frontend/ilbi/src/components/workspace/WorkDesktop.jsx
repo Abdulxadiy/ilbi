@@ -152,13 +152,13 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
             <ArrowUpRight size={15} />
           </div>
 
-          {/* Jami Jamg'arilgan Sof Foyda (All-Time) */}
+          {/* Jami Jamg'arilgan Yalpi foyda (All-Time) */}
           <div className="workspace-metric" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
               <Award size={22} />
             </div>
             <div>
-              <span>Jami sof foyda (butun davr)</span>
+              <span>Jami yalpi foyda (butun davr)</span>
               <Figure value={store.all_time_profit_uzs} loading={loading && !data} />
               <small>{line(usd(store.all_time_profit_usd), 'Jamg‘arilgan')}</small>
             </div>
@@ -187,7 +187,7 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
             Davriy moliyaviy tahlil
           </h2>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' }}>
-            Tanlangan davr bo‘yicha tushum, berilgan nasiyalar, sof foyda va chiqimlar
+            Tanlangan davr bo‘yicha tushum, berilgan nasiyalar, yalpi foyda va tovar tannarxi
           </p>
         </div>
 
@@ -218,28 +218,28 @@ export default function WorkDesktop({ data, loading, period, range, setRange }) 
             <ArrowUpRight size={15} />
           </div>
 
-          {/* Sof Foyda */}
+          {/* Yalpi foyda */}
           <div className="workspace-metric" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
               <DollarSign size={22} />
             </div>
             <div>
-              <span>Sof Foyda</span>
+              <span>Yalpi foyda</span>
               <Figure value={kpi.net_profit_uzs} loading={loading && !data} />
               <small>{line('Daromad marjasi', usd(kpi.net_profit_usd))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>
 
-          {/* Jami Chiqim */}
+          {/* Tovar tannarxi */}
           <div className="workspace-metric debt" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
             <div className="workspace-metric-icon">
               <TrendingDown size={22} />
             </div>
             <div>
-              <span>Jami Chiqim</span>
+              <span>Tovar tannarxi</span>
               <Figure value={costUZS} loading={loading && !data} />
-              <small>{line('Tannarx va xarajatlar', usd(costUSD))}</small>
+              <small>{line('Sotilgan tovarlar uchun', usd(costUSD))}</small>
             </div>
             <ArrowUpRight size={15} />
           </div>

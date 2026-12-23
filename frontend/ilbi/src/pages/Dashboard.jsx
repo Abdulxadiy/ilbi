@@ -925,16 +925,16 @@ function TenantDashboard() {
             </div>
           </div>
 
-          {/* Top Card 4: Jami Jamg'arilgan Sof Foyda (All-Time) */}
+          {/* Top Card 4: Jami Jamg'arilgan Yalpi foyda (All-Time) */}
           <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
                   <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Jami sof foyda (butun davr)
+                    Jami yalpi foyda (butun davr)
                   </span>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    Barcha davrlardagi sof daromad
+                    Savdo − sotilgan tovar tannarxi
                   </div>
                 </div>
                 <div
@@ -1035,7 +1035,7 @@ function TenantDashboard() {
               Davriy moliyaviy tahlil
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Tanlangan davr bo‘yicha tushum, xarajat, yangi berilgan nasiya va sof foyda
+              Tanlangan davr bo‘yicha tushum, tovar tannarxi, yangi berilgan nasiya va yalpi foyda (savdo − tannarx). Xarajat va ish haqi ayirilgan sof foyda «Hisobotlar»da
             </p>
           </div>
 
@@ -1142,13 +1142,13 @@ function TenantDashboard() {
             </div>
           </div>
 
-          {/* Card 3: Sof Foyda (Ushbu davrda) */}
+          {/* Card 3: Yalpi foyda (Ushbu davrda) */}
           <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
                   <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Sof Foyda
+                    Yalpi foyda
                   </span>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
                     Daromad marjasi
@@ -1187,16 +1187,16 @@ function TenantDashboard() {
             </div>
           </div>
 
-          {/* Card 4: Jami Chiqim (Total Costs / Expenses in period) */}
+          {/* Card 4: what the goods sold in the period cost */}
           <div className="glass-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div>
                   <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Jami Chiqim
+                    Tovar tannarxi
                   </span>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    Tannarx & xarajatlar
+                    Sotilgan tovarlar uchun
                   </div>
                 </div>
                 <div

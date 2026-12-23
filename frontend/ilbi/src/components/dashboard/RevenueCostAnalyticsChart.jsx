@@ -127,7 +127,7 @@ export default function RevenueCostAnalyticsChart({
   // Tushum (Revenue): Forest Pine Green
   // Nasiya (Debt): Warm Bronze / Ochre
   // Chiqim (Costs): Deep Burgundy Wine Red
-  // Sof foyda (Net profit): Deep Sapphire Royal Blue
+  // Yalpi foyda (Net profit): Deep Sapphire Royal Blue
   const COLOR_REV = 'var(--chart-revenue)'; // Forest Pine Green (To'q o'rmon archasi yashili)
   const COLOR_DEBT = 'var(--chart-debt)'; // Warm Bronze / Ochre (To'q bronza / Oxra)
   const COLOR_COST = 'var(--chart-cost)'; // Deep Burgundy Wine Red (Sharob qizil / Bordeaux)
@@ -346,14 +346,14 @@ export default function RevenueCostAnalyticsChart({
       const costStr = formatUZS
         ? formatUZS(activePoint.cost)
         : `${formatNumber(activePoint.cost || 0)} UZS`;
-      rowWidths.push(estimateRowW('Xarajatlar:', costStr, 0));
+      rowWidths.push(estimateRowW('Tannarx:', costStr, 0));
     }
 
     if (showProfit) {
       const profStr = formatUZS
         ? formatUZS(activePoint.profit)
         : `${formatNumber(activePoint.profit || 0)} UZS`;
-      rowWidths.push(estimateRowW('Sof Foyda:', profStr, Number(activePoint.raw?.profit_usd || 0)));
+      rowWidths.push(estimateRowW('Yalpi foyda:', profStr, Number(activePoint.raw?.profit_usd || 0)));
     }
 
     if (activePoint.debt > 0 || activePoint.totalSales > activePoint.revenue) {
@@ -368,7 +368,7 @@ export default function RevenueCostAnalyticsChart({
         ? formatUZS(activePoint.prevProfit)
         : `${formatNumber(Math.round(activePoint.prevProfit))} UZS`;
       const prevDateSuffix = activePoint.prevDate ? ` (${chartDayLabel({ date: activePoint.prevDate })})` : '';
-      rowWidths.push(estimateRowW(`Oldingi sof foyda${prevDateSuffix}:`, prevStr, Number(activePoint.raw?.prev_profit_usd || 0)));
+      rowWidths.push(estimateRowW(`Oldingi yalpi foyda${prevDateSuffix}:`, prevStr, Number(activePoint.raw?.prev_profit_usd || 0)));
     }
 
     const maxNeeded = rowWidths.length > 0 ? Math.max(...rowWidths) : 220;
@@ -466,7 +466,7 @@ export default function RevenueCostAnalyticsChart({
                 color: 'var(--text-primary)',
               }}
             >
-              Tushum va xarajatlar (Revenue and costs)
+              Tushum va tannarx
             </h3>
             {pointsData.every((point) => point.isEmpty) && (
               <span
@@ -485,7 +485,7 @@ export default function RevenueCostAnalyticsChart({
             )}
           </div>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0', fontFamily: 'var(--font-sans)' }}>
-            Jami tushum, tannarx xarajatlar va sof daromad nisbati
+            Jami tushum, sotilgan tovarlar tannarxi va yalpi foyda
           </p>
         </div>
 
@@ -660,7 +660,7 @@ export default function RevenueCostAnalyticsChart({
             {/* SPLINE MODE */}
             {chartMode === 'spline' ? (
               <>
-                {/* Previous period comparison (Sof foyda izi) */}
+                {/* Previous period comparison (Yalpi foyda izi) */}
                 {comparePrevPeriod && (
                   <path
                     d={prevPath}
@@ -942,7 +942,7 @@ export default function RevenueCostAnalyticsChart({
                 {showCosts && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, whiteSpace: 'nowrap' }}>
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      Xarajatlar:
+                      Tannarx:
                     </span>
                     <strong style={{ color: COLOR_COST, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       {formatUZS ? formatUZS(activePoint.cost) : `${formatNumber(activePoint.cost)} UZS`}
@@ -953,7 +953,7 @@ export default function RevenueCostAnalyticsChart({
                 {showProfit && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, whiteSpace: 'nowrap' }}>
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      Sof Foyda:
+                      Yalpi foyda:
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_PROFIT, fontFamily: 'var(--font-sans)', fontWeight: 700, whiteSpace: 'nowrap' }}>
@@ -1001,7 +1001,7 @@ export default function RevenueCostAnalyticsChart({
                     }}
                   >
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap', flexShrink: 0, fontSize: 11.5 }}>
-                      Oldingi sof foyda{activePoint.prevDate ? ` (${chartDayLabel({ date: activePoint.prevDate })})` : ''}:
+                      Oldingi yalpi foyda{activePoint.prevDate ? ` (${chartDayLabel({ date: activePoint.prevDate })})` : ''}:
                     </span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <strong style={{ color: COLOR_PROFIT, fontFamily: 'var(--font-sans)', fontWeight: 700, opacity: 0.95, whiteSpace: 'nowrap' }}>
@@ -1184,7 +1184,7 @@ export default function RevenueCostAnalyticsChart({
             >
               {showCosts && <Check size={10} color="#ffffff" strokeWidth={3} />}
             </div>
-            <span>Xarajatlar</span>
+            <span>Tannarx</span>
           </button>
 
           {/* Net Profit Toggle */}
@@ -1208,11 +1208,11 @@ export default function RevenueCostAnalyticsChart({
             >
               {showProfit && <Check size={10} color="#ffffff" strokeWidth={3} />}
             </div>
-            <span>Sof foyda</span>
+            <span>Yalpi foyda</span>
           </button>
         </div>
 
-        {/* O‘tgan davr (sof foyda izi) Switch */}
+        {/* O‘tgan davr (yalpi foyda izi) Switch */}
         <label
           style={{
             display: 'inline-flex',
@@ -1238,14 +1238,14 @@ export default function RevenueCostAnalyticsChart({
                 }}
               />
             )}
-            O‘tgan davr (sof foyda)
+            O‘tgan davr (yalpi foyda)
           </span>
           {/* A real switch: reachable with Tab, toggled with Enter or Space, and it says whether it is on. */}
           <button
             type="button"
             role="switch"
             aria-checked={comparePrevPeriod}
-            aria-label="O‘tgan davr (sof foyda)"
+            aria-label="O‘tgan davr (yalpi foyda)"
             onClick={(e) => {
               e.preventDefault();
               setComparePrevPeriod(!comparePrevPeriod);
