@@ -1,6 +1,6 @@
 const { EventEmitter } = require('node:events');
 const { createHash, createPublicKey, verify } = require('node:crypto');
-const { mkdir, open, rename, rm, stat } = require('node:fs/promises');
+const { mkdir, open, readdir, rename, rm, stat } = require('node:fs/promises');
 const { createReadStream } = require('node:fs');
 const { join } = require('node:path');
 const { OFFICIAL_SERVER } = require('./runtime.cjs');
@@ -55,6 +55,18 @@ async function verifyFile(path, release) {
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   if (hash.digest('hex') !== release.sha256) throw Error('Yuklangan paket tekshiruvdan o‘tmadi. Qayta yuklab oling.');
 }
+// A downloaded package, whole or partial, as update() names it. Nothing else in the folder is touched.
+const CACHED_PACKAGE = /^[a-f0-9]{40}-ILBI-.+\.(exe|tar\.gz)(\.part)?$/;
+/** Remove the packages of earlier updates: each is about 200 MB and is not used once installed. */
+async function removeOldPackages(cache, release) {
+  const keep = release ? release.sourceCommit + '-' + release.name : null;
+  const names = await readdir(cache).catch(() => []);
+  for (const name of names) {
+    if (!CACHED_PACKAGE.test(name) || name === keep || name === keep + '.part') continue;
+    // Windows refuses while the installer that started this run still closes; the next check tries again.
+    await rm(join(cache, name), { force: true }).catch(() => {});
+  }
+}
 class DesktopUpdater extends EventEmitter {
   constructor({ current, cache, platform = process.platform, fetcher = fetch, install, signingKeys = UPDATE_SIGNING_KEYS }) {
     super(); Object.assign(this, { current, cache, platform, fetcher, apply: install, signingKeys });
@@ -73,6 +85,8 @@ class DesktopUpdater extends EventEmitter {
       this.set(this.release ? { phase: 'available', version: this.release.version, availableBuild: this.release.sourceCommit, bytes: this.release.bytes, message: this.current.version === this.release.version ? `ILBI v${this.current.version} uchun yangi tuzatishlar chiqdi. Sizdagi nusxani yangilang.` : `Sizda ILBI v${this.current.version}. Yangi v${this.release.version} versiyasi chiqdi.` }
         : { phase: 'current', message: 'ILBI yangilangan.', progress: null });
       if (this.release && this.release.sourceCommit !== previous?.sourceCommit) this.emit('available', this.status());
+      // A download that started during this check owns its files until it ends.
+      if (!this.busy) await removeOldPackages(this.cache, this.release);
     } catch (error) {
       this.release = previous;
       this.set({ phase: 'error', message: error.message });
