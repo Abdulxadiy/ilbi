@@ -155,3 +155,33 @@ test('jest-expo jsdom parses HTML with the fixed parse5', () => {
   const { document } = new JSDOM('<p id="a">sa\u{1F600}lom</p>').window;
   assert.equal(document.getElementById('a').textContent, 'sa\u{1F600}lom');
 });
+// Reviewed overrides (2026-12-23): domutils <=4.0.2 (GHSA-42h4-gpjh-8xhf, GHSA-qx47-vpjg-465w,
+// GHSA-f3vc-4w2g-4762), css-select <=6.0.0 and css-what <8.1.0 under react-native-svg, which has no
+// release with them yet. ILBI does not import react-native-svg/css; its own style inliner is run
+// here as installed, with only the native part of react-native-svg replaced.
+test('react-native-svg matches its CSS selectors with the fixed css-select', () => {
+  const svgRequire = createRequire(require.resolve('react-native-svg/package.json'));
+  const selectRequire = createRequire(svgRequire.resolve('css-select'));
+  assert.equal(installedVersion(svgRequire, 'css-select'), '7.0.0');
+  assert.equal(installedVersion(selectRequire, 'domutils'), '4.1.2');
+  assert.equal(installedVersion(selectRequire, 'css-what'), '8.1.0');
+  const Module = require('node:module');
+  const load = Module._load;
+  Module._load = function (name, ...rest) {
+    if (name === 'react-native-svg') return { camelCase: text => text.replace(/-([a-z])/g, (_all, letter) => letter.toUpperCase()) };
+    return load.call(this, name, ...rest);
+  };
+  let inlineStyles;
+  try { ({ inlineStyles } = require(path.join(path.dirname(require.resolve('react-native-svg/package.json')), 'lib/commonjs/css/css.js'))); }
+  finally { Module._load = load; }
+  const node = (tag, props, children = []) => {
+    const element = { tag, props, parent: null, children };
+    for (const child of children) if (typeof child === 'object') child.parent = element;
+    return element;
+  };
+  const plain = node('path', {}), chosen = node('path', { class: 'a' });
+  const root = node('svg', {}, [node('style', {}, ['g > .a{fill:red;stroke-width:2}']), node('g', {}, [plain, chosen])]);
+  inlineStyles(root);
+  assert.deepEqual(chosen.style, { fill: 'red', strokeWidth: '2' });
+  assert.equal(plain.style?.fill, undefined);
+});
