@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { discountPayload, itemDiscountView, limitPayload, limitProblem, planCart, saleDiscountView, voidRefund } from '../src/utils/discounts.js';
+import { discountPayload, itemDiscountView, limitPayload, limitProblem, planCart, remainingQuantity, saleDiscountView, voidRefund } from '../src/utils/discounts.js';
 
 // The same cases as backend/apps/sales/tests/test_discounts.py: the till must show the
 // total the server will charge, to the tiyin.
@@ -132,3 +132,8 @@ test('the shop limit takes 0 to 100 with two decimals', () => {
   }
 });
 
+
+test('what is left of a weighed line can be returned whole', () => {
+  assert.equal(remainingQuantity({ quantity: '0.300', voided_quantity: '0.100' }), 0.2);
+  assert.equal(remainingQuantity({ quantity: '2.000' }), 2);
+});

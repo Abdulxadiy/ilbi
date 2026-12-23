@@ -575,7 +575,8 @@ export default function POS() {
   // can say "choose a customer" before there is a card to read it from.
   const bonusRulesRunning = Number(policy?.bonus_rules_running) || bonusCard.card.rulesRunning;
   const mixedPlan = useMemo(
-    () => mixedPaymentPlan(mixedParts, cartTotalUZS, maxBonus), [mixedParts, cartTotalUZS, maxBonus]
+    () => mixedPaymentPlan(mixedParts, cartTotalUZS, maxBonus, dollarReceipt ? '$' : 'so‘m'),
+    [mixedParts, cartTotalUZS, maxBonus, dollarReceipt]
   );
   // Credit needs a customer, whether the whole receipt or a part of it is on credit.
   const creditAmount = paymentMethod === 'DEBT' ? cartTotalUZS : isMixed ? mixedPlan.debt : 0;

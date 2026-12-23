@@ -31,12 +31,12 @@ function readPart(raw) {
 }
 
 /**
- * What the typed parts mean for a receipt of `total` so‘m:
- * `{ parts, paid, left, debt, bonus, kinds, problem, payload }`. `left` is in so‘m
- * (negative when too much was typed); `payload` is what the server takes in `payments`,
+ * What the typed parts mean for a receipt of `total` (`unit` names its money: "so‘m" or "$"):
+ * `{ parts, paid, left, debt, bonus, kinds, problem, payload }`. `left` is negative when
+ * too much was typed; `payload` is what the server takes in `payments`,
  * or null. `maxBonus` is the most the customer may pay with points (0: none).
  */
-export function mixedPaymentPlan(parts, total, maxBonus = 0) {
+export function mixedPaymentPlan(parts, total, maxBonus = 0, unit = 'so‘m') {
   const totalTiyin = tiyin(total || 0);
   const read = {};
   for (const kind of PAYMENT_PART_KINDS) {
@@ -57,8 +57,8 @@ export function mixedPaymentPlan(parts, total, maxBonus = 0) {
     problem = allowed > 0
       ? `Bonus ko‘pi bilan ${text(allowed)} so‘m ishlatiladi.`
       : 'Bu chekda bonus ball ishlatilmaydi.';
-  } else if (left > 0) problem = `Yana ${text(left)} so‘m taqsimlanishi kerak.`;
-  else if (left < 0) problem = `Qismlar chekdan ${text(-left)} so‘m ko‘p.`;
+  } else if (left > 0) problem = `Yana ${text(left)} ${unit} taqsimlanishi kerak.`;
+  else if (left < 0) problem = `Qismlar chekdan ${text(-left)} ${unit} ko‘p.`;
   return {
     parts: Object.fromEntries(PAYMENT_PART_KINDS.map((kind) => [kind, read[kind] / 100])),
     paid: paid / 100,

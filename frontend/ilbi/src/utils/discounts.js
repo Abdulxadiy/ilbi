@@ -248,6 +248,11 @@ export function voidRefund(item, quantity) {
   return tiyin(upTo(before + extra) - upTo(before));
 }
 
+// How much of a saved line is still sold: 0.3 kg less 0.1 kg is 0.2, not 0.19999999999999998.
+export function remainingQuantity(item) {
+  return Math.round((Number(item?.quantity || 0) - Number(item?.voided_quantity || 0)) * 1000) / 1000;
+}
+
 // The shop's limit as typed in the settings: 0 to 100, at most two decimals ("12,5" is fine).
 export function limitProblem(text) {
   const value = scaled(text, 2);
