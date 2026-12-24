@@ -216,7 +216,7 @@ Savdo uchun ikki narsa kerak: do‘konga tasdiqlangan sotuvchi profili biriktiri
 
 1. Tovarni skaner yoki qidiruv bilan qo‘shing. Tarozi kodi skanerlansa, og‘irlik o‘zi yoziladi.
 2. Yoki kategoriyani tanlab, tovar kartasidagi **+** tugmasini bosing.
-3. Qator chegirmasi — tovar narxini yoki foiz chegirmani o‘zgartirish. Xodim do‘kon belgilagan chegaragacha chegirma beradi.
+3. Qatordagi narxni istalgan summaga o‘zgartirish mumkin, buning uchun chegirma ruxsati kerak emas. Do‘kon narxidan past yozilsa, kassa faqat ogohlantiradi. **Chegirma** tugmasi esa foiz yoki summa chegirma beradi: xodim uni do‘kon belgilagan chegaragacha beradi.
 4. Aksiya qoidasi bo‘lsa, kassa uni o‘zi qo‘llaydi va qatorda ko‘rsatadi.
 5. **Chek chegirmasi** — butun chekka foiz yoki summa.
 6. **To‘lovga o‘tish**ni bosing.
