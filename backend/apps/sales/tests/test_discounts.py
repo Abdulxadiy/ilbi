@@ -463,3 +463,16 @@ def test_replayed_desktop_sale_matches_the_registers_totals(tenant, owner, apple
     sale = Sale.objects.get(pk=result["id_map"][str(LOCAL_ID_START)])
     assert sale.total_amount == Decimal("17000.00")
     assert sale.receipt_snapshot["discount"]["amount"] == "3000.00"
+
+
+# --- The price itself is free --------------------------------------------------------
+
+
+def test_the_cashier_sells_at_any_price_without_the_discount_right(tenant, owner):
+    """The owner's rule: a lowered price is only pointed out at the till, never refused."""
+    goods_row = goods(tenant, owner, "Choy", "10000.00")
+    cashier = client_for(staff_with(tenant, "sales.add_sale"), tenant)
+    assert cashier.post(SALES, sale_body(line(goods_row, 1, "1")), format="json").status_code == 201
+    # The shop's discount limit counts discounts, not the price.
+    senior = client_for(staff_with(tenant, "sales.add_sale", "sales.give_discount"), tenant)
+    assert senior.post(SALES, sale_body(line(goods_row, 1, "5000")), format="json").status_code == 201

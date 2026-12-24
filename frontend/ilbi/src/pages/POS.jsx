@@ -49,6 +49,7 @@ import BonusPaymentPanel from '../components/pos/BonusPaymentPanel';
 import SaveCustomerPanel, { SaveCustomerQuestion } from '../components/pos/SaveCustomerPanel';
 import { useBonusCustomer } from '../hooks/useBonusCustomer';
 import { addQuantity, scaleQuantityOf, transferPriceOf } from '../utils/variantCard';
+import { lowPrice } from '../utils/lowPrice';
 import { switchCart, switchReceiptDiscount, usdVariant } from '../utils/usdSale';
 import { tileHue, tileInitials } from '../utils/productTile';
 import { saleHasDebt } from '../utils/paymentLabels';
@@ -1687,13 +1688,15 @@ export default function POS() {
               const currentPrice = item.customPrice !== undefined ? item.customPrice : getDefaultPrice(item.variant);
               const numPrice = Number(currentPrice || 0);
               const qty = Number(item.quantity) || 0;
-              // The lowest price this cashier knows of: Ulgurji 2 in an Ulgurji 2 sale, else Ulgurji 1.
-              const floorName = priceLabelOf(item.variant) === 'Ulgurji 2' ? 'Ulgurji 2' : 'Ulgurji 1';
-              const floorPrice = Number(
-                (floorName === 'Ulgurji 2' ? item.variant.price_min : item.variant.price_partner) || 0,
+              // A note only: the cashier may sell at any price they type.
+              const atTransferPrice = !isPartnerSale && isTransferPrice && transferPriceOf(item.variant) !== null;
+              const wentUnder = lowPrice(
+                numPrice,
+                { name: atTransferPrice ? 'O‘tkazma narxi' : priceLabelOf(item.variant), price: getDefaultPrice(item.variant) },
+                { name: 'Ulgurji 1', price: item.variant.price_partner },
               );
-              const priceWarning = floorPrice > 0 && numPrice > 0 && numPrice < floorPrice
-                ? `${floorName} dan past (${formatPrice(floorPrice, item.variant.currency)})`
+              const priceWarning = wentUnder
+                ? `Diqqat, narx past: ${wentUnder.name} ${formatPrice(wentUnder.price, item.variant.currency)}`
                 : null;
               const isBelowMin = !!priceWarning;
               // A dollar line next to so'm lines goes on its own dollar receipt; in a dollar
@@ -1916,7 +1919,7 @@ export default function POS() {
                   {/* Advisory warning if entered price is lower than floor price */}
                   {receiptSettings?.is_vat_payer && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>QQS {Number(receiptSettings.vat_rate)}% {receiptSettings.price_includes_vat ? 'narx ichida' : 'jami summaga qo‘shilgan'}</div>}
               {priceWarning && (
-                    <div style={{ fontSize: 10, color: 'var(--accent-amber)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <div role="note" style={{ fontSize: 10, color: 'var(--accent-amber)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
                       {priceWarning}
                     </div>
                   )}
