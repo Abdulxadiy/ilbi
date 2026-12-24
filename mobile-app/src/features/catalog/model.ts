@@ -46,6 +46,16 @@ export function priceLabel(prices: { partnerPrice?: number; wholesale2Price?: nu
   if (!mode.partner) return 'Sotuv narxi';
   return mode.wholesale2 && (prices.wholesale2Price || 0) > 0 ? 'Ulgurji 2' : 'Ulgurji 1';
 }
+/**
+ * The shop price a typed price went under, or null. The owner's rule: the cashier may sell at any
+ * price, so this is only pointed out and never refused, whatever their discount right or limit.
+ */
+export function lowPrice(price: number, prices: { defaultPrice: number; partnerPrice?: number; wholesale2Price?: number }, mode: PriceMode): { name: string; price: number } | null {
+  const list = priceFor(prices, mode) || prices.defaultPrice, wholesale = prices.partnerPrice || 0;
+  if (!(price > 0) || !(list > 0) || price >= list) return null;
+  if (wholesale > 0 && wholesale < list && price < wholesale) return { name: 'Ulgurji 1', price: wholesale };
+  return { name: priceLabel(prices, mode), price: list };
+}
 /** A goods row's three sale prices, as numbers. */
 export function variantPrices(item: CatalogVariant) {
   return { defaultPrice: parseMoney(item.price_recommended), partnerPrice: parseMoney(item.price_partner), wholesale2Price: item.price_min == null ? 0 : parseMoney(item.price_min) };
