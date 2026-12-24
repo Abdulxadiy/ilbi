@@ -271,3 +271,27 @@ class TestDonaIsReturnedInWholePieces:
         assert item.status == SaleItem.STATUS_VOIDED
         variant.stock.refresh_from_db()
         assert variant.stock.quantity == Decimal("5.000")
+
+
+def test_voiding_a_credit_sale_of_an_erased_customer_refunds_cash(tenant, owner, stocked_variant):
+    """The customer paid the debt and was deleted for good: the goods come back for cash, and
+    no balance lands on the card nobody can see."""
+    from apps.sales.models.sale_model import SaleRefund
+    from apps.sales.services.counterparty_service import CounterpartyService
+    from apps.sales.services.debt_service import DebtService
+
+    customer = CounterpartyFactory(tenant=tenant, phone_number="+998901112233")
+    sale = SaleService.create_sale(
+        tenant=tenant, user=owner, payment_type="debt", counterparty=customer,
+        items_data=[{"product_variant_id": stocked_variant.pk, "quantity": Decimal("1")}],
+    )[0]
+    DebtService.record_payment(counterparty=customer, amount=Decimal("15000.00"), currency="UZS", recorded_by=owner)
+    assert CounterpartyService.delete(customer, actor=owner)["mode"] == "erase"
+
+    VoidService.void_sale(sale=sale, user=owner, reason="Tovar qaytarildi")
+
+    customer.refresh_from_db()
+    assert (customer.debt_balance_uzs, customer.is_active) == (Decimal("0.00"), False)
+    refund = SaleRefund.objects.get(sale=sale)
+    assert (refund.payment_type, refund.amount) == ("cash", Decimal("15000.00"))
+    assert refund.shift_id is not None

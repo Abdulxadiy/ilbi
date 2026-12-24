@@ -106,6 +106,17 @@ class VoidService:
         Points go back on the customer's card as a ledger entry rather than a SaleRefund
         row, and what the receipt earned is taken back for the goods returned."""
         plan = payments.plan_refund(sale, amount)
+        if sale.counterparty_id and any(kind == Sale.PAYMENT_DEBT for kind, _ in plan):
+            from apps.sales.models import Counterparty
+            from apps.sales.services.counterparty_service import is_erased
+
+            if is_erased(Counterparty.objects.select_for_update().get(pk=sale.counterparty_id)):
+                # A customer deleted for good had settled up first (the delete refuses an open
+                # balance), so the money for the goods goes back from the drawer: a balance on
+                # a card nobody can see would be money lost.
+                cash = sum((part for kind, part in plan if kind in (Sale.PAYMENT_DEBT, payments.CASH)), Decimal("0.00"))
+                plan = [(kind, part) for kind, part in plan if kind not in (Sale.PAYMENT_DEBT, payments.CASH)]
+                plan.append((payments.CASH, cash))
         shift = None
         if any(kind not in (Sale.PAYMENT_DEBT, payments.BONUS) for kind, _ in plan):
             try:
