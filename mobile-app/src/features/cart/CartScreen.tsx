@@ -14,7 +14,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import { Toast } from '../../components/ui/Toast';
 import { CartItem, useCart } from './CartContext';
 import { request } from '../../api/client';
-import { variantToCart, type CatalogVariant } from '../catalog/model';
+import { lowPrice, variantToCart, type CatalogVariant } from '../catalog/model';
 import { useTheme } from '../../theme/ThemeContext';
 import { noOutline, useFieldFocus } from '../../components/ui/fieldFocus';
 import { radius, spacing, typography } from '../../theme/tokens';
@@ -141,6 +141,9 @@ export const CartScreen: React.FC = () => {
   };
 
   const previewPrice = tryMoney(editedPriceStr) ?? 0;
+  // A note only: the cashier may sell at any price they type.
+  const priceMode = { partner: Boolean(partner), wholesale2: Boolean(wholesale2) };
+  const wentUnder = editingItem ? lowPrice(previewPrice, editingItem, priceMode) : null;
   const previewTotal = editingItem ? Math.round(editingItem.quantity * previewPrice * 100) / 100 : 0;
 
   return (
@@ -286,7 +289,7 @@ export const CartScreen: React.FC = () => {
                       styles.priceEditBtn,
                       {
                         backgroundColor: colors.surfaceSecondary,
-                        borderColor: colors.border,
+                        borderColor: lowPrice(item.unitPrice, item, priceMode) ? colors.warning : colors.border,
                       },
                     ]}
                   >
@@ -511,6 +514,15 @@ export const CartScreen: React.FC = () => {
                 {previewTotal.toLocaleString('ru-RU')} {sign}
               </Text>
             </Text>
+
+            {wentUnder ? (
+              <View testID="price-low-note" accessibilityRole="alert" style={[styles.sheetNotice, { backgroundColor: colors.warningSurface }]}>
+                <Info size={16} color={colors.warning} style={{ marginRight: spacing.sm }} />
+                <Text style={[styles.noticeText, { color: colors.text }]}>
+                  {`Diqqat, narx past: ${wentUnder.name} ${money(wentUnder.price)} ${sign}`}
+                </Text>
+              </View>
+            ) : null}
 
             {/* Faqat shu savdo uchun Notice */}
             <View style={[styles.sheetNotice, { backgroundColor: colors.surfaceSecondary }]}>

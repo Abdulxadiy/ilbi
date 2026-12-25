@@ -196,6 +196,17 @@ try {
   assert.equal(await exists('button[aria-label$=": chegirma berish"]'), false);
   assert.equal(await browser.evaluate(`document.body.textContent.includes('Chek chegirmasi')`), false);
   console.log('PASS a cashier without the permission sees no discount buttons');
+  // The price itself is free: a lower one is only pointed out, and the sale goes on.
+  assert.equal(await exists('[role="note"]'), false);
+  await browser.evaluate(`(() => { const input = document.querySelector('[data-api-field="customPrice"]'); input.focus(); input.select(); })()`);
+  await browser.call('Input.insertText', { text: '500' });
+  await wait(`${plain(`document.querySelector('[role="note"]')?.textContent`)}.includes('Diqqat, narx past: Sotuv narxi 10 000')`);
+  await screenshot('10-past-narx-ogohlantirish.png');
+  assert.equal(await checkoutButton(), false);
+  await click('button', 'To‘lovga O‘tish');
+  await wait(`Boolean(document.querySelector('dialog[open] form button[type="submit"]:not(:disabled)'))`);
+  await closeDialogs();
+  console.log('PASS a cashier without the permission may still sell at a lower price, with a note');
 
   // 4. The saved sale: receipt, a void at the discounted price, the A4 invoice and the public page.
   await setRole('owner');

@@ -32,7 +32,7 @@ Kassa ishlashi uchun smena ochiq bo‘lishi kerak. Do‘konning sotuvchi profili
 
 1. Tovarni skaner yoki qidiruv bilan qo‘shing.
 2. Yoki kategoriyani tanlab, tovar kartasidagi **+** tugmasini bosing.
-3. Qatordagi narx yoki chegirmani o‘zgartirish — «Chegirma berish» ruxsati bilan, do‘kon belgilagan chegaragacha.
+3. Qatordagi narxni o‘zgartirish mumkin. Do‘kon narxidan past yozsangiz, kassa faqat ogohlantiradi. Foiz yoki summa chegirma esa «Chegirma berish» ruxsati bilan, do‘kon belgilagan chegaragacha.
 4. Aksiya bo‘lsa, kassa uni o‘zi qo‘llaydi.
 5. **Chek chegirmasi** — butun chekka.
 6. Savat tayyor bo‘lgach **To‘lovga o‘tish**ni bosing.

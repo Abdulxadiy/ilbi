@@ -47,7 +47,7 @@ Pastki panel: **Bosh**, **Tovar**, **Savdo**, **Cheklar**, **Menyu**. Bosh sahif
 ![Savat](../rasmlar/focused/p_cart.webp)
 
 1. **Mijoz tanlash** — nasiya yoki bonus uchun mijoz.
-2. Savatning o‘zida yana tovar qidirib yoki skanerlab qo‘shing. Qatordagi narx, miqdor va «⋮» amallarini o‘zgartirish mumkin; **Chek chegirmasi** pastda.
+2. Savatning o‘zida yana tovar qidirib yoki skanerlab qo‘shing. Qatordagi narx, miqdor va «⋮» amallarini o‘zgartirish mumkin; **Chek chegirmasi** pastda. Do‘kon narxidan past narx yozilsa, ilova faqat ogohlantiradi, savdo davom etadi.
 3. **To‘lovga o‘tish**.
 
 **Ulgurji narx:** **Ombor** sahifasining o‘ng yuqori burchagidagi katakchani belgilang — savat ulgurji narxda hisoblanadi (narxi yozilgan tovarlar uchun), «Savat» yonida ulgurji belgisi chiqadi. Katakcha keyingi savdolarda ham belgilangan qoladi; sotuv narxiga qaytish uchun belgini olib tashlang. Savat bitta valyutada bo‘ladi: dollar kategoriyadagi tovarlar so‘mdagi tovarlar bilan bitta savatga qo‘shilmaydi, ularni alohida chekda soting.

@@ -1,4 +1,4 @@
-import { RETAIL, parseVariant, priceFor, priceLabel, scaleQuantityOf as scaleQuantityOfTyped, variantPrices, variantToCart } from '../src/features/catalog/model';
+import { RETAIL, lowPrice, parseVariant, priceFor, priceLabel, scaleQuantityOf as scaleQuantityOfTyped, variantPrices, variantToCart } from '../src/features/catalog/model';
 const serialized = { id: 9, product: 41, product_name: 'Rice', name: '1kg', unit: 'kg', price_recommended: '11.50', price_min: '10.00', price_partner: '11.00', stock_quantity: '2.750', barcode: '478001', currency: 'UZS', image: 'https://example.test/rice.jpg' };
 describe('Real ProductVariantOutputSerializer contract', () => {
   test('maps product (not a fabricated product_id) into the durable cart', () => {
@@ -45,4 +45,15 @@ test('a scale code carries the weight into the cart; anything odd counts as one 
   const scaleQuantityOf = scaleQuantityOfTyped as (value: unknown) => number | null;
   expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: '1.250' })).toBe(1.25);
   for (const odd of [undefined, null, '', '0.000', '-1', '1.2345', 'abc', 2]) expect(scaleQuantityOf({ ...serialized, currency: 'UZS', scale_quantity: odd })).toBeNull();
+});
+
+test('a price below the shop’s own is named, never refused', () => {
+  const prices = { defaultPrice: 10000, partnerPrice: 8000, wholesale2Price: 7000 };
+  expect(lowPrice(10000, prices, RETAIL)).toBeNull();
+  expect(lowPrice(9000, prices, RETAIL)).toEqual({ name: 'Sotuv narxi', price: 10000 });
+  expect(lowPrice(7999, prices, RETAIL)).toEqual({ name: 'Ulgurji 1', price: 8000 });
+  expect(lowPrice(7000, prices, { partner: true, wholesale2: true })).toBeNull();
+  expect(lowPrice(6999, prices, { partner: true, wholesale2: true })).toEqual({ name: 'Ulgurji 2', price: 7000 });
+  expect(lowPrice(1, { defaultPrice: 10000, partnerPrice: 0 }, RETAIL)).toEqual({ name: 'Sotuv narxi', price: 10000 });
+  expect(lowPrice(0, prices, RETAIL)).toBeNull();
 });
